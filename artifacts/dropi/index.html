@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e7">
+  <meta name="description" content="Dropi simplifie l’envoi de colis en Tunisie. Préparez votre envoi depuis chez vous et rejoignez la liste d’attente.">
+  <meta property="og:title" content="Dropi — Envoyez, sans bouger">
+  <meta property="og:description" content="L’envoi de colis, simplement depuis chez vous. Bientôt en Tunisie.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Dropi — Envoyez, sans bouger">
+  <meta name="twitter:description" content="L’envoi de colis, simplement depuis chez vous. Bientôt en Tunisie.">
+  <title>Dropi — Envoyez, sans bouger</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231d554a'/%3E%3Cpath d='m7 12 9-5 9 5v9l-9 5-9-5z' fill='none' stroke='%23d9ed79' stroke-width='2'/%3E%3Cpath d='m7 12 9 5 9-5m-9 5v9' fill='none' stroke='%23d9ed79' stroke-width='1.6'/%3E%3C/svg%3E">
+  <style>
+    :root{--paper:#f4f0e7;--paper-deep:#e9e2d3;--ink:#183b36;--muted:#52645c;--green:#1d554a;--green-dark:#143f38;--lime:#d9ed79;--coral:#a4442e;--line:rgba(24,59,54,.16);--serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;scroll-padding-top:90px}
+    body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+    a{color:inherit}
+    button,input{font:inherit}
+    button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:4px}
+    .skip-link{position:absolute;left:12px;top:-60px;background:var(--lime);padding:12px 16px;z-index:50}
+    .skip-link:focus{top:12px}
+    .topbar{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,5vw,76px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;background:rgba(244,240,231,.94);backdrop-filter:blur(12px)}
+    .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-size:24px;font-weight:850;letter-spacing:-1.5px}
+    .brand-mark{width:31px;height:31px;display:grid;place-items:center;background:var(--green);color:var(--lime);border-radius:10px 10px 10px 3px}
+    .brand-mark svg{width:20px;height:20px}
+    .top-actions{display:flex;align-items:center;gap:clamp(12px,2vw,26px)}
+    .lang-switch{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px}
+    .lang-switch button{border:0;background:transparent;color:var(--muted);padding:7px 10px;border-radius:999px;font-size:12px;font-weight:750;cursor:pointer}
+    .lang-switch button[aria-pressed="true"]{background:var(--green);color:#f7f5ec}
+    .nav-cta,.button-primary{display:inline-flex;align-items:center;justify-content:center;gap:12px;border:0;border-radius:999px;background:var(--green);color:#f8f5e9;font-size:14px;font-weight:750;text-decoration:none;padding:13px 21px;transition:background .2s ease,transform .2s ease;cursor:pointer}
+    .nav-cta:hover,.button-primary:hover{background:var(--green-dark);transform:translateY(-2px)}
+    .nav-cta svg,.button-primary svg{width:16px;height:16px}
+    main{overflow:hidden}
+    .hero{min-height:640px;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(330px,.92fr);align-items:center;gap:5vw;padding:68px clamp(24px,8.3vw,132px) 86px;position:relative}
+    .hero:before{content:"";position:absolute;width:430px;height:430px;border-radius:50%;border:1px solid rgba(29,85,74,.12);right:4%;top:7%;pointer-events:none}
+    .hero-copy{position:relative;z-index:1;max-width:670px}
+    .eyebrow{display:flex;align-items:center;gap:10px;text-transform:uppercase;letter-spacing:.15em;font-size:11px;font-weight:800;color:var(--green)}
+    .eyebrow-dot{width:8px;height:8px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 5px rgba(223,120,91,.13)}
+    h1{font-family:var(--serif);font-weight:500;letter-spacing:-.065em;font-size:clamp(58px,8vw,112px);line-height:.91;margin:30px 0 25px;max-width:730px}
+    h1 em{font-weight:500;color:var(--green);position:relative;white-space:nowrap}
+    h1 em:after{content:"";position:absolute;left:4%;right:-2%;height:9px;border-radius:50%;border-top:2px solid var(--coral);bottom:-7px;transform:rotate(-2deg)}
+    .hero-text{max-width:440px;font-size:17px;line-height:1.7;color:#546b62;margin:0 0 31px}
+    .hero-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+    .hero-actions .button-primary{padding:16px 23px}
+    .reassurance{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+    .reassurance svg{width:15px;height:15px;color:var(--green)}
+    .hero-art{position:relative;min-height:440px;display:grid;place-items:center}
+    .orbit{width:min(100%,424px);aspect-ratio:1;position:relative;border:1px solid rgba(29,85,74,.2);border-radius:50%;display:grid;place-items:center}
+    .orbit:before,.orbit:after{content:"";position:absolute;border:1px solid rgba(29,85,74,.12);border-radius:50%;inset:34px}
+    .orbit:after{inset:68px}
+    .orbit-label{position:absolute;font-size:10px;text-transform:uppercase;letter-spacing:.14em;font-weight:800;color:var(--muted)}
+    .orbit-label.north{top:3%;left:50%;transform:translateX(-50%)}
+    .orbit-label.south{bottom:4%;left:50%;transform:translateX(-50%)}
+    .parcel{width:235px;height:250px;position:relative;z-index:1;filter:drop-shadow(0 20px 16px rgba(24,59,54,.13));transform:rotate(-5deg)}
+    .parcel svg{width:100%;height:100%}
+    .pin{position:absolute;width:47px;height:47px;background:var(--coral);color:#fff9ef;border-radius:50% 50% 50% 6px;display:grid;place-items:center;transform:rotate(-45deg);box-shadow:0 12px 22px rgba(223,120,91,.24)}
+    .pin svg{width:23px;height:23px;transform:rotate(45deg)}
+    .pin-one{top:17%;right:12%}
+    .pin-two{left:4%;bottom:20%;width:38px;height:38px;background:var(--lime);color:var(--green)}
+    .route{position:absolute;width:45%;height:34%;left:18%;top:26%;border:2px dashed rgba(29,85,74,.53);border-right-color:transparent;border-bottom-color:transparent;border-radius:60% 35% 0 0;transform:rotate(27deg)}
+    .floating-note{position:absolute;right:-4%;bottom:13%;background:#fffaf0;border:1px solid rgba(24,59,54,.1);box-shadow:0 12px 35px rgba(24,59,54,.1);border-radius:14px;padding:12px 15px;display:flex;align-items:center;gap:10px;font-size:12px;font-weight:750;transform:rotate(3deg)}
+    .floating-note .mini-icon{width:29px;height:29px;border-radius:9px;background:var(--lime);display:grid;place-items:center}
+    .floating-note svg{width:16px;height:16px}
+    .section-wrap{padding:100px clamp(24px,8.3vw,132px)}
+    .section-kicker{color:var(--coral);font-weight:800;text-transform:uppercase;letter-spacing:.16em;font-size:11px;margin:0 0 15px}
+    .section-title{font-family:var(--serif);font-size:clamp(38px,5vw,66px);font-weight:500;letter-spacing:-.05em;line-height:1.03;max-width:760px;margin:0}
+    .problems{background:var(--green);color:#f7f3e8;position:relative}
+    .problems .section-kicker{color:var(--lime)}
+    .problems .section-title{max-width:690px}
+    .problem-grid{display:grid;grid-template-columns:repeat(3,1fr);margin-top:60px;border-top:1px solid rgba(247,243,232,.24);border-bottom:1px solid rgba(247,243,232,.24)}
+    .problem-card{padding:30px 30px 33px 0;min-height:220px}
+    .problem-card+.problem-card{border-left:1px solid rgba(247,243,232,.24);padding-left:30px}
+    .icon-box{width:43px;height:43px;border-radius:13px;background:var(--lime);color:var(--green);display:grid;place-items:center;margin-bottom:28px}
+    .icon-box svg{width:22px;height:22px}
+    .problem-card h3,.step h3{font-size:19px;letter-spacing:-.025em;margin:0 0 11px}
+    .problem-card p{font-size:14px;line-height:1.65;color:rgba(247,243,232,.76);max-width:260px;margin:0}
+    .steps{padding-top:110px;padding-bottom:114px}
+    .steps-heading{display:flex;justify-content:space-between;align-items:end;gap:30px}
+    .steps-heading .section-title{max-width:590px}
+    .steps-intro{max-width:250px;font-size:14px;line-height:1.7;color:var(--muted);margin:0 0 6px}
+    .steps-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:56px}
+    .step{border-top:1px solid var(--line);padding-top:20px}
+    .step-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+    .step-number{font-family:var(--serif);font-size:24px;color:var(--coral);font-style:italic}
+    .step-icon{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center}
+    .step-icon svg{width:20px;height:20px}
+    .step h3{font-size:20px}
+    .step p{max-width:290px;color:var(--muted);font-size:14px;line-height:1.7;margin:0}
+    .proof{background:#e9e2d3;padding:90px clamp(24px,8.3vw,132px)}
+    .proof-head{display:flex;align-items:end;justify-content:space-between;gap:28px}
+    .beta-note{font-size:12px;line-height:1.6;color:var(--muted);max-width:245px;margin:0 0 6px}
+    .quote-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:46px}
+    .quote-card{background:#f7f4ec;border-radius:3px 22px 22px 22px;padding:30px;min-height:190px;display:flex;flex-direction:column;justify-content:space-between}
+    .quote-mark{font-family:var(--serif);font-size:58px;line-height:.7;color:var(--coral)}
+    .quote-placeholder{font-size:14px;font-weight:750;letter-spacing:.02em;color:var(--green);margin:25px 0}
+    .quote-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+    .waitlist{background:var(--lime);padding:100px clamp(24px,8.3vw,132px);position:relative;overflow:hidden}
+    .waitlist:after{content:"";position:absolute;width:500px;height:500px;border:1px solid rgba(24,59,54,.15);border-radius:50%;right:-185px;top:-215px;box-shadow:0 0 0 36px rgba(24,59,54,.035),0 0 0 72px rgba(24,59,54,.025);pointer-events:none}
+    .waitlist-inner{max-width:950px;position:relative;z-index:1}
+    .waitlist .section-kicker{color:var(--green)}
+    .waitlist .section-title{max-width:700px}
+    .waitlist-copy{font-size:15px;line-height:1.65;color:#49635a;max-width:470px;margin:20px 0 30px}
+    .form-row{display:flex;align-items:end;gap:12px;max-width:650px}
+    .field{flex:1}
+    .field label{display:block;font-size:12px;font-weight:800;margin:0 0 8px}
+    .field input{width:100%;height:54px;border:1px solid rgba(24,59,54,.37);border-radius:999px;background:rgba(255,255,255,.65);padding:0 20px;color:var(--ink);transition:border .2s,box-shadow .2s}
+    .field input::placeholder{color:#718078}
+    .field input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 4px rgba(29,85,74,.13)}
+    .form-row .button-primary{height:54px;min-width:176px;background:var(--green-dark)}
+    .form-note{font-size:12px;color:#49635a;margin:15px 0 0}
+    .form-message{display:none;max-width:650px;margin-top:18px;padding:14px 17px;border-radius:12px;background:#f7f4ec;color:var(--green);font-size:14px;line-height:1.55}
+    .form-message.visible{display:block}
+    .form-message.error{color:#8c392a;border:1px solid rgba(140,57,42,.3)}
+    footer{padding:24px clamp(24px,5vw,76px);display:flex;align-items:center;justify-content:space-between;gap:18px;color:var(--muted);font-size:12px}
+    footer .brand{font-size:20px;color:var(--ink)}
+    .footer-note{display:flex;align-items:center;gap:7px}
+    .footer-note svg{width:14px;height:14px;color:var(--coral)}
+    [dir="rtl"]{text-align:right}
+    [dir="rtl"] .hero{direction:rtl}
+    [dir="rtl"] .hero:before{right:auto;left:4%}
+    [dir="rtl"] .eyebrow{flex-direction:row-reverse}
+    [dir="rtl"] h1 em:after{left:-2%;right:4%}
+    [dir="rtl"] .problem-card{padding:30px 0 33px 30px}
+    [dir="rtl"] .problem-card+.problem-card{border-left:0;border-right:1px solid rgba(247,243,232,.24);padding-right:30px;padding-left:0}
+    [dir="rtl"] .steps-heading,[dir="rtl"] .proof-head{flex-direction:row-reverse}
+    [dir="rtl"] .step-top{flex-direction:row-reverse}
+    [dir="rtl"] .waitlist:after{right:auto;left:-185px}
+    [dir="rtl"] .floating-note{right:auto;left:-4%}
+    [dir="rtl"] footer{flex-direction:row-reverse}
+    @media(max-width:850px){
+      .hero{grid-template-columns:1fr;min-height:0;padding-top:70px;padding-bottom:60px}
+      .hero-copy{max-width:700px}
+      .hero-art{min-height:360px;margin-top:10px}
+      .orbit{width:min(78vw,360px)}
+      .parcel{width:190px;height:210px}
+      .floating-note{right:5%;bottom:5%}
+      [dir="rtl"] .floating-note{right:auto;left:5%}
+      .problem-grid{grid-template-columns:1fr;margin-top:42px}
+      .problem-card,.problem-card+.problem-card,[dir="rtl"] .problem-card,[dir="rtl"] .problem-card+.problem-card{padding:22px 0;min-height:0;border-left:0;border-right:0;border-bottom:1px solid rgba(247,243,232,.24)}
+      .problem-card:last-child{border-bottom:0}
+      .icon-box{margin-bottom:17px}
+      .steps-heading,.proof-head{align-items:flex-start;flex-direction:column}
+      [dir="rtl"] .steps-heading,[dir="rtl"] .proof-head{align-items:flex-start;flex-direction:column}
+      .steps-intro,.beta-note{max-width:440px}
+      .steps-grid{grid-template-columns:1fr;gap:28px}
+      .step{padding-top:17px}
+      .step-top{margin-bottom:17px}
+      .quote-grid{grid-template-columns:1fr}
+    }
+    @media(max-width:520px){
+      .topbar{height:68px;padding:0 18px}
+      .brand{font-size:21px}
+      .brand-mark{width:28px;height:28px}
+      .top-actions{gap:9px}
+      .lang-switch button{padding:7px 8px;font-size:11px}
+      .nav-cta{font-size:12px;padding:11px 13px;gap:7px}
+      .nav-cta svg{display:none}
+      .hero{padding:56px 22px 48px;gap:6px}
+      h1{font-size:clamp(53px,15vw,76px);margin:25px 0 20px}
+      .hero-text{font-size:15px}
+      .hero-actions{align-items:flex-start;flex-direction:column;gap:14px}
+      .hero-art{min-height:300px}
+      .orbit{width:min(79vw,310px)}
+      .parcel{width:160px;height:180px}
+      .floating-note{font-size:10px;padding:9px 11px;right:0}
+      .section-wrap,.proof,.waitlist{padding:72px 22px}
+      .problem-card h3,.step h3{font-size:18px}
+      .quote-card{padding:24px;min-height:175px}
+      .form-row{align-items:stretch;flex-direction:column}
+      .form-row .button-primary{width:100%}
+      footer{padding:20px 22px;align-items:flex-start;flex-direction:column}
+      [dir="rtl"] footer{align-items:flex-start;flex-direction:column}
+    }
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">Aller au contenu</a>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Dropi, accueil">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5 12 5l7 3.5v7L12 19l-7-3.5v-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m5.5 8.7 6.5 3.4 6.5-3.4M12 12v6.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+      <span>dropi</span>
+    </a>
+    <div class="top-actions">
+      <div class="lang-switch" role="group" aria-label="Choisir la langue">
+        <button type="button" data-lang="fr" aria-pressed="true">FR</button>
+        <button type="button" data-lang="ar" aria-pressed="false">عربي</button>
+      </div>
+      <a class="nav-cta" href="#waitlist"><span data-i18n="navCta">Rejoindre la liste</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-dot"></span><span data-i18n="eyebrow">Bientôt en Tunisie</span></div>
+        <h1 id="hero-title" data-i18n-html="heroTitle">Envoyez vos colis.<br><em>Sans bouger.</em></h1>
+        <p class="hero-text" data-i18n="heroText">Un colis à expédier ? Organisez votre envoi depuis chez vous, à l’heure qui vous arrange. Dropi arrive bientôt pour simplifier les livraisons en Tunisie.</p>
+        <div class="hero-actions">
+          <a class="button-primary" href="#waitlist"><span data-i18n="join">Rejoindre la liste d’attente</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <span class="reassurance"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 10 3.1 3.1L15.5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.3"/></svg><span data-i18n="free">Free to join · No credit card required</span></span>
+        </div>
+      </div>
+      <div class="hero-art" role="img" data-i18n-aria="parcelArtLabel" aria-label="Illustration d’un colis en route vers sa destination">
+        <div class="orbit">
+          <span class="orbit-label north" data-i18n="routeLabel">DE CHEZ VOUS → À DESTINATION</span>
+          <div class="route" aria-hidden="true"></div>
+          <div class="pin pin-one" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-6.4 7-12a7 7 0 1 0-14 0c0 5.6 7 12 7 12Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9" r="2.2" stroke="currentColor" stroke-width="1.8"/></svg></div>
+          <div class="pin pin-two" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-6.4 7-12a7 7 0 1 0-14 0c0 5.6 7 12 7 12Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9" r="2.2" stroke="currentColor" stroke-width="1.8"/></svg></div>
+          <div class="parcel" aria-hidden="true">
+            <svg viewBox="0 0 240 260" fill="none"><path d="m31 75 88-43 91 44-89 48-90-49Z" fill="#E8B67E"/><path d="m31 75 90 49v103l-90-50V75Z" fill="#D99B62"/><path d="m121 124 89-48v101l-89 50V124Z" fill="#C7804E"/><path d="m31 75 88-43 91 44-89 48-90-49Z" stroke="#183B36" stroke-width="3" stroke-linejoin="round"/><path d="m31 75 90 49v103l-90-50V75Z" stroke="#183B36" stroke-width="3" stroke-linejoin="round"/><path d="m121 124 89-48v101l-89 50V124Z" stroke="#183B36" stroke-width="3" stroke-linejoin="round"/><path d="m94 45 91 45v27l-92-49V45Z" fill="#F4D5A8"/><path d="m93 68 28 15v166" stroke="#183B36" stroke-width="2.5" opacity=".66"/><path d="M58 106v45m0 14v4" stroke="#F4D5A8" stroke-width="5" stroke-linecap="round"/><path d="m151 146 35-19" stroke="#F4D5A8" stroke-width="5" stroke-linecap="round"/></svg>
+          </div>
+          <span class="orbit-label south" data-i18n="routeFoot">À VOTRE RYTHME</span>
+        </div>
+        <div class="floating-note"><span class="mini-icon"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v7l4 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/></svg></span><span data-i18n="floatNote">Le coursier vient à vous</span></div>
+      </div>
+    </section>
+    <section class="problems section-wrap" aria-labelledby="problem-title">
+      <p class="section-kicker" data-i18n="problemKicker">On connaît la situation</p>
+      <h2 class="section-title" id="problem-title" data-i18n="problemTitle">Envoyer un colis ne devrait pas prendre toute la journée.</h2>
+      <div class="problem-grid">
+        <article class="problem-card">
+          <span class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+          <h3 data-i18n="problem1Title">Le temps perdu</h3><p data-i18n="problem1Text">Entre le trajet, la file au bureau de poste et les horaires d’ouverture, expédier un paquet peut vite bousculer votre journée.</p>
+        </article>
+        <article class="problem-card">
+          <span class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5h16v11H4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 8l8 5 8-5M8 3.5v3m8-3v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+          <h3 data-i18n="problem2Title">Le flou sur la livraison</h3><p data-i18n="problem2Text">Sans suivi clair, difficile de savoir où est le colis, quand il arrivera et s’il a bien été remis.</p>
+        </article>
+        <article class="problem-card">
+          <span class="icon-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M6 7l1 13h10l1-13M9 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 11v5m6-5v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+          <h3 data-i18n="problem3Title">Le détour et le prix</h3><p data-i18n="problem3Text">Organiser un retrait par WhatsApp ou via des proches, sans connaître le prix à l’avance, c’est compliqué.</p>
+        </article>
+      </div>
+    </section>
+    <section class="steps section-wrap" aria-labelledby="steps-title">
+      <div class="steps-heading">
+        <div><p class="section-kicker" data-i18n="stepsKicker">Simple, du départ à l’arrivée</p><h2 class="section-title" id="steps-title" data-i18n="stepsTitle">Un envoi qui s’organise autour de vous.</h2></div>
+        <p class="steps-intro" data-i18n="stepsIntro">Pensé pour les particuliers et les petites boutiques qui vendent sur les réseaux sociaux.</p>
+      </div>
+      <div class="steps-grid">
+        <article class="step"><div class="step-top"><span class="step-number">01</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5h16v13H4zM8 6.5V4h8v2.5M7.5 11h9m-9 4h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><h3 data-i18n="step1Title">Préparez votre envoi</h3><p data-i18n="step1Text">Indiquez les adresses de retrait et de livraison, puis choisissez le créneau qui vous convient.</p></article>
+        <article class="step"><div class="step-top"><span class="step-number">02</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 15h11V6H3v9Zm11-5h4l3 3v2h-7v-5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7" cy="17" r="2" fill="#f4f0e7" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="17" r="2" fill="#f4f0e7" stroke="currentColor" stroke-width="1.6"/></svg></span></div><h3 data-i18n="step2Title">Remettez-le à votre porte</h3><p data-i18n="step2Text">Un coursier passe à l’adresse prévue. Vous lui confiez votre colis, tout simplement.</p></article>
+        <article class="step"><div class="step-top"><span class="step-number">03</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 7h17v12h-17zM3.5 11h17M7 15h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3.5v4m-2-2 2 2 2-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><h3 data-i18n="step3Title">Réglez et suivez comme vous voulez</h3><p data-i18n="step3Text">Payez dans l’application ou en espèces, puis suivez la livraison en direct.</p></article>
+      </div>
+    </section>
+    <section class="proof" aria-labelledby="proof-title">
+      <div class="proof-head"><div><p class="section-kicker" data-i18n="proofKicker">Avant le lancement</p><h2 class="section-title" id="proof-title" data-i18n="proofTitle">On construit Dropi avec vous.</h2></div><p class="beta-note" data-i18n="proofNote">Ces espaces sont réservés aux retours de personnes qui auront testé le service. Aucun témoignage n’est publié pour le moment.</p></div>
+      <div class="quote-grid">
+        <article class="quote-card"><span class="quote-mark" aria-hidden="true">“</span><p class="quote-placeholder">[REPLACE WITH REAL BETA TESTER QUOTE]</p><span class="quote-label" data-i18n="quoteLabel">Retour d’un testeur — à venir</span></article>
+        <article class="quote-card"><span class="quote-mark" aria-hidden="true">“</span><p class="quote-placeholder">[REPLACE WITH REAL BETA TESTER QUOTE]</p><span class="quote-label" data-i18n="quoteLabel">Retour d’un testeur — à venir</span></article>
+      </div>
+    </section>
+    <section class="waitlist" id="waitlist" aria-labelledby="waitlist-title">
+      <div class="waitlist-inner">
+        <p class="section-kicker" data-i18n="waitKicker">À vous de jouer</p>
+        <h2 class="section-title" id="waitlist-title" data-i18n="waitTitle">Soyez là dès le premier envoi.</h2>
+        <p class="waitlist-copy" data-i18n="waitCopy">Laissez votre e-mail pour marquer votre intérêt. L’inscription ne sera pas transmise ni enregistrée : Dropi est encore en préparation.</p>
+        <form id="waitlist-form" novalidate>
+          <div class="form-row">
+            <div class="field"><label for="email" data-i18n="emailLabel">Votre adresse e-mail</label><input id="email" name="email" type="email" autocomplete="email" placeholder="vous@exemple.tn" required aria-describedby="form-note form-message" data-i18n-placeholder="emailPlaceholder" dir="ltr"></div>
+            <button class="button-primary" type="submit"><span data-i18n="formCta">Rejoindre la liste</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <p class="form-note" id="form-note" data-i18n="formNote">Aucune donnée n’est envoyée ni enregistrée. Pas de carte bancaire requise.</p>
+          <div class="form-message" id="form-message" role="status" aria-live="polite"></div>
+        </form>
+      </div>
+    </section>
+  </main>
+  <footer><a class="brand" href="#top" aria-label="Dropi, retour en haut"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5 12 5l7 3.5v7L12 19l-7-3.5v-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m5.5 8.7 6.5 3.4 6.5-3.4M12 12v6.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span>dropi</span></a><span class="footer-note"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17s6-4.2 6-9a6 6 0 1 0-12 0c0 4.8 6 9 6 9Z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/></svg><span data-i18n="footer">Imaginé pour la Tunisie. Bientôt près de chez vous.</span></span></footer>
+  <script>
+    (function(){
+      const copy={
+        fr:{
+          skip:"Aller au contenu",navCta:"Rejoindre la liste d’attente",eyebrow:"Bientôt en Tunisie",heroTitle:"Envoyez vos colis.<br><em>Sans bouger.</em>",heroText:"Un colis à expédier ? Organisez votre envoi depuis chez vous, à l’heure qui vous arrange. Dropi arrive bientôt pour simplifier les livraisons en Tunisie.",join:"Rejoindre la liste d’attente",free:"Gratuit · Sans carte bancaire",parcelArtLabel:"Illustration d’un colis en route vers sa destination",routeLabel:"DE CHEZ VOUS → À DESTINATION",routeFoot:"À VOTRE RYTHME",floatNote:"Le coursier vient à vous",problemKicker:"On connaît la situation",problemTitle:"Envoyer un colis ne devrait pas prendre toute la journée.",problem1Title:"Le temps perdu",problem1Text:"Entre le trajet, la file et les horaires, expédier un paquet peut vite bousculer votre journée.",problem2Title:"Le flou sur la livraison",problem2Text:"Une fois le colis parti, difficile de savoir où il en est et quand il arrivera.",problem3Title:"Le détour et le prix",problem3Text:"Trouver un point de dépôt pratique et comprendre les frais ne devrait pas être un casse-tête.",stepsKicker:"Simple, du départ à l’arrivée",stepsTitle:"Un envoi qui s’organise autour de vous.",stepsIntro:"Pensé pour les particuliers et les petites boutiques qui vendent sur les réseaux sociaux.",step1Title:"Préparez votre envoi",step1Text:"Indiquez les adresses de retrait et de livraison, puis choisissez le créneau qui vous convient.",step2Title:"Remettez-le à votre porte",step2Text:"Un coursier passe à l’adresse prévue. Vous lui confiez votre colis, tout simplement.",step3Title:"Suivez et réglez comme vous voulez",step3Text:"Payez dans l’application ou en espèces, puis suivez la livraison en direct.",proofKicker:"Avant le lancement",proofTitle:"On construit Dropi avec vous.",proofNote:"Ces espaces sont réservés aux retours de personnes qui auront testé le service. Aucun témoignage n’est publié pour le moment.",quoteLabel:"Retour d’un testeur — à venir",waitKicker:"À vous de jouer",waitTitle:"Soyez là dès le premier envoi.",waitCopy:"Laissez votre e-mail pour marquer votre intérêt. L’inscription ne sera pas transmise ni enregistrée : Dropi est encore en préparation.",emailLabel:"Votre adresse e-mail",emailPlaceholder:"vous@exemple.tn",formCta:"Rejoindre la liste d’attente",formNote:"Aucune donnée n’est envoyée ni enregistrée. Pas de carte bancaire requise.",success:"Merci pour votre intérêt ! Rien n’a été envoyé ni enregistré. Dropi est encore en préparation.",invalid:"Vérifiez le format de votre adresse e-mail, s’il vous plaît.",footer:"Imaginé pour la Tunisie. Bientôt près de chez vous."
+        },
+        ar:{
+          skip:"انتقل إلى المحتوى",navCta:"انضم إلى قائمة الانتظار",eyebrow:"قريبًا في تونس",heroTitle:"أرسل طرودك.<br><em>من غير ما تخرج.</em>",heroText:"عندك طرد تحب تبعثه؟ حضّر الإرسال من دارك واختار الوقت اللي يناسبك. قريبًا، Dropi باش تسهّل توصيل الطرود في تونس.",join:"انضم إلى قائمة الانتظار",free:"الانضمام مجاني · لا حاجة إلى بطاقة بنكية",parcelArtLabel:"رسم توضيحي لطرد في طريقه إلى وجهته",routeLabel:"من دارك → إلى وجهته",routeFoot:"على راحتك",floatNote:"الموصل يجي لعندك",problemKicker:"نعرفوا الحكاية",problemTitle:"إرسال طرد ما يلزمش ياخذ نهارك الكل.",problem1Title:"وقت يضيع",problem1Text:"بين الطريق والصفوف ومواعيد العمل، بعث طرد ينجم يبدّل برنامج نهارك الكل.",problem2Title:"ما تعرفش وين وصل",problem2Text:"كي يخرج الطرد، موش ديما واضح وين وصل ولا وقتاش يوصل.",problem3Title:"المشوار والكلفة",problem3Text:"تلقى نقطة إيداع مناسبة وتفهم معلوم التوصيل ما يلزمهمش يكونوا حكاية معقدة.",stepsKicker:"بسهولة، من الإرسال للتوصيل",stepsTitle:"إرسال يتنظّم على وقتك.",stepsIntro:"خدمة للأفراد وللمشاريع الصغيرة اللي تبيع على مواقع التواصل الاجتماعي.",step1Title:"حضّر الإرسال",step1Text:"اكتب عنوان الاستلام وعنوان التوصيل، وبعد اختار الوقت اللي يناسبك.",step2Title:"سلّم الطرد من باب دارك",step2Text:"الموصل يجي للعنوان في الوقت المتفق عليه، وتعطيه الطرد بكل سهولة.",step3Title:"تابع وخلّص بالطريقة اللي تناسبك",step3Text:"خلّص من التطبيق ولا نقدًا، وتابع التوصيل لحظة بلحظة.",proofKicker:"قبل الإطلاق",proofTitle:"نبنيو Dropi معاكم.",proofNote:"المساحات هاذي مخصّصة لآراء أشخاص يجرّبوا الخدمة. حاليًا ما فما حتى شهادة منشورة.",quoteLabel:"رأي أحد المجرّبين — قريبًا",waitKicker:"دورك توّة",waitTitle:"كون حاضر من أول توصيل.",waitCopy:"اكتب بريدك الإلكتروني للتعبير عن اهتمامك. التسجيل ما يتبعثش وما يتخزّنش: Dropi ما زالت قيد التحضير.",emailLabel:"بريدك الإلكتروني",emailPlaceholder:"name@example.tn",formCta:"انضم إلى قائمة الانتظار",formNote:"ما يتبعت وما يتخزّن حتى معطى. ما تحتاجش بطاقة بنكية.",success:"شكرًا على اهتمامك! ما تبعث حتى شيء وما تخزّن حتى معطى. Dropi ما زالت قيد التحضير.",invalid:"من فضلك، تأكد من صيغة البريد الإلكتروني.",footer:"فكرة تونسية. قريبًا في حومتك."
+        }
+      };
+      Object.assign(copy.fr,{
+        problem1Text:"Entre le trajet, la file au bureau de poste et les horaires d’ouverture, expédier un paquet peut vite bousculer votre journée.",
+        problem2Text:"Sans suivi clair, difficile de savoir où est le colis, quand il arrivera et s’il a bien été remis.",
+        problem3Text:"Organiser un retrait par WhatsApp ou via des proches, sans connaître le prix à l’avance, c’est compliqué.",
+        step3Title:"Réglez et suivez comme vous voulez"
+      });
+      Object.assign(copy.ar,{
+        problem1Text:"بين الطريق والصفّ في البريد ومواعيد العمل، بعث طرد ينجم يبدّل برنامج نهارك الكل.",
+        problem2Text:"كي تبعث الطرد مع لوّاج ولا مع شخص آخر، موش ديما تعرف وين وصل، وقتاش يوصل، ولا إذا تسلّم بالفعل.",
+        problem3Text:"تنظّم الاستلام بالواتساب ولا بمساعدة أصحابك، وما تعرفش الكلفة من قبل، هذا يخلّي الحكاية صعيبة.",
+        step3Title:"خلّص وبعد تابع التوصيل بالطريقة اللي تناسبك"
+      });
+      const root=document.documentElement;
+      const message=document.getElementById("form-message");
+      function setLanguage(language){
+        const lang=copy[language] ? language : "fr";
+        root.lang=lang;
+        root.dir=lang==="ar" ? "rtl" : "ltr";
+        document.querySelectorAll("[data-i18n]").forEach(function(el){const key=el.dataset.i18n;if(copy[lang][key])el.textContent=copy[lang][key]});
+        document.querySelectorAll("[data-i18n-html]").forEach(function(el){const key=el.dataset.i18nHtml;if(copy[lang][key])el.innerHTML=copy[lang][key]});
+        document.querySelectorAll("[data-i18n-placeholder]").forEach(function(el){const key=el.dataset.i18nPlaceholder;if(copy[lang][key])el.placeholder=copy[lang][key]});
+        document.querySelectorAll("[data-i18n-aria]").forEach(function(el){const key=el.dataset.i18nAria;if(copy[lang][key])el.setAttribute("aria-label",copy[lang][key])});
+        document.querySelectorAll("[data-lang]").forEach(function(button){button.setAttribute("aria-pressed",String(button.dataset.lang===lang))});
+        document.querySelector(".lang-switch").setAttribute("aria-label",lang==="ar"?"اختيار اللغة":"Choisir la langue");
+        document.title=lang==="ar"?"Dropi — ابعث طردك من دارك":"Dropi — Envoyez, sans bouger";
+        message.classList.remove("visible","error");
+        message.textContent="";
+      }
+      document.querySelectorAll("[data-lang]").forEach(function(button){button.addEventListener("click",function(){setLanguage(button.dataset.lang)})});
+      setLanguage("fr");
+      document.getElementById("waitlist-form").addEventListener("submit",function(event){
+        event.preventDefault();
+        const input=document.getElementById("email");
+        const lang=root.lang==="ar"?"ar":"fr";
+        message.classList.add("visible");
+        if(!input.value.trim()||!input.validity.valid){
+          message.classList.add("error");
+          message.textContent=copy[lang].invalid;
+          input.setAttribute("aria-invalid","true");
+          input.focus();
+          return;
+        }
+        message.classList.remove("error");
+        message.textContent=copy[lang].success;
+        input.removeAttribute("aria-invalid");
+        input.value="";
+      });
+      document.getElementById("email").addEventListener("input",function(){this.removeAttribute("aria-invalid");message.classList.remove("visible","error")});
+    })();
+  </script>
+</body>
+</html>
