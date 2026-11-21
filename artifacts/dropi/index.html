@@ -92,8 +92,8 @@
     .step-icon svg{width:20px;height:20px}
     .step h3{font-size:20px}
     .step p{max-width:290px;color:var(--muted);font-size:14px;line-height:1.7;margin:0}
-    .nav-free-guide{color:var(--green);font-size:13px;font-weight:750;text-decoration:none;white-space:nowrap}
-    .nav-free-guide:hover{text-decoration:underline;text-underline-offset:4px}
+    .nav-free-calculator{color:var(--green);font-size:13px;font-weight:750;text-decoration:none;white-space:nowrap}
+    .nav-free-calculator:hover{text-decoration:underline;text-underline-offset:4px}
     .lead-magnet{background:var(--green);color:#f7f3e8;padding:86px clamp(24px,8.3vw,132px)}
     .lead-magnet-inner{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.8fr);align-items:center;gap:clamp(34px,7vw,94px)}
     .lead-magnet .section-kicker{color:var(--lime)}
@@ -101,45 +101,40 @@
     .lead-magnet-copy{max-width:520px;color:rgba(247,243,232,.78);font-size:15px;line-height:1.7;margin:20px 0 26px}
     .lead-magnet .button-primary{background:var(--lime);color:var(--green-dark)}
     .lead-magnet .button-primary:hover{background:#e6f5a4}
-    .guide-language-note{font-size:12px;color:rgba(247,243,232,.72);margin:13px 0 0}
-    .guide-preview{position:relative;max-width:390px;width:100%;justify-self:center;transform:rotate(2deg)}
-    .guide-preview-paper{min-height:270px;background:#f7f4ec;color:var(--ink);padding:28px 30px;border-radius:4px 18px 18px 18px;box-shadow:0 22px 52px rgba(0,0,0,.18);overflow:hidden}
-    .guide-preview-paper>div{filter:blur(1.2px)}
-    .guide-preview-kicker{font-size:9px;letter-spacing:.16em;text-transform:uppercase;font-weight:850;color:var(--coral)}
-    .guide-preview-title{display:block;font-family:var(--serif);font-size:25px;line-height:1.05;margin:12px 0 19px}
-    .guide-preview-line{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:10px 0;font-size:11px;line-height:1.5}
-    .guide-preview-check{width:13px;height:13px;border:1.5px solid var(--green);border-radius:3px;flex:none;margin-top:1px}
-    .guide-preview-fade{position:absolute;inset:auto 0 0;height:72px;background:linear-gradient(transparent,#f7f4ec)}
-    .guide-unlocked{max-width:1240px;margin:52px auto 0;padding:clamp(20px,4vw,40px);background:#f7f4ec;color:var(--ink);border-radius:4px 22px 22px 22px}
-    .guide-unlocked[hidden]{display:none}
-    .guide-success{font-size:15px;line-height:1.55;margin:0 0 20px}
-    .guide-success strong{display:block;font-family:var(--serif);font-size:27px;font-weight:500;margin-bottom:4px}
-    .guide-content{border-top:1px solid var(--line);padding-top:24px}
-    .guide-content-title{font-family:var(--serif);font-size:clamp(28px,4vw,42px);font-weight:500;line-height:1.06;letter-spacing:-.04em;margin:0 0 8px}
-    .guide-content-subtitle{font-size:14px;color:var(--muted);margin:0 0 24px}
-    .guide-columns{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:22px}
-    .guide-group h4{font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px;color:var(--green)}
-    .guide-group ol{list-style:none;counter-reset:guide-tip;padding:0;margin:0}
-    .guide-group li{counter-increment:guide-tip;display:grid;grid-template-columns:23px 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:12px;line-height:1.55}
-    .guide-group li:before{content:counter(guide-tip,decimal-leading-zero);font-family:var(--serif);font-style:italic;color:var(--coral)}
-    .guide-closing{background:var(--lime);padding:16px 18px;border-radius:12px;margin:22px 0 0;font-size:13px;line-height:1.6;font-weight:650}
-    .guide-download{margin-top:20px}
-    .guide-dialog{width:min(500px,calc(100vw - 28px));max-width:none;max-height:min(90vh,760px);overflow:auto;border:1px solid var(--line);border-radius:4px 22px 22px 22px;padding:clamp(22px,5vw,36px);background:var(--paper);color:var(--ink);box-shadow:0 25px 80px rgba(20,63,56,.24)}
-    .guide-dialog::backdrop{background:rgba(12,35,32,.62);backdrop-filter:blur(3px)}
-    .guide-dialog-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
-    .guide-dialog-title{font-family:var(--serif);font-size:34px;line-height:1.05;font-weight:500;margin:0}
-    .guide-dialog-copy{font-size:14px;line-height:1.6;color:var(--muted);margin:12px 0 24px}
-    .guide-dialog-close{width:38px;height:38px;flex:none;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
-    .guide-form{display:grid;gap:16px}
-    .guide-form .field{min-width:0}
-    .guide-form .field input,.guide-form .field select{width:100%;height:50px;border:1px solid rgba(24,59,54,.37);border-radius:12px;background:#fffaf0;padding:0 15px;color:var(--ink)}
-    .guide-form .field input:focus,.guide-form .field select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 4px rgba(29,85,74,.13)}
-    .guide-optional{color:var(--muted);font-weight:500}
-    .guide-privacy{font-size:12px;line-height:1.5;color:var(--muted);margin:-3px 0 0}
-    .guide-form .button-primary{width:100%;min-height:50px}
-    .guide-form-message{display:none;margin:0;padding:12px 14px;border-radius:10px;background:#fffaf0;color:var(--green);font-size:13px;line-height:1.5}
-    .guide-form-message.visible{display:block}
-    .guide-form-message.error{color:#8c392a;border:1px solid rgba(140,57,42,.3)}
+    .calculator-card{width:100%;max-width:490px;justify-self:center;align-self:stretch;background:#f7f4ec;color:var(--ink);border-radius:4px 22px 22px 22px;padding:clamp(20px,3vw,30px);box-shadow:0 22px 52px rgba(0,0,0,.16)}
+    .calculator-card [hidden]{display:none!important}
+    .calculator-intro{min-height:286px;display:flex;flex-direction:column;justify-content:center}
+    .calculator-icon{width:46px;height:46px;border-radius:15px;background:var(--lime);color:var(--green);display:grid;place-items:center;margin-bottom:18px}
+    .calculator-icon svg{width:23px;height:23px}
+    .calculator-intro h3,.calculator-panel-title{font-family:var(--serif);font-size:27px;line-height:1.1;font-weight:500;letter-spacing:-.035em;margin:0 0 10px}
+    .calculator-intro p{font-size:13px;line-height:1.65;color:var(--muted);margin:0;max-width:330px}
+    .calculator-panel-title{font-size:24px;margin-bottom:18px}
+    .calculator-form,.calculator-signup-form{display:grid;gap:14px}
+    .calculator-input-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .calculator-field{min-width:0}
+    .calculator-field label{display:block;font-size:11px;font-weight:800;line-height:1.45;margin:0 0 6px}
+    .calculator-field input,.calculator-field select{width:100%;min-height:44px;border:1px solid rgba(24,59,54,.32);border-radius:10px;background:#fff;color:var(--ink);padding:9px 12px}
+    .calculator-field input:focus,.calculator-field select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(29,85,74,.14)}
+    .calculator-field small{display:block;color:var(--muted);font-size:10px;line-height:1.4;margin-top:5px}
+    .calculator-form .button-primary,.calculator-signup-form .button-primary{min-height:46px}
+    .calculator-result{border-top:1px solid var(--line);padding-top:17px;margin-top:18px}
+    .calculator-result[hidden]{display:none}
+    .calculator-result-text{font-family:var(--serif);font-size:23px;line-height:1.15;font-weight:500;letter-spacing:-.025em;margin:0 0 10px}
+    .calculator-dropi-copy{color:var(--muted);font-size:12px;line-height:1.55;margin:0 0 16px}
+    .calculator-bars{display:grid;gap:9px;margin:0 0 13px}
+    .time-bar-track{position:relative;min-height:37px;overflow:hidden;border-radius:8px;background:#e9e2d3}
+    .time-bar-fill{position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;background:var(--lime);transition:width .25s ease}
+    .time-bar-fill.dropi{background:#b8d7cb}
+    .time-bar-label{position:absolute;inset:0;display:flex;align-items:center;padding:0 10px;color:var(--ink);font-size:11px;font-weight:800;line-height:1.3}
+    .calculator-formula{font-size:10px;line-height:1.55;color:var(--muted);margin:0}
+    .calculator-capture{border-top:1px solid var(--line);margin-top:18px;padding-top:17px}
+    .calculator-capture[hidden]{display:none}
+    .calculator-capture-copy{font-size:12px;line-height:1.55;color:var(--muted);margin:0 0 14px}
+    .calculator-signup-form{gap:12px}
+    .calculator-privacy{font-size:11px;line-height:1.45;color:var(--muted);margin:0}
+    .calculator-signup-message{display:none;padding:11px 13px;border-radius:9px;background:#e8f0e9;color:var(--green);font-size:12px;line-height:1.5}
+    .calculator-signup-message.visible{display:block}
+    .calculator-signup-message.error{background:#fff0eb;color:#8c392a}
     .button-primary:disabled{opacity:.7;cursor:wait;transform:none}
     .proof{background:#e9e2d3;padding:90px clamp(24px,8.3vw,132px)}
     .proof-head{display:flex;align-items:end;justify-content:space-between;gap:28px}
@@ -185,10 +180,8 @@
       html[lang="en"] h1{font-size:clamp(58px,9vw,96px)}
       .lead-magnet{padding-top:74px;padding-bottom:74px}
       .lead-magnet-inner{grid-template-columns:1fr;gap:34px}
-      .guide-preview{justify-self:start;max-width:470px}
-      .guide-preview-paper{min-height:220px}
-      .guide-columns{grid-template-columns:1fr 1fr}
-      .guide-group:first-child{grid-column:1/-1}
+      .calculator-card{justify-self:start;max-width:620px}
+      .calculator-intro{min-height:210px}
       .hero{grid-template-columns:1fr;min-height:0;padding-top:70px;padding-bottom:60px}
       .hero-copy{max-width:700px}
       .hero-art{min-height:360px;margin-top:10px}
@@ -231,14 +224,10 @@
       .floating-note{font-size:10px;padding:9px 11px;right:0}
       .section-wrap,.proof,.waitlist,.lead-magnet{padding:72px 22px}
       .lead-magnet-inner{gap:28px}
-      .guide-preview{max-width:330px}
-      .guide-preview-paper{min-height:200px;padding:22px}
-      .guide-preview-title{font-size:22px}
-      .guide-unlocked{padding:20px;margin-top:34px}
-      .guide-columns{grid-template-columns:1fr}
-      .guide-group:first-child{grid-column:auto}
-      .guide-group li{font-size:13px}
-      .guide-dialog-title{font-size:29px}
+      .calculator-card{padding:19px}
+      .calculator-intro{min-height:190px}
+      .calculator-input-grid{grid-template-columns:1fr}
+      .calculator-result-text{font-size:22px}
       .problem-card h3,.step h3{font-size:18px}
       .quote-card{padding:24px;min-height:175px}
       .form-row{align-items:stretch;flex-direction:column}
@@ -257,7 +246,7 @@
       <span>dropi</span>
     </a>
     <div class="top-actions">
-      <a class="nav-free-guide" href="#seller-guide" data-i18n="navGuide">Guide gratuit</a>
+      <a class="nav-free-calculator" href="#time-calculator" data-i18n="navCalculator">Calculateur</a>
       <div class="lang-switch" role="group" aria-label="Choisir la langue">
         <button type="button" data-lang="fr" aria-pressed="true">FR</button>
         <button type="button" data-lang="en" aria-pressed="false">EN</button>
@@ -320,63 +309,105 @@
         <article class="step"><div class="step-top"><span class="step-number">03</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 7h17v12h-17zM3.5 11h17M7 15h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3.5v4m-2-2 2 2 2-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><h3 data-i18n="step3Title">Réglez et suivez comme vous voulez</h3><p data-i18n="step3Text">Payez dans l’application ou en espèces, puis suivez la livraison en direct.</p></article>
       </div>
     </section>
-    <section class="lead-magnet" id="seller-guide" aria-labelledby="guide-section-title">
+    <section class="lead-magnet" id="time-calculator" aria-labelledby="calculator-section-title">
       <div class="lead-magnet-inner">
         <div>
-          <p class="section-kicker" data-i18n="guideKicker">Le guide pratique offert</p>
-          <h2 class="section-title" id="guide-section-title" data-i18n="guideTitle">Vous vendez en ligne ? Réduisez vos colis refusés</h2>
-          <p class="lead-magnet-copy" data-i18n="guideIntro">Recevez une checklist gratuite de 10 conseils simples pour mieux préparer, suivre et finaliser vos livraisons.</p>
-          <button class="button-primary" type="button" id="open-guide-form"><span data-i18n="guideCta">Recevoir le guide gratuit</span></button>
-          <p class="guide-language-note" data-i18n="guideLanguageNote">Le guide est disponible en français.</p>
+          <p class="section-kicker" data-i18n="calculatorKicker">Calculateur gratuit</p>
+          <h2 class="section-title" id="calculator-section-title" data-i18n="calculatorTitle">Combien de temps perdez-vous pour envoyer un colis ?</h2>
+          <p class="lead-magnet-copy" data-i18n="calculatorIntroCopy">Faites le calcul en 30 secondes : déplacements, attente, et le trajet de votre proche pour récupérer le colis.</p>
+          <button class="button-primary" type="button" id="show-calculator" aria-controls="calculator-panel" aria-expanded="false"><span data-i18n="calculatorOpen">Faire le calcul</span></button>
         </div>
-        <div class="guide-preview" role="img" aria-label="Aperçu d’une checklist de livraison en français" data-i18n-aria="guidePreviewLabel">
-          <div class="guide-preview-paper">
-            <div>
-              <span class="guide-preview-kicker">Checklist vendeur</span>
-              <strong class="guide-preview-title">Le guide anti-retours</strong>
-              <div class="guide-preview-line"><span class="guide-preview-check"></span><span>Confirmez chaque commande avant de l’expédier.</span></div>
-              <div class="guide-preview-line"><span class="guide-preview-check"></span><span>Prévenez l’acheteur du jour prévu pour la livraison.</span></div>
-              <div class="guide-preview-line"><span class="guide-preview-check"></span><span>Suivez chaque mois vos colis refusés.</span></div>
+        <div class="calculator-card">
+          <div class="calculator-intro" id="calculator-intro">
+            <span class="calculator-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+            <h3 data-i18n="calculatorCardTitle">Votre temps, calculé à partir de vos trajets</h3>
+            <p data-i18n="calculatorCardCopy">Quelques réponses suffisent pour comparer vos déplacements d’aujourd’hui avec un retrait et une livraison à domicile.</p>
+          </div>
+          <div class="calculator-panel" id="calculator-panel" hidden>
+            <h3 class="calculator-panel-title" data-i18n="calculatorPanelTitle">Votre calcul en quelques étapes</h3>
+            <form class="calculator-form" id="calculator-form" novalidate>
+              <div class="calculator-field">
+                <label for="current-method" data-i18n="currentMethodLabel">Comment envoyez-vous vos colis aujourd’hui ?</label>
+                <select id="current-method" name="currentMethod">
+                  <option value="La Poste" data-i18n="methodPost">La Poste</option>
+                  <option value="Le louage" data-i18n="methodLouage">Le louage</option>
+                  <option value="Un ami ou un proche qui voyage" data-i18n="methodFriend">Un ami ou un proche qui voyage</option>
+                  <option value="Autre" data-i18n="methodOther">Autre</option>
+                </select>
+              </div>
+              <div class="calculator-input-grid">
+                <div class="calculator-field">
+                  <label for="parcels-per-year" data-i18n="parcelsLabel">Combien de colis ou documents envoyez-vous par an ?</label>
+                  <input id="parcels-per-year" name="parcelsPerYear" type="number" min="0" max="200" step="1" value="6" inputmode="numeric" aria-describedby="parcels-range">
+                  <small id="parcels-range" data-i18n="parcelsRange">De 0 à 200 par an. Vide = 0.</small>
+                </div>
+                <div class="calculator-field">
+                  <label for="sender-trip-minutes" data-i18n="senderTripLabel">Temps de trajet aller-retour jusqu’au point d’envoi (minutes)</label>
+                  <input id="sender-trip-minutes" name="senderTripMinutes" type="number" min="0" max="300" step="1" value="40" inputmode="numeric" aria-describedby="minutes-range">
+                  <small id="minutes-range" data-i18n="minutesRange">De 0 à 300 minutes. Vide = 0.</small>
+                </div>
+                <div class="calculator-field">
+                  <label for="waiting-minutes" data-i18n="waitingLabel">Temps d’attente sur place (minutes)</label>
+                  <input id="waiting-minutes" name="waitingMinutes" type="number" min="0" max="300" step="1" value="20" inputmode="numeric" aria-describedby="minutes-range">
+                </div>
+                <div class="calculator-field">
+                  <label for="recipient-moves" data-i18n="recipientMovesLabel">Votre proche doit-il se déplacer pour récupérer le colis ?</label>
+                  <select id="recipient-moves" name="recipientMoves">
+                    <option value="yes" selected data-i18n="yes">Oui</option>
+                    <option value="no" data-i18n="no">Non</option>
+                  </select>
+                </div>
+                <div class="calculator-field" id="recipient-trip-field">
+                  <label for="recipient-trip-minutes" data-i18n="recipientTripLabel">Son temps de trajet aller-retour (minutes)</label>
+                  <input id="recipient-trip-minutes" name="recipientTripMinutes" type="number" min="0" max="300" step="1" value="40" inputmode="numeric" aria-describedby="minutes-range">
+                </div>
+              </div>
+              <button class="button-primary" type="submit" data-i18n="calculateSubmit">Voir mon résultat</button>
+            </form>
+            <div class="calculator-result" id="calculator-result" hidden>
+              <p class="calculator-result-text" id="calculator-result-text" role="status" aria-live="polite" aria-atomic="true"></p>
+              <p class="calculator-dropi-copy" data-i18n="calculatorDropiCopy">Avec Dropi, un livreur vient chercher le colis chez vous et le dépose chez votre proche : aucun déplacement.</p>
+              <div class="calculator-bars" role="group" aria-label="Comparaison du temps de déplacement" data-i18n-aria="calculatorBarsLabel">
+                <div class="time-bar-track">
+                  <span class="time-bar-fill" id="today-time-fill"></span>
+                  <span class="time-bar-label" id="today-time-label"></span>
+                </div>
+                <div class="time-bar-track">
+                  <span class="time-bar-fill dropi"></span>
+                  <span class="time-bar-label" data-i18n="calculatorDropiBar">Avec Dropi : 0 déplacement</span>
+                </div>
+              </div>
+              <p class="calculator-formula" data-i18n="calculatorFormula">Votre temps par colis = trajet + attente. Temps du proche par colis = son trajet (0 s’il ne se déplace pas). Total annuel = (votre temps + son temps) × colis par an ÷ 60, arrondi à une décimale.</p>
             </div>
-            <span class="guide-preview-fade"></span>
+            <div class="calculator-capture" id="calculator-capture" hidden>
+              <p class="calculator-capture-copy" data-i18n="calculatorWaitlistCopy">Rejoignez la liste d’attente et soyez parmi les premiers à essayer Dropi dans le Grand Tunis.</p>
+              <form class="calculator-signup-form" id="calculator-signup-form" novalidate>
+                <div class="calculator-field">
+                  <label for="calculator-first-name" data-i18n="firstNameLabel">Prénom</label>
+                  <input id="calculator-first-name" name="firstName" type="text" autocomplete="given-name" maxlength="80" required aria-describedby="calculator-signup-message">
+                </div>
+                <div class="calculator-field">
+                  <label for="calculator-email" data-i18n="emailLabel">Votre adresse e-mail</label>
+                  <input id="calculator-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="vous@exemple.tn" required dir="ltr" aria-describedby="calculator-signup-message">
+                </div>
+                <div class="calculator-field">
+                  <label for="sender-city" data-i18n="cityLabel">La ville d’où vous envoyez vos colis</label>
+                  <select id="sender-city" name="city" required>
+                    <option value="" selected data-i18n="cityDefault">Choisissez une ville</option>
+                    <option value="Tunis" data-i18n="cityTunis">Tunis</option>
+                    <option value="Ariana" data-i18n="cityAriana">Ariana</option>
+                    <option value="Ben Arous" data-i18n="cityBenArous">Ben Arous</option>
+                    <option value="Manouba" data-i18n="cityManouba">Manouba</option>
+                    <option value="Autre" data-i18n="cityOther">Autre</option>
+                  </select>
+                </div>
+                <p class="calculator-privacy" data-i18n="calculatorPrivacy">Pas de spam. Désinscription en un clic.</p>
+                <div class="calculator-signup-message" id="calculator-signup-message" role="status" aria-live="polite"></div>
+                <button class="button-primary" id="calculator-signup-submit" type="submit"><span data-i18n="formCta">Rejoindre la liste d’attente</span></button>
+              </form>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="guide-unlocked" id="guide-unlocked" hidden tabindex="-1">
-        <p class="guide-success" role="status" aria-live="polite"><strong data-i18n="guideSuccessTitle">Votre guide est prêt.</strong><span id="guide-success-copy"></span></p>
-        <article class="guide-content" aria-labelledby="guide-content-title">
-          <h3 class="guide-content-title" id="guide-content-title">Le guide anti-retours : 10 astuces pour réduire les colis refusés</h3>
-          <p class="guide-content-subtitle">Une checklist pratique pour les vendeurs en ligne en Tunisie.</p>
-          <div class="guide-columns">
-            <section class="guide-group" aria-labelledby="guide-before-title">
-              <h4 id="guide-before-title">Avant d’expédier</h4>
-              <ol>
-                <li>Appelez ou écrivez sur WhatsApp à chaque acheteur pour confirmer sa commande avant de l’expédier.</li>
-                <li>Vérifiez l’adresse avec un repère facile à reconnaître, comme une boutique, une école ou un rond-point.</li>
-                <li>Pour un article coûteux, demandez un petit acompte avant l’envoi afin de confirmer l’engagement de l’acheteur.</li>
-                <li>Envoyez une photo de l’article emballé pour que l’acheteur sache ce qui a été préparé.</li>
-              </ol>
-            </section>
-            <section class="guide-group" aria-labelledby="guide-during-title">
-              <h4 id="guide-during-title">Pendant la livraison</h4>
-              <ol>
-                <li>Prévenez l’acheteur à l’avance du jour prévu pour la livraison.</li>
-                <li>Partagez le contact du coursier pour faciliter la coordination au moment de la remise.</li>
-                <li>Évitez de programmer la livraison aux heures où l’acheteur vous a dit être absent.</li>
-              </ol>
-            </section>
-            <section class="guide-group" aria-labelledby="guide-after-title">
-              <h4 id="guide-after-title">Après la livraison</h4>
-              <ol>
-                <li>Recontactez l’acheteur dans les 24 heures suivant un refus pour comprendre la raison et convenir de la suite.</li>
-                <li>Tenez une liste simple des acheteurs ayant déjà refusé un colis pour confirmer soigneusement les prochaines commandes.</li>
-                <li>Notez chaque mois vos colis expédiés et refusés afin de suivre votre taux de refus.</li>
-              </ol>
-            </section>
-          </div>
-          <p class="guide-closing">Dropi prépare un service de ramassage à domicile sur créneau horaire dans le Grand Tunis. Rejoignez la liste d'attente pour en profiter en premier.</p>
-        </article>
-        <a class="button-primary guide-download" href="/api/seller-guide.pdf" download data-i18n="guideDownload">Télécharger en PDF</a>
       </div>
     </section>
     <section class="proof" aria-labelledby="proof-title">
@@ -402,35 +433,6 @@
       </div>
     </section>
   </main>
-  <dialog class="guide-dialog" id="seller-guide-dialog" aria-labelledby="guide-dialog-title" aria-describedby="guide-dialog-copy">
-    <div class="guide-dialog-header">
-      <h2 class="guide-dialog-title" id="guide-dialog-title" data-i18n="guideDialogTitle">Recevoir le guide gratuit</h2>
-      <button class="guide-dialog-close" type="button" id="close-guide-dialog" aria-label="Fermer" data-i18n-aria="guideClose">×</button>
-    </div>
-    <p class="guide-dialog-copy" id="guide-dialog-copy" data-i18n="guideDialogCopy">Indiquez votre prénom et votre adresse e-mail pour débloquer la checklist.</p>
-    <form class="guide-form" id="seller-guide-form" novalidate>
-      <div class="field">
-        <label for="guide-first-name" data-i18n="firstNameLabel">Prénom</label>
-        <input id="guide-first-name" name="firstName" type="text" autocomplete="given-name" maxlength="80" required aria-describedby="guide-form-message">
-      </div>
-      <div class="field">
-        <label for="guide-email" data-i18n="emailLabel">Votre adresse e-mail</label>
-        <input id="guide-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="vous@exemple.tn" required dir="ltr" aria-describedby="guide-form-message">
-      </div>
-      <div class="field">
-        <label for="monthly-orders"><span data-i18n="ordersLabel">Combien de commandes envoyez-vous par mois ?</span> <span class="guide-optional" data-i18n="guideOptional">(facultatif)</span></label>
-        <select id="monthly-orders" name="monthlyOrders">
-          <option value="" data-i18n="ordersDefault">Je préfère ne pas préciser</option>
-          <option value="under-20" data-i18n="ordersUnder20">Moins de 20</option>
-          <option value="20-100" data-i18n="orders20to100">20 à 100</option>
-          <option value="over-100" data-i18n="ordersOver100">Plus de 100</option>
-        </select>
-      </div>
-      <p class="guide-privacy" data-i18n="guidePrivacy">Pas de spam. Désinscription en un clic.</p>
-      <div class="guide-form-message" id="guide-form-message" role="status" aria-live="polite"></div>
-      <button class="button-primary" type="submit" id="guide-submit"><span data-i18n="guideSubmit">Recevoir mon guide</span></button>
-    </form>
-  </dialog>
   <footer><a class="brand" href="#top" aria-label="Dropi, retour en haut" data-i18n-aria="brandTop"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5 12 5l7 3.5v7L12 19l-7-3.5v-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m5.5 8.7 6.5 3.4 6.5-3.4M12 12v6.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span>dropi</span></a><span class="footer-note"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17s6-4.2 6-9a6 6 0 1 0-12 0c0 4.8 6 9 6 9Z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/></svg><span data-i18n="footer">Imaginé pour la Tunisie. Bientôt près de chez vous.</span></span></footer>
   <script>
     (function(){
