@@ -96,8 +96,9 @@
     .quote-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:46px}
     .quote-card{background:#f7f4ec;border-radius:3px 22px 22px 22px;padding:30px;min-height:190px;display:flex;flex-direction:column;justify-content:space-between}
     .quote-mark{font-family:var(--serif);font-size:58px;line-height:.7;color:var(--coral)}
-    .quote-placeholder{font-size:14px;font-weight:750;letter-spacing:.02em;color:var(--green);margin:25px 0}
+    .quote-placeholder{font-size:16px;font-weight:600;line-height:1.55;letter-spacing:0;color:var(--green);margin:25px 0}
     .quote-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+    .quote-draft{display:block;margin-top:6px;color:var(--muted);font-size:11px;line-height:1.5}
     .waitlist{background:var(--lime);padding:100px clamp(24px,8.3vw,132px);position:relative;overflow:hidden}
     .waitlist:after{content:"";position:absolute;width:500px;height:500px;border:1px solid rgba(24,59,54,.15);border-radius:50%;right:-185px;top:-215px;box-shadow:0 0 0 36px rgba(24,59,54,.035),0 0 0 72px rgba(24,59,54,.025);pointer-events:none}
     .waitlist-inner{max-width:950px;position:relative;z-index:1}
@@ -248,10 +249,10 @@
       </div>
     </section>
     <section class="proof" aria-labelledby="proof-title">
-      <div class="proof-head"><div><p class="section-kicker" data-i18n="proofKicker">Avant le lancement</p><h2 class="section-title" id="proof-title" data-i18n="proofTitle">On construit Dropi avec vous.</h2></div><p class="beta-note" data-i18n="proofNote">Ces espaces sont réservés aux retours de personnes qui auront testé le service. Aucun témoignage n’est publié pour le moment.</p></div>
+      <div class="proof-head"><div><p class="section-kicker" data-i18n="proofKicker">Avant le lancement</p><h2 class="section-title" id="proof-title" data-i18n="proofTitle">On construit Dropi avec vous.</h2></div><p class="beta-note" data-i18n="proofNote">Les textes ci-dessous sont des propositions à faire valider par les personnes concernées avant toute publication.</p></div>
       <div class="quote-grid">
-        <article class="quote-card"><span class="quote-mark" aria-hidden="true">“</span><p class="quote-placeholder">[REPLACE WITH REAL BETA TESTER QUOTE]</p><span class="quote-label" data-i18n="quoteLabel">Retour d’un testeur — à venir</span></article>
-        <article class="quote-card"><span class="quote-mark" aria-hidden="true">“</span><p class="quote-placeholder">[REPLACE WITH REAL BETA TESTER QUOTE]</p><span class="quote-label" data-i18n="quoteLabel">Retour d’un testeur — à venir</span></article>
+        <article class="quote-card"><span class="quote-mark" aria-hidden="true">“</span><p class="quote-placeholder" data-i18n="quoteAhmed">« Pouvoir choisir l’heure du retrait depuis chez moi, ça simplifierait vraiment mes envois. »</p><div><span class="quote-label">Ahmed Seddik Bouchiba</span><span class="quote-draft" data-i18n="quoteDraftAhmed">Proposition de texte — à valider avec Ahmed avant publication</span></div></article>
+        <article class="quote-card"><span class="quote-mark" aria-hidden="true">“</span><p class="quote-placeholder" data-i18n="quoteKais">« Pour mes commandes, un retrait prévu à l’avance et un prix clair changeraient tout. »</p><div><span class="quote-label">Kais Oueriemmi</span><span class="quote-draft" data-i18n="quoteDraftKais">Proposition de texte — à valider avec Kais avant publication</span></div></article>
       </div>
     </section>
     <section class="waitlist" id="waitlist" aria-labelledby="waitlist-title">
@@ -285,13 +286,23 @@
         problem1Text:"Entre le trajet, la file au bureau de poste et les horaires d’ouverture, expédier un paquet peut vite bousculer votre journée.",
         problem2Text:"Sans suivi clair, difficile de savoir où est le colis, quand il arrivera et s’il a bien été remis.",
         problem3Text:"Organiser un retrait par WhatsApp ou via des proches, sans connaître le prix à l’avance, c’est compliqué.",
-        step3Title:"Réglez et suivez comme vous voulez"
+        step3Title:"Réglez et suivez comme vous voulez",
+        proofNote:"Ces formulations sont des propositions, à faire valider par Ahmed Seddik Bouchiba et Kais Oueriemmi avant toute publication.",
+        quoteAhmed:"« Pouvoir choisir l’heure du retrait depuis chez moi, ça simplifierait vraiment mes envois. »",
+        quoteKais:"« Pour mes commandes, un retrait prévu à l’avance et un prix clair changeraient tout. »",
+        quoteDraftAhmed:"Brouillon — à faire approuver par Ahmed avant publication",
+        quoteDraftKais:"Brouillon — à faire approuver par Kais avant publication"
       });
       Object.assign(copy.ar,{
         problem1Text:"بين الطريق والصفّ في البريد ومواعيد العمل، بعث طرد ينجم يبدّل برنامج نهارك الكل.",
         problem2Text:"كي تبعث الطرد مع لوّاج ولا مع شخص آخر، موش ديما تعرف وين وصل، وقتاش يوصل، ولا إذا تسلّم بالفعل.",
         problem3Text:"تنظّم الاستلام بالواتساب ولا بمساعدة أصحابك، وما تعرفش الكلفة من قبل، هذا يخلّي الحكاية صعيبة.",
-        step3Title:"خلّص وبعد تابع التوصيل بالطريقة اللي تناسبك"
+        step3Title:"خلّص وبعد تابع التوصيل بالطريقة اللي تناسبك",
+        proofNote:"النصّان هاذم مقترحين، ولازم أحمد صديق بوشيبة وقيس وريمي يوافقوا عليهم قبل أي نشر.",
+        quoteAhmed:"« اختيار وقت الاستلام من الدار ينجم يسهّل برشة بعث الطرود. »",
+        quoteKais:"« بالنسبة لطلباتي، تنظيم الاستلام من قبل ومعرفة السعر بوضوح ينجموا يوفّروا برشة وقت. »",
+        quoteDraftAhmed:"مسودة — تستحق موافقة أحمد قبل النشر",
+        quoteDraftKais:"مسودة — تستحق موافقة قيس قبل النشر"
       });
       const root=document.documentElement;
       const message=document.getElementById("form-message");
