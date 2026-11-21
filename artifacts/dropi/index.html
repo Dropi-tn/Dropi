@@ -19,15 +19,15 @@
     html{scroll-behavior:smooth;scroll-padding-top:90px}
     body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
     a{color:inherit}
-    button,input{font:inherit}
-    button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:4px}
+    button,input,select{font:inherit}
+    button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--coral);outline-offset:4px}
     .skip-link{position:absolute;left:12px;top:-60px;background:var(--lime);padding:12px 16px;z-index:50}
     .skip-link:focus{top:12px}
     .topbar{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,5vw,76px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;background:rgba(244,240,231,.94);backdrop-filter:blur(12px)}
     .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-size:24px;font-weight:850;letter-spacing:-1.5px}
     .brand-mark{width:31px;height:31px;display:grid;place-items:center;background:var(--green);color:var(--lime);border-radius:10px 10px 10px 3px}
     .brand-mark svg{width:20px;height:20px}
-    .top-actions{display:flex;align-items:center;gap:clamp(12px,2vw,26px)}
+    .top-actions{display:flex;align-items:center;gap:clamp(8px,1.6vw,20px)}
     .lang-switch{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px}
     .lang-switch button{border:0;background:transparent;color:var(--muted);padding:7px 10px;border-radius:999px;font-size:12px;font-weight:750;cursor:pointer}
     .lang-switch button[aria-pressed="true"]{background:var(--green);color:#f7f5ec}
@@ -92,6 +92,55 @@
     .step-icon svg{width:20px;height:20px}
     .step h3{font-size:20px}
     .step p{max-width:290px;color:var(--muted);font-size:14px;line-height:1.7;margin:0}
+    .nav-free-guide{color:var(--green);font-size:13px;font-weight:750;text-decoration:none;white-space:nowrap}
+    .nav-free-guide:hover{text-decoration:underline;text-underline-offset:4px}
+    .lead-magnet{background:var(--green);color:#f7f3e8;padding:86px clamp(24px,8.3vw,132px)}
+    .lead-magnet-inner{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.8fr);align-items:center;gap:clamp(34px,7vw,94px)}
+    .lead-magnet .section-kicker{color:var(--lime)}
+    .lead-magnet .section-title{max-width:690px}
+    .lead-magnet-copy{max-width:520px;color:rgba(247,243,232,.78);font-size:15px;line-height:1.7;margin:20px 0 26px}
+    .lead-magnet .button-primary{background:var(--lime);color:var(--green-dark)}
+    .lead-magnet .button-primary:hover{background:#e6f5a4}
+    .guide-language-note{font-size:12px;color:rgba(247,243,232,.72);margin:13px 0 0}
+    .guide-preview{position:relative;max-width:390px;width:100%;justify-self:center;transform:rotate(2deg)}
+    .guide-preview-paper{min-height:270px;background:#f7f4ec;color:var(--ink);padding:28px 30px;border-radius:4px 18px 18px 18px;box-shadow:0 22px 52px rgba(0,0,0,.18);overflow:hidden}
+    .guide-preview-paper>div{filter:blur(1.2px)}
+    .guide-preview-kicker{font-size:9px;letter-spacing:.16em;text-transform:uppercase;font-weight:850;color:var(--coral)}
+    .guide-preview-title{display:block;font-family:var(--serif);font-size:25px;line-height:1.05;margin:12px 0 19px}
+    .guide-preview-line{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:10px 0;font-size:11px;line-height:1.5}
+    .guide-preview-check{width:13px;height:13px;border:1.5px solid var(--green);border-radius:3px;flex:none;margin-top:1px}
+    .guide-preview-fade{position:absolute;inset:auto 0 0;height:72px;background:linear-gradient(transparent,#f7f4ec)}
+    .guide-unlocked{max-width:1240px;margin:52px auto 0;padding:clamp(20px,4vw,40px);background:#f7f4ec;color:var(--ink);border-radius:4px 22px 22px 22px}
+    .guide-unlocked[hidden]{display:none}
+    .guide-success{font-size:15px;line-height:1.55;margin:0 0 20px}
+    .guide-success strong{display:block;font-family:var(--serif);font-size:27px;font-weight:500;margin-bottom:4px}
+    .guide-content{border-top:1px solid var(--line);padding-top:24px}
+    .guide-content-title{font-family:var(--serif);font-size:clamp(28px,4vw,42px);font-weight:500;line-height:1.06;letter-spacing:-.04em;margin:0 0 8px}
+    .guide-content-subtitle{font-size:14px;color:var(--muted);margin:0 0 24px}
+    .guide-columns{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:22px}
+    .guide-group h4{font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px;color:var(--green)}
+    .guide-group ol{list-style:none;counter-reset:guide-tip;padding:0;margin:0}
+    .guide-group li{counter-increment:guide-tip;display:grid;grid-template-columns:23px 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:12px;line-height:1.55}
+    .guide-group li:before{content:counter(guide-tip,decimal-leading-zero);font-family:var(--serif);font-style:italic;color:var(--coral)}
+    .guide-closing{background:var(--lime);padding:16px 18px;border-radius:12px;margin:22px 0 0;font-size:13px;line-height:1.6;font-weight:650}
+    .guide-download{margin-top:20px}
+    .guide-dialog{width:min(500px,calc(100vw - 28px));max-width:none;max-height:min(90vh,760px);overflow:auto;border:1px solid var(--line);border-radius:4px 22px 22px 22px;padding:clamp(22px,5vw,36px);background:var(--paper);color:var(--ink);box-shadow:0 25px 80px rgba(20,63,56,.24)}
+    .guide-dialog::backdrop{background:rgba(12,35,32,.62);backdrop-filter:blur(3px)}
+    .guide-dialog-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
+    .guide-dialog-title{font-family:var(--serif);font-size:34px;line-height:1.05;font-weight:500;margin:0}
+    .guide-dialog-copy{font-size:14px;line-height:1.6;color:var(--muted);margin:12px 0 24px}
+    .guide-dialog-close{width:38px;height:38px;flex:none;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
+    .guide-form{display:grid;gap:16px}
+    .guide-form .field{min-width:0}
+    .guide-form .field input,.guide-form .field select{width:100%;height:50px;border:1px solid rgba(24,59,54,.37);border-radius:12px;background:#fffaf0;padding:0 15px;color:var(--ink)}
+    .guide-form .field input:focus,.guide-form .field select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 4px rgba(29,85,74,.13)}
+    .guide-optional{color:var(--muted);font-weight:500}
+    .guide-privacy{font-size:12px;line-height:1.5;color:var(--muted);margin:-3px 0 0}
+    .guide-form .button-primary{width:100%;min-height:50px}
+    .guide-form-message{display:none;margin:0;padding:12px 14px;border-radius:10px;background:#fffaf0;color:var(--green);font-size:13px;line-height:1.5}
+    .guide-form-message.visible{display:block}
+    .guide-form-message.error{color:#8c392a;border:1px solid rgba(140,57,42,.3)}
+    .button-primary:disabled{opacity:.7;cursor:wait;transform:none}
     .proof{background:#e9e2d3;padding:90px clamp(24px,8.3vw,132px)}
     .proof-head{display:flex;align-items:end;justify-content:space-between;gap:28px}
     .quote-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:46px}
@@ -134,6 +183,12 @@
     [dir="rtl"] footer{flex-direction:row-reverse}
     @media(max-width:850px){
       html[lang="en"] h1{font-size:clamp(58px,9vw,96px)}
+      .lead-magnet{padding-top:74px;padding-bottom:74px}
+      .lead-magnet-inner{grid-template-columns:1fr;gap:34px}
+      .guide-preview{justify-self:start;max-width:470px}
+      .guide-preview-paper{min-height:220px}
+      .guide-columns{grid-template-columns:1fr 1fr}
+      .guide-group:first-child{grid-column:1/-1}
       .hero{grid-template-columns:1fr;min-height:0;padding-top:70px;padding-bottom:60px}
       .hero-copy{max-width:700px}
       .hero-art{min-height:360px;margin-top:10px}
@@ -155,12 +210,16 @@
     }
     @media(max-width:520px){
       html[lang="en"] h1{font-size:clamp(52px,14vw,76px)}
-      .topbar{height:68px;padding:0 12px}
+      .topbar{height:84px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:34px 30px;align-content:center;gap:3px 8px;padding:7px 12px}
       .brand{font-size:21px}
       .brand-mark{width:28px;height:28px}
-      .top-actions{gap:6px}
-      .lang-switch button{padding:7px 5px;font-size:10px}
-      .nav-cta{font-size:11px;padding:10px 9px;gap:6px}
+      .brand{grid-column:1;grid-row:1;align-self:center}
+      .top-actions{display:contents}
+      .lang-switch{gap:1px;padding:3px}
+      .lang-switch button{padding:6px 5px;font-size:10px}
+      .lang-switch{grid-column:2;grid-row:1;justify-self:end}
+      .nav-free-guide{grid-column:1;grid-row:2;align-self:center;justify-self:start;font-size:10px}
+      .nav-cta{grid-column:2;grid-row:2;justify-self:end;font-size:10px;padding:8px 8px;gap:4px}
       .nav-cta svg{display:none}
       .hero{padding:56px 22px 48px;gap:6px}
       h1{font-size:clamp(53px,15vw,76px);margin:25px 0 20px}
@@ -170,7 +229,16 @@
       .orbit{width:min(79vw,310px)}
       .parcel{width:160px;height:180px}
       .floating-note{font-size:10px;padding:9px 11px;right:0}
-      .section-wrap,.proof,.waitlist{padding:72px 22px}
+      .section-wrap,.proof,.waitlist,.lead-magnet{padding:72px 22px}
+      .lead-magnet-inner{gap:28px}
+      .guide-preview{max-width:330px}
+      .guide-preview-paper{min-height:200px;padding:22px}
+      .guide-preview-title{font-size:22px}
+      .guide-unlocked{padding:20px;margin-top:34px}
+      .guide-columns{grid-template-columns:1fr}
+      .guide-group:first-child{grid-column:auto}
+      .guide-group li{font-size:13px}
+      .guide-dialog-title{font-size:29px}
       .problem-card h3,.step h3{font-size:18px}
       .quote-card{padding:24px;min-height:175px}
       .form-row{align-items:stretch;flex-direction:column}
@@ -189,6 +257,7 @@
       <span>dropi</span>
     </a>
     <div class="top-actions">
+      <a class="nav-free-guide" href="#seller-guide" data-i18n="navGuide">Guide gratuit</a>
       <div class="lang-switch" role="group" aria-label="Choisir la langue">
         <button type="button" data-lang="fr" aria-pressed="true">FR</button>
         <button type="button" data-lang="en" aria-pressed="false">EN</button>
@@ -251,6 +320,65 @@
         <article class="step"><div class="step-top"><span class="step-number">03</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 7h17v12h-17zM3.5 11h17M7 15h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3.5v4m-2-2 2 2 2-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><h3 data-i18n="step3Title">Réglez et suivez comme vous voulez</h3><p data-i18n="step3Text">Payez dans l’application ou en espèces, puis suivez la livraison en direct.</p></article>
       </div>
     </section>
+    <section class="lead-magnet" id="seller-guide" aria-labelledby="guide-section-title">
+      <div class="lead-magnet-inner">
+        <div>
+          <p class="section-kicker" data-i18n="guideKicker">Le guide pratique offert</p>
+          <h2 class="section-title" id="guide-section-title" data-i18n="guideTitle">Vous vendez en ligne ? Réduisez vos colis refusés</h2>
+          <p class="lead-magnet-copy" data-i18n="guideIntro">Recevez une checklist gratuite de 10 conseils simples pour mieux préparer, suivre et finaliser vos livraisons.</p>
+          <button class="button-primary" type="button" id="open-guide-form"><span data-i18n="guideCta">Recevoir le guide gratuit</span></button>
+          <p class="guide-language-note" data-i18n="guideLanguageNote">Le guide est disponible en français.</p>
+        </div>
+        <div class="guide-preview" role="img" aria-label="Aperçu d’une checklist de livraison en français" data-i18n-aria="guidePreviewLabel">
+          <div class="guide-preview-paper">
+            <div>
+              <span class="guide-preview-kicker">Checklist vendeur</span>
+              <strong class="guide-preview-title">Le guide anti-retours</strong>
+              <div class="guide-preview-line"><span class="guide-preview-check"></span><span>Confirmez chaque commande avant de l’expédier.</span></div>
+              <div class="guide-preview-line"><span class="guide-preview-check"></span><span>Prévenez l’acheteur du jour prévu pour la livraison.</span></div>
+              <div class="guide-preview-line"><span class="guide-preview-check"></span><span>Suivez chaque mois vos colis refusés.</span></div>
+            </div>
+            <span class="guide-preview-fade"></span>
+          </div>
+        </div>
+      </div>
+      <div class="guide-unlocked" id="guide-unlocked" hidden tabindex="-1">
+        <p class="guide-success" role="status" aria-live="polite"><strong data-i18n="guideSuccessTitle">Votre guide est prêt.</strong><span id="guide-success-copy"></span></p>
+        <article class="guide-content" aria-labelledby="guide-content-title">
+          <h3 class="guide-content-title" id="guide-content-title">Le guide anti-retours : 10 astuces pour réduire les colis refusés</h3>
+          <p class="guide-content-subtitle">Une checklist pratique pour les vendeurs en ligne en Tunisie.</p>
+          <div class="guide-columns">
+            <section class="guide-group" aria-labelledby="guide-before-title">
+              <h4 id="guide-before-title">Avant d’expédier</h4>
+              <ol>
+                <li>Appelez ou écrivez sur WhatsApp à chaque acheteur pour confirmer sa commande avant de l’expédier.</li>
+                <li>Vérifiez l’adresse avec un repère facile à reconnaître, comme une boutique, une école ou un rond-point.</li>
+                <li>Pour un article coûteux, demandez un petit acompte avant l’envoi afin de confirmer l’engagement de l’acheteur.</li>
+                <li>Envoyez une photo de l’article emballé pour que l’acheteur sache ce qui a été préparé.</li>
+              </ol>
+            </section>
+            <section class="guide-group" aria-labelledby="guide-during-title">
+              <h4 id="guide-during-title">Pendant la livraison</h4>
+              <ol>
+                <li>Prévenez l’acheteur à l’avance du jour prévu pour la livraison.</li>
+                <li>Partagez le contact du coursier pour faciliter la coordination au moment de la remise.</li>
+                <li>Évitez de programmer la livraison aux heures où l’acheteur vous a dit être absent.</li>
+              </ol>
+            </section>
+            <section class="guide-group" aria-labelledby="guide-after-title">
+              <h4 id="guide-after-title">Après la livraison</h4>
+              <ol>
+                <li>Recontactez l’acheteur dans les 24 heures suivant un refus pour comprendre la raison et convenir de la suite.</li>
+                <li>Tenez une liste simple des acheteurs ayant déjà refusé un colis pour confirmer soigneusement les prochaines commandes.</li>
+                <li>Notez chaque mois vos colis expédiés et refusés afin de suivre votre taux de refus.</li>
+              </ol>
+            </section>
+          </div>
+          <p class="guide-closing">Dropi prépare un service de ramassage à domicile sur créneau horaire dans le Grand Tunis. Rejoignez la liste d'attente pour en profiter en premier.</p>
+        </article>
+        <a class="button-primary guide-download" href="/api/seller-guide.pdf" download data-i18n="guideDownload">Télécharger en PDF</a>
+      </div>
+    </section>
     <section class="proof" aria-labelledby="proof-title">
       <div class="proof-head"><div><p class="section-kicker" data-i18n="proofKicker">Avant le lancement</p><h2 class="section-title" id="proof-title" data-i18n="proofTitle">On construit Dropi avec vous.</h2></div></div>
       <div class="quote-grid">
@@ -274,6 +402,35 @@
       </div>
     </section>
   </main>
+  <dialog class="guide-dialog" id="seller-guide-dialog" aria-labelledby="guide-dialog-title" aria-describedby="guide-dialog-copy">
+    <div class="guide-dialog-header">
+      <h2 class="guide-dialog-title" id="guide-dialog-title" data-i18n="guideDialogTitle">Recevoir le guide gratuit</h2>
+      <button class="guide-dialog-close" type="button" id="close-guide-dialog" aria-label="Fermer" data-i18n-aria="guideClose">×</button>
+    </div>
+    <p class="guide-dialog-copy" id="guide-dialog-copy" data-i18n="guideDialogCopy">Indiquez votre prénom et votre adresse e-mail pour débloquer la checklist.</p>
+    <form class="guide-form" id="seller-guide-form" novalidate>
+      <div class="field">
+        <label for="guide-first-name" data-i18n="firstNameLabel">Prénom</label>
+        <input id="guide-first-name" name="firstName" type="text" autocomplete="given-name" maxlength="80" required aria-describedby="guide-form-message">
+      </div>
+      <div class="field">
+        <label for="guide-email" data-i18n="emailLabel">Votre adresse e-mail</label>
+        <input id="guide-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="vous@exemple.tn" required dir="ltr" aria-describedby="guide-form-message">
+      </div>
+      <div class="field">
+        <label for="monthly-orders"><span data-i18n="ordersLabel">Combien de commandes envoyez-vous par mois ?</span> <span class="guide-optional" data-i18n="guideOptional">(facultatif)</span></label>
+        <select id="monthly-orders" name="monthlyOrders">
+          <option value="" data-i18n="ordersDefault">Je préfère ne pas préciser</option>
+          <option value="under-20" data-i18n="ordersUnder20">Moins de 20</option>
+          <option value="20-100" data-i18n="orders20to100">20 à 100</option>
+          <option value="over-100" data-i18n="ordersOver100">Plus de 100</option>
+        </select>
+      </div>
+      <p class="guide-privacy" data-i18n="guidePrivacy">Pas de spam. Désinscription en un clic.</p>
+      <div class="guide-form-message" id="guide-form-message" role="status" aria-live="polite"></div>
+      <button class="button-primary" type="submit" id="guide-submit"><span data-i18n="guideSubmit">Recevoir mon guide</span></button>
+    </form>
+  </dialog>
   <footer><a class="brand" href="#top" aria-label="Dropi, retour en haut" data-i18n-aria="brandTop"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5 12 5l7 3.5v7L12 19l-7-3.5v-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m5.5 8.7 6.5 3.4 6.5-3.4M12 12v6.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span>dropi</span></a><span class="footer-note"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17s6-4.2 6-9a6 6 0 1 0-12 0c0 4.8 6 9 6 9Z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/></svg><span data-i18n="footer">Imaginé pour la Tunisie. Bientôt près de chez vous.</span></span></footer>
   <script>
     (function(){
@@ -355,8 +512,110 @@
         brandHome:"Dropi, home",
         brandTop:"Dropi, back to top"
       };
+      Object.assign(copy.fr,{
+        waitCopy:"Votre adresse e-mail sera ajoutée à la liste d’attente Dropi. Pas de carte bancaire requise.",
+        formNote:"Votre inscription sera enregistrée dans la liste d’attente Dropi.",
+        success:"Merci ! Votre adresse est ajoutée à la liste d’attente Dropi.",
+        serverError:"L’inscription n’a pas pu être enregistrée. Réessayez, s’il vous plaît.",
+        sending:"Envoi en cours…",
+        navGuide:"Guide gratuit",
+        guideKicker:"Le guide pratique offert",
+        guideTitle:"Vous vendez en ligne ? Réduisez vos colis refusés",
+        guideIntro:"Recevez une checklist gratuite de 10 conseils simples pour mieux préparer, suivre et finaliser vos livraisons.",
+        guideCta:"Recevoir le guide gratuit",
+        guideLanguageNote:"Le guide est disponible en français.",
+        guidePreviewLabel:"Aperçu flouté de la checklist anti-retours en français.",
+        guideSuccessTitle:"Votre guide est prêt.",
+        guideSuccessCopy:"Merci {name}, votre checklist est disponible juste en dessous.",
+        guideDownload:"Télécharger en PDF",
+        guideDialogTitle:"Recevoir le guide gratuit",
+        guideDialogCopy:"Indiquez votre prénom et votre adresse e-mail pour débloquer la checklist.",
+        guideClose:"Fermer le formulaire",
+        firstNameLabel:"Prénom",
+        ordersLabel:"Combien de commandes envoyez-vous par mois ?",
+        guideOptional:"(facultatif)",
+        ordersDefault:"Je préfère ne pas préciser",
+        ordersUnder20:"Moins de 20",
+        orders20to100:"20 à 100",
+        ordersOver100:"Plus de 100",
+        guidePrivacy:"Pas de spam. Désinscription en un clic.",
+        guideSubmit:"Recevoir mon guide",
+        guideSending:"Envoi en cours…",
+        guideNameError:"Saisissez votre prénom.",
+        guideEmailError:"Saisissez une adresse e-mail valide.",
+        guideServerError:"L’inscription a échoué. Vérifiez votre connexion et réessayez."
+      });
+      Object.assign(copy.en,{
+        waitCopy:"Your email will be added to the Dropi waitlist. No bank card required.",
+        formNote:"Your signup will be saved to the Dropi waitlist.",
+        success:"Thanks! Your email has been added to the Dropi waitlist.",
+        serverError:"We couldn’t save your signup. Please try again.",
+        sending:"Sending…",
+        navGuide:"Free guide",
+        guideKicker:"A practical free guide",
+        guideTitle:"Sell online? Reduce refused deliveries",
+        guideIntro:"Get a free checklist with 10 practical tips to prepare, track, and complete deliveries more smoothly.",
+        guideCta:"Get the free guide",
+        guideLanguageNote:"The guide is available in French.",
+        guidePreviewLabel:"Blurred preview of the French anti-returns checklist.",
+        guideSuccessTitle:"Your guide is ready.",
+        guideSuccessCopy:"Thanks, {name}. Your checklist is available below.",
+        guideDownload:"Download the PDF",
+        guideDialogTitle:"Get the free guide",
+        guideDialogCopy:"Enter your first name and email address to unlock the checklist.",
+        guideClose:"Close form",
+        firstNameLabel:"First name",
+        ordersLabel:"How many orders do you send per month?",
+        guideOptional:"(optional)",
+        ordersDefault:"Prefer not to say",
+        ordersUnder20:"Fewer than 20",
+        orders20to100:"20 to 100",
+        ordersOver100:"More than 100",
+        guidePrivacy:"No spam. Unsubscribe in one click.",
+        guideSubmit:"Send me the guide",
+        guideSending:"Sending…",
+        guideNameError:"Enter your first name.",
+        guideEmailError:"Enter a valid email address.",
+        guideServerError:"We couldn’t save your signup. Check your connection and try again."
+      });
+      Object.assign(copy.ar,{
+        waitCopy:"سيُضاف بريدك الإلكتروني إلى قائمة انتظار Dropi. لا حاجة إلى بطاقة بنكية.",
+        formNote:"سيُحفظ تسجيلك في قائمة انتظار Dropi.",
+        success:"شكرًا لك! تمت إضافة بريدك إلى قائمة انتظار Dropi.",
+        serverError:"لم نتمكن من حفظ تسجيلك. حاول مرة أخرى من فضلك.",
+        sending:"جارٍ الإرسال…",
+        navGuide:"الدليل المجاني",
+        guideKicker:"دليل عملي مجاني",
+        guideTitle:"تبيع عبر الإنترنت؟ قلّل الطرود المرفوضة",
+        guideIntro:"احصل على قائمة مجانية تضم 10 نصائح عملية للتحضير للتوصيل ومتابعته وإتمامه.",
+        guideCta:"احصل على الدليل المجاني",
+        guideLanguageNote:"الدليل متوفر باللغة الفرنسية.",
+        guidePreviewLabel:"معاينة ضبابية لقائمة تقليل المرتجعات باللغة الفرنسية.",
+        guideSuccessTitle:"دليلك جاهز.",
+        guideSuccessCopy:"شكرًا {name}. القائمة متاحة أدناه.",
+        guideDownload:"تنزيل PDF",
+        guideDialogTitle:"احصل على الدليل المجاني",
+        guideDialogCopy:"أدخل اسمك الأول وبريدك الإلكتروني لفتح القائمة.",
+        guideClose:"إغلاق النموذج",
+        firstNameLabel:"الاسم الأول",
+        ordersLabel:"كم طلبًا ترسل شهريًا؟",
+        guideOptional:"(اختياري)",
+        ordersDefault:"أفضل عدم الإجابة",
+        ordersUnder20:"أقل من 20",
+        orders20to100:"من 20 إلى 100",
+        ordersOver100:"أكثر من 100",
+        guidePrivacy:"لا رسائل مزعجة. إلغاء الاشتراك بنقرة واحدة.",
+        guideSubmit:"أرسلوا لي الدليل",
+        guideSending:"جارٍ الإرسال…",
+        guideNameError:"أدخل اسمك الأول.",
+        guideEmailError:"أدخل عنوان بريد إلكتروني صحيحًا.",
+        guideServerError:"تعذر حفظ تسجيلك. تحقق من الاتصال وحاول مرة أخرى."
+      });
       const root=document.documentElement;
       const message=document.getElementById("form-message");
+      const guideDialog=document.getElementById("seller-guide-dialog");
+      const guideFormMessage=document.getElementById("guide-form-message");
+      const guideSubmit=document.getElementById("guide-submit");
       function setLanguage(language){
         const lang=copy[language] ? language : "fr";
         root.lang=lang;
@@ -370,10 +629,19 @@
         document.title=lang==="ar"?"Dropi — ابعث طردك من دارك":lang==="en"?"Dropi — Ship without leaving home":"Dropi — Envoyez, sans bouger";
         message.classList.remove("visible","error");
         message.textContent="";
+        guideFormMessage.classList.remove("visible","error");
+        guideFormMessage.textContent="";
       }
       document.querySelectorAll("[data-lang]").forEach(function(button){button.addEventListener("click",function(){setLanguage(button.dataset.lang)})});
       setLanguage("fr");
-      document.getElementById("waitlist-form").addEventListener("submit",function(event){
+      document.getElementById("open-guide-form").addEventListener("click",function(){
+        guideFormMessage.classList.remove("visible","error");
+        guideFormMessage.textContent="";
+        guideDialog.showModal();
+        document.getElementById("guide-first-name").focus();
+      });
+      document.getElementById("close-guide-dialog").addEventListener("click",function(){guideDialog.close()});
+      document.getElementById("waitlist-form").addEventListener("submit",async function(event){
         event.preventDefault();
         const input=document.getElementById("email");
         const lang=copy[root.lang] ? root.lang : "fr";
@@ -385,12 +653,96 @@
           input.focus();
           return;
         }
-        message.classList.remove("error");
-        message.textContent=copy[lang].success;
-        input.removeAttribute("aria-invalid");
-        input.value="";
+        const button=this.querySelector('button[type="submit"]');
+        const buttonLabel=button.querySelector("span");
+        button.disabled=true;
+        button.setAttribute("aria-busy","true");
+        buttonLabel.textContent=copy[lang].sending;
+        try{
+          const response=await fetch("/api/waitlist",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({email:input.value.trim(),tag:"waitlist"})
+          });
+          if(!response.ok)throw new Error("waitlist signup failed");
+          message.classList.remove("error");
+          message.textContent=copy[lang].success;
+          input.removeAttribute("aria-invalid");
+          input.value="";
+        }catch(error){
+          message.classList.add("error");
+          message.textContent=copy[lang].serverError;
+        }finally{
+          button.disabled=false;
+          button.removeAttribute("aria-busy");
+          buttonLabel.textContent=copy[lang].formCta;
+        }
       });
       document.getElementById("email").addEventListener("input",function(){this.removeAttribute("aria-invalid");message.classList.remove("visible","error")});
+      const guideForm=document.getElementById("seller-guide-form");
+      const guideFirstName=document.getElementById("guide-first-name");
+      const guideEmail=document.getElementById("guide-email");
+      guideForm.addEventListener("submit",async function(event){
+        event.preventDefault();
+        const lang=copy[root.lang] ? root.lang : "fr";
+        guideFormMessage.classList.add("visible");
+        guideFormMessage.classList.remove("error");
+        if(!guideFirstName.value.trim()){
+          guideFormMessage.classList.add("error");
+          guideFormMessage.textContent=copy[lang].guideNameError;
+          guideFirstName.setAttribute("aria-invalid","true");
+          guideFirstName.focus();
+          return;
+        }
+        if(!guideEmail.value.trim()||!guideEmail.validity.valid){
+          guideFormMessage.classList.add("error");
+          guideFormMessage.textContent=copy[lang].guideEmailError;
+          guideEmail.setAttribute("aria-invalid","true");
+          guideEmail.focus();
+          return;
+        }
+
+        guideSubmit.disabled=true;
+        guideSubmit.setAttribute("aria-busy","true");
+        guideSubmit.querySelector("span").textContent=copy[lang].guideSending;
+        const monthlyOrders=document.getElementById("monthly-orders").value;
+        try{
+          const response=await fetch("/api/waitlist",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({
+              firstName:guideFirstName.value.trim(),
+              email:guideEmail.value.trim(),
+              tag:"seller-guide",
+              ...(monthlyOrders ? {monthlyOrders:monthlyOrders} : {})
+            })
+          });
+          if(!response.ok)throw new Error("seller guide signup failed");
+          document.getElementById("guide-success-copy").textContent=copy[lang].guideSuccessCopy.replace("{name}",guideFirstName.value.trim());
+          document.getElementById("guide-unlocked").hidden=false;
+          guideDialog.close();
+          guideForm.reset();
+          guideFormMessage.classList.remove("visible","error");
+          guideFormMessage.textContent="";
+          requestAnimationFrame(function(){
+            document.getElementById("guide-unlocked").scrollIntoView({behavior:"smooth",block:"start"});
+            document.getElementById("guide-unlocked").focus({preventScroll:true});
+          });
+        }catch(error){
+          guideFormMessage.classList.add("visible","error");
+          guideFormMessage.textContent=copy[lang].guideServerError;
+        }finally{
+          guideSubmit.disabled=false;
+          guideSubmit.removeAttribute("aria-busy");
+          guideSubmit.querySelector("span").textContent=copy[lang].guideSubmit;
+        }
+      });
+      [guideFirstName,guideEmail].forEach(function(input){
+        input.addEventListener("input",function(){
+          this.removeAttribute("aria-invalid");
+          guideFormMessage.classList.remove("visible","error");
+        });
+      });
     })();
   </script>
 </body>

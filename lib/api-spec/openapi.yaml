@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: waitlist
+    description: Dropi waitlist signups and seller guide
 paths:
   /healthz:
     get:
@@ -24,6 +26,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /waitlist:
+    post:
+      operationId: createWaitlistSignup
+      tags: [waitlist]
+      summary: Add an email address to the Dropi waitlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WaitlistSignupInput"
+      responses:
+        "201":
+          description: Signup saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaitlistSignupResponse"
+        "400":
+          description: Invalid signup details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Signup could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /seller-guide.pdf:
+    get:
+      operationId: downloadSellerGuide
+      tags: [waitlist]
+      summary: Download the anti-returns guide as a PDF
+      responses:
+        "200":
+          description: Printable French seller guide
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
 components:
   schemas:
     HealthStatus:
@@ -33,4 +78,40 @@ components:
           type: string
       required:
         - status
+    WaitlistSignupInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        firstName:
+          type: string
+          maxLength: 80
+        tag:
+          type: string
+          enum: [waitlist, seller-guide]
+        monthlyOrders:
+          type: string
+          enum: [under-20, 20-100, over-100]
+      required:
+        - email
+        - tag
+    WaitlistSignupResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
 
