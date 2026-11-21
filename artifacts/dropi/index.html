@@ -151,12 +151,12 @@
       .quote-grid{grid-template-columns:1fr}
     }
     @media(max-width:520px){
-      .topbar{height:68px;padding:0 18px}
+      .topbar{height:68px;padding:0 12px}
       .brand{font-size:21px}
       .brand-mark{width:28px;height:28px}
-      .top-actions{gap:9px}
-      .lang-switch button{padding:7px 8px;font-size:11px}
-      .nav-cta{font-size:12px;padding:11px 13px;gap:7px}
+      .top-actions{gap:6px}
+      .lang-switch button{padding:7px 5px;font-size:10px}
+      .nav-cta{font-size:11px;padding:10px 9px;gap:6px}
       .nav-cta svg{display:none}
       .hero{padding:56px 22px 48px;gap:6px}
       h1{font-size:clamp(53px,15vw,76px);margin:25px 0 20px}
@@ -180,13 +180,14 @@
 <body>
   <a class="skip-link" href="#main" data-i18n="skip">Aller au contenu</a>
   <header class="topbar">
-    <a class="brand" href="#top" aria-label="Dropi, accueil">
+    <a class="brand" href="#top" aria-label="Dropi, accueil" data-i18n-aria="brandHome">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5 12 5l7 3.5v7L12 19l-7-3.5v-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m5.5 8.7 6.5 3.4 6.5-3.4M12 12v6.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
       <span>dropi</span>
     </a>
     <div class="top-actions">
       <div class="lang-switch" role="group" aria-label="Choisir la langue">
         <button type="button" data-lang="fr" aria-pressed="true">FR</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
         <button type="button" data-lang="ar" aria-pressed="false">عربي</button>
       </div>
       <a class="nav-cta" href="#waitlist"><span data-i18n="navCta">Rejoindre la liste</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -269,7 +270,7 @@
       </div>
     </section>
   </main>
-  <footer><a class="brand" href="#top" aria-label="Dropi, retour en haut"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5 12 5l7 3.5v7L12 19l-7-3.5v-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m5.5 8.7 6.5 3.4 6.5-3.4M12 12v6.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span>dropi</span></a><span class="footer-note"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17s6-4.2 6-9a6 6 0 1 0-12 0c0 4.8 6 9 6 9Z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/></svg><span data-i18n="footer">Imaginé pour la Tunisie. Bientôt près de chez vous.</span></span></footer>
+  <footer><a class="brand" href="#top" aria-label="Dropi, retour en haut" data-i18n-aria="brandTop"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5 12 5l7 3.5v7L12 19l-7-3.5v-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m5.5 8.7 6.5 3.4 6.5-3.4M12 12v6.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span>dropi</span></a><span class="footer-note"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17s6-4.2 6-9a6 6 0 1 0-12 0c0 4.8 6 9 6 9Z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/></svg><span data-i18n="footer">Imaginé pour la Tunisie. Bientôt près de chez vous.</span></span></footer>
   <script>
     (function(){
       const copy={
@@ -296,6 +297,60 @@
         quoteAhmed:"« اختيار وقت الاستلام من الدار ينجم يسهّل برشة بعث الطرود. »",
         quoteKais:"« بالنسبة لطلباتي، تنظيم الاستلام من قبل ومعرفة السعر بوضوح ينجموا يوفّروا برشة وقت. »"
       });
+      Object.assign(copy.fr,{
+        brandHome:"Dropi, accueil",
+        brandTop:"Dropi, retour en haut"
+      });
+      Object.assign(copy.ar,{
+        brandHome:"Dropi، الصفحة الرئيسية",
+        brandTop:"Dropi، العودة إلى الأعلى"
+      });
+      copy.en={
+        skip:"Skip to content",
+        navCta:"Join the waitlist",
+        eyebrow:"Coming soon to Tunisia",
+        heroTitle:"Send your packages.<br><em>Without leaving home.</em>",
+        heroText:"Need to send a package? Arrange it from home at a time that works for you. Dropi is coming soon to make deliveries in Tunisia easier.",
+        join:"Join the waitlist",
+        free:"Free to join · No credit card required",
+        parcelArtLabel:"Illustration of a package on its way to its destination",
+        routeLabel:"FROM YOUR DOOR → TO ITS DESTINATION",
+        routeFoot:"ON YOUR SCHEDULE",
+        floatNote:"The courier comes to you",
+        problemKicker:"We know the hassle",
+        problemTitle:"Sending a package shouldn’t take the whole day.",
+        problem1Title:"Time lost",
+        problem1Text:"Between the trip, the post office queue, and opening hours, sending a parcel can disrupt your day.",
+        problem2Title:"Unclear delivery",
+        problem2Text:"Without clear tracking, it’s hard to know where a parcel is, when it will arrive, or whether it was handed over.",
+        problem3Title:"The detour and the price",
+        problem3Text:"Arranging pickup through WhatsApp or friends without knowing the price upfront is a hassle.",
+        stepsKicker:"Simple, from pickup to delivery",
+        stepsTitle:"Shipping arranged around you.",
+        stepsIntro:"For individuals and small shops selling on social media.",
+        step1Title:"Prepare your delivery",
+        step1Text:"Enter the pickup and delivery addresses, then choose a time that works for you.",
+        step2Title:"Hand it over at your door",
+        step2Text:"A courier comes to your door at the scheduled time. Simply hand over your package.",
+        step3Title:"Pay and track your way",
+        step3Text:"Pay in the app or in cash, then follow the delivery live.",
+        proofKicker:"Before launch",
+        proofTitle:"We’re building Dropi with you.",
+        quoteAhmed:"“Being able to choose the pickup time from home would make sending my packages much simpler.”",
+        quoteKais:"“For my orders, arranging pickup in advance and knowing the price upfront would make all the difference.”",
+        waitKicker:"Your turn",
+        waitTitle:"Be ready to send your first package.",
+        waitCopy:"Leave your email to show your interest. Your signup won’t be sent or saved: Dropi is still in preparation.",
+        emailLabel:"Your email address",
+        emailPlaceholder:"you@example.com",
+        formCta:"Join the waitlist",
+        formNote:"Your details won’t be sent or saved. No bank card required.",
+        success:"Thanks for your interest! Nothing was sent or saved. Dropi is still in preparation.",
+        invalid:"Please check that your email address is valid.",
+        footer:"Made for Tunisia. Coming soon to your neighborhood.",
+        brandHome:"Dropi, home",
+        brandTop:"Dropi, back to top"
+      };
       const root=document.documentElement;
       const message=document.getElementById("form-message");
       function setLanguage(language){
@@ -307,8 +362,8 @@
         document.querySelectorAll("[data-i18n-placeholder]").forEach(function(el){const key=el.dataset.i18nPlaceholder;if(copy[lang][key])el.placeholder=copy[lang][key]});
         document.querySelectorAll("[data-i18n-aria]").forEach(function(el){const key=el.dataset.i18nAria;if(copy[lang][key])el.setAttribute("aria-label",copy[lang][key])});
         document.querySelectorAll("[data-lang]").forEach(function(button){button.setAttribute("aria-pressed",String(button.dataset.lang===lang))});
-        document.querySelector(".lang-switch").setAttribute("aria-label",lang==="ar"?"اختيار اللغة":"Choisir la langue");
-        document.title=lang==="ar"?"Dropi — ابعث طردك من دارك":"Dropi — Envoyez, sans bouger";
+        document.querySelector(".lang-switch").setAttribute("aria-label",lang==="ar"?"اختيار اللغة":lang==="en"?"Choose language":"Choisir la langue");
+        document.title=lang==="ar"?"Dropi — ابعث طردك من دارك":lang==="en"?"Dropi — Ship without leaving home":"Dropi — Envoyez, sans bouger";
         message.classList.remove("visible","error");
         message.textContent="";
       }
@@ -317,7 +372,7 @@
       document.getElementById("waitlist-form").addEventListener("submit",function(event){
         event.preventDefault();
         const input=document.getElementById("email");
-        const lang=root.lang==="ar"?"ar":"fr";
+        const lang=copy[root.lang] ? root.lang : "fr";
         message.classList.add("visible");
         if(!input.value.trim()||!input.validity.valid){
           message.classList.add("error");
