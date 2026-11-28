@@ -9,6 +9,7 @@
 export * from './apiError';
 export * from './healthStatus';
 export * from './waitlistSignupInput';
+export * from './waitlistSignupInputCity';
 export * from './waitlistSignupInputMonthlyOrders';
 export * from './waitlistSignupInputTag';
 export * from './waitlistSignupResponse';

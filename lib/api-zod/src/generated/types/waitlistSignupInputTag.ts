@@ -12,4 +12,5 @@ export type WaitlistSignupInputTag = typeof WaitlistSignupInputTag[keyof typeof 
 export const WaitlistSignupInputTag = {
   waitlist: 'waitlist',
   'seller-guide': 'seller-guide',
+  calculator: 'calculator',
 } as const;

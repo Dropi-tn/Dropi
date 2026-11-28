@@ -23,7 +23,7 @@ router.post("/waitlist", async (req, res): Promise<void> => {
 
   const signup = parsed.data;
   const firstName = signup.firstName?.trim() || null;
-  if (signup.tag === "seller-guide" && !firstName) {
+  if ((signup.tag === "seller-guide" || signup.tag === "calculator") && !firstName) {
     res.status(400).json({ error: "Please enter your first name." });
     return;
   }
@@ -36,12 +36,14 @@ router.post("/waitlist", async (req, res): Promise<void> => {
         firstName,
         tag: signup.tag,
         monthlyOrders: signup.monthlyOrders ?? null,
+        city: signup.city ?? null,
       })
       .onConflictDoUpdate({
         target: [waitlistSignupsTable.email, waitlistSignupsTable.tag],
         set: {
           firstName,
           monthlyOrders: signup.monthlyOrders ?? null,
+          city: signup.city ?? null,
           updatedAt: new Date(),
         },
       });

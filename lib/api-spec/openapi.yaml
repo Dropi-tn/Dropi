@@ -90,10 +90,13 @@ components:
           maxLength: 80
         tag:
           type: string
-          enum: [waitlist, seller-guide]
+          enum: [waitlist, seller-guide, calculator]
         monthlyOrders:
           type: string
           enum: [under-20, 20-100, over-100]
+        city:
+          type: string
+          enum: [Tunis, Ariana, Ben Arous, Manouba, Autre]
       required:
         - email
         - tag

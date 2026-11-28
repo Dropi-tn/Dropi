@@ -10,6 +10,7 @@ export const waitlistSignupsTable = pgTable(
     email: text("email").notNull(),
     tag: text("tag").notNull(),
     monthlyOrders: text("monthly_orders"),
+    city: text("city"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

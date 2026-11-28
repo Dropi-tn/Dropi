@@ -393,13 +393,13 @@
       <div class="waitlist-inner">
         <p class="section-kicker" data-i18n="waitKicker">À vous de jouer</p>
         <h2 class="section-title" id="waitlist-title" data-i18n="waitTitle">Soyez là dès le premier envoi.</h2>
-        <p class="waitlist-copy" data-i18n="waitCopy">Laissez votre e-mail pour marquer votre intérêt. L’inscription ne sera pas transmise ni enregistrée : Dropi est encore en préparation.</p>
+        <p class="waitlist-copy" data-i18n="waitCopy">Votre adresse e-mail sera ajoutée à la liste d’attente Dropi. Pas de carte bancaire requise.</p>
         <form id="waitlist-form" novalidate>
           <div class="form-row">
             <div class="field"><label for="email" data-i18n="emailLabel">Votre adresse e-mail</label><input id="email" name="email" type="email" autocomplete="email" placeholder="vous@exemple.tn" required aria-describedby="form-note form-message" data-i18n-placeholder="emailPlaceholder" dir="ltr"></div>
             <button class="button-primary" type="submit"><span data-i18n="formCta">Rejoindre la liste</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           </div>
-          <p class="form-note" id="form-note" data-i18n="formNote">Aucune donnée n’est envoyée ni enregistrée. Pas de carte bancaire requise.</p>
+          <p class="form-note" id="form-note" data-i18n="formNote">Votre inscription sera enregistrée dans la liste d’attente Dropi.</p>
           <div class="form-message" id="form-message" role="status" aria-live="polite"></div>
         </form>
       </div>
@@ -847,9 +847,16 @@
       });
       const root=document.documentElement;
       const message=document.getElementById("form-message");
-      const guideDialog=document.getElementById("seller-guide-dialog");
-      const guideFormMessage=document.getElementById("guide-form-message");
-      const guideSubmit=document.getElementById("guide-submit");
+      const calculatorDialog=document.getElementById("calculator-dialog");
+      const calculatorForm=document.getElementById("calculator-signup-form");
+      const calculatorMessage=document.getElementById("calculator-signup-message");
+      const calculatorSubmit=document.getElementById("calculator-signup-submit");
+      const numberLocales={fr:"fr-FR",en:"en-US",ar:"ar-TN"};
+      function currentLang(){return copy[root.lang] ? root.lang : "fr"}
+      function fill(template,values){return template.replace(/\{(\w+)\}/g,function(match,key){return key in values ? values[key] : match})}
+      function formatNumber(value,decimals){
+        return value.toLocaleString(numberLocales[currentLang()],{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+      }
       function setLanguage(language){
         const lang=copy[language] ? language : "fr";
         root.lang=lang;
@@ -863,18 +870,141 @@
         document.title=lang==="ar"?"Dropi — ابعث طردك من دارك":lang==="en"?"Dropi — Ship without leaving home":"Dropi — Envoyez, sans bouger";
         message.classList.remove("visible","error");
         message.textContent="";
-        guideFormMessage.classList.remove("visible","error");
-        guideFormMessage.textContent="";
+        calculatorMessage.classList.remove("visible","error");
+        calculatorMessage.textContent="";
+        updateCalculator();
       }
+
+      // ---- Time calculator ----
+      function readNumber(id){
+        const input=document.getElementById(id);
+        const min=Number(input.min)||0;
+        const max=Number(input.max)||Infinity;
+        const value=Math.round(Number(input.value));
+        return Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : min;
+      }
+      function updateCalculator(){
+        const t=copy[currentLang()];
+        const parcels=readNumber("parcels-per-year");
+        const senderTrip=readNumber("sender-trip-minutes");
+        const waiting=readNumber("waiting-minutes");
+        const recipientMoves=(document.querySelector('input[name="recipientMoves"]:checked')||{}).value!=="no";
+        const recipientTrip=recipientMoves ? readNumber("recipient-trip-minutes") : 0;
+        document.getElementById("recipient-trip-field").hidden=!recipientMoves;
+
+        const senderPerParcel=senderTrip+waiting;
+        const senderHours=senderPerParcel*parcels/60;
+        const recipientHours=recipientTrip*parcels/60;
+        const totalHours=senderHours+recipientHours;
+        const senderTrips=parcels;
+        const recipientTrips=recipientMoves ? parcels : 0;
+        const hoursText=formatNumber(totalHours,1);
+
+        document.getElementById("calculator-hours").textContent=hoursText;
+        document.getElementById("calculator-result-heading").textContent=fill(t.calculatorResultTemplate,{hours:hoursText});
+        document.getElementById("calculator-trip-summary").textContent=fill(t.calculatorTripTemplate,{
+          total:formatNumber(senderTrips+recipientTrips,0),
+          sender:formatNumber(senderTrips,0),
+          recipient:formatNumber(recipientTrips,0)
+        });
+        document.getElementById("today-time-label").textContent=fill(t.calculatorTodayTemplate,{hours:hoursText});
+        document.getElementById("sender-hours").textContent=formatNumber(senderHours,1)+" h";
+        document.getElementById("recipient-hours").textContent=formatNumber(recipientHours,1)+" h";
+
+        const senderShare=totalHours>0 ? senderHours/totalHours*100 : 0;
+        const recipientShare=totalHours>0 ? recipientHours/totalHours*100 : 0;
+        const startSide=root.dir==="rtl" ? "right" : "left";
+        const endSide=root.dir==="rtl" ? "left" : "right";
+        const senderFill=document.getElementById("today-time-fill");
+        const recipientFill=document.getElementById("recipient-time-fill");
+        senderFill.style[endSide]="auto";
+        senderFill.style[startSide]="0";
+        senderFill.style.width=senderShare+"%";
+        recipientFill.style[endSide]="auto";
+        recipientFill.style[startSide]=senderShare+"%";
+        recipientFill.style.width=recipientShare+"%";
+
+        document.getElementById("sender-formula").textContent=fill(t.senderFormulaTemplate,{trip:senderTrip,waiting:waiting,total:senderPerParcel});
+        document.getElementById("recipient-formula").textContent=recipientMoves ? fill(t.recipientFormulaTemplate,{trip:recipientTrip}) : t.noRecipientFormula;
+        document.getElementById("annual-formula").textContent=fill(t.annualFormulaTemplate,{sender:senderPerParcel,recipient:recipientTrip,parcels:parcels,hours:hoursText});
+      }
+      document.querySelectorAll("[data-open-calculator]").forEach(function(button){
+        button.addEventListener("click",function(){
+          updateCalculator();
+          calculatorDialog.showModal();
+        });
+      });
+      document.getElementById("close-calculator").addEventListener("click",function(){calculatorDialog.close()});
+      calculatorDialog.addEventListener("click",function(event){if(event.target===calculatorDialog)calculatorDialog.close()});
+      document.querySelectorAll("[data-step-target]").forEach(function(button){
+        button.addEventListener("click",function(){
+          const input=document.getElementById(button.dataset.stepTarget);
+          input.value=String(readNumber(input.id)+Number(button.dataset.step));
+          input.value=String(readNumber(input.id));
+          updateCalculator();
+        });
+      });
+      calculatorDialog.querySelectorAll('.calculator-dialog-body input[type="number"], .calculator-dialog-body input[type="radio"]').forEach(function(input){
+        input.addEventListener("input",updateCalculator);
+        input.addEventListener("change",function(){
+          if(input.type==="number")input.value=String(readNumber(input.id));
+          updateCalculator();
+        });
+      });
+      calculatorForm.addEventListener("submit",async function(event){
+        event.preventDefault();
+        const t=copy[currentLang()];
+        const firstName=document.getElementById("calculator-first-name");
+        const email=document.getElementById("calculator-email");
+        const city=document.getElementById("sender-city");
+        function showError(text,field){
+          calculatorMessage.classList.add("visible","error");
+          calculatorMessage.textContent=text;
+          field.setAttribute("aria-invalid","true");
+          field.focus();
+        }
+        if(!firstName.value.trim())return showError(t.firstNameError,firstName);
+        if(!email.value.trim()||!email.validity.valid)return showError(t.emailError,email);
+        if(!city.value)return showError(t.cityError,city);
+
+        calculatorSubmit.disabled=true;
+        calculatorSubmit.setAttribute("aria-busy","true");
+        calculatorSubmit.querySelector("span").textContent=t.sending;
+        try{
+          const response=await fetch("/api/waitlist",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({
+              firstName:firstName.value.trim(),
+              email:email.value.trim(),
+              city:city.value,
+              tag:"calculator"
+            })
+          });
+          if(!response.ok)throw new Error("calculator signup failed");
+          calculatorMessage.classList.remove("error");
+          calculatorMessage.classList.add("visible");
+          calculatorMessage.textContent=t.calculatorSignupSuccess;
+          calculatorForm.reset();
+        }catch(error){
+          calculatorMessage.classList.add("visible","error");
+          calculatorMessage.textContent=t.calculatorServerError;
+        }finally{
+          calculatorSubmit.disabled=false;
+          calculatorSubmit.removeAttribute("aria-busy");
+          calculatorSubmit.querySelector("span").textContent=t.formCta;
+        }
+      });
+      [document.getElementById("calculator-first-name"),document.getElementById("calculator-email"),document.getElementById("sender-city")].forEach(function(field){
+        field.addEventListener("input",function(){
+          field.removeAttribute("aria-invalid");
+          calculatorMessage.classList.remove("visible","error");
+        });
+      });
+
+      // ---- Main waitlist form ----
       document.querySelectorAll("[data-lang]").forEach(function(button){button.addEventListener("click",function(){setLanguage(button.dataset.lang)})});
       setLanguage("fr");
-      document.getElementById("open-guide-form").addEventListener("click",function(){
-        guideFormMessage.classList.remove("visible","error");
-        guideFormMessage.textContent="";
-        guideDialog.showModal();
-        document.getElementById("guide-first-name").focus();
-      });
-      document.getElementById("close-guide-dialog").addEventListener("click",function(){guideDialog.close()});
       document.getElementById("waitlist-form").addEventListener("submit",async function(event){
         event.preventDefault();
         const input=document.getElementById("email");
@@ -913,70 +1043,6 @@
         }
       });
       document.getElementById("email").addEventListener("input",function(){this.removeAttribute("aria-invalid");message.classList.remove("visible","error")});
-      const guideForm=document.getElementById("seller-guide-form");
-      const guideFirstName=document.getElementById("guide-first-name");
-      const guideEmail=document.getElementById("guide-email");
-      guideForm.addEventListener("submit",async function(event){
-        event.preventDefault();
-        const lang=copy[root.lang] ? root.lang : "fr";
-        guideFormMessage.classList.add("visible");
-        guideFormMessage.classList.remove("error");
-        if(!guideFirstName.value.trim()){
-          guideFormMessage.classList.add("error");
-          guideFormMessage.textContent=copy[lang].guideNameError;
-          guideFirstName.setAttribute("aria-invalid","true");
-          guideFirstName.focus();
-          return;
-        }
-        if(!guideEmail.value.trim()||!guideEmail.validity.valid){
-          guideFormMessage.classList.add("error");
-          guideFormMessage.textContent=copy[lang].guideEmailError;
-          guideEmail.setAttribute("aria-invalid","true");
-          guideEmail.focus();
-          return;
-        }
-
-        guideSubmit.disabled=true;
-        guideSubmit.setAttribute("aria-busy","true");
-        guideSubmit.querySelector("span").textContent=copy[lang].guideSending;
-        const monthlyOrders=document.getElementById("monthly-orders").value;
-        try{
-          const response=await fetch("/api/waitlist",{
-            method:"POST",
-            headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({
-              firstName:guideFirstName.value.trim(),
-              email:guideEmail.value.trim(),
-              tag:"seller-guide",
-              ...(monthlyOrders ? {monthlyOrders:monthlyOrders} : {})
-            })
-          });
-          if(!response.ok)throw new Error("seller guide signup failed");
-          document.getElementById("guide-success-copy").textContent=copy[lang].guideSuccessCopy.replace("{name}",guideFirstName.value.trim());
-          document.getElementById("guide-unlocked").hidden=false;
-          guideDialog.close();
-          guideForm.reset();
-          guideFormMessage.classList.remove("visible","error");
-          guideFormMessage.textContent="";
-          requestAnimationFrame(function(){
-            document.getElementById("guide-unlocked").scrollIntoView({behavior:"smooth",block:"start"});
-            document.getElementById("guide-unlocked").focus({preventScroll:true});
-          });
-        }catch(error){
-          guideFormMessage.classList.add("visible","error");
-          guideFormMessage.textContent=copy[lang].guideServerError;
-        }finally{
-          guideSubmit.disabled=false;
-          guideSubmit.removeAttribute("aria-busy");
-          guideSubmit.querySelector("span").textContent=copy[lang].guideSubmit;
-        }
-      });
-      [guideFirstName,guideEmail].forEach(function(input){
-        input.addEventListener("input",function(){
-          this.removeAttribute("aria-invalid");
-          guideFormMessage.classList.remove("visible","error");
-        });
-      });
     })();
   </script>
 </body>

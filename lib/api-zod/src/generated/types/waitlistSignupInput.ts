@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { WaitlistSignupInputCity } from './waitlistSignupInputCity';
 import type { WaitlistSignupInputMonthlyOrders } from './waitlistSignupInputMonthlyOrders';
 import type { WaitlistSignupInputTag } from './waitlistSignupInputTag';
 
@@ -15,4 +16,5 @@ export interface WaitlistSignupInput {
   firstName?: string;
   tag: WaitlistSignupInputTag;
   monthlyOrders?: WaitlistSignupInputMonthlyOrders;
+  city?: WaitlistSignupInputCity;
 }

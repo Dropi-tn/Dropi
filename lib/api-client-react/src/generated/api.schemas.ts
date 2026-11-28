@@ -15,6 +15,7 @@ export type WaitlistSignupInputTag = typeof WaitlistSignupInputTag[keyof typeof 
 export const WaitlistSignupInputTag = {
   waitlist: 'waitlist',
   'seller-guide': 'seller-guide',
+  calculator: 'calculator',
 } as const;
 
 export type WaitlistSignupInputMonthlyOrders = typeof WaitlistSignupInputMonthlyOrders[keyof typeof WaitlistSignupInputMonthlyOrders];
@@ -26,6 +27,17 @@ export const WaitlistSignupInputMonthlyOrders = {
   'over-100': 'over-100',
 } as const;
 
+export type WaitlistSignupInputCity = typeof WaitlistSignupInputCity[keyof typeof WaitlistSignupInputCity];
+
+
+export const WaitlistSignupInputCity = {
+  Tunis: 'Tunis',
+  Ariana: 'Ariana',
+  Ben_Arous: 'Ben Arous',
+  Manouba: 'Manouba',
+  Autre: 'Autre',
+} as const;
+
 export interface WaitlistSignupInput {
   /** @maxLength 254 */
   email: string;
@@ -33,6 +45,7 @@ export interface WaitlistSignupInput {
   firstName?: string;
   tag: WaitlistSignupInputTag;
   monthlyOrders?: WaitlistSignupInputMonthlyOrders;
+  city?: WaitlistSignupInputCity;
 }
 
 export interface WaitlistSignupResponse {
