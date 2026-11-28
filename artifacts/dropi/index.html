@@ -102,37 +102,83 @@
     .lead-magnet .button-primary{background:var(--lime);color:var(--green-dark)}
     .lead-magnet .button-primary:hover{background:#e6f5a4}
     .calculator-card{width:100%;max-width:490px;justify-self:center;align-self:stretch;background:#f7f4ec;color:var(--ink);border-radius:4px 22px 22px 22px;padding:clamp(20px,3vw,30px);box-shadow:0 22px 52px rgba(0,0,0,.16)}
-    .calculator-card [hidden]{display:none!important}
-    .calculator-intro{min-height:286px;display:flex;flex-direction:column;justify-content:center}
-    .calculator-icon{width:46px;height:46px;border-radius:15px;background:var(--lime);color:var(--green);display:grid;place-items:center;margin-bottom:18px}
-    .calculator-icon svg{width:23px;height:23px}
-    .calculator-intro h3,.calculator-panel-title{font-family:var(--serif);font-size:27px;line-height:1.1;font-weight:500;letter-spacing:-.035em;margin:0 0 10px}
-    .calculator-intro p{font-size:13px;line-height:1.65;color:var(--muted);margin:0;max-width:330px}
-    .calculator-panel-title{font-size:24px;margin-bottom:18px}
-    .calculator-form,.calculator-signup-form{display:grid;gap:14px}
-    .calculator-input-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .calculator-preview-icon{width:30px;height:30px;border-radius:9px;background:var(--lime);color:var(--green);display:grid;place-items:center;margin-bottom:14px}
+    .calculator-preview-icon svg{width:17px;height:17px}
+    .calculator-preview-title{font-family:var(--serif);font-size:24px;line-height:1.12;font-weight:500;letter-spacing:-.035em;margin:0 0 8px}
+    .calculator-preview-copy{font-size:12px;line-height:1.55;color:var(--muted);margin:0 0 18px}
+    .calculator-preview-example{font-size:10px;color:var(--muted);margin:0 0 8px}
+    .calculator-preview-bar{position:relative;min-height:32px;overflow:hidden;border-radius:7px;background:#e9e2d3;margin-top:7px}
+    .calculator-preview-bar-fill{position:absolute;inset:0;border-radius:inherit;background:var(--green)}
+    .calculator-preview-bar-fill.outline{inset:0;background:transparent;border:1px dashed var(--muted)}
+    .calculator-preview-bar-label{position:absolute;inset:0;display:flex;align-items:center;padding:0 10px;color:#f7f4ec;font-size:10px;font-weight:800}
+    .calculator-preview-bar-label.outline{color:var(--green)}
+    .calculator-preview-start{margin-top:17px;padding:10px 16px;font-size:12px}
+    .calculator-reassurance{display:grid;gap:10px;margin:22px 0 0;padding:0;list-style:none;color:rgba(247,243,232,.76);font-size:12px}
+    .calculator-reassurance li{display:flex;align-items:center;gap:8px}
+    .calculator-reassurance svg{width:14px;height:14px;color:var(--lime);flex:none}
+    .calculator-dialog{width:min(900px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);overflow:auto;border:0;border-radius:22px;padding:0;background:var(--paper);color:var(--ink);box-shadow:0 30px 90px rgba(10,35,31,.35)}
+    .calculator-dialog::backdrop{background:rgba(12,35,32,.68);backdrop-filter:blur(4px)}
+    .calculator-dialog-header{position:sticky;top:0;z-index:3;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:22px clamp(20px,4vw,38px);border-bottom:1px solid var(--line);background:var(--paper)}
+    .calculator-dialog-header h2{font-family:var(--serif);font-size:clamp(27px,4vw,36px);line-height:1.08;font-weight:500;letter-spacing:-.04em;margin:0}
+    .calculator-dialog-header p{font-size:12px;color:var(--muted);margin:5px 0 0}
+    .calculator-dialog-close{width:42px;height:42px;flex:none;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--ink);font-size:23px;line-height:1;cursor:pointer}
+    .calculator-dialog-body{padding:24px clamp(20px,4vw,38px) 34px}
+    .calculator-dialog fieldset{min-width:0;border:0;padding:0;margin:0}
+    .calculator-dialog legend,.calculator-field label{display:block;font-size:14px;font-weight:800;line-height:1.4;margin:0 0 10px}
+    .method-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .method-choice{position:relative;min-width:0;cursor:pointer}
+    .method-choice input{position:absolute;width:1px;height:1px;opacity:0}
+    .method-choice-content{min-height:54px;display:flex;align-items:center;gap:11px;border:1px solid rgba(24,59,54,.2);border-radius:14px;background:#fff;padding:10px 14px;color:var(--ink);font-size:13px;line-height:1.35;transition:background .15s,border-color .15s}
+    .method-choice-content svg{width:20px;height:20px;flex:none;color:var(--muted)}
+    .method-choice input:checked+.method-choice-content{border:2px solid var(--green);background:#edf4c8;padding:9px 13px;font-weight:800}
+    .method-choice input:focus-visible+.method-choice-content{outline:3px solid var(--coral);outline-offset:3px}
+    .calculator-input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px;margin-top:24px}
     .calculator-field{min-width:0}
-    .calculator-field label{display:block;font-size:11px;font-weight:800;line-height:1.45;margin:0 0 6px}
-    .calculator-field input,.calculator-field select{width:100%;min-height:44px;border:1px solid rgba(24,59,54,.32);border-radius:10px;background:#fff;color:var(--ink);padding:9px 12px}
-    .calculator-field input:focus,.calculator-field select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(29,85,74,.14)}
-    .calculator-field small{display:block;color:var(--muted);font-size:10px;line-height:1.4;margin-top:5px}
-    .calculator-form .button-primary,.calculator-signup-form .button-primary{min-height:46px}
-    .calculator-result{border-top:1px solid var(--line);padding-top:17px;margin-top:18px}
-    .calculator-result[hidden]{display:none}
-    .calculator-result-text{font-family:var(--serif);font-size:23px;line-height:1.15;font-weight:500;letter-spacing:-.025em;margin:0 0 10px}
-    .calculator-dropi-copy{color:var(--muted);font-size:12px;line-height:1.55;margin:0 0 16px}
-    .calculator-bars{display:grid;gap:9px;margin:0 0 13px}
-    .time-bar-track{position:relative;min-height:37px;overflow:hidden;border-radius:8px;background:#e9e2d3}
-    .time-bar-fill{position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;background:var(--lime);transition:width .25s ease}
-    .time-bar-fill.dropi{background:#b8d7cb}
-    .time-bar-label{position:absolute;inset:0;display:flex;align-items:center;padding:0 10px;color:var(--ink);font-size:11px;font-weight:800;line-height:1.3}
-    .calculator-formula{font-size:10px;line-height:1.55;color:var(--muted);margin:0}
-    .calculator-capture{border-top:1px solid var(--line);margin-top:18px;padding-top:17px}
-    .calculator-capture[hidden]{display:none}
-    .calculator-capture-copy{font-size:12px;line-height:1.55;color:var(--muted);margin:0 0 14px}
-    .calculator-signup-form{gap:12px}
-    .calculator-privacy{font-size:11px;line-height:1.45;color:var(--muted);margin:0}
-    .calculator-signup-message{display:none;padding:11px 13px;border-radius:9px;background:#e8f0e9;color:var(--green);font-size:12px;line-height:1.5}
+    .calculator-field label{font-size:13px;margin:0 0 5px}
+    .calculator-field small{display:block;color:var(--muted);font-size:11px;line-height:1.45;margin:4px 0 8px}
+    .number-stepper{display:grid;grid-template-columns:42px minmax(0,1fr) auto 42px;align-items:center;min-height:52px;border:1px solid rgba(24,59,54,.2);border-radius:14px;background:#fff;overflow:hidden}
+    .number-stepper button{height:100%;border:0;background:transparent;color:var(--green);font-size:24px;font-weight:600;cursor:pointer}
+    .number-stepper button:hover{background:#f0f4e6}
+    .number-stepper input{width:100%;min-width:0;height:100%;border:0;background:transparent;padding:8px 0;text-align:center;color:var(--ink);font-size:20px;font-weight:800}
+    .number-stepper input:focus{outline:3px solid var(--coral);outline-offset:-4px}
+    .number-stepper .number-unit{padding:0 7px;color:var(--muted);font-size:12px;white-space:nowrap}
+    .recipient-options{display:flex;gap:7px;padding:4px;border:1px solid rgba(24,59,54,.18);border-radius:13px;background:#fff;width:max-content;max-width:100%}
+    .recipient-option{position:relative;cursor:pointer}
+    .recipient-option input{position:absolute;width:1px;height:1px;opacity:0}
+    .recipient-option span{display:block;min-width:74px;padding:10px 17px;border-radius:10px;text-align:center;font-size:13px;font-weight:750}
+    .recipient-option input:checked+span{background:var(--green);color:#fff}
+    .recipient-option input:focus-visible+span{outline:3px solid var(--coral);outline-offset:2px}
+    .recipient-trip-field[hidden]{display:none}
+    .calculator-result-card{margin-top:24px;padding:clamp(20px,4vw,34px);border-radius:18px;background:var(--green);color:#f7f3e8}
+    .calculator-hours-row{display:flex;align-items:baseline;gap:13px;margin:0 0 3px}
+    .calculator-hours{font-family:var(--serif);font-size:clamp(54px,9vw,78px);line-height:1;color:var(--lime);letter-spacing:-.045em}
+    .calculator-hours-unit{font-size:14px;color:rgba(247,243,232,.72)}
+    .calculator-result-text{font-family:var(--serif);font-size:clamp(21px,3.5vw,28px);line-height:1.22;font-weight:500;margin:12px 0 8px}
+    .calculator-trip-summary{font-size:13px;line-height:1.5;color:rgba(247,243,232,.72);margin:0 0 18px}
+    .calculator-bars{display:grid;gap:10px}
+    .time-bar-track{position:relative;min-height:42px;overflow:hidden;border-radius:10px;background:rgba(247,243,232,.12)}
+    .time-bar-fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--lime);transition:width .2s ease}
+    .time-bar-fill.recipient{background:repeating-linear-gradient(135deg,rgba(217,237,121,.7),rgba(217,237,121,.7) 7px,rgba(217,237,121,.42) 7px,rgba(217,237,121,.42) 13px)}
+    .time-bar-label{position:absolute;inset:0;z-index:1;display:flex;align-items:center;padding:0 13px;color:var(--green-dark);font-size:12px;font-weight:850}
+    .time-bar-track.dropi{border:1px dashed rgba(217,237,121,.8);background:transparent}
+    .time-bar-track.dropi .time-bar-label{color:var(--lime)}
+    .calculator-legend{display:flex;flex-wrap:wrap;gap:9px 18px;margin:9px 0 17px;font-size:11px;color:rgba(247,243,232,.72)}
+    .calculator-legend span{display:inline-flex;align-items:center;gap:6px}
+    .calculator-legend i{width:12px;height:12px;border-radius:3px;background:var(--lime)}
+    .calculator-legend i.recipient{background:repeating-linear-gradient(135deg,rgba(217,237,121,.7),rgba(217,237,121,.7) 3px,rgba(217,237,121,.42) 3px,rgba(217,237,121,.42) 6px)}
+    .calculator-dropi-copy{color:rgba(247,243,232,.84);font-size:13px;line-height:1.55;margin:14px 0}
+    .calculator-formula{background:rgba(247,243,232,.1);padding:12px 14px;border-radius:12px;font-size:11px;line-height:1.65;color:rgba(247,243,232,.85)}
+    .calculator-formula p{margin:0}
+    .calculator-formula p+p{margin-top:4px}
+    .calculator-capture{margin-top:24px}
+    .calculator-capture h3{font-size:16px;line-height:1.4;margin:0 0 14px}
+    .calculator-signup-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+    .calculator-signup-form .calculator-field label{font-size:11px}
+    .calculator-signup-form input,.calculator-signup-form select{width:100%;min-height:48px;border:1px solid rgba(24,59,54,.2);border-radius:12px;background:#fff;padding:10px 12px;color:var(--ink)}
+    .calculator-signup-form input:focus,.calculator-signup-form select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(29,85,74,.14)}
+    .calculator-signup-form .button-primary{min-height:48px;align-self:end;grid-column:1/-1}
+    .calculator-privacy,.calculator-signup-message{grid-column:1/-1;margin:0;font-size:12px;line-height:1.5;color:var(--muted)}
+    .calculator-signup-message{display:none;padding:11px 13px;border-radius:9px;background:#e8f0e9;color:var(--green)}
     .calculator-signup-message.visible{display:block}
     .calculator-signup-message.error{background:#fff0eb;color:#8c392a}
     .button-primary:disabled{opacity:.7;cursor:wait;transform:none}
@@ -181,7 +227,6 @@
       .lead-magnet{padding-top:74px;padding-bottom:74px}
       .lead-magnet-inner{grid-template-columns:1fr;gap:34px}
       .calculator-card{justify-self:start;max-width:620px}
-      .calculator-intro{min-height:210px}
       .hero{grid-template-columns:1fr;min-height:0;padding-top:70px;padding-bottom:60px}
       .hero-copy{max-width:700px}
       .hero-art{min-height:360px;margin-top:10px}
@@ -211,7 +256,7 @@
       .lang-switch{gap:1px;padding:3px}
       .lang-switch button{padding:6px 5px;font-size:10px}
       .lang-switch{grid-column:2;grid-row:1;justify-self:end}
-      .nav-free-guide{grid-column:1;grid-row:2;align-self:center;justify-self:start;font-size:10px}
+      .nav-free-calculator{grid-column:1;grid-row:2;align-self:center;justify-self:start;font-size:10px}
       .nav-cta{grid-column:2;grid-row:2;justify-self:end;font-size:10px;padding:8px 8px;gap:4px}
       .nav-cta svg{display:none}
       .hero{padding:56px 22px 48px;gap:6px}
@@ -225,9 +270,12 @@
       .section-wrap,.proof,.waitlist,.lead-magnet{padding:72px 22px}
       .lead-magnet-inner{gap:28px}
       .calculator-card{padding:19px}
-      .calculator-intro{min-height:190px}
-      .calculator-input-grid{grid-template-columns:1fr}
-      .calculator-result-text{font-size:22px}
+      .calculator-dialog{width:calc(100vw - 12px);height:calc(100dvh - 12px);max-height:none;border-radius:16px}
+      .calculator-dialog-header{padding:16px 18px}
+      .calculator-dialog-body{padding:18px 16px 26px}
+      .method-grid,.calculator-input-grid,.calculator-signup-form{grid-template-columns:1fr}
+      .calculator-result-card{padding:20px 17px}
+      .calculator-hours{font-size:clamp(52px,16vw,70px)}
       .problem-card h3,.step h3{font-size:18px}
       .quote-card{padding:24px;min-height:175px}
       .form-row{align-items:stretch;flex-direction:column}
@@ -315,98 +363,22 @@
           <p class="section-kicker" data-i18n="calculatorKicker">Calculateur gratuit</p>
           <h2 class="section-title" id="calculator-section-title" data-i18n="calculatorTitle">Combien de temps perdez-vous pour envoyer un colis ?</h2>
           <p class="lead-magnet-copy" data-i18n="calculatorIntroCopy">Faites le calcul en 30 secondes : déplacements, attente, et le trajet de votre proche pour récupérer le colis.</p>
-          <button class="button-primary" type="button" id="show-calculator" aria-controls="calculator-panel" aria-expanded="false"><span data-i18n="calculatorOpen">Faire le calcul</span></button>
+          <button class="button-primary" type="button" data-open-calculator aria-haspopup="dialog" aria-controls="calculator-dialog"><span data-i18n="calculatorOpen">Faire le calcul</span></button>
+          <ul class="calculator-reassurance">
+            <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="m6.5 10 2.2 2.2 4.8-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="calculatorUpdates">Le résultat se met à jour pendant vos réponses.</span></li>
+            <li><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="m6.5 10 2.2 2.2 4.8-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="calculatorOnlyInputs">Basé uniquement sur vos réponses.</span></li>
+          </ul>
         </div>
         <div class="calculator-card">
-          <div class="calculator-intro" id="calculator-intro">
-            <span class="calculator-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-            <h3 data-i18n="calculatorCardTitle">Votre temps, calculé à partir de vos trajets</h3>
-            <p data-i18n="calculatorCardCopy">Quelques réponses suffisent pour comparer vos déplacements d’aujourd’hui avec un retrait et une livraison à domicile.</p>
+          <span class="calculator-preview-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+          <h3 class="calculator-preview-title" data-i18n="calculatorCardTitle">Votre temps, calculé à partir de vos trajets</h3>
+          <p class="calculator-preview-copy" data-i18n="calculatorCardCopy">Quelques réponses suffisent pour comparer vos déplacements d’aujourd’hui avec un retrait et une livraison à domicile.</p>
+          <div class="calculator-preview-result" aria-label="Exemple avec les valeurs par défaut">
+            <p class="calculator-preview-example" data-i18n="calculatorPreviewExample">Exemple avec les valeurs par défaut</p>
+            <div class="calculator-preview-bar"><span class="calculator-preview-bar-fill"></span><span class="calculator-preview-bar-label" data-i18n="calculatorPreviewToday">Aujourd’hui : 10,0 h</span></div>
+            <div class="calculator-preview-bar"><span class="calculator-preview-bar-fill outline"></span><span class="calculator-preview-bar-label outline" data-i18n="calculatorPreviewDropi">Avec Dropi : 0 déplacement</span></div>
           </div>
-          <div class="calculator-panel" id="calculator-panel" hidden>
-            <h3 class="calculator-panel-title" data-i18n="calculatorPanelTitle">Votre calcul en quelques étapes</h3>
-            <form class="calculator-form" id="calculator-form" novalidate>
-              <div class="calculator-field">
-                <label for="current-method" data-i18n="currentMethodLabel">Comment envoyez-vous vos colis aujourd’hui ?</label>
-                <select id="current-method" name="currentMethod">
-                  <option value="La Poste" data-i18n="methodPost">La Poste</option>
-                  <option value="Le louage" data-i18n="methodLouage">Le louage</option>
-                  <option value="Un ami ou un proche qui voyage" data-i18n="methodFriend">Un ami ou un proche qui voyage</option>
-                  <option value="Autre" data-i18n="methodOther">Autre</option>
-                </select>
-              </div>
-              <div class="calculator-input-grid">
-                <div class="calculator-field">
-                  <label for="parcels-per-year" data-i18n="parcelsLabel">Combien de colis ou documents envoyez-vous par an ?</label>
-                  <input id="parcels-per-year" name="parcelsPerYear" type="number" min="0" max="200" step="1" value="6" inputmode="numeric" aria-describedby="parcels-range">
-                  <small id="parcels-range" data-i18n="parcelsRange">De 0 à 200 par an. Vide = 0.</small>
-                </div>
-                <div class="calculator-field">
-                  <label for="sender-trip-minutes" data-i18n="senderTripLabel">Temps de trajet aller-retour jusqu’au point d’envoi (minutes)</label>
-                  <input id="sender-trip-minutes" name="senderTripMinutes" type="number" min="0" max="300" step="1" value="40" inputmode="numeric" aria-describedby="minutes-range">
-                  <small id="minutes-range" data-i18n="minutesRange">De 0 à 300 minutes. Vide = 0.</small>
-                </div>
-                <div class="calculator-field">
-                  <label for="waiting-minutes" data-i18n="waitingLabel">Temps d’attente sur place (minutes)</label>
-                  <input id="waiting-minutes" name="waitingMinutes" type="number" min="0" max="300" step="1" value="20" inputmode="numeric" aria-describedby="minutes-range">
-                </div>
-                <div class="calculator-field">
-                  <label for="recipient-moves" data-i18n="recipientMovesLabel">Votre proche doit-il se déplacer pour récupérer le colis ?</label>
-                  <select id="recipient-moves" name="recipientMoves">
-                    <option value="yes" selected data-i18n="yes">Oui</option>
-                    <option value="no" data-i18n="no">Non</option>
-                  </select>
-                </div>
-                <div class="calculator-field" id="recipient-trip-field">
-                  <label for="recipient-trip-minutes" data-i18n="recipientTripLabel">Son temps de trajet aller-retour (minutes)</label>
-                  <input id="recipient-trip-minutes" name="recipientTripMinutes" type="number" min="0" max="300" step="1" value="40" inputmode="numeric" aria-describedby="minutes-range">
-                </div>
-              </div>
-              <button class="button-primary" type="submit" data-i18n="calculateSubmit">Voir mon résultat</button>
-            </form>
-            <div class="calculator-result" id="calculator-result" hidden>
-              <p class="calculator-result-text" id="calculator-result-text" role="status" aria-live="polite" aria-atomic="true"></p>
-              <p class="calculator-dropi-copy" data-i18n="calculatorDropiCopy">Avec Dropi, un livreur vient chercher le colis chez vous et le dépose chez votre proche : aucun déplacement.</p>
-              <div class="calculator-bars" role="group" aria-label="Comparaison du temps de déplacement" data-i18n-aria="calculatorBarsLabel">
-                <div class="time-bar-track">
-                  <span class="time-bar-fill" id="today-time-fill"></span>
-                  <span class="time-bar-label" id="today-time-label"></span>
-                </div>
-                <div class="time-bar-track">
-                  <span class="time-bar-fill dropi"></span>
-                  <span class="time-bar-label" data-i18n="calculatorDropiBar">Avec Dropi : 0 déplacement</span>
-                </div>
-              </div>
-              <p class="calculator-formula" data-i18n="calculatorFormula">Votre temps par colis = trajet + attente. Temps du proche par colis = son trajet (0 s’il ne se déplace pas). Total annuel = (votre temps + son temps) × colis par an ÷ 60, arrondi à une décimale.</p>
-            </div>
-            <div class="calculator-capture" id="calculator-capture" hidden>
-              <p class="calculator-capture-copy" data-i18n="calculatorWaitlistCopy">Rejoignez la liste d’attente et soyez parmi les premiers à essayer Dropi dans le Grand Tunis.</p>
-              <form class="calculator-signup-form" id="calculator-signup-form" novalidate>
-                <div class="calculator-field">
-                  <label for="calculator-first-name" data-i18n="firstNameLabel">Prénom</label>
-                  <input id="calculator-first-name" name="firstName" type="text" autocomplete="given-name" maxlength="80" required aria-describedby="calculator-signup-message">
-                </div>
-                <div class="calculator-field">
-                  <label for="calculator-email" data-i18n="emailLabel">Votre adresse e-mail</label>
-                  <input id="calculator-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="vous@exemple.tn" required dir="ltr" aria-describedby="calculator-signup-message">
-                </div>
-                <div class="calculator-field">
-                  <label for="sender-city" data-i18n="cityLabel">La ville d’où vous envoyez vos colis</label>
-                  <select id="sender-city" name="city" required>
-                    <option value="" selected data-i18n="cityDefault">Choisissez une ville</option>
-                    <option value="Tunis" data-i18n="cityTunis">Tunis</option>
-                    <option value="Ariana" data-i18n="cityAriana">Ariana</option>
-                    <option value="Ben Arous" data-i18n="cityBenArous">Ben Arous</option>
-                    <option value="Manouba" data-i18n="cityManouba">Manouba</option>
-                    <option value="Autre" data-i18n="cityOther">Autre</option>
-                  </select>
-                </div>
-                <p class="calculator-privacy" data-i18n="calculatorPrivacy">Pas de spam. Désinscription en un clic.</p>
-                <div class="calculator-signup-message" id="calculator-signup-message" role="status" aria-live="polite"></div>
-                <button class="button-primary" id="calculator-signup-submit" type="submit"><span data-i18n="formCta">Rejoindre la liste d’attente</span></button>
-              </form>
-            </div>
-          </div>
+          <button class="button-primary calculator-preview-start" type="button" data-open-calculator aria-haspopup="dialog" aria-controls="calculator-dialog"><span data-i18n="calculatorPreviewStart">Commencer</span></button>
         </div>
       </div>
     </section>
@@ -433,6 +405,122 @@
       </div>
     </section>
   </main>
+  <dialog class="calculator-dialog" id="calculator-dialog" aria-labelledby="calculator-dialog-title">
+    <div class="calculator-dialog-header">
+      <div><h2 id="calculator-dialog-title" data-i18n="calculatorDialogTitle">Comment envoyez-vous vos colis aujourd’hui ?</h2><p data-i18n="calculatorDialogSubtitle">Valeurs que vous pouvez modifier</p></div>
+      <button class="calculator-dialog-close" type="button" id="close-calculator" aria-label="Fermer le calculateur" data-i18n-aria="calculatorClose">×</button>
+    </div>
+    <div class="calculator-dialog-body">
+      <fieldset>
+        <legend data-i18n="currentMethodLabel">Comment envoyez-vous vos colis aujourd’hui ?</legend>
+        <div class="method-grid">
+          <label class="method-choice"><input type="radio" name="currentMethod" value="La Poste" checked><span class="method-choice-content"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="m5 7 7 5 7-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="methodPost">La Poste</span></span></label>
+          <label class="method-choice"><input type="radio" name="currentMethod" value="Le louage"><span class="method-choice-content"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M6 17v2m12-2v2M3 10h18M7 14h.01M17 14h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span data-i18n="methodLouage">Le louage</span></span></label>
+          <label class="method-choice"><input type="radio" name="currentMethod" value="Un ami ou un proche qui voyage"><span class="method-choice-content"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0m3-13a3 3 0 0 1 0 5.8M17 15a4 4 0 0 1 3.5 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span data-i18n="methodFriend">Un ami ou un proche qui voyage</span></span></label>
+          <label class="method-choice"><input type="radio" name="currentMethod" value="Autre"><span class="method-choice-content"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span data-i18n="methodOther">Autre</span></span></label>
+        </div>
+      </fieldset>
+      <div class="calculator-input-grid">
+        <div class="calculator-field">
+          <label for="parcels-per-year" data-i18n="parcelsLabel">Combien de colis ou documents envoyez-vous par an ?</label>
+          <small id="parcels-range" data-i18n="parcelsRange">Entre 0 et 200 par an</small>
+          <div class="number-stepper">
+            <button type="button" data-step-target="parcels-per-year" data-step="-1" aria-label="Diminuer le nombre de colis" data-i18n-aria="decreaseParcels">−</button>
+            <input id="parcels-per-year" name="parcelsPerYear" type="number" min="0" max="200" step="1" value="6" inputmode="numeric" aria-describedby="parcels-range">
+            <span class="number-unit" data-i18n="perYearShort">/ an</span>
+            <button type="button" data-step-target="parcels-per-year" data-step="1" aria-label="Augmenter le nombre de colis" data-i18n-aria="increaseParcels">+</button>
+          </div>
+        </div>
+        <div class="calculator-field">
+          <label for="sender-trip-minutes" data-i18n="senderTripLabel">Temps de trajet aller-retour jusqu’au point d’envoi</label>
+          <small data-i18n="senderTripHint">Bureau de poste, station de louage ou point de rencontre</small>
+          <div class="number-stepper">
+            <button type="button" data-step-target="sender-trip-minutes" data-step="-1" aria-label="Diminuer le temps de trajet" data-i18n-aria="decreaseMinutes">−</button>
+            <input id="sender-trip-minutes" name="senderTripMinutes" type="number" min="0" max="300" step="1" value="40" inputmode="numeric" aria-describedby="minutes-range">
+            <span class="number-unit" data-i18n="minutesShort">min</span>
+            <button type="button" data-step-target="sender-trip-minutes" data-step="1" aria-label="Augmenter le temps de trajet" data-i18n-aria="increaseMinutes">+</button>
+          </div>
+          <small id="minutes-range" data-i18n="minutesRange">Entre 0 et 300 minutes</small>
+        </div>
+        <div class="calculator-field">
+          <label for="waiting-minutes" data-i18n="waitingLabel">Temps d’attente sur place</label>
+          <small data-i18n="waitingHint">File, guichet ou attente du départ</small>
+          <div class="number-stepper">
+            <button type="button" data-step-target="waiting-minutes" data-step="-1" aria-label="Diminuer le temps d’attente" data-i18n-aria="decreaseWaiting">−</button>
+            <input id="waiting-minutes" name="waitingMinutes" type="number" min="0" max="300" step="1" value="20" inputmode="numeric" aria-describedby="minutes-range">
+            <span class="number-unit" data-i18n="minutesShort">min</span>
+            <button type="button" data-step-target="waiting-minutes" data-step="1" aria-label="Augmenter le temps d’attente" data-i18n-aria="increaseWaiting">+</button>
+          </div>
+        </div>
+        <fieldset class="calculator-field">
+          <legend data-i18n="recipientMovesLabel">Votre proche doit-il se déplacer pour récupérer le colis ?</legend>
+          <div class="recipient-options">
+            <label class="recipient-option"><input type="radio" name="recipientMoves" value="yes" checked><span data-i18n="yes">Oui</span></label>
+            <label class="recipient-option"><input type="radio" name="recipientMoves" value="no"><span data-i18n="no">Non</span></label>
+          </div>
+        </fieldset>
+        <div class="calculator-field recipient-trip-field" id="recipient-trip-field">
+          <label for="recipient-trip-minutes" data-i18n="recipientTripLabel">Son temps de trajet aller-retour</label>
+          <small data-i18n="recipientTripHint">Pour aller chercher le colis</small>
+          <div class="number-stepper">
+            <button type="button" data-step-target="recipient-trip-minutes" data-step="-1" aria-label="Diminuer le temps de trajet du proche" data-i18n-aria="decreaseRecipient">−</button>
+            <input id="recipient-trip-minutes" name="recipientTripMinutes" type="number" min="0" max="300" step="1" value="40" inputmode="numeric" aria-describedby="minutes-range">
+            <span class="number-unit" data-i18n="minutesShort">min</span>
+            <button type="button" data-step-target="recipient-trip-minutes" data-step="1" aria-label="Augmenter le temps de trajet du proche" data-i18n-aria="increaseRecipient">+</button>
+          </div>
+        </div>
+      </div>
+      <section class="calculator-result-card" aria-labelledby="calculator-result-heading">
+        <div class="calculator-hours-row"><span class="calculator-hours" id="calculator-hours">10,0</span><span class="calculator-hours-unit" data-i18n="hoursPerYear">h par an</span></div>
+        <h3 class="calculator-result-text" id="calculator-result-heading" role="status" aria-live="polite" aria-atomic="true"></h3>
+        <p class="calculator-trip-summary" id="calculator-trip-summary"></p>
+        <div class="calculator-bars" role="group" aria-label="Comparaison de votre temps et des déplacements avec Dropi" data-i18n-aria="calculatorBarsLabel">
+          <div class="time-bar-track">
+            <span class="time-bar-fill" id="today-time-fill"></span><span class="time-bar-fill recipient" id="recipient-time-fill"></span>
+            <span class="time-bar-label" id="today-time-label"></span>
+          </div>
+          <div class="calculator-legend">
+            <span><i></i><span data-i18n="yourTimeLegend">Vous :</span> <span id="sender-hours">6,0 h</span></span>
+            <span><i class="recipient"></i><span data-i18n="recipientTimeLegend">Votre proche :</span> <span id="recipient-hours">4,0 h</span></span>
+          </div>
+          <div class="time-bar-track dropi"><span class="time-bar-label" data-i18n="calculatorDropiBar">Avec Dropi : 0 déplacement</span></div>
+        </div>
+        <p class="calculator-dropi-copy" data-i18n="calculatorDropiCopy">Avec Dropi, un livreur vient chercher le colis chez vous et le dépose chez votre proche : aucun déplacement.</p>
+        <div class="calculator-formula">
+          <p><strong data-i18n="senderPerParcelLabel">Votre temps par colis</strong> = <span id="sender-formula"></span></p>
+          <p><strong data-i18n="recipientPerParcelLabel">Temps du proche par colis</strong> = <span id="recipient-formula"></span></p>
+          <p><strong data-i18n="annualTotalLabel">Total annuel</strong> = <span id="annual-formula"></span></p>
+        </div>
+      </section>
+      <section class="calculator-capture" aria-labelledby="calculator-capture-title">
+        <h3 id="calculator-capture-title" data-i18n="calculatorWaitlistCopy">Rejoignez la liste d’attente et soyez parmi les premiers à essayer Dropi dans le Grand Tunis.</h3>
+        <form class="calculator-signup-form" id="calculator-signup-form" novalidate>
+          <div class="calculator-field">
+            <label for="calculator-first-name" data-i18n="firstNameLabel">Prénom</label>
+            <input id="calculator-first-name" name="firstName" type="text" autocomplete="given-name" maxlength="80" required aria-describedby="calculator-signup-message">
+          </div>
+          <div class="calculator-field">
+            <label for="calculator-email" data-i18n="emailLabel">Votre adresse e-mail</label>
+            <input id="calculator-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="vous@exemple.tn" required dir="ltr" aria-describedby="calculator-signup-message">
+          </div>
+          <div class="calculator-field">
+            <label for="sender-city" data-i18n="cityLabel">La ville d’où vous envoyez vos colis</label>
+            <select id="sender-city" name="city" required>
+              <option value="" selected data-i18n="cityDefault">Choisissez une ville</option>
+              <option value="Tunis" data-i18n="cityTunis">Tunis</option>
+              <option value="Ariana" data-i18n="cityAriana">Ariana</option>
+              <option value="Ben Arous" data-i18n="cityBenArous">Ben Arous</option>
+              <option value="Manouba" data-i18n="cityManouba">Manouba</option>
+              <option value="Autre" data-i18n="cityOther">Autre</option>
+            </select>
+          </div>
+          <p class="calculator-privacy" data-i18n="calculatorPrivacy">Pas de spam. Désinscription en un clic.</p>
+          <div class="calculator-signup-message" id="calculator-signup-message" role="status" aria-live="polite"></div>
+          <button class="button-primary" id="calculator-signup-submit" type="submit"><span data-i18n="formCta">Rejoindre la liste d’attente</span></button>
+        </form>
+      </section>
+    </div>
+  </dialog>
   <footer><a class="brand" href="#top" aria-label="Dropi, retour en haut" data-i18n-aria="brandTop"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 8.5 12 5l7 3.5v7L12 19l-7-3.5v-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m5.5 8.7 6.5 3.4 6.5-3.4M12 12v6.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span>dropi</span></a><span class="footer-note"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17s6-4.2 6-9a6 6 0 1 0-12 0c0 4.8 6 9 6 9Z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/></svg><span data-i18n="footer">Imaginé pour la Tunisie. Bientôt près de chez vous.</span></span></footer>
   <script>
     (function(){
@@ -520,32 +608,80 @@
         success:"Merci ! Votre adresse est ajoutée à la liste d’attente Dropi.",
         serverError:"L’inscription n’a pas pu être enregistrée. Réessayez, s’il vous plaît.",
         sending:"Envoi en cours…",
-        navGuide:"Guide gratuit",
-        guideKicker:"Le guide pratique offert",
-        guideTitle:"Vous vendez en ligne ? Réduisez vos colis refusés",
-        guideIntro:"Recevez une checklist gratuite de 10 conseils simples pour mieux préparer, suivre et finaliser vos livraisons.",
-        guideCta:"Recevoir le guide gratuit",
-        guideLanguageNote:"Le guide est disponible en français.",
-        guidePreviewLabel:"Aperçu flouté de la checklist anti-retours en français.",
-        guideSuccessTitle:"Votre guide est prêt.",
-        guideSuccessCopy:"Merci {name}, votre checklist est disponible juste en dessous.",
-        guideDownload:"Télécharger en PDF",
-        guideDialogTitle:"Recevoir le guide gratuit",
-        guideDialogCopy:"Indiquez votre prénom et votre adresse e-mail pour débloquer la checklist.",
-        guideClose:"Fermer le formulaire",
+        navCalculator:"Calculateur",
+        calculatorKicker:"Calculateur gratuit",
+        calculatorTitle:"Combien de temps perdez-vous pour envoyer un colis ?",
+        calculatorIntroCopy:"Faites le calcul en 30 secondes : déplacements, attente, et le trajet de votre proche pour récupérer le colis.",
+        calculatorOpen:"Faire le calcul",
+        calculatorUpdates:"Le résultat se met à jour pendant vos réponses.",
+        calculatorOnlyInputs:"Basé uniquement sur vos réponses.",
+        calculatorCardTitle:"Votre temps, calculé à partir de vos trajets",
+        calculatorCardCopy:"Quelques réponses suffisent pour comparer vos déplacements d’aujourd’hui avec un retrait et une livraison à domicile.",
+        calculatorPreviewExample:"Exemple avec les valeurs par défaut",
+        calculatorPreviewToday:"Aujourd’hui : 10,0 h",
+        calculatorPreviewDropi:"Avec Dropi : 0 déplacement",
+        calculatorPreviewStart:"Commencer",
+        calculatorDialogTitle:"Comment envoyez-vous vos colis aujourd’hui ?",
+        calculatorDialogSubtitle:"Valeurs que vous pouvez modifier",
+        calculatorClose:"Fermer le calculateur",
+        currentMethodLabel:"Comment envoyez-vous vos colis aujourd’hui ?",
+        methodPost:"La Poste",
+        methodLouage:"Le louage",
+        methodFriend:"Un ami ou un proche qui voyage",
+        methodOther:"Autre",
+        parcelsLabel:"Combien de colis ou documents envoyez-vous par an ?",
+        parcelsRange:"Entre 0 et 200 par an",
+        perYearShort:"/ an",
+        senderTripLabel:"Temps de trajet aller-retour jusqu’au point d’envoi",
+        senderTripHint:"Bureau de poste, station de louage ou point de rencontre",
+        minutesShort:"min",
+        minutesRange:"Entre 0 et 300 minutes",
+        waitingLabel:"Temps d’attente sur place",
+        waitingHint:"File, guichet ou attente du départ",
+        recipientMovesLabel:"Votre proche doit-il se déplacer pour récupérer le colis ?",
+        yes:"Oui",
+        no:"Non",
+        recipientTripLabel:"Son temps de trajet aller-retour",
+        recipientTripHint:"Pour aller chercher le colis",
+        hoursPerYear:"h par an",
+        calculatorBarsLabel:"Comparaison de votre temps et des déplacements avec Dropi",
+        yourTimeLegend:"Vous :",
+        recipientTimeLegend:"Votre proche :",
+        calculatorDropiBar:"Avec Dropi : 0 déplacement",
+        calculatorDropiCopy:"Avec Dropi, un livreur vient chercher le colis chez vous et le dépose chez votre proche : aucun déplacement.",
+        senderPerParcelLabel:"Votre temps par colis",
+        recipientPerParcelLabel:"Temps du proche par colis",
+        annualTotalLabel:"Total annuel",
+        calculatorResultTemplate:"Vous et vos proches passez environ {hours} heures par an à envoyer et récupérer des colis.",
+        calculatorTripTemplate:"Cela représente {total} déplacements par an : {sender} pour vous, {recipient} pour votre proche.",
+        calculatorTodayTemplate:"Aujourd’hui : {hours} h",
+        senderFormulaTemplate:"trajet {trip} min + attente {waiting} min = {total} min",
+        recipientFormulaTemplate:"{trip} min de trajet",
+        noRecipientFormula:"0 min (aucun déplacement)",
+        annualFormulaTemplate:"({sender} + {recipient}) min × {parcels} colis ÷ 60 = {hours} h",
+        calculatorWaitlistCopy:"Rejoignez la liste d’attente et soyez parmi les premiers à essayer Dropi dans le Grand Tunis.",
         firstNameLabel:"Prénom",
-        ordersLabel:"Combien de commandes envoyez-vous par mois ?",
-        guideOptional:"(facultatif)",
-        ordersDefault:"Je préfère ne pas préciser",
-        ordersUnder20:"Moins de 20",
-        orders20to100:"20 à 100",
-        ordersOver100:"Plus de 100",
-        guidePrivacy:"Pas de spam. Désinscription en un clic.",
-        guideSubmit:"Recevoir mon guide",
-        guideSending:"Envoi en cours…",
-        guideNameError:"Saisissez votre prénom.",
-        guideEmailError:"Saisissez une adresse e-mail valide.",
-        guideServerError:"L’inscription a échoué. Vérifiez votre connexion et réessayez."
+        cityLabel:"La ville d’où vous envoyez vos colis",
+        cityDefault:"Choisissez une ville",
+        cityTunis:"Tunis",
+        cityAriana:"Ariana",
+        cityBenArous:"Ben Arous",
+        cityManouba:"Manouba",
+        cityOther:"Autre",
+        calculatorPrivacy:"Pas de spam. Désinscription en un clic.",
+        calculatorSignupSuccess:"C’est noté ! On vous prévient dès que Dropi arrive près de chez vous.",
+        firstNameError:"Saisissez votre prénom.",
+        emailError:"Saisissez une adresse e-mail valide.",
+        cityError:"Choisissez votre ville.",
+        calculatorServerError:"L’inscription n’a pas pu être enregistrée. Réessayez, s’il vous plaît.",
+        decreaseParcels:"Diminuer le nombre de colis",
+        increaseParcels:"Augmenter le nombre de colis",
+        decreaseMinutes:"Diminuer le temps de trajet",
+        increaseMinutes:"Augmenter le temps de trajet",
+        decreaseWaiting:"Diminuer le temps d’attente",
+        increaseWaiting:"Augmenter le temps d’attente",
+        decreaseRecipient:"Diminuer le temps de trajet du proche",
+        increaseRecipient:"Augmenter le temps de trajet du proche"
       });
       Object.assign(copy.en,{
         waitCopy:"Your email will be added to the Dropi waitlist. No bank card required.",
@@ -553,32 +689,80 @@
         success:"Thanks! Your email has been added to the Dropi waitlist.",
         serverError:"We couldn’t save your signup. Please try again.",
         sending:"Sending…",
-        navGuide:"Free guide",
-        guideKicker:"A practical free guide",
-        guideTitle:"Sell online? Reduce refused deliveries",
-        guideIntro:"Get a free checklist with 10 practical tips to prepare, track, and complete deliveries more smoothly.",
-        guideCta:"Get the free guide",
-        guideLanguageNote:"The guide is available in French.",
-        guidePreviewLabel:"Blurred preview of the French anti-returns checklist.",
-        guideSuccessTitle:"Your guide is ready.",
-        guideSuccessCopy:"Thanks, {name}. Your checklist is available below.",
-        guideDownload:"Download the PDF",
-        guideDialogTitle:"Get the free guide",
-        guideDialogCopy:"Enter your first name and email address to unlock the checklist.",
-        guideClose:"Close form",
+        navCalculator:"Calculator",
+        calculatorKicker:"Free calculator",
+        calculatorTitle:"How much time do you lose sending a parcel?",
+        calculatorIntroCopy:"Work it out in 30 seconds: your trips, waiting time, and your recipient’s trip to collect the parcel.",
+        calculatorOpen:"Do the calculation",
+        calculatorUpdates:"The result updates as you answer.",
+        calculatorOnlyInputs:"Based only on your answers.",
+        calculatorCardTitle:"Your time, worked out from your trips",
+        calculatorCardCopy:"A few answers are enough to compare today’s trips with pickup and delivery at home.",
+        calculatorPreviewExample:"Example with the default values",
+        calculatorPreviewToday:"Today: 10.0 h",
+        calculatorPreviewDropi:"With Dropi: 0 trips",
+        calculatorPreviewStart:"Start",
+        calculatorDialogTitle:"How you send today",
+        calculatorDialogSubtitle:"Values you can change",
+        calculatorClose:"Close calculator",
+        currentMethodLabel:"How do you send your parcels today?",
+        methodPost:"La Poste",
+        methodLouage:"Louage",
+        methodFriend:"A friend or relative who’s travelling",
+        methodOther:"Other",
+        parcelsLabel:"How many parcels or documents do you send per year?",
+        parcelsRange:"Between 0 and 200 per year",
+        perYearShort:"/ year",
+        senderTripLabel:"Round-trip time to the drop-off point",
+        senderTripHint:"Post office, louage station, or meeting point",
+        minutesShort:"min",
+        minutesRange:"Between 0 and 300 minutes",
+        waitingLabel:"Waiting time on site",
+        waitingHint:"Queue, counter, or waiting for departure",
+        recipientMovesLabel:"Does your recipient need to travel to collect the parcel?",
+        yes:"Yes",
+        no:"No",
+        recipientTripLabel:"Their round-trip time",
+        recipientTripHint:"To collect the parcel",
+        hoursPerYear:"h per year",
+        calculatorBarsLabel:"Compare your time today with trips using Dropi",
+        yourTimeLegend:"You:",
+        recipientTimeLegend:"Your recipient:",
+        calculatorDropiBar:"With Dropi: 0 trips",
+        calculatorDropiCopy:"With Dropi, a courier picks up the parcel at your home and delivers it to your recipient: no trips needed.",
+        senderPerParcelLabel:"Your time per parcel",
+        recipientPerParcelLabel:"Recipient’s time per parcel",
+        annualTotalLabel:"Total per year",
+        calculatorResultTemplate:"You and your loved ones spend about {hours} hours a year sending and collecting parcels.",
+        calculatorTripTemplate:"That’s {total} trips a year: {sender} for you, {recipient} for your recipient.",
+        calculatorTodayTemplate:"Today: {hours} h",
+        senderFormulaTemplate:"trip {trip} min + waiting {waiting} min = {total} min",
+        recipientFormulaTemplate:"{trip} min travel",
+        noRecipientFormula:"0 min (no trip)",
+        annualFormulaTemplate:"({sender} + {recipient}) min × {parcels} parcels ÷ 60 = {hours} h",
+        calculatorWaitlistCopy:"Join the waitlist and be among the first to try Dropi in Greater Tunis.",
         firstNameLabel:"First name",
-        ordersLabel:"How many orders do you send per month?",
-        guideOptional:"(optional)",
-        ordersDefault:"Prefer not to say",
-        ordersUnder20:"Fewer than 20",
-        orders20to100:"20 to 100",
-        ordersOver100:"More than 100",
-        guidePrivacy:"No spam. Unsubscribe in one click.",
-        guideSubmit:"Send me the guide",
-        guideSending:"Sending…",
-        guideNameError:"Enter your first name.",
-        guideEmailError:"Enter a valid email address.",
-        guideServerError:"We couldn’t save your signup. Check your connection and try again."
+        cityLabel:"The city you’re sending parcels from",
+        cityDefault:"Choose a city",
+        cityTunis:"Tunis",
+        cityAriana:"Ariana",
+        cityBenArous:"Ben Arous",
+        cityManouba:"Manouba",
+        cityOther:"Other",
+        calculatorPrivacy:"No spam. Unsubscribe in one click.",
+        calculatorSignupSuccess:"Got it! We’ll let you know when Dropi arrives near you.",
+        firstNameError:"Enter your first name.",
+        emailError:"Enter a valid email address.",
+        cityError:"Choose your city.",
+        calculatorServerError:"We couldn’t save your signup. Please try again.",
+        decreaseParcels:"Decrease parcels per year",
+        increaseParcels:"Increase parcels per year",
+        decreaseMinutes:"Decrease travel time",
+        increaseMinutes:"Increase travel time",
+        decreaseWaiting:"Decrease waiting time",
+        increaseWaiting:"Increase waiting time",
+        decreaseRecipient:"Decrease recipient travel time",
+        increaseRecipient:"Increase recipient travel time"
       });
       Object.assign(copy.ar,{
         waitCopy:"سيُضاف بريدك الإلكتروني إلى قائمة انتظار Dropi. لا حاجة إلى بطاقة بنكية.",
@@ -586,32 +770,80 @@
         success:"شكرًا لك! تمت إضافة بريدك إلى قائمة انتظار Dropi.",
         serverError:"لم نتمكن من حفظ تسجيلك. حاول مرة أخرى من فضلك.",
         sending:"جارٍ الإرسال…",
-        navGuide:"الدليل المجاني",
-        guideKicker:"دليل عملي مجاني",
-        guideTitle:"تبيع عبر الإنترنت؟ قلّل الطرود المرفوضة",
-        guideIntro:"احصل على قائمة مجانية تضم 10 نصائح عملية للتحضير للتوصيل ومتابعته وإتمامه.",
-        guideCta:"احصل على الدليل المجاني",
-        guideLanguageNote:"الدليل متوفر باللغة الفرنسية.",
-        guidePreviewLabel:"معاينة ضبابية لقائمة تقليل المرتجعات باللغة الفرنسية.",
-        guideSuccessTitle:"دليلك جاهز.",
-        guideSuccessCopy:"شكرًا {name}. القائمة متاحة أدناه.",
-        guideDownload:"تنزيل PDF",
-        guideDialogTitle:"احصل على الدليل المجاني",
-        guideDialogCopy:"أدخل اسمك الأول وبريدك الإلكتروني لفتح القائمة.",
-        guideClose:"إغلاق النموذج",
+        navCalculator:"الحاسبة",
+        calculatorKicker:"حاسبة مجانية",
+        calculatorTitle:"كم من الوقت تخسر لإرسال طرد؟",
+        calculatorIntroCopy:"احسبها في 30 ثانية: تنقّلك، وقت الانتظار، ومشوار الشخص الذي سيستلم الطرد.",
+        calculatorOpen:"احسب الوقت",
+        calculatorUpdates:"تتحدّث النتيجة مع إجاباتك.",
+        calculatorOnlyInputs:"الحساب يعتمد على إجاباتك فقط.",
+        calculatorCardTitle:"وقتك محسوب حسب تنقّلاتك",
+        calculatorCardCopy:"بعض الإجابات تكفي لمقارنة تنقّلاتك اليوم مع الاستلام والتوصيل إلى المنزل.",
+        calculatorPreviewExample:"مثال بالقيم الافتراضية",
+        calculatorPreviewToday:"اليوم: 10.0 ساعات",
+        calculatorPreviewDropi:"مع Dropi: دون تنقّل",
+        calculatorPreviewStart:"ابدأ",
+        calculatorDialogTitle:"كيف ترسل طرودك اليوم؟",
+        calculatorDialogSubtitle:"يمكنك تغيير القيم",
+        calculatorClose:"إغلاق الحاسبة",
+        currentMethodLabel:"كيف ترسل طرودك اليوم؟",
+        methodPost:"البريد التونسي",
+        methodLouage:"اللواج",
+        methodFriend:"صديق أو قريب مسافر",
+        methodOther:"طريقة أخرى",
+        parcelsLabel:"كم طردًا أو وثيقة ترسل في السنة؟",
+        parcelsRange:"بين 0 و200 في السنة",
+        perYearShort:"/ سنة",
+        senderTripLabel:"وقت الذهاب والإياب إلى نقطة الإرسال",
+        senderTripHint:"مكتب البريد أو محطة اللواج أو مكان اللقاء",
+        minutesShort:"دقيقة",
+        minutesRange:"بين 0 و300 دقيقة",
+        waitingLabel:"وقت الانتظار في المكان",
+        waitingHint:"في الصف أو عند الشباك أو انتظار الانطلاق",
+        recipientMovesLabel:"هل يحتاج المستلم إلى التنقّل لاستلام الطرد؟",
+        yes:"نعم",
+        no:"لا",
+        recipientTripLabel:"وقت الذهاب والإياب للمستلم",
+        recipientTripHint:"لاستلام الطرد",
+        hoursPerYear:"ساعة في السنة",
+        calculatorBarsLabel:"مقارنة وقتك وتنقّلاتك اليوم مع Dropi",
+        yourTimeLegend:"أنت:",
+        recipientTimeLegend:"المستلم:",
+        calculatorDropiBar:"مع Dropi: دون تنقّل",
+        calculatorDropiCopy:"مع Dropi، يأتي الموصّل لاستلام الطرد من منزلك ويوصله إلى المستلم: دون تنقّل.",
+        senderPerParcelLabel:"وقتك لكل طرد",
+        recipientPerParcelLabel:"وقت المستلم لكل طرد",
+        annualTotalLabel:"المجموع السنوي",
+        calculatorResultTemplate:"تقضي أنت وأقاربك حوالي {hours} ساعة سنويًا في إرسال الطرود واستلامها.",
+        calculatorTripTemplate:"ذلك يعني {total} تنقّلًا في السنة: {sender} لك و{recipient} للمستلم.",
+        calculatorTodayTemplate:"اليوم: {hours} ساعة",
+        senderFormulaTemplate:"تنقّل {trip} دقيقة + انتظار {waiting} دقيقة = {total} دقيقة",
+        recipientFormulaTemplate:"{trip} دقيقة تنقّل",
+        noRecipientFormula:"0 دقيقة (دون تنقّل)",
+        annualFormulaTemplate:"({sender} + {recipient}) دقيقة × {parcels} طرود ÷ 60 = {hours} ساعة",
+        calculatorWaitlistCopy:"انضم إلى قائمة الانتظار وكن من أوائل من يجربون Dropi في تونس الكبرى.",
         firstNameLabel:"الاسم الأول",
-        ordersLabel:"كم طلبًا ترسل شهريًا؟",
-        guideOptional:"(اختياري)",
-        ordersDefault:"أفضل عدم الإجابة",
-        ordersUnder20:"أقل من 20",
-        orders20to100:"من 20 إلى 100",
-        ordersOver100:"أكثر من 100",
-        guidePrivacy:"لا رسائل مزعجة. إلغاء الاشتراك بنقرة واحدة.",
-        guideSubmit:"أرسلوا لي الدليل",
-        guideSending:"جارٍ الإرسال…",
-        guideNameError:"أدخل اسمك الأول.",
-        guideEmailError:"أدخل عنوان بريد إلكتروني صحيحًا.",
-        guideServerError:"تعذر حفظ تسجيلك. تحقق من الاتصال وحاول مرة أخرى."
+        cityLabel:"المدينة التي ترسل منها الطرود",
+        cityDefault:"اختر المدينة",
+        cityTunis:"تونس",
+        cityAriana:"أريانة",
+        cityBenArous:"بن عروس",
+        cityManouba:"منوبة",
+        cityOther:"أخرى",
+        calculatorPrivacy:"لا رسائل مزعجة. إلغاء الاشتراك بنقرة واحدة.",
+        calculatorSignupSuccess:"تم تسجيلك! سنخبرك عندما تصل Dropi إلى منطقتك.",
+        firstNameError:"أدخل اسمك الأول.",
+        emailError:"أدخل عنوان بريد إلكتروني صحيحًا.",
+        cityError:"اختر مدينتك.",
+        calculatorServerError:"تعذر حفظ تسجيلك. حاول مرة أخرى من فضلك.",
+        decreaseParcels:"تقليل عدد الطرود في السنة",
+        increaseParcels:"زيادة عدد الطرود في السنة",
+        decreaseMinutes:"تقليل وقت التنقّل",
+        increaseMinutes:"زيادة وقت التنقّل",
+        decreaseWaiting:"تقليل وقت الانتظار",
+        increaseWaiting:"زيادة وقت الانتظار",
+        decreaseRecipient:"تقليل وقت تنقّل المستلم",
+        increaseRecipient:"زيادة وقت تنقّل المستلم"
       });
       const root=document.documentElement;
       const message=document.getElementById("form-message");
