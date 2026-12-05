@@ -1,0 +1,57 @@
+name: Deploy — production
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA, tag or branch to deploy. Must be on main. Use an older SHA to roll back.
+        required: true
+        default: main
+      confirm:
+        description: Type "production" to confirm a manual production deployment.
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false # never interrupt a deployment halfway
+
+jobs:
+  guard:
+    name: Pre-deployment checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check trigger
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [[ "$REF" != "refs/heads/main" ]]; then
+            echo "::error::Production deploys must run from the main branch workflow (got $REF). Select 'main' in 'Use workflow from'."
+            exit 1
+          fi
+          if [[ "$EVENT" == "workflow_dispatch" && "$CONFIRM" != "production" ]]; then
+            echo "::error::Manual production deploy not confirmed: type exactly 'production' in the confirm field."
+            exit 1
+          fi
+          echo "Production deployment authorised ($EVENT)."
+
+  deploy:
+    name: Production
+    needs: guard
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: production
+      source-branch: main
+      ref: ${{ inputs.ref || github.sha }}

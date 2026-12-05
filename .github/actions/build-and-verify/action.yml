@@ -1,0 +1,33 @@
+name: Build and verify
+description: >
+  Typecheck, test and build the whole workspace, build the Cloud Functions
+  bundle, then validate firebase.json against the built artifacts. Shared by CI
+  and deploys so that what is deployed is exactly what was verified.
+runs:
+  using: composite
+  steps:
+    - name: Tests (unit; Postgres integration tests run when DATABASE_URL is set, as in CI)
+      shell: bash
+      run: pnpm run test
+
+    - name: Typecheck and build all packages
+      shell: bash
+      env:
+        NODE_ENV: production
+        # The Vite apps read these at build time (Replit sets them); unused for builds.
+        PORT: "5173"
+        BASE_PATH: /
+      run: pnpm run build
+
+    - name: Build API bundle (Cloud Functions)
+      shell: bash
+      run: pnpm --filter @workspace/api-server run build:firebase
+
+    - name: Install Cloud Functions runtime dependencies
+      shell: bash
+      # The Firebase CLI loads the functions source to discover exported functions.
+      run: npm install --omit=dev --no-audit --no-fund --prefix artifacts/api-server/dist-firebase
+
+    - name: Validate Firebase configuration
+      shell: bash
+      run: node infra/validate-firebase-config.mjs

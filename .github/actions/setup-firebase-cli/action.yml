@@ -1,0 +1,16 @@
+name: Setup Firebase CLI
+description: Install a pinned version of firebase-tools.
+inputs:
+  version:
+    description: firebase-tools version (pinned for reproducible deploys).
+    default: "15.38.1"
+runs:
+  using: composite
+  steps:
+    - name: Install firebase-tools ${{ inputs.version }}
+      shell: bash
+      env:
+        FIREBASE_TOOLS_VERSION: ${{ inputs.version }}
+      run: |
+        npm install --global --no-audit --no-fund "firebase-tools@${FIREBASE_TOOLS_VERSION}"
+        firebase --version
