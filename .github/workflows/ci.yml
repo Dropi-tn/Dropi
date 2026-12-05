@@ -58,8 +58,19 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
-      - name: Create the test database schema
-        run: pnpm --filter @workspace/db run push
+      - name: Migrations are consistent with the schema
+        working-directory: lib/db
+        run: |
+          pnpm run check
+          pnpm run generate --name ci-drift-check
+          if [ -n "$(git status --porcelain migrations)" ]; then
+            echo "::error::The schema changed without a migration. Run 'pnpm --filter @workspace/db run generate' and commit it."
+            git status --porcelain migrations
+            exit 1
+          fi
+
+      - name: Apply migrations to an empty database
+        run: pnpm --filter @workspace/db run migrate
 
       - name: Tests (unit + integration)
         run: pnpm run test
