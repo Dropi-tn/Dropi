@@ -45,10 +45,12 @@ jobs:
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
       APP_URL: ${{ vars.APP_URL }}
-      # Only a presence flag here: the secret value is injected into the migrate step alone.
-      HAS_DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT != '' }}
     steps:
       - name: Validate environment configuration
+        env:
+          # Step-level: Environment secrets resolve here (not reliably in job-level env
+          # of a reusable workflow). Only a presence flag; the value is used by migrate alone.
+          HAS_DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT != '' }}
         run: |
           errors=0
           need() { # need NAME VALUE REGEX HINT
