@@ -93,7 +93,12 @@ jobs:
 
       - name: Verify the commit belongs to ${{ inputs.source-branch }}
         run: |
-          git fetch --no-tags origin "refs/heads/$SOURCE_BRANCH:refs/remotes/origin/$SOURCE_BRANCH"
+          # fetch-depth: 0 already fetched every branch; no second fetch (the checkout
+          # keeps no credentials, and this repository is private).
+          if ! git rev-parse --verify --quiet "origin/$SOURCE_BRANCH" >/dev/null; then
+            echo "::error::Branch '$SOURCE_BRANCH' was not fetched by the checkout."
+            exit 1
+          fi
           if ! git merge-base --is-ancestor HEAD "origin/$SOURCE_BRANCH"; then
             echo "::error::Commit $(git rev-parse --short HEAD) is not on branch '$SOURCE_BRANCH'. Only commits merged into '$SOURCE_BRANCH' can be deployed to '$DEPLOY_ENVIRONMENT'."
             exit 1
