@@ -18,6 +18,15 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * Verifies the API can reach its database (PostgreSQL). Used by post-deploy smoke tests.
+ * @summary Readiness check
+ */
+export const ReadinessCheckResponse = zod.object({
+  "status": zod.string()
+})
+
+
+/**
  * @summary Add an email address to the Dropi waitlist
  */
 export const createWaitlistSignupBodyEmailMax = 254;

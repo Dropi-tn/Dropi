@@ -26,6 +26,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /readyz:
+    get:
+      operationId: readinessCheck
+      tags: [health]
+      summary: Readiness check
+      description: Verifies the API can reach its database (PostgreSQL). Used by post-deploy smoke tests.
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Datastore unreachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /waitlist:
     post:
       operationId: createWaitlistSignup

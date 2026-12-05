@@ -863,11 +863,15 @@
         document.title=lang==="ar"?"Dropi — ابعث طردك من دارك":lang==="en"?"Dropi — Ship without leaving home":"Dropi — Envoyez, sans bouger";
         message.classList.remove("visible","error");
         message.textContent="";
-        guideFormMessage.classList.remove("visible","error");
-        guideFormMessage.textContent="";
+        if(guideFormMessage){
+          guideFormMessage.classList.remove("visible","error");
+          guideFormMessage.textContent="";
+        }
       }
       document.querySelectorAll("[data-lang]").forEach(function(button){button.addEventListener("click",function(){setLanguage(button.dataset.lang)})});
       setLanguage("fr");
+      // The seller-guide dialog was removed from the markup (see #7); only wire it if present.
+      if(guideDialog){
       document.getElementById("open-guide-form").addEventListener("click",function(){
         guideFormMessage.classList.remove("visible","error");
         guideFormMessage.textContent="";
@@ -875,6 +879,7 @@
         document.getElementById("guide-first-name").focus();
       });
       document.getElementById("close-guide-dialog").addEventListener("click",function(){guideDialog.close()});
+      }
       document.getElementById("waitlist-form").addEventListener("submit",async function(event){
         event.preventDefault();
         const input=document.getElementById("email");
@@ -914,6 +919,7 @@
       });
       document.getElementById("email").addEventListener("input",function(){this.removeAttribute("aria-invalid");message.classList.remove("visible","error")});
       const guideForm=document.getElementById("seller-guide-form");
+      if(guideForm){
       const guideFirstName=document.getElementById("guide-first-name");
       const guideEmail=document.getElementById("guide-email");
       guideForm.addEventListener("submit",async function(event){
@@ -977,6 +983,7 @@
           guideFormMessage.classList.remove("visible","error");
         });
       });
+      }
     })();
   </script>
 </body>

@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+// Validates the Firebase deployment configuration against the built artifacts.
+// Run after building the web app and the functions bundle (with its
+// node_modules installed). Exits non-zero with actionable messages.
+//
+//   node infra/validate-firebase-config.mjs
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const errors = [];
+const ok = (msg) => console.log(`  ✔ ${msg}`);
+const fail = (msg) => errors.push(msg);
+
+function readJson(rel) {
+  const file = path.join(root, rel);
+  if (!existsSync(file)) {
+    fail(`${rel} is missing`);
+    return null;
+  }
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch (err) {
+    fail(`${rel} is not valid JSON: ${err.message}`);
+    return null;
+  }
+}
+
+const config = readJson("firebase.json");
+if (!config) {
+  console.error(errors.join("\n"));
+  process.exit(1);
+}
+ok("firebase.json parses");
+
+// --- Hosting -------------------------------------------------------------
+const hosting = config.hosting;
+if (!hosting || Array.isArray(hosting)) {
+  fail("firebase.json: expected a single `hosting` object");
+} else {
+  const publicDir = path.join(root, hosting.public ?? "");
+  if (!existsSync(path.join(publicDir, "index.html"))) {
+    fail(`hosting.public (${hosting.public}) has no index.html — build the web app first (pnpm --filter @workspace/dropi run build)`);
+  } else {
+    ok(`hosting.public contains index.html`);
+  }
+}
+
+// --- Functions -----------------------------------------------------------
+const functionsConfigs = Array.isArray(config.functions)
+  ? config.functions
+  : config.functions
+    ? [config.functions]
+    : [];
+if (functionsConfigs.length === 0) fail("firebase.json: no `functions` config");
+
+const exportedEndpoints = new Map(); // functionId -> endpoint
+for (const fn of functionsConfigs) {
+  const srcDir = path.join(root, fn.source ?? "");
+  const manifestPath = path.join(srcDir, "package.json");
+  if (!existsSync(manifestPath)) {
+    fail(`functions source ${fn.source} has no package.json — run: pnpm --filter @workspace/api-server run build:firebase`);
+    continue;
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const runtimeMajor = String(fn.runtime ?? "").replace(/^nodejs/, "");
+  if (String(manifest.engines?.node) !== runtimeMajor) {
+    fail(`functions runtime ${fn.runtime} does not match ${fn.source}/package.json engines.node=${manifest.engines?.node}`);
+  } else {
+    ok(`functions runtime ${fn.runtime} matches bundle engines`);
+  }
+  if (!existsSync(path.join(srcDir, "node_modules", "firebase-functions"))) {
+    fail(`functions source ${fn.source} has no node_modules — run: npm install --omit=dev --prefix ${fn.source}`);
+    continue;
+  }
+  const entry = path.join(srcDir, manifest.main ?? "index.js");
+  let mod;
+  try {
+    mod = await import(pathToFileURL(entry).href);
+  } catch (err) {
+    fail(`functions bundle ${path.relative(root, entry)} failed to load: ${err.stack ?? err}`);
+    continue;
+  }
+  for (const [name, value] of Object.entries(mod)) {
+    if (value && typeof value === "function" && value.__endpoint) {
+      exportedEndpoints.set(name, value.__endpoint);
+    }
+  }
+  ok(`functions bundle loads; exports: ${[...exportedEndpoints.keys()].join(", ") || "(none)"}`);
+}
+
+for (const [name, ep] of exportedEndpoints) {
+  if (ep.platform !== "gcfv2") fail(`function ${name}: expected 2nd gen (gcfv2), got ${ep.platform}`);
+  if (!ep.serviceAccountEmail) {
+    fail(`function ${name}: no dedicated serviceAccount set (would run as the default compute SA)`);
+  }
+}
+
+// --- Rewrites ↔ functions consistency -----------------------------------
+for (const rewrite of hosting?.rewrites ?? []) {
+  const target = typeof rewrite.function === "string"
+    ? { functionId: rewrite.function }
+    : rewrite.function;
+  if (!target) continue;
+  const ep = exportedEndpoints.get(target.functionId);
+  if (!ep) {
+    fail(`hosting rewrite ${rewrite.source} targets function "${target.functionId}", which the bundle does not export`);
+    continue;
+  }
+  const region = target.region ?? "us-central1";
+  if (!ep.region?.includes(region)) {
+    fail(`hosting rewrite ${rewrite.source} uses region ${region} but function ${target.functionId} deploys to ${ep.region?.join(", ")}`);
+  } else {
+    ok(`rewrite ${rewrite.source} -> ${target.functionId} (${region}) matches the function`);
+  }
+  if (!ep.httpsTrigger?.invoker?.includes("public")) {
+    fail(`function ${target.functionId} is behind a Hosting rewrite but is not public (invoker: "public")`);
+  }
+}
+
+// --- Firestore -----------------------------------------------------------
+if (config.firestore) {
+  const rulesFile = path.join(root, config.firestore.rules ?? "");
+  if (!existsSync(rulesFile)) fail(`firestore.rules file ${config.firestore.rules} is missing`);
+  else if (!/rules_version\s*=\s*'2'/.test(readFileSync(rulesFile, "utf8"))) {
+    fail(`${config.firestore.rules} must declare rules_version = '2'`);
+  } else ok(`${config.firestore.rules} present`);
+  const indexes = readJson(config.firestore.indexes ?? "firestore.indexes.json");
+  if (indexes && !Array.isArray(indexes.indexes)) fail("firestore indexes file must contain an `indexes` array");
+  else if (indexes) ok(`${config.firestore.indexes} valid`);
+}
+
+// --- No environment-specific values committed ----------------------------
+if (existsSync(path.join(root, ".firebaserc"))) {
+  const rc = readJson(".firebaserc");
+  if (rc?.projects && Object.keys(rc.projects).length > 0) {
+    fail(".firebaserc pins project IDs; project IDs must come from GitHub Environment variables (GCP_PROJECT_ID)");
+  }
+}
+
+if (errors.length > 0) {
+  console.error(`\n✖ Firebase configuration invalid:\n${errors.map((e) => `  - ${e}`).join("\n")}`);
+  process.exit(1);
+}
+console.log("\n✔ Firebase configuration valid");
+// firebase-functions/admin may keep handles open; exit explicitly.
+process.exit(0);

@@ -1,0 +1,54 @@
+name: Deploy — development
+
+# Disabled until a development Firebase project exists. To enable:
+#   1. Run infra/bootstrap.sh for the dev project with --environment development
+#   2. Create the `development` GitHub Environment with its GCP_* variables
+#   3. Set repository variable DEPLOY_DEVELOPMENT_ENABLED=true
+# See docs/firebase-deployment.md -> "Adding an environment".
+
+on:
+  push:
+    branches: [develop]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA, tag or branch to deploy (must be on develop).
+        required: true
+        default: develop
+
+permissions: {}
+
+concurrency:
+  group: deploy-development
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Pre-deployment checks
+    if: vars.DEPLOY_DEVELOPMENT_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check trigger
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [[ "$REF" != "refs/heads/develop" ]]; then
+            echo "::error::Development deploys must run from the develop branch workflow (got $REF)."
+            exit 1
+          fi
+
+  deploy:
+    name: Development
+    needs: guard
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: development
+      source-branch: develop
+      ref: ${{ inputs.ref || github.sha }}

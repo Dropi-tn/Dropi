@@ -1,0 +1,318 @@
+#!/usr/bin/env bash
+# =============================================================================
+# One-time (and safely re-runnable) bootstrap of a Firebase/GCP project so that
+# GitHub Actions can deploy it through Workload Identity Federation (no keys).
+#
+# Run it as a project Owner, e.g. in Google Cloud Shell (shell.cloud.google.com)
+# signed in with the Google account that owns the Firebase project:
+#
+#   bash bootstrap.sh \
+#     --project dropi-tn \
+#     --github-repo Dropi-tn/Dropi \
+#     --github-repo-id 1475773238 \
+#     --environment production=main
+#
+# Every step is idempotent: re-running converges to the same state, so it is
+# also the way to apply changes made to this file (new API, new role, new
+# GitHub environment). See docs/firebase-deployment.md.
+# =============================================================================
+set -euo pipefail
+
+# --- Defaults (override with flags) -----------------------------------------
+POOL_ID="github"
+PROVIDER_ID="github-actions"
+DEPLOYER_SA_ID="github-deployer"
+RUNTIME_SA_ID="dropi-api-runtime"  # must match serviceAccount in src/function.ts
+ENVIRONMENTS=()   # entries: <github-environment>=<branch>
+PROJECT_ID=""
+GITHUB_REPO=""
+GITHUB_REPO_ID=""
+ASSUME_YES="false"
+
+# APIs the project needs. The deploy workflow also (re-)enables these, so an
+# API added here is picked up on the next deployment.
+REQUIRED_APIS=(
+  firebase.googleapis.com
+  firebasehosting.googleapis.com
+  secretmanager.googleapis.com         # DATABASE_URL for the function
+  firebaserules.googleapis.com
+  cloudfunctions.googleapis.com
+  run.googleapis.com
+  compute.googleapis.com               # creates the default compute SA used by function builds
+  cloudbuild.googleapis.com
+  artifactregistry.googleapis.com
+  eventarc.googleapis.com
+  pubsub.googleapis.com
+  storage.googleapis.com
+  logging.googleapis.com
+  cloudbilling.googleapis.com
+  cloudresourcemanager.googleapis.com
+  serviceusage.googleapis.com
+  iam.googleapis.com
+  iamcredentials.googleapis.com
+  sts.googleapis.com
+)
+
+# Least-privilege project roles for the CI deployer (see docs for rationale).
+DEPLOYER_PROJECT_ROLES=(
+  roles/firebasehosting.admin           # upload + release Hosting versions
+  roles/cloudfunctions.admin            # create/update functions, set invoker IAM
+  roles/run.admin                       # 2nd-gen functions are Cloud Run services (public invoker)
+  roles/artifactregistry.admin          # function images + cleanup policy (--force)
+  roles/firebaserules.admin             # security rules (Cloud Storage, later phases)
+  roles/serviceusage.serviceUsageAdmin  # enable APIs + generate service identities
+  roles/browser                         # read project metadata/billing state/IAM policy
+)
+
+# The runtime SA needs no project-level role: it only reads the DATABASE_URL
+# secret (granted on that secret below). Data lives in Neon PostgreSQL.
+RUNTIME_PROJECT_ROLES=()
+
+# Secrets the function reads (firebase-functions defineSecret). Values are
+# prompted for (hidden) when the secret has no version yet; never pass them as
+# arguments or commit them.
+FUNCTION_SECRETS=(DATABASE_URL)
+
+usage() {
+  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+  cat <<EOF
+Flags:
+  --project ID               Firebase/GCP project ID (required)
+  --github-repo OWNER/NAME   GitHub repository (required)
+  --github-repo-id NUMBER    Numeric GitHub repository ID (required; survives renames)
+                             gh api repos/OWNER/NAME --jq .id
+  --environment ENV=BRANCH   GitHub Environment allowed to deploy, and the only
+                             branch whose workflow runs may use it (repeatable,
+                             default: production=main), e.g. development=develop
+  --yes                      Do not ask for confirmation
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --project) PROJECT_ID="$2"; shift 2 ;;
+    --github-repo) GITHUB_REPO="$2"; shift 2 ;;
+    --github-repo-id) GITHUB_REPO_ID="$2"; shift 2 ;;
+    --environment) ENVIRONMENTS+=("$2"); shift 2 ;;
+    --yes|-y) ASSUME_YES="true"; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+[[ ${#ENVIRONMENTS[@]} -eq 0 ]] && ENVIRONMENTS=(production=main)
+for entry in "${ENVIRONMENTS[@]}"; do
+  [[ "$entry" =~ ^[A-Za-z0-9_-]+=[A-Za-z0-9._/-]+$ ]] \
+    || { echo "ERROR: --environment must look like NAME=BRANCH (got '$entry')" >&2; exit 2; }
+done
+
+log()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
+ok()   { printf '    \033[32m✔\033[0m %s\n' "$*"; }
+die()  { printf '\n\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
+
+[[ -n "$PROJECT_ID" ]]     || die "--project is required"
+[[ -n "$GITHUB_REPO" ]]    || die "--github-repo is required (e.g. Dropi-tn/Dropi)"
+[[ "$GITHUB_REPO_ID" =~ ^[0-9]+$ ]] || die "--github-repo-id must be the numeric repository ID (gh api repos/$GITHUB_REPO --jq .id)"
+[[ "$GITHUB_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--github-repo must look like OWNER/NAME"
+command -v gcloud >/dev/null || die "gcloud CLI not found (use Google Cloud Shell)"
+command -v curl   >/dev/null || die "curl not found"
+
+GC=(gcloud --quiet --project "$PROJECT_ID")
+
+# --- 0. Preflight -----------------------------------------------------------
+log "Preflight"
+ACCOUNT="$(gcloud config get-value account 2>/dev/null || true)"
+[[ -n "$ACCOUNT" ]] || die "No active gcloud account. Run: gcloud auth login"
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)' 2>/dev/null)" \
+  || die "Cannot access project '$PROJECT_ID' as $ACCOUNT. Check the project ID and that this account is an Owner."
+ok "account: $ACCOUNT"
+ok "project: $PROJECT_ID (number $PROJECT_NUMBER)"
+ok "repo:    $GITHUB_REPO (id $GITHUB_REPO_ID)"
+ok "envs:    ${ENVIRONMENTS[*]}"
+
+if [[ "$ASSUME_YES" != "true" ]]; then
+  read -r -p "Apply bootstrap to '$PROJECT_ID' as $ACCOUNT? [y/N] " reply
+  [[ "$reply" =~ ^[Yy]$ ]] || die "Aborted by user"
+fi
+
+# --- 1. APIs ----------------------------------------------------------------
+log "Enabling required APIs (idempotent; may take a minute)"
+"${GC[@]}" services enable "${REQUIRED_APIS[@]}"
+ok "${#REQUIRED_APIS[@]} APIs enabled"
+
+BILLING="$(gcloud billing projects describe "$PROJECT_ID" --format='value(billingEnabled)' 2>/dev/null || true)"
+if [[ "$BILLING" != "True" ]]; then
+  die "Billing is not enabled on $PROJECT_ID. Cloud Functions requires the Blaze plan: https://console.firebase.google.com/project/$PROJECT_ID/usage/details"
+fi
+ok "billing enabled (Blaze)"
+
+TOKEN="$(gcloud auth print-access-token)"
+api() { # api METHOD URL [JSON]  -> prints body, returns non-zero on HTTP >= 400
+  local method="$1" url="$2" data="${3:-}" out code
+  out="$(mktemp)"
+  code="$(curl -sS -o "$out" -w '%{http_code}' -X "$method" \
+    -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $PROJECT_ID" \
+    -H 'Content-Type: application/json' ${data:+--data "$data"} "$url")"
+  cat "$out"; rm -f "$out"
+  [[ "$code" -lt 400 ]]
+}
+
+# --- 2. Firebase project + Hosting site --------------------------------------
+log "Checking Firebase is enabled on the project"
+api GET "https://firebase.googleapis.com/v1beta1/projects/$PROJECT_ID" >/dev/null \
+  || die "Firebase is not enabled on $PROJECT_ID. Add Firebase to the project at https://console.firebase.google.com/"
+ok "Firebase project found"
+
+log "Ensuring default Hosting site '$PROJECT_ID' exists"
+if api GET "https://firebasehosting.googleapis.com/v1beta1/projects/$PROJECT_ID/sites/$PROJECT_ID" >/dev/null 2>&1; then
+  ok "site exists: https://$PROJECT_ID.web.app"
+else
+  api POST "https://firebasehosting.googleapis.com/v1beta1/projects/$PROJECT_ID/sites?siteId=$PROJECT_ID" '{}' >/dev/null \
+    || die "Could not create Hosting site '$PROJECT_ID'. Open Hosting once in the Firebase console and re-run."
+  ok "site created: https://$PROJECT_ID.web.app"
+fi
+
+# --- 4. Service accounts ------------------------------------------------------
+ensure_sa() { # ensure_sa ID DISPLAY_NAME
+  local email="$1@$PROJECT_ID.iam.gserviceaccount.com"
+  if ! "${GC[@]}" iam service-accounts describe "$email" >/dev/null 2>&1; then
+    "${GC[@]}" iam service-accounts create "$1" --display-name="$2"
+    # IAM is eventually consistent: wait until the new SA is visible.
+    for _ in $(seq 1 20); do
+      "${GC[@]}" iam service-accounts describe "$email" >/dev/null 2>&1 && break
+      sleep 3
+    done
+  fi
+  ok "$email"
+}
+grant_project_role() { # grant_project_role MEMBER ROLE
+  "${GC[@]}" projects add-iam-policy-binding "$PROJECT_ID" \
+    --member="$1" --role="$2" --condition=None >/dev/null
+  ok "$2 -> $1"
+}
+
+DEPLOYER_SA="$DEPLOYER_SA_ID@$PROJECT_ID.iam.gserviceaccount.com"
+RUNTIME_SA="$RUNTIME_SA_ID@$PROJECT_ID.iam.gserviceaccount.com"
+COMPUTE_SA="$PROJECT_NUMBER-compute@developer.gserviceaccount.com"
+
+log "Ensuring service accounts"
+ensure_sa "$DEPLOYER_SA_ID" "GitHub Actions deployer"
+ensure_sa "$RUNTIME_SA_ID"  "Dropi API runtime (Cloud Functions)"
+
+log "Granting deployer project roles"
+for role in "${DEPLOYER_PROJECT_ROLES[@]}"; do
+  grant_project_role "serviceAccount:$DEPLOYER_SA" "$role"
+done
+
+log "Granting runtime project roles"
+for role in "${RUNTIME_PROJECT_ROLES[@]+"${RUNTIME_PROJECT_ROLES[@]}"}"; do
+  grant_project_role "serviceAccount:$RUNTIME_SA" "$role"
+done
+
+log "Waiting for the default compute service account (created by the Compute Engine API)"
+for i in $(seq 1 40); do
+  "${GC[@]}" iam service-accounts describe "$COMPUTE_SA" >/dev/null 2>&1 && break
+  [[ $i -eq 40 ]] && die "$COMPUTE_SA does not exist. Open https://console.cloud.google.com/compute?project=$PROJECT_ID once to initialise Compute Engine, then re-run."
+  sleep 5
+done
+ok "$COMPUTE_SA"
+
+log "Allowing the deployer to deploy functions that run as the runtime/build SAs"
+for sa in "$RUNTIME_SA" "$COMPUTE_SA"; do
+  "${GC[@]}" iam service-accounts add-iam-policy-binding "$sa" \
+    --member="serviceAccount:$DEPLOYER_SA" --role=roles/iam.serviceAccountUser >/dev/null
+  ok "roles/iam.serviceAccountUser on $sa"
+done
+
+log "Granting Cloud Build permissions to the default compute SA (2nd-gen function builds)"
+grant_project_role "serviceAccount:$COMPUTE_SA" roles/cloudbuild.builds.builder
+
+# --- 4b. Function secrets (Secret Manager) -------------------------------------
+log "Ensuring function secrets in Secret Manager"
+for secret in "${FUNCTION_SECRETS[@]}"; do
+  if ! "${GC[@]}" secrets describe "$secret" >/dev/null 2>&1; then
+    "${GC[@]}" secrets create "$secret" --replication-policy=user-managed --locations=europe-west1 >/dev/null
+    ok "created secret $secret"
+  fi
+  if [[ -z "$("${GC[@]}" secrets versions list "$secret" --filter='state=ENABLED' --format='value(name)' --limit=1)" ]]; then
+    [[ -t 0 ]] || die "Secret $secret has no value and stdin is not a terminal. Re-run interactively."
+    read -rsp "    Value for $secret (input hidden): " value; echo
+    [[ -n "$value" ]] || die "Empty value for $secret"
+    printf %s "$value" | "${GC[@]}" secrets versions add "$secret" --data-file=- >/dev/null
+    unset value
+    ok "stored a version of $secret"
+  else
+    ok "$secret has a value (to rotate: gcloud secrets versions add $secret --data-file=- --project $PROJECT_ID, then redeploy)"
+  fi
+  # Runtime reads the value; the deployer must read/update the secret's IAM
+  # policy (the Firebase CLI verifies access on every deploy). Scoped to this
+  # secret only. The deployer already holds the DB URL via GitHub for migrations.
+  "${GC[@]}" secrets add-iam-policy-binding "$secret" \
+    --member="serviceAccount:$RUNTIME_SA" --role=roles/secretmanager.secretAccessor >/dev/null
+  "${GC[@]}" secrets add-iam-policy-binding "$secret" \
+    --member="serviceAccount:$DEPLOYER_SA" --role=roles/secretmanager.admin >/dev/null
+  ok "$secret: accessor -> runtime SA, admin (this secret only) -> deployer"
+done
+
+# --- 5. Workload Identity Federation -----------------------------------------
+log "Ensuring Workload Identity Pool '$POOL_ID'"
+if ! "${GC[@]}" iam workload-identity-pools describe "$POOL_ID" --location=global >/dev/null 2>&1; then
+  "${GC[@]}" iam workload-identity-pools create "$POOL_ID" --location=global \
+    --display-name="GitHub Actions"
+fi
+ok "pool: $POOL_ID"
+
+PROVIDER_ARGS=(
+  --location=global
+  --workload-identity-pool="$POOL_ID"
+  --display-name="GitHub Actions OIDC"
+  --issuer-uri="https://token.actions.githubusercontent.com"
+  # attribute.deploy_target = "<environment>:<ref>", e.g. "production:refs/heads/main".
+  # Binding on it means a token is only usable when the job runs in that GitHub
+  # Environment AND the workflow was triggered from that branch, independently
+  # of whether GitHub Environment branch protection is available on your plan.
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment,attribute.ref=assertion.ref,attribute.deploy_target=assertion.environment + ':' + assertion.ref"
+  # Only tokens minted for THIS repository (by immutable numeric ID) are accepted.
+  --attribute-condition="assertion.repository_id == '$GITHUB_REPO_ID'"
+)
+log "Ensuring OIDC provider '$PROVIDER_ID' (restricted to repo id $GITHUB_REPO_ID)"
+if "${GC[@]}" iam workload-identity-pools providers describe "$PROVIDER_ID" \
+     --location=global --workload-identity-pool="$POOL_ID" >/dev/null 2>&1; then
+  "${GC[@]}" iam workload-identity-pools providers update-oidc "$PROVIDER_ID" "${PROVIDER_ARGS[@]}" >/dev/null
+  ok "provider updated"
+else
+  "${GC[@]}" iam workload-identity-pools providers create-oidc "$PROVIDER_ID" "${PROVIDER_ARGS[@]}" >/dev/null
+  ok "provider created"
+fi
+
+POOL_RESOURCE="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL_ID"
+log "Allowing GitHub Environment(s) to impersonate the deployer"
+for entry in "${ENVIRONMENTS[@]}"; do
+  env="${entry%%=*}"; branch="${entry#*=}"
+  # Only jobs that run in this GitHub Environment (and therefore pass its
+  # protection rules) AND were triggered from this branch get credentials.
+  "${GC[@]}" iam service-accounts add-iam-policy-binding "$DEPLOYER_SA" \
+    --role=roles/iam.workloadIdentityUser \
+    --member="principalSet://iam.googleapis.com/$POOL_RESOURCE/attribute.deploy_target/$env:refs/heads/$branch" >/dev/null
+  ok "environment '$env' on branch '$branch' -> $DEPLOYER_SA"
+done
+
+# --- 6. Output ----------------------------------------------------------------
+WIF_PROVIDER="$POOL_RESOURCE/providers/$PROVIDER_ID"
+log "Done. Configure these GitHub Environment variables (not secrets; none are sensitive):"
+for entry in "${ENVIRONMENTS[@]}"; do
+  env="${entry%%=*}"
+  cat <<EOF
+
+  Environment: $env
+    GCP_PROJECT_ID                  = $PROJECT_ID
+    GCP_WORKLOAD_IDENTITY_PROVIDER  = $WIF_PROVIDER
+    GCP_DEPLOY_SERVICE_ACCOUNT      = $DEPLOYER_SA
+
+  Or, as a repository admin, with the GitHub CLI:
+    gh api -X PUT repos/$GITHUB_REPO/environments/$env >/dev/null
+    gh variable set GCP_PROJECT_ID                 -R $GITHUB_REPO --env $env --body '$PROJECT_ID'
+    gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER -R $GITHUB_REPO --env $env --body '$WIF_PROVIDER'
+    gh variable set GCP_DEPLOY_SERVICE_ACCOUNT     -R $GITHUB_REPO --env $env --body '$DEPLOYER_SA'
+EOF
+done
+echo
