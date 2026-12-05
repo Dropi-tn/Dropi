@@ -198,7 +198,7 @@ production** runs and reports the URL. Or trigger it by hand (§7).
 | | | `roles/secretmanager.admin` **on secret `DATABASE_URL` only** | the CLI verifies/grants the runtime SA's access on every deploy |
 | | | `roles/serviceusage.serviceUsageAdmin` | the CLI calls `generateServiceIdentity` for 2nd-gen functions; the workflow re-enables required APIs |
 | | | `roles/browser` | read project metadata, billing state (Blaze check) and IAM policy (CLI pre-checks) |
-| | | `roles/iam.serviceAccountUser` **on `dropi-api-runtime` and the default compute SA only** | deploy functions that run as or build with those accounts |
+| | | `roles/iam.serviceAccountUser` **on `dropi-api-runtime`, the default compute SA and (if it exists) the App Engine default SA `<project>@appspot.gserviceaccount.com` only** (the CLI checks the latter before every functions deploy) | deploy functions that run as or build with those accounts |
 | | | `roles/iam.workloadIdentityUser` **on itself**, for `principalSet://…/attribute.deploy_target/production:refs/heads/main` | lets only the production job impersonate it |
 | `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string. Nothing else. |
 | `<PROJECT_NUMBER>-compute@developer.gserviceaccount.com` (Google-managed default) | Cloud Build for 2nd-gen functions | `roles/cloudbuild.builds.builder` | newer projects no longer grant this by default, so builds fail without it |
@@ -348,7 +348,7 @@ history window depends on the Neon plan (short on the free plan); see the backup
 | `Cloud Functions deployment requires the pay-as-you-go (Blaze) billing plan` | Billing is disabled | Upgrade in Firebase console → Usage and billing |
 | `Error generating the service identity for pubsub/eventarc` | Deployer lacks Service Usage Admin | Re-run the bootstrap |
 | Build fails with `… does not have storage.objects.get access` or a Cloud Build permission error | Default compute SA lacks `roles/cloudbuild.builds.builder` | Re-run the bootstrap |
-| `Missing permissions required for functions deploy … iam.serviceAccounts.ActAs` | Deployer can't act as `dropi-api-runtime` / the compute SA | Re-run the bootstrap |
+| `Missing permissions required for functions deploy … iam.serviceAccounts.ActAs` | Deployer can't act as `dropi-api-runtime`, the compute SA or `<project>@appspot.gserviceaccount.com` | Re-run the bootstrap |
 | `HTTP Error: 404, … Hosting site not found` | Default Hosting site missing | Re-run the bootstrap (it creates the site) |
 | `Missing secret DATABASE_URL_DIRECT` | GitHub Environment secret not set | §5 |
 | Migrate step fails (`password authentication failed`, `ENOTFOUND`) | wrong/rotated `DATABASE_URL_DIRECT` | update the secret (direct URL, no `-pooler`) |
