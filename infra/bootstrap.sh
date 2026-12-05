@@ -193,6 +193,9 @@ grant_project_role() { # grant_project_role MEMBER ROLE
 DEPLOYER_SA="$DEPLOYER_SA_ID@$PROJECT_ID.iam.gserviceaccount.com"
 RUNTIME_SA="$RUNTIME_SA_ID@$PROJECT_ID.iam.gserviceaccount.com"
 COMPUTE_SA="$PROJECT_NUMBER-compute@developer.gserviceaccount.com"
+# The Firebase CLI checks iam.serviceAccounts.actAs on the App Engine default SA
+# before any functions deploy (even 2nd gen), if that SA exists in the project.
+APPENGINE_SA="$PROJECT_ID@appspot.gserviceaccount.com"
 
 log "Ensuring service accounts"
 ensure_sa "$DEPLOYER_SA_ID" "GitHub Actions deployer"
@@ -217,7 +220,11 @@ done
 ok "$COMPUTE_SA"
 
 log "Allowing the deployer to deploy functions that run as the runtime/build SAs"
-for sa in "$RUNTIME_SA" "$COMPUTE_SA"; do
+ACT_AS_SAS=("$RUNTIME_SA" "$COMPUTE_SA")
+if "${GC[@]}" iam service-accounts describe "$APPENGINE_SA" >/dev/null 2>&1; then
+  ACT_AS_SAS+=("$APPENGINE_SA")
+fi
+for sa in "${ACT_AS_SAS[@]}"; do
   "${GC[@]}" iam service-accounts add-iam-policy-binding "$sa" \
     --member="serviceAccount:$DEPLOYER_SA" --role=roles/iam.serviceAccountUser >/dev/null
   ok "roles/iam.serviceAccountUser on $sa"
