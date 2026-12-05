@@ -165,6 +165,11 @@ async function buildAll() {
       "electron",
     ],
     sourcemap: "linked",
+    // The Cloud Functions runtime doesn't guarantee NODE_ENV; bake it in so the
+    // logger emits JSON (Cloud Logging severity) and Express hides stack traces.
+    ...(target === "firebase"
+      ? { define: { "process.env.NODE_ENV": JSON.stringify("production") } }
+      : {}),
     plugins: [
       // pino relies on workers to handle logging, instead of externalizing it we use a plugin to handle it
       esbuildPluginPino({ transports: ["pino-pretty"] })

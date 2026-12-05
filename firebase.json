@@ -72,7 +72,9 @@
         "node_modules",
         "*.map",
         ".git",
-        "firebase-debug.log"
+        "firebase-debug.log",
+        "*.local",
+        ".env*"
       ]
     }
   ],

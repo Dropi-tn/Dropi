@@ -64,6 +64,12 @@ for (const fn of functionsConfigs) {
     continue;
   }
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const ignore = fn.ignore ?? [];
+  for (const pattern of ["*.local", ".env*"]) {
+    if (!ignore.includes(pattern)) {
+      fail(`functions.ignore must contain "${pattern}" (a custom ignore list replaces the CLI defaults, so local secret files would be uploaded)`);
+    }
+  }
   const runtimeMajor = String(fn.runtime ?? "").replace(/^nodejs/, "");
   if (String(manifest.engines?.node) !== runtimeMajor) {
     fail(`functions runtime ${fn.runtime} does not match ${fn.source}/package.json engines.node=${manifest.engines?.node}`);
