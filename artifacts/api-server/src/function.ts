@@ -10,14 +10,21 @@ import app from "./app";
 // exposed to the function as process.env.DATABASE_URL. Never shipped to clients.
 const databaseUrl = defineSecret("DATABASE_URL");
 
+const RUNTIME_SERVICE_ACCOUNT = process.env.GCLOUD_PROJECT
+  ? `dropi-api-runtime@${process.env.GCLOUD_PROJECT}.iam.gserviceaccount.com`
+  : "dropi-api-runtime@";
+
 // Keep in sync with the `region` of the `/api/**` rewrite in firebase.json.
 const FUNCTION_REGION = "europe-west1";
 
 setGlobalOptions({
   region: FUNCTION_REGION,
-  // "<name>@" expands to <name>@<project-id>.iam.gserviceaccount.com, so the
-  // project ID is never hardcoded. Created by infra/bootstrap.sh.
-  serviceAccount: "dropi-api-runtime@",
+  // Full email built from the project the CLI deploys to (GCLOUD_PROJECT is set
+  // during deploy-time discovery and at runtime), so the project ID is never
+  // hardcoded. The "<name>@" shorthand is NOT used: firebase-tools 15.38.1 passes
+  // it unexpanded to the secret IAM check ("Invalid service account"). Created by
+  // infra/bootstrap.sh.
+  serviceAccount: RUNTIME_SERVICE_ACCOUNT,
   // Cost guard + Postgres connection budget (instances x PG_POOL_MAX).
   maxInstances: 5,
   memory: "256MiB",
