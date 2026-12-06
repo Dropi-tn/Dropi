@@ -42,7 +42,7 @@ jobs:
             echo
             gcloud projects get-iam-policy "$GCP_PROJECT_ID" --format=json \
               | jq -r '.bindings[] | select(.role=="roles/owner" or .role=="roles/editor") | .role as $r | .members[] | "- `\($r)`: `\(.)`"'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Service accounts the deployer can act as
         # The deployer may not list service accounts (no iam.serviceAccounts.list), so
@@ -61,7 +61,4 @@ jobs:
                 echo "- \`$sa\`: no (or not readable)"
               fi
             done
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Print the report to the log
-        run: cat "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
