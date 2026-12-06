@@ -14,6 +14,8 @@ artifacts/api-server/
   src/routes/waitlist/      POST /waitlist, GET /seller-guide.pdf
   src/lib/logger.ts         pino logger (JSON in production)
   src/lib/seller-guide-pdf.ts  PDF generated in code
+  src/lib/audit/            recordAuditEvent(): append-only audit log for sensitive actions
+  src/lib/http-config.ts    trust proxy, CORS allow-list, body limit
   src/middlewares/errors.ts JSON 404 for unknown /api paths + last-resort error handler
   test/                     vitest + supertest (contract + Postgres integration)
 ```
@@ -26,6 +28,7 @@ artifacts/api-server/
 - **Domain logic** that outgrows a handler goes into `src/lib/<domain>/` as plain functions (no service/repository/controller layers, no DI container).
 - **Configuration and secrets**: read from `process.env` lazily; production secrets come from `defineSecret` in `src/function.ts` and `FUNCTION_SECRETS` in `infra/bootstrap.sh`.
 - **Logging**: use `req.log` inside requests and `logger` elsewhere; never log bodies or personal data.
+- **Audit**: every sensitive action (role changes, reassignments, status changes on someone's behalf, personal-data reveals, cash) calls `recordAuditEvent(tx, …, req)` from `src/lib/audit` inside the same transaction as the change.
 - **HTTP config** (`src/lib/http-config.ts`): `trust proxy` trusts only link-local and Google proxy ranges (measured on production, so `req.ip` is the real client via Hosting and the direct URL); CORS allow-list = the project's Hosting origins + local dev (`CORS_ALLOWED_ORIGINS` overrides); JSON body limit 32 kB.
 
 ## Known gaps (tracked)

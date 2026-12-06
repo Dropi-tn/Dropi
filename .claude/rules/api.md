@@ -17,3 +17,4 @@ Details: [docs/architecture/api-design.md](../../docs/architecture/api-design.md
 6. **The bundle must load without secrets** (the Firebase CLI imports it at deploy time). No import-time connections or throws; create clients lazily (see `lib/db/src/index.ts`). CI checks this.
 7. **Tests:** every route change gets supertest tests in `artifacts/api-server/test/`; DB behaviour gets an integration test (`describe.skipIf(!process.env.DATABASE_URL)`).
 8. Keep `src/index.ts` (local server) and `src/function.ts` (Cloud Function) as thin entry points around the shared `src/app.ts`.
+9. Sensitive actions (role grants, reassignments, status changes on someone's behalf, personal-data reveals, cash) must call `recordAuditEvent()` from `src/lib/audit` in the same transaction; never update or delete audit rows.
