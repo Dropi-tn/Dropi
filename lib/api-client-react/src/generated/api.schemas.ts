@@ -44,3 +44,5 @@ export interface ApiError {
   error: string;
 }
 
+export type DiagnosticsRequestChain200 = { [key: string]: unknown };
+
