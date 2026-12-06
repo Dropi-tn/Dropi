@@ -39,6 +39,17 @@ expect "GET /api/healthz body"        "$(curl -sS --max-time 20 "$BASE_URL/api/h
 expect "GET /api/readyz (database)"  "$(curl -sS --max-time 20 "$BASE_URL/api/readyz")" '{"status":"ok"}'
 expect "POST /api/waitlist invalid -> 400" \
   "$("${CURL[@]}" -X POST -H 'Content-Type: application/json' -d '{"email":"invalid","tag":"waitlist"}' "$BASE_URL/api/waitlist")" 400
+# The Cloud Functions framework parses JSON before Express and answers parse errors
+# itself (HTML), so only "400 and no stack trace" can be asserted here.
+malformed="$(curl -sS --max-time 20 -w '\n%{http_code}' -X POST -H 'Content-Type: application/json' -d '{' "$BASE_URL/api/waitlist")"
+expect "POST malformed JSON -> 400" "$(tail -n1 <<<"$malformed")" 400
+# The Functions *emulator* runs the framework in development mode (stack traces in its
+# error page), so the no-stack assertion only applies to deployed environments.
+if [[ ! "$BASE_URL" =~ ^http://(127\.0\.0\.1|localhost) ]]; then
+  expect "POST malformed JSON leaks no stack trace" "$(grep -cE 'at [^ ]+ \(|SyntaxError|node_modules' <<<"$malformed" || true)" 0
+fi
+expect "GET unknown /api path -> 404 JSON" \
+  "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code} %{content_type}' "$BASE_URL/api/smoke-test-unknown" | cut -d';' -f1)" "404 application/json"
 expect "GET /api/seller-guide.pdf is a PDF" \
   "$(curl -sS --max-time 20 -o /dev/null -w '%{content_type}' "$BASE_URL/api/seller-guide.pdf")" application/pdf
 
