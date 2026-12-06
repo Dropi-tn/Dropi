@@ -26,11 +26,11 @@ artifacts/api-server/
 - **Domain logic** that outgrows a handler goes into `src/lib/<domain>/` as plain functions (no service/repository/controller layers, no DI container).
 - **Configuration and secrets**: read from `process.env` lazily; production secrets come from `defineSecret` in `src/function.ts` and `FUNCTION_SECRETS` in `infra/bootstrap.sh`.
 - **Logging**: use `req.log` inside requests and `logger` elsewhere; never log bodies or personal data.
+- **HTTP config** (`src/lib/http-config.ts`): `trust proxy` trusts only link-local and Google proxy ranges (measured on production, so `req.ip` is the real client via Hosting and the direct URL); CORS allow-list = the project's Hosting origins + local dev (`CORS_ALLOWED_ORIGINS` overrides); JSON body limit 32 kB.
 
 ## Known gaps (tracked)
 | Gap | Issue |
 |---|---|
-| `app.use(cors())` allows any origin; no `trust proxy`; `express.urlencoded` unused | #78 |
 | No authentication middleware | #96 |
 | No rate limiting | #119, #120 |
 | No request IDs / Cloud Logging severity mapping | #60 |

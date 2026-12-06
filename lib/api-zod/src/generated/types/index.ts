@@ -7,7 +7,6 @@
  */
 
 export * from './apiError';
-export * from './diagnosticsRequestChain200';
 export * from './healthStatus';
 export * from './waitlistSignupInput';
 export * from './waitlistSignupInputMonthlyOrders';
