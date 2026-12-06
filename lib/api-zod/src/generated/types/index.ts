@@ -7,7 +7,12 @@
  */
 
 export * from './apiError';
+export * from './apiErrorDetails';
+export * from './cursorParameter';
+export * from './errorCode';
 export * from './healthStatus';
+export * from './idempotencyKeyParameter';
+export * from './limitParameter';
 export * from './waitlistSignupInput';
 export * from './waitlistSignupInputMonthlyOrders';
 export * from './waitlistSignupInputTag';

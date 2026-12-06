@@ -20,5 +20,10 @@
 - Contract tests in `artifacts/api-server/test/waitlist.test.ts` pin paths, codes and bodies. **Breaking changes (E1)** — removing/renaming fields or paths, changing status codes or required fields — need the `E1-breaking-api` label and approval; prefer additive changes.
 - Enums in the spec are closed: adding a value is additive, removing one is breaking.
 
-## Pending conventions (#76)
-Versioned `/api/v1` paths for new business endpoints, additive error envelope (`code`, `requestId`), `Idempotency-Key` header for retried mutations, cursor pagination, money as integer minor units, authentication responses (401/403). Until #76 is accepted, new endpoints must not invent alternatives — wait or follow the draft in the issue.
+## Conventions for new endpoints ([ADR 0006](../adr/0006-api-conventions.md))
+- New business endpoints under `/api/v1/...`; legacy routes above stay frozen.
+- Errors: `ApiError` (`error`, `code` from `ErrorCode`, optional `details`, `requestId`); `/v1` always sends `code`. Status mapping in the ADR (404 also for other users' objects).
+- Retried side-effecting mutations accept `Idempotency-Key` (`#/components/parameters/IdempotencyKey`); required for money; storage in #145.
+- Lists: `limit` + `cursor` parameters (`#/components/parameters/Limit`, `Cursor`), response `{ items, nextCursor }`.
+- Money: integer minor units (`priceMillimes`; `amountMinor` + `currency` for Stripe), `type: integer` with `maximum: 9007199254740991`, never `format: int64`.
+- Auth: `Authorization: Bearer <Firebase ID token>`, 401 vs 403 — details in the auth ADR (#94).

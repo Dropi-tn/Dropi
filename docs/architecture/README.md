@@ -23,13 +23,13 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0003](../adr/0003-neon-postgres.md) | PostgreSQL on Neon via `DATABASE_URL`; Firestore is not the app database |
 | [0004](../adr/0004-openapi-first-contracts.md) | OpenAPI spec → Orval-generated zod schemas and React Query client |
 | [0005](../adr/0005-pnpm-monorepo-boundaries.md) | pnpm monorepo: `artifacts/*` apps, `lib/*` libraries, dependency direction |
+| [0006](../adr/0006-api-conventions.md) | API conventions: `/api/v1`, `ApiError` + `ErrorCode`, `Idempotency-Key`, cursor pagination, money in minor units |
 
 ## Pending decisions
 These areas are **not decided yet**. Agents must follow the linked issue and must not introduce their own solution meanwhile.
 
 | Area | Issue |
 |---|---|
-| `/api/v1` versioning, error envelope, idempotency keys, pagination, money in the API | #76 (ADR), #77, #145 |
 | Authentication (Firebase Auth phone sign-in) and roles in Postgres | #94 (ADR), #96 |
 | Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 (ADR), #131, #134 |
 | Feature flags storage | #74 (ADR), #75 |

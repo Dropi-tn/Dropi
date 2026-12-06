@@ -128,9 +128,63 @@ components:
         - message
     ApiError:
       type: object
+      description: Error body for every endpoint (ADR 0006). Legacy routes send `error` only; /v1 routes always send `code`.
       properties:
         error:
           type: string
+          description: Human-readable, user-safe message (English). Clients translate using `code`.
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        details:
+          type: object
+          additionalProperties: true
+          description: Optional structured details (e.g. field errors). Never stack traces.
+        requestId:
+          type: string
+          description: Correlates the response with server logs.
       required:
         - error
+    ErrorCode:
+      type: string
+      description: Stable machine-readable error codes (ADR 0006).
+      enum:
+        - validation_failed
+        - invalid_json
+        - unauthenticated
+        - forbidden
+        - not_found
+        - conflict
+        - idempotency_mismatch
+        - idempotency_in_progress
+        - rate_limited
+        - payload_too_large
+        - app_version_unsupported
+        - internal
+        - unavailable
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size for cursor pagination (ADR 0006).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor from a previous page's `nextCursor`.
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-generated UUID; repeats return the stored response (ADR 0006).
+      schema:
+        type: string
+        format: uuid
 

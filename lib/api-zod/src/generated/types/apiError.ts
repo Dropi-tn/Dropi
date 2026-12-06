@@ -5,7 +5,18 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ApiErrorDetails } from './apiErrorDetails';
+import type { ErrorCode } from './errorCode';
 
+/**
+ * Error body for every endpoint (ADR 0006). Legacy routes send `error` only; /v1 routes always send `code`.
+ */
 export interface ApiError {
+  /** Human-readable, user-safe message (English). Clients translate using `code`. */
   error: string;
+  code?: ErrorCode;
+  /** Optional structured details (e.g. field errors). Never stack traces. */
+  details?: ApiErrorDetails;
+  /** Correlates the response with server logs. */
+  requestId?: string;
 }
