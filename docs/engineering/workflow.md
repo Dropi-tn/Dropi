@@ -14,7 +14,7 @@
 6. **Verify**: the issue's validation commands, `pnpm run typecheck`, `pnpm run test`, `pnpm run check:docs`, plus codegen/migration commands if you touched the spec or schema.
 7. **Document**: update the docs your change made stale; record approved decisions as ADRs.
 8. **PR**: title states the change; body has `Closes #N`, summary, files changed, decisions, test evidence, rollback plan, known limitations. CI must be green.
-9. **Review and merge**: merging to `main` deploys to production. Follow the team's review rule (#90) and never merge red CI.
+9. **Review and merge**: merging to `main` deploys to production. `.github/CODEOWNERS` requests the owner's review automatically on infrastructure, CI, migrations, the API spec and governance files; the PR template carries the checklist. Follow the team's review rule (#90) and never merge red CI.
 
 ## Coordination between parallel agents and developers
 - One issue → one branch → one PR. Never push to another person's branch or directly to `main`.
