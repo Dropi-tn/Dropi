@@ -17,4 +17,6 @@
 //   export type InsertPost = z.infer<typeof insertPostSchema>;
 //   export type Post = typeof postsTable.$inferSelect;
 
-export * from "./waitlist-signups";export * from "./audit-events";
+export * from "./waitlist-signups";
+export * from "./audit-events";
+export * from "./outbox";
