@@ -15,6 +15,13 @@
       "when": 1796525595027,
       "tag": "0001_app_role",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796526943131,
+      "tag": "0002_audit_events",
+      "breakpoints": true
     }
   ]
 }
