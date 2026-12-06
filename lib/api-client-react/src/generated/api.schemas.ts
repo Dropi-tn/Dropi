@@ -40,7 +40,58 @@ export interface WaitlistSignupResponse {
   message: string;
 }
 
+/**
+ * Optional structured details (e.g. field errors). Never stack traces.
+ */
+export type ApiErrorDetails = { [key: string]: unknown };
+
+/**
+ * Stable machine-readable error codes (ADR 0006).
+ */
+export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
+
+
+export const ErrorCode = {
+  validation_failed: 'validation_failed',
+  invalid_json: 'invalid_json',
+  unauthenticated: 'unauthenticated',
+  forbidden: 'forbidden',
+  not_found: 'not_found',
+  conflict: 'conflict',
+  idempotency_mismatch: 'idempotency_mismatch',
+  idempotency_in_progress: 'idempotency_in_progress',
+  rate_limited: 'rate_limited',
+  payload_too_large: 'payload_too_large',
+  app_version_unsupported: 'app_version_unsupported',
+  internal: 'internal',
+  unavailable: 'unavailable',
+} as const;
+
+/**
+ * Error body for every endpoint (ADR 0006). Legacy routes send `error` only; /v1 routes always send `code`.
+ */
 export interface ApiError {
+  /** Human-readable, user-safe message (English). Clients translate using `code`. */
   error: string;
+  code?: ErrorCode;
+  /** Optional structured details (e.g. field errors). Never stack traces. */
+  details?: ApiErrorDetails;
+  /** Correlates the response with server logs. */
+  requestId?: string;
 }
+
+/**
+ * Page size for cursor pagination (ADR 0006).
+ */
+export type LimitParameter = number;
+
+/**
+ * Opaque cursor from a previous page's `nextCursor`.
+ */
+export type CursorParameter = string;
+
+/**
+ * Client-generated UUID; repeats return the stored response (ADR 0006).
+ */
+export type IdempotencyKeyParameter = string;
 
