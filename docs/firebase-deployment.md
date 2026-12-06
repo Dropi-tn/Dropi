@@ -228,13 +228,15 @@ for debugging.
 | Name | Where | Used by | Value |
 |---|---|---|---|
 | `DATABASE_URL_DIRECT` | GitHub Environment secret | the deploy job's migrate step **only** | Neon *direct* connection string (host without `-pooler`) |
-| `DATABASE_URL` | GitHub Environment secret | reference copy (not read by workflows) | Neon *pooled* connection string |
-| `DATABASE_URL` | **Google Secret Manager** (`dropi-tn`) | the `api` function at runtime (`defineSecret`) | Neon *pooled* connection string, set by `bootstrap.sh` |
+| `DATABASE_URL` | GitHub Environment secret | **source of truth** for the runtime credential; synced to Secret Manager by the deploy job (ADR 0008) | Neon *pooled* connection string for the least-privilege role `dropi_app` (#63) |
+| `DATABASE_URL` | **Google Secret Manager** (`dropi-tn`) | the `api` function at runtime (`defineSecret`) | copy of the GitHub secret, updated by the deploy job only when it changes |
 
-Never commit a connection string and never put it in client code. **Rotation:** reset the
-password in Neon, then `gcloud secrets versions add DATABASE_URL --data-file=- --project dropi-tn`
-(Cloud Shell), update both GitHub secrets, and redeploy (functions pin the secret version at
-deploy time). The test steps never receive the Neon URL: the integration tests empty their
+Never commit a connection string and never put it in client code. **Rotation (ADR 0008):** change
+the role's password in Neon (or `ALTER ROLE … PASSWORD` as the owner), update the matching GitHub
+secret (`DATABASE_URL` for `dropi_app`, `DATABASE_URL_DIRECT` for the owner/migrator), then deploy
+(push to `main` or run *Deploy — production* manually). The deploy job copies `DATABASE_URL` into
+Secret Manager and the function pins the new version. Disable old versions with
+`gcloud secrets versions disable <N> --secret=DATABASE_URL --project dropi-tn`. The test steps never receive the Neon URL: the integration tests empty their
 tables and run only against CI's throwaway Postgres.
 
 The deploy job validates these variables **before doing anything** and fails

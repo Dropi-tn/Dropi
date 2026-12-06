@@ -26,7 +26,7 @@ Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-fire
 ## Identity and access
 - GitHub → Google via **Workload Identity Federation**, restricted to repository id `1475773238` and `environment:production` on `refs/heads/main`. No service-account keys.
 - Least-privilege service accounts and roles are created only by `infra/bootstrap.sh` (run by an Owner in Cloud Shell, idempotent).
-- GitHub Environment `production`: variables `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`; secret `DATABASE_URL_DIRECT` (migrations only).
+- GitHub Environment `production`: variables `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`; secrets `DATABASE_URL_DIRECT` (owner/migrator, migrate step only) and `DATABASE_URL` (runtime role `dropi_app`, synced to Secret Manager before each function deploy — ADR 0008).
 
 ## Known risks (tracked)
 | Risk | Issue |
