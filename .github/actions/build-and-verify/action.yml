@@ -26,7 +26,8 @@ runs:
     - name: Install Cloud Functions runtime dependencies
       shell: bash
       # The Firebase CLI loads the functions source to discover exported functions.
-      run: npm install --omit=dev --no-audit --no-fund --prefix artifacts/api-server/dist-firebase
+      # npm ci from the committed functions-runtime lockfile (same tree Cloud Build installs).
+      run: npm ci --omit=dev --no-audit --no-fund --prefix artifacts/api-server/dist-firebase
 
     - name: Validate Firebase configuration
       shell: bash

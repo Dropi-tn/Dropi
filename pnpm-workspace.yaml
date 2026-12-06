@@ -75,6 +75,9 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  # GHSA-27r3-jxmh-p828 (body-parser DoS) and GHSA-6pq8-jhm2-2vcw (qs), pulled in by express 5
+  "body-parser@^2": "^2.4.0"
+  "qs@^6": "^6.16.1"
   "proxy-addr@^2": "^2.0.8"
   "source-map-js@^1": "^1.2.2"
   "fast-uri@^3": "^3.1.8"
@@ -164,3 +167,12 @@ overrides:
   esbuild: "0.28.2"
   # orval pins js-yaml to an exact version older than the CVE fix (>=4.3.2)
   js-yaml: '4.3.2'
+
+# `pnpm audit` exceptions (CI fails on high/critical otherwise). Each entry needs a
+# reason, a mitigation and a tracking issue; remove it as soon as the fix lands.
+auditConfig:
+  ignoreGhsas:
+    # zod < 4.6.6 memory exhaustion on oversized constrained collections. The fix
+    # requires zod 4 (breaks the zod-3 Orval codegen, ADR 0004). Mitigated by the
+    # 32 kB JSON body limit (#78). Tracked in #246.
+    - GHSA-mrhx-c7xc-m3w5

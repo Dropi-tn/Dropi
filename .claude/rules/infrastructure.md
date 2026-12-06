@@ -15,3 +15,4 @@ Details: [docs/architecture/infrastructure.md](../../docs/architecture/infrastru
 5. Keep `firebase.json`, `artifacts/api-server/src/function.ts` and `infra/validate-firebase-config.mjs` consistent (region, runtime, rewrites, `functions.ignore` with `*.local` and `.env*`). The validator runs in CI.
 6. `firebase deploy` uses `--force`: rolling back to an older commit deletes functions it doesn't define (#200). Note this in any PR adding a function.
 7. Shell scripts must pass `shellcheck --severity=warning` (CI).
+8. Dependencies installed outside pnpm come from committed lockfiles with `npm ci` (`artifacts/api-server/functions-runtime`, `.github/actions/setup-firebase-cli`); never `npm install` unpinned packages in workflows.

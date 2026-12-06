@@ -53,6 +53,9 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup-workspace
 
+      - name: Dependency audit (high/critical; exceptions documented in pnpm-workspace.yaml)
+        run: pnpm audit --prod --audit-level high
+
       - name: API contract is in sync with generated clients
         run: |
           pnpm --filter @workspace/api-spec run codegen
