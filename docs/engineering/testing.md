@@ -1,0 +1,42 @@
+# Testing
+
+## Layers (implemented)
+| Layer | Where | Runs in CI |
+|---|---|---|
+| Unit + contract (vitest + supertest, DB mocked) | `artifacts/api-server/test/*.test.ts` | yes |
+| Postgres integration (`describe.skipIf(!process.env.DATABASE_URL)`) | `artifacts/api-server/test/waitlist.integration.test.ts` | yes, against a Postgres 18 service |
+| Codegen drift | `pnpm --filter @workspace/api-spec run codegen` + `git diff --exit-code` | yes |
+| Migration drift + double apply | `lib/db`: `check`, `generate --name ci-drift-check`, `migrate` ×2 | yes |
+| Firebase config validation | `node infra/validate-firebase-config.mjs` | yes |
+| Full stack (Hosting → function → Postgres) | `infra/emulator-test.sh` under `firebase emulators:exec` | yes |
+| Landing page in headless Chrome | `infra/landing-browser-check.mjs` | yes |
+| Post-deploy smoke (read-only) | `infra/smoke-test.sh <url>` | in the deploy job |
+| Documentation links | `pnpm run check:docs` | yes |
+
+The contract tests pin today's public API. Change their expectations only for an approved breaking change (E1).
+
+## Local CI recipe
+```bash
+docker run -d --name dropi-pg -p 55432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=dropi_test postgres:18
+until docker exec dropi-pg pg_isready -U postgres; do sleep 1; done
+export DATABASE_URL=postgres://postgres:postgres@localhost:55432/dropi_test   # throwaway DB only — tests truncate tables
+pnpm install --frozen-lockfile
+pnpm --filter @workspace/db run migrate
+pnpm run typecheck && pnpm run test
+PORT=5173 BASE_PATH=/ NODE_ENV=production pnpm run build
+pnpm --filter @workspace/api-server run build:firebase
+npm install --omit=dev --prefix artifacts/api-server/dist-firebase
+node infra/validate-firebase-config.mjs
+printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/.secret.local
+firebase emulators:exec --project demo-dropi --only hosting,functions \
+  "bash infra/emulator-test.sh && node infra/landing-browser-check.mjs http://127.0.0.1:5000/"
+rm -f artifacts/api-server/dist-firebase/.secret.local
+pnpm run check:docs
+```
+
+## Expectations for new work
+- Every route change: supertest tests for success and each error path.
+- Every schema change: migration applies twice cleanly; integration test for the new behaviour.
+- Every UI change to the landing page: the browser check stays green; add assertions there or in the planned Playwright suite (#71).
+- Money, state machines and idempotency get property or concurrency tests (see the related issues).
+- Never point tests at Neon or any shared database.

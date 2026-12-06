@@ -1,0 +1,26 @@
+# External integrations
+
+## Live
+| Service | Used for | Where configured |
+|---|---|---|
+| Firebase Hosting / Cloud Functions | serving the site and API | `firebase.json`, `artifacts/api-server/src/function.ts` |
+| Google Secret Manager | `DATABASE_URL` for the function | `infra/bootstrap.sh` (`FUNCTION_SECRETS`) |
+| Google Workload Identity Federation | GitHub Actions → GCP without keys | `infra/bootstrap.sh`, `.github/workflows/_deploy.yml` |
+| Neon PostgreSQL | application database | `DATABASE_URL` (Secret Manager), `DATABASE_URL_DIRECT` (GitHub Environment secret) |
+| GitHub Actions | CI and deployments | `.github/` |
+
+## Planned (not implemented — follow the issue)
+| Integration | Status | Issue |
+|---|---|---|
+| Stripe (online payments; cash on delivery stays default) | account eligibility/currency decision pending | epic #27, ADR #109 |
+| Firebase Trigger Email + SMTP provider (Firestore `mail` queue fed from a Postgres outbox) | Firebase Extensions shut down on 2027-03-31 → migration planned | epic #222, ADR #223, #232 |
+| SMS provider (booking/delivery notifications) | provider not chosen | #163, #164 |
+| Firebase Authentication (phone sign-in) + App Check | ADR pending | #94, #128, #130 |
+| Maps (address pins) | provider not chosen | #137 |
+| Cloud Storage (proof photos, courier documents) | planned | #105 |
+
+## Rules for adding an integration
+- Server-side only; credentials in Secret Manager via `FUNCTION_SECRETS` and `defineSecret`, never in the repo or client code.
+- Create clients lazily (no import-time connections), with timeouts and idempotency for retried calls.
+- Side effects that must happen exactly once after a database change go through the planned outbox (#112), not inline in the request.
+- Document the integration here and, for a new kind of dependency, in an ADR.

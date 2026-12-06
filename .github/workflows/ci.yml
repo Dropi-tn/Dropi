@@ -47,6 +47,9 @@ jobs:
       - name: Lint shell scripts
         run: shellcheck --severity=warning infra/*.sh
 
+      - name: Documentation links and agent-instruction references
+        run: node scripts/check-docs.mjs
+
       - name: Setup workspace
         uses: ./.github/actions/setup-workspace
 

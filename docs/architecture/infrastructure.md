@@ -1,0 +1,31 @@
+# Infrastructure
+
+The operational runbook (setup, IAM table, variables and secrets, rollback, troubleshooting) is [docs/firebase-deployment.md](../firebase-deployment.md). This page summarises the design; don't duplicate the runbook here.
+
+## Platform (ADR 0001, ADR 0003)
+- **Firebase project `dropi-tn`** (Blaze): Hosting serves `artifacts/dropi/dist/public`; `firebase.json` rewrites `/api/**` to function `api` in `europe-west1` and sets security headers.
+- **Cloud Function `api`**: 2nd gen, Node 22, 256 MiB, `maxInstances: 5`, runs as `dropi-api-runtime@…`, reads secret `DATABASE_URL` (Secret Manager).
+- **Neon PostgreSQL** (eu-central-1): pooled URL for the function, direct URL for migrations.
+
+## CI/CD (`.github/`)
+| Workflow | Trigger | Does |
+|---|---|---|
+| `ci.yml` | PRs, push to `main` | shellcheck, codegen drift, migration drift + double apply on Postgres 18, tests, build, Firebase config validation, bundle loads without secrets, emulator full stack + landing browser check, docs link check |
+| `deploy-production.yml` → `_deploy.yml` | push to `main`, manual (typed confirmation) | validate env → build/verify → WIF auth → enable APIs → migrate Neon → `firebase deploy --only hosting,functions` → smoke test |
+| `deploy-development.yml` | push to `develop` | same as production, disabled until #42 |
+
+Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-firebase-cli` (pinned firebase-tools).
+
+## Identity and access
+- GitHub → Google via **Workload Identity Federation**, restricted to repository id `1475773238` and `environment:production` on `refs/heads/main`. No service-account keys.
+- Least-privilege service accounts and roles are created only by `infra/bootstrap.sh` (run by an Owner in Cloud Shell, idempotent).
+- GitHub Environment `production`: variables `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`; secret `DATABASE_URL_DIRECT` (migrations only).
+
+## Known risks (tracked)
+| Risk | Issue |
+|---|---|
+| Anyone with write access can push to `main` (no branch protection on the current GitHub plan) | #90 |
+| `--force` on deploy deletes functions missing from an older commit on rollback | #200 |
+| No monitoring/alerts or backups yet | #61, #57 |
+| Single environment (no dev project) | #42 |
+| Leaked database owner password must be rotated | #54 |
