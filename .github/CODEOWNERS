@@ -1,0 +1,24 @@
+# Review routing for sensitive paths (#90). GitHub requests a review from these
+# owners automatically on every PR touching them. Merge rules: docs/engineering/workflow.md.
+# Note: with no branch protection on the current plan this requests reviews but
+# cannot enforce them — see #90 for the enforcement decision.
+
+# Deployment, CI and infrastructure (merging to main deploys to production)
+/.github/              @Bouchiba43
+/infra/                @Bouchiba43
+/firebase.json         @Bouchiba43
+/artifacts/api-server/functions-runtime/ @Bouchiba43
+/artifacts/api-server/src/function.ts    @Bouchiba43
+
+# Database schema and migrations (expand/contract, ADR 0002)
+/lib/db/migrations/    @Bouchiba43
+/lib/db/src/schema/    @Bouchiba43
+
+# API contract (E1 breaking changes, ADR 0004/0006)
+/lib/api-spec/         @Bouchiba43
+
+# Architecture decisions and agent instructions
+/docs/adr/             @Bouchiba43
+/CLAUDE.md             @Bouchiba43
+/.claude/              @Bouchiba43
+/pnpm-workspace.yaml   @Bouchiba43
