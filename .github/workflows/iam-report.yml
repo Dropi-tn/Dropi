@@ -45,15 +45,23 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Service accounts the deployer can act as
+        # The deployer may not list service accounts (no iam.serviceAccounts.list), so
+        # check the ones the deploy uses: runtime, default compute, App Engine default.
         run: |
+          number="$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)')"
           {
             echo
             echo "## Service accounts \`$DEPLOYER\` may act as (roles/iam.serviceAccountUser)"
             echo
-            for sa in $(gcloud iam service-accounts list --project "$GCP_PROJECT_ID" --format='value(email)'); do
+            for sa in "dropi-api-runtime@$GCP_PROJECT_ID.iam.gserviceaccount.com" "$number-compute@developer.gserviceaccount.com" "$GCP_PROJECT_ID@appspot.gserviceaccount.com"; do
               if gcloud iam service-accounts get-iam-policy "$sa" --project "$GCP_PROJECT_ID" --format=json 2>/dev/null \
-                   | jq -e --arg m "serviceAccount:$DEPLOYER" '.bindings[]? | select(.role=="roles/iam.serviceAccountUser") | .members | index($m)' >/dev/null; then
-                echo "- \`$sa\`"
+                   | jq -e --arg m "serviceAccount:$DEPLOYER" '[.bindings[]? | select(.role=="roles/iam.serviceAccountUser") | .members[] | select(. == $m)] | length > 0' >/dev/null; then
+                echo "- \`$sa\`: yes"
+              else
+                echo "- \`$sa\`: no (or not readable)"
               fi
             done
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Print the report to the log
+        run: cat "$GITHUB_STEP_SUMMARY"
