@@ -1,0 +1,52 @@
+# ADR 0007: Authentication with Firebase Auth, users and roles in PostgreSQL
+
+Status: Accepted (open item: Identity Platform upgrade, see below)
+Date: 2026-12-06 (accepted by the issue owner, Bouchiba43)
+Issue: #94
+
+## Context
+Phase 2 introduces private data (addresses, orders) and staff tools (ops console). Customers in Tunisia are reached by phone; many have no email. The platform is Firebase (ADR 0001) and all application data is in PostgreSQL (ADR 0003). API conventions (ADR 0006) already fix `Authorization: Bearer`, 401/403 and 404-for-foreign-objects.
+
+## Decision
+
+### Identity provider
+- **Firebase Authentication** issues identities. Customers and couriers sign in with **phone number + SMS code**; numbers are stored and compared in **E.164** (`+216` and 8 digits), normalised server-side.
+- **Staff** (ops, support, admin) also sign in with their phone number. MFA for staff is required once the Identity Platform upgrade is approved (open item); until then staff accounts are limited to named people and every privileged action is audited (#98).
+- Web clients attach the Firebase **ID token** through `setAuthTokenGetter` in `lib/api-client-react/src/custom-fetch.ts`; no cookies or server sessions (no CSRF surface).
+
+### Verification and provisioning (API)
+- A middleware in `artifacts/api-server/src/middlewares/` verifies the token with the Firebase Admin SDK (`verifyIdToken`), using `checkRevoked` on sensitive routes. The Admin SDK client is created lazily (the bundle must load without credentials, ADR 0001).
+- **Postgres is the source of truth** for users and authorization: table `users` (keyed by `firebase_uid`, unique `phone_e164`) and `user_roles`. A user row is created **lazily** on the first verified call to `POST /api/v1/me` (idempotent on uid). No blocking functions or Auth triggers (they need Identity Platform and add moving parts).
+- Roles: `customer` (default), `courier`, `ops`, `support`, `admin`, `shop_member` (with `shop_id`). Firebase custom claims may mirror the role **only as a UI hint**; the API always reads roles from Postgres.
+- Endpoints are **private by default**; public endpoints are an explicit allow-list (#96). Ownership checks return 404 for other users' objects.
+
+### Revocation and account lifecycle
+- Banning a user, changing roles, changing the phone number or deleting the account calls `revokeRefreshTokens`; sensitive routes reject revoked tokens.
+- Account deletion (#165) deletes the Firebase user and anonymises Postgres rows, keeping records that must be retained.
+- Granting the first ops/admin role happens only through the audited `workflow_dispatch` seed (#160), never through an HTTP endpoint.
+
+### Abuse protection
+- **App Check** (reCAPTCHA Enterprise) on web clients; per-phone and per-IP limits (Postgres-backed, #119) on sign-in-related endpoints; SMS budget alerts (#130).
+
+### Testing
+- The Firebase **Auth emulator** with test phone numbers is used in CI and local runs; no real SMS in tests.
+
+## Open item (decision in #52, item 17)
+**Identity Platform upgrade** (paid): required for the SMS region policy (allow only Tunisia, the main SMS-pumping defence) and for TOTP MFA for staff. Until approved: App Check + rate limits + budget alerts are the SMS-abuse controls, and staff MFA is not available.
+
+## Alternatives considered
+- **Own SMS OTP implementation** — reimplements rate limiting, code storage and delivery security; Firebase Auth already does this.
+- **Roles only in Firebase custom claims** — claims refresh up to an hour late and live outside the database that enforces ownership; rejected as source of truth.
+- **Email/password** — most customers use phone numbers; adds password reset and verification flows.
+- **Blocking functions for provisioning** — needs Identity Platform; lazy provisioning is simpler.
+
+## Consequences
+- Every private endpoint depends on the auth middleware (#96) and the `users` table (#95).
+- Phone sign-in costs money per SMS; abuse controls are mandatory before launch (#130).
+- Tests need the Auth emulator (`firebase emulators:exec --only auth,...`).
+
+## Affected components
+`artifacts/api-server/src/middlewares/` (auth), `lib/db/src/schema` (`users`, `user_roles`), `lib/api-client-react/src/custom-fetch.ts`, `lib/api-spec/openapi.yaml` (`/v1/me`, security scheme), `infra/bootstrap.sh` (Identity Toolkit / App Check APIs, #128), [security rules](../../.claude/rules/security.md).
+
+## References
+#94, #95, #96, #97, #128, #129, #130, #133, #160, #165, [ADR 0006](0006-api-conventions.md).
