@@ -1,16 +1,11 @@
 name: Setup Firebase CLI
-description: Install a pinned version of firebase-tools.
-inputs:
-  version:
-    description: firebase-tools version (pinned for reproducible deploys).
-    default: "15.38.1"
+description: Install the pinned firebase-tools from the committed lockfile next to this action.
 runs:
   using: composite
   steps:
-    - name: Install firebase-tools ${{ inputs.version }}
+    - name: Install firebase-tools (npm ci from package-lock.json)
       shell: bash
-      env:
-        FIREBASE_TOOLS_VERSION: ${{ inputs.version }}
       run: |
-        npm install --global --no-audit --no-fund "firebase-tools@${FIREBASE_TOOLS_VERSION}"
-        firebase --version
+        npm ci --no-audit --no-fund --prefix "$GITHUB_ACTION_PATH"
+        echo "$GITHUB_ACTION_PATH/node_modules/.bin" >> "$GITHUB_PATH"
+        "$GITHUB_ACTION_PATH/node_modules/.bin/firebase" --version

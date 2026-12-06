@@ -1,0 +1,25 @@
+# Dependency update PRs. Each PR runs CI; merging to main deploys, so review them like any change.
+# cooldown: don't propose releases younger than N days (mirrors pnpm minimumReleaseAge).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: npm # pnpm workspace (pnpm-lock.yaml)
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: npm # Cloud Functions runtime lockfile (must stay equal to the workspace versions; the build checks it)
+    directory: /artifacts/api-server/functions-runtime
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
+  - package-ecosystem: npm # pinned firebase-tools used by CI and deploys
+    directory: /.github/actions/setup-firebase-cli
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }

@@ -24,6 +24,8 @@ These describe the conventions already used in the code. When in doubt, copy the
 ## Dependencies
 - Add a dependency only when the standard library or an existing dependency can't do the job; justify it in the PR.
 - Shared versions go through the `catalog:` in `pnpm-workspace.yaml`; respect `minimumReleaseAge` (packages younger than one day can't be installed).
+- CI fails on high/critical `pnpm audit` findings. Fix with an upgrade or a scoped `overrides` entry; an `auditConfig.ignoreGhsas` exception needs a reason, a mitigation and an issue.
+- Bumping `firebase-admin`/`firebase-functions` also means updating `artifacts/api-server/functions-runtime/package.json` and running `npm install --package-lock-only` there (the build checks they match).
 - Never edit generated code (`lib/*/src/generated/**`).
 
 ## Formatting

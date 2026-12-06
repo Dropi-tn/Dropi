@@ -14,7 +14,14 @@ The operational runbook (setup, IAM table, variables and secrets, rollback, trou
 | `deploy-production.yml` → `_deploy.yml` | push to `main`, manual (typed confirmation) | validate env → build/verify → WIF auth → enable APIs → migrate Neon → `firebase deploy --only hosting,functions` → smoke test |
 | `deploy-development.yml` | push to `develop` | same as production, disabled until #42 |
 
-Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-firebase-cli` (pinned firebase-tools).
+Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-firebase-cli`.
+
+## Supply chain
+- pnpm workspace: `--frozen-lockfile`, `minimumReleaseAge` (1 day), `onlyBuiltDependencies`, security `overrides` in `pnpm-workspace.yaml`.
+- CI gate: `pnpm audit --prod --audit-level high`; exceptions only in `auditConfig.ignoreGhsas` with reason + issue (currently GHSA-mrhx-c7xc-m3w5 → #246).
+- Cloud Functions runtime: committed `artifacts/api-server/functions-runtime/{package.json,package-lock.json}` copied into the bundle by `build.mjs` (fails if versions drift from the workspace) and installed with `npm ci` in CI and Cloud Build.
+- firebase-tools: committed `.github/actions/setup-firebase-cli/{package.json,package-lock.json}`, installed with `npm ci`.
+- Dependabot (`.github/dependabot.yml`): GitHub Actions + the three npm lockfiles, weekly, with a cooldown.
 
 ## Identity and access
 - GitHub → Google via **Workload Identity Federation**, restricted to repository id `1475773238` and `environment:production` on `refs/heads/main`. No service-account keys.

@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as esbuild } from "esbuild";
 import esbuildPluginPino from "esbuild-plugin-pino";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, readFile, rm } from "node:fs/promises";
 
 // Plugins (e.g. 'esbuild-plugin-pino') may use `require` to resolve dependencies
 globalThis.require = createRequire(import.meta.url);
@@ -51,24 +51,28 @@ async function installedVersion(pkg) {
   throw new Error(`Could not determine installed version of ${pkg}`);
 }
 
+// The functions runtime manifest and lockfile are committed in functions-runtime/
+// so CI and Cloud Build install exactly the same dependency tree (npm ci). The
+// pinned versions must equal what pnpm installed for type-checking and tests.
+const RUNTIME_DIR = path.resolve(artifactDir, "functions-runtime");
+
 async function writeFunctionsManifest(distDir) {
-  const dependencies = {};
+  const manifest = JSON.parse(await readFile(path.join(RUNTIME_DIR, "package.json"), "utf8"));
+  const mismatches = [];
   for (const pkg of FIREBASE_RUNTIME_DEPS) {
-    // Exact versions from the pnpm lockfile -> reproducible deploys.
-    dependencies[pkg] = await installedVersion(pkg);
+    const pinned = manifest.dependencies?.[pkg];
+    const installed = await installedVersion(pkg);
+    if (pinned !== installed) mismatches.push(`${pkg}: functions-runtime pins ${pinned}, pnpm installed ${installed}`);
   }
-  const manifest = {
-    name: "dropi-api-functions",
-    private: true,
-    type: "module",
-    main: "index.mjs",
-    engines: { node: "22" },
-    dependencies,
-  };
-  await writeFile(
-    path.resolve(distDir, "package.json"),
-    `${JSON.stringify(manifest, null, 2)}\n`,
-  );
+  if (mismatches.length > 0) {
+    throw new Error(
+      `functions-runtime/package.json is out of sync with the workspace:\n  ${mismatches.join("\n  ")}\n` +
+        "Update the versions there and run `npm install --package-lock-only` in artifacts/api-server/functions-runtime.",
+    );
+  }
+  for (const file of ["package.json", "package-lock.json"]) {
+    await copyFile(path.join(RUNTIME_DIR, file), path.join(distDir, file));
+  }
 }
 
 async function buildAll() {

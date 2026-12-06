@@ -1,0 +1,8 @@
+{
+  "name": "dropi-firebase-cli",
+  "private": true,
+  "description": "Pinned firebase-tools for CI and deploys (installed with npm ci from the committed lockfile).",
+  "dependencies": {
+    "firebase-tools": "15.38.1"
+  }
+}
