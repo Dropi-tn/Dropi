@@ -48,5 +48,5 @@ Append-only: `dropi_app` has only `INSERT, SELECT`; triggers reject `UPDATE`, `D
 Users and roles (#95), addresses (#100), zones/prices/slots (#99), orders and order events (#101), idempotency keys (#145), outbox (#112), tracking tokens (#102), ledger (#107), payments (#110). A Firestore database exists in project `dropi-tn` but holds no application data; it is reserved for the planned email queue (#224).
 
 ## Known inconsistencies
-- `lib/db` uses `drizzle-zod` with `zod/v4` imports, while the generated `lib/api-zod` uses zod 3 syntax (Orval `version: 3`, see `lib/api-spec/orval.config.ts`). Both come from the `zod` ^3.25 package; don't mix schemas from the two in one validation.
+- `lib/db` (drizzle-zod, `zod/v4` import) and the generated `lib/api-zod` (Orval `version: 4`) both use zod 4 (`catalog: zod ^4.6.7`). API payloads are validated with `lib/api-zod`; `lib/db` insert schemas are for database-level use.
 - Uniqueness on `(email, tag)` is case-sensitive at the database level (#59).

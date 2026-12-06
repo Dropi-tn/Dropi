@@ -36,7 +36,7 @@ export const createWaitlistSignupBodyFirstNameMax = 80;
 
 
 export const CreateWaitlistSignupBody = zod.object({
-  "email": zod.string().email().max(createWaitlistSignupBodyEmailMax),
+  "email": zod.email().max(createWaitlistSignupBodyEmailMax),
   "firstName": zod.string().max(createWaitlistSignupBodyFirstNameMax).optional(),
   "tag": zod.enum(['waitlist', 'seller-guide']),
   "monthlyOrders": zod.enum(['under-20', '20-100', 'over-100']).optional()

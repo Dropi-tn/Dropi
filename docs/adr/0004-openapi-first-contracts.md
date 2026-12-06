@@ -20,7 +20,7 @@ The server and every frontend must agree on request and response shapes. Hand-wr
 ## Consequences
 - Every API change touches the spec first and regenerates code in the same PR.
 - The spec's `info.title` must remain `Api` (generated import paths depend on it).
-- Orval generates zod-3 syntax (`version: 3`); `useBigInt: true` must not be used for money fields (pending #76).
+- Orval generates zod 4 code (`version: 4`, matching the workspace catalog since #246); money fields must not use `format: int64` because of `useBigInt: true` (ADR 0006).
 
 ## Affected components
 `lib/api-spec/*`, `lib/api-zod/*`, `lib/api-client-react/*`, `artifacts/api-server/src/routes/*`, `.github/workflows/ci.yml` (drift check).
