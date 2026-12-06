@@ -25,6 +25,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0005](../adr/0005-pnpm-monorepo-boundaries.md) | pnpm monorepo: `artifacts/*` apps, `lib/*` libraries, dependency direction |
 | [0006](../adr/0006-api-conventions.md) | API conventions: `/api/v1`, `ApiError` + `ErrorCode`, `Idempotency-Key`, cursor pagination, money in minor units |
 | [0007](../adr/0007-authentication-and-roles.md) | Firebase Auth (phone) for identity; users, roles and ownership in PostgreSQL; lazy provisioning |
+| [0008](../adr/0008-runtime-secrets-from-github.md) | Runtime secrets managed as GitHub Environment secrets, synced to Secret Manager on deploy |
 
 ## Pending decisions
 These areas are **not decided yet**. Agents must follow the linked issue and must not introduce their own solution meanwhile.

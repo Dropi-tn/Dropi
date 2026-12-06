@@ -135,6 +135,26 @@ jobs:
           if (( ${#apis[@]} == 0 )); then echo "::error::Could not read REQUIRED_APIS from infra/bootstrap.sh"; exit 1; fi
           gcloud services enable "${apis[@]}" --project "$GCP_PROJECT_ID" --quiet
 
+      - name: Sync the runtime DATABASE_URL to Secret Manager (GitHub secret is the source of truth)
+        # ADR 0008: the function reads DATABASE_URL from Secret Manager; its value is managed
+        # as the GitHub Environment secret DATABASE_URL and copied here only when it changed,
+        # before `firebase deploy` pins the latest version. The value is never printed.
+        env:
+          RUNTIME_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [[ -z "$RUNTIME_DATABASE_URL" ]]; then
+            echo "::notice::GitHub secret DATABASE_URL not set in '$DEPLOY_ENVIRONMENT'; Secret Manager left unchanged."
+            exit 0
+          fi
+          current="$(gcloud secrets versions access latest --secret=DATABASE_URL --project "$GCP_PROJECT_ID" 2>/dev/null || true)"
+          if [[ "$current" == "$RUNTIME_DATABASE_URL" ]]; then
+            echo "Secret Manager DATABASE_URL is up to date."
+          else
+            printf %s "$RUNTIME_DATABASE_URL" | gcloud secrets versions add DATABASE_URL --project "$GCP_PROJECT_ID" --data-file=- >/dev/null
+            echo "Added a new Secret Manager version of DATABASE_URL (the function deploy below pins it)."
+          fi
+          unset current
+
       - name: Apply database migrations (Neon, expand-only)
         # Runs before the new code is deployed. Migrations are additive
         # (docs/adr/0002), so the currently running version keeps working, and

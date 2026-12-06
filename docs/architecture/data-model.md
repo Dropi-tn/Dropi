@@ -6,6 +6,12 @@
 - Migrations: committed SQL in `lib/db/migrations/` (drizzle-kit), tracked in `public.__drizzle_migrations`; applied by the deploy job before new code goes live (ADR 0002).
 - Client: `lib/db/src/index.ts` exports `db` (Drizzle) and `pool` (node-postgres) as **lazy** proxies; the pool is created on first use (`PG_POOL_MAX`, default 2).
 
+## Database roles
+| Role | Used by | Privileges |
+|---|---|---|
+| owner (`neondb_owner` on Neon, `postgres` in CI) | migrations in the deploy job (`DATABASE_URL_DIRECT`) | owns the schema |
+| `dropi_app` | the Cloud Function at runtime (`DATABASE_URL`) | `SELECT, INSERT, UPDATE, DELETE` on tables, `USAGE, SELECT` on sequences — no `CREATE`, `DROP`, `TRUNCATE`, no access to `__drizzle_migrations`. Created `NOLOGIN` by migration `0001_app_role.sql`; login/password set per environment out of band. Default privileges cover tables created by later migrations. |
+
 ## Tables (implemented)
 ### `waitlist_signups` — `lib/db/src/schema/waitlist-signups.ts`
 | Column | Type | Notes |
