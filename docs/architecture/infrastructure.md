@@ -35,4 +35,3 @@ Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-fire
 | `--force` on deploy deletes functions missing from an older commit on rollback | #200 |
 | No monitoring/alerts or backups yet | #61, #57 |
 | Single environment (no dev project) | #42 |
-| Leaked database owner password must be rotated | #54 |

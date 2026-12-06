@@ -236,7 +236,7 @@ the role's password in Neon (or `ALTER ROLE … PASSWORD` as the owner), update 
 secret (`DATABASE_URL` for `dropi_app`, `DATABASE_URL_DIRECT` for the owner/migrator), then deploy
 (push to `main` or run *Deploy — production* manually). The deploy job copies `DATABASE_URL` into
 Secret Manager and the function pins the new version. Disable old versions with
-`gcloud secrets versions disable <N> --secret=DATABASE_URL --project dropi-tn`. The test steps never receive the Neon URL: the integration tests empty their
+`gcloud secrets versions disable <N> --secret=DATABASE_URL --project dropi-tn`. Step-by-step: [runbooks/secret-rotation.md](runbooks/secret-rotation.md). The test steps never receive the Neon URL: the integration tests empty their
 tables and run only against CI's throwaway Postgres.
 
 The deploy job validates these variables **before doing anything** and fails
