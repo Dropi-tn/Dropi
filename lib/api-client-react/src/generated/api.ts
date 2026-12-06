@@ -21,7 +21,6 @@ import type {
 
 import type {
   ApiError,
-  DiagnosticsRequestChain200,
   HealthStatus,
   WaitlistSignupInput,
   WaitlistSignupResponse
@@ -198,86 +197,6 @@ export function useReadinessCheck<TData = Awaited<ReturnType<typeof readinessChe
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getReadinessCheckQueryOptions(options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export const getDiagnosticsRequestChainUrl = () => {
-
-
-
-
-  return `/api/_diagnostics/request-chain`
-}
-
-/**
- * Temporary measurement endpoint for configuring `trust proxy`; removed by
- * @deprecated
- * @summary TEMPORARY (#78) — show the proxy chain as seen by the API
- */
-export const diagnosticsRequestChain = async ( options?: Parameters<typeof customFetch>[1]): Promise<DiagnosticsRequestChain200> => {
-
-  return customFetch<DiagnosticsRequestChain200>(getDiagnosticsRequestChainUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getDiagnosticsRequestChainQueryKey = () => {
-    return [
-    `/api/_diagnostics/request-chain`
-    ] as const;
-    }
-
-
-export const getDiagnosticsRequestChainQueryOptions = <TData = Awaited<ReturnType<typeof diagnosticsRequestChain>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof diagnosticsRequestChain>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getDiagnosticsRequestChainQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof diagnosticsRequestChain>>> = ({ signal }) => diagnosticsRequestChain({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof diagnosticsRequestChain>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type DiagnosticsRequestChainQueryResult = NonNullable<Awaited<ReturnType<typeof diagnosticsRequestChain>>>
-export type DiagnosticsRequestChainQueryError = ErrorType<unknown>
-
-
-/**
- * @deprecated
- * @summary TEMPORARY (#78) — show the proxy chain as seen by the API
- */
-
-export function useDiagnosticsRequestChain<TData = Awaited<ReturnType<typeof diagnosticsRequestChain>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof diagnosticsRequestChain>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getDiagnosticsRequestChainQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

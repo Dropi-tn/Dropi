@@ -45,21 +45,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
-  /_diagnostics/request-chain:
-    get:
-      operationId: diagnosticsRequestChain
-      tags: [health]
-      summary: TEMPORARY (#78) — show the proxy chain as seen by the API
-      description: Temporary measurement endpoint for configuring `trust proxy`; removed by #78. Returns only the caller's own forwarding headers.
-      deprecated: true
-      responses:
-        "200":
-          description: Forwarding information
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: true
   /waitlist:
     post:
       operationId: createWaitlistSignup
