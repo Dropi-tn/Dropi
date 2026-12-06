@@ -7,4 +7,4 @@
 - Validate every input with the generated api-zod schemas; compute amounts and prices server-side, never trust client values.
 - Authentication follows [ADR 0007](../../docs/adr/0007-authentication-and-roles.md): Firebase ID token verified server-side, roles and ownership from Postgres (never from client claims), private by default, 404 for other users' objects. Until the auth middleware (#96) exists, do not add endpoints that expose personal data.
 - Changes to `infra/bootstrap.sh`, IAM, `firebase.json` headers or CI permissions need a reviewer and a note in the PR about least privilege.
-- Report a suspected secret leak immediately in the PR/issue and follow the rotation runbook (#54).
+- Report a suspected secret leak immediately in the PR/issue and follow [the rotation runbook](../../docs/runbooks/secret-rotation.md).
