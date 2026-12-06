@@ -27,6 +27,14 @@ export const ReadinessCheckResponse = zod.object({
 
 
 /**
+ * Temporary measurement endpoint for configuring `trust proxy`; removed by
+ * @deprecated
+ * @summary TEMPORARY (#78) — show the proxy chain as seen by the API
+ */
+export const DiagnosticsRequestChainResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
  * @summary Add an email address to the Dropi waitlist
  */
 export const createWaitlistSignupBodyEmailMax = 254;

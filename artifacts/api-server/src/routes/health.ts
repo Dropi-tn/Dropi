@@ -22,4 +22,17 @@ router.get("/readyz", async (req, res): Promise<void> => {
   }
 });
 
+// TEMPORARY (#78): measure how Firebase Hosting / Google Front End build
+// X-Forwarded-For, to configure `trust proxy`. Removed by #78.
+router.get("/_diagnostics/request-chain", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({
+    socket: req.socket.remoteAddress ?? null,
+    xForwardedFor: req.headers["x-forwarded-for"] ?? null,
+    forwardedHeaders: Object.keys(req.headers).filter((h) => /forward|client-ip|fastly|via|cdn|real-ip/i.test(h)),
+    ip: req.ip,
+    ips: req.ips,
+  });
+});
+
 export default router;
