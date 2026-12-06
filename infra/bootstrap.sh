@@ -28,6 +28,7 @@ PROJECT_ID=""
 GITHUB_REPO=""
 GITHUB_REPO_ID=""
 ASSUME_YES="false"
+HARDEN_DEFAULT_SAS="false"
 
 # APIs the project needs. The deploy workflow also (re-)enables these, so an
 # API added here is picked up on the next deployment.
@@ -85,6 +86,8 @@ Flags:
                              branch whose workflow runs may use it (repeatable,
                              default: production=main), e.g. development=develop
   --yes                      Do not ask for confirmation
+  --harden-default-sas       Remove roles/editor from the default compute and App Engine
+                             service accounts and drop unused Firestore-era roles (#92)
 EOF
 }
 
@@ -95,6 +98,7 @@ while [[ $# -gt 0 ]]; do
     --github-repo-id) GITHUB_REPO_ID="$2"; shift 2 ;;
     --environment) ENVIRONMENTS+=("$2"); shift 2 ;;
     --yes|-y) ASSUME_YES="true"; shift ;;
+    --harden-default-sas) HARDEN_DEFAULT_SAS="true"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -259,6 +263,30 @@ for secret in "${FUNCTION_SECRETS[@]}"; do
     --member="serviceAccount:$DEPLOYER_SA" --role=roles/secretmanager.admin >/dev/null
   ok "$secret: accessor -> runtime SA, admin (this secret only) -> deployer"
 done
+
+# --- 4c. Hardening of default service accounts (opt-in, #92) -------------------
+# The deployer may act as the default compute SA (Cloud Build) and the App Engine
+# default SA (CLI pre-check). Google grants both roles/editor by default, which
+# would let a compromised deploy credential act as a project Editor. Builds only
+# need roles/cloudbuild.builds.builder (granted above); the function runs as the
+# dedicated runtime SA. Google's own service agents (…@cloudservices…) are untouched.
+if [[ "$HARDEN_DEFAULT_SAS" == "true" ]]; then
+  log "Hardening default service accounts (removing roles/editor)"
+  APPENGINE_SA="$PROJECT_ID@appspot.gserviceaccount.com"
+  remove_binding() { # remove_binding MEMBER ROLE
+    if "${GC[@]}" projects get-iam-policy "$PROJECT_ID" --format=json \
+         | grep -q "\"$1\""; then
+      "${GC[@]}" projects remove-iam-policy-binding "$PROJECT_ID" --member="$1" --role="$2" --condition=None >/dev/null 2>&1 \
+        && ok "removed $2 from $1" || ok "$2 not bound to $1 (nothing to do)"
+    fi
+  }
+  remove_binding "serviceAccount:$COMPUTE_SA" roles/editor
+  remove_binding "serviceAccount:$APPENGINE_SA" roles/editor
+  # Firestore-era leftovers (the app database is Neon, ADR 0003). The email queue
+  # (#224) will grant what it needs explicitly.
+  remove_binding "serviceAccount:$RUNTIME_SA" roles/datastore.user
+  remove_binding "serviceAccount:$DEPLOYER_SA" roles/datastore.indexAdmin
+fi
 
 # --- 5. Workload Identity Federation -----------------------------------------
 log "Ensuring Workload Identity Pool '$POOL_ID'"

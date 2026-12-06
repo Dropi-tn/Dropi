@@ -203,8 +203,12 @@ production** runs and reports the URL. Or trigger it by hand (§7).
 | `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string. Nothing else. |
 | `<PROJECT_NUMBER>-compute@developer.gserviceaccount.com` (Google-managed default) | Cloud Build for 2nd-gen functions | `roles/cloudbuild.builds.builder` | newer projects no longer grant this by default, so builds fail without it |
 
-The deployer has **no** Owner, Editor or IAM-admin rights. It can't grant itself more
-access, so IAM changes always go through `infra/bootstrap.sh`, run by an Owner.
+The deployer has **no** Owner, Editor or IAM-admin rights and can't change project IAM, so IAM
+changes always go through `infra/bootstrap.sh`, run by an Owner. **However**, it may act as the
+default compute and App Engine service accounts, which Google creates with `roles/editor`
+(verified with the *IAM report* workflow, `.github/workflows/iam-report.yml`, on 2026-12-06).
+Until `bash bootstrap.sh … --harden-default-sas` has been run, a compromised deploy credential
+could therefore act as a project Editor (#92). Re-run the IAM report afterwards to confirm.
 
 ---
 
