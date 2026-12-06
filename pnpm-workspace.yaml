@@ -64,7 +64,7 @@ catalog:
   tsx: ^4.21.0
   vite: ^7.3.2
   wouter: ^3.3.5
-  zod: ^3.25.76
+  zod: ^4.6.7
 
 autoInstallPeers: false
 
@@ -167,12 +167,3 @@ overrides:
   esbuild: "0.28.2"
   # orval pins js-yaml to an exact version older than the CVE fix (>=4.3.2)
   js-yaml: '4.3.2'
-
-# `pnpm audit` exceptions (CI fails on high/critical otherwise). Each entry needs a
-# reason, a mitigation and a tracking issue; remove it as soon as the fix lands.
-auditConfig:
-  ignoreGhsas:
-    # zod < 4.6.6 memory exhaustion on oversized constrained collections. The fix
-    # requires zod 4 (breaks the zod-3 Orval codegen, ADR 0004). Mitigated by the
-    # 32 kB JSON body limit (#78). Tracked in #246.
-    - GHSA-mrhx-c7xc-m3w5
