@@ -1,0 +1,24 @@
+# Architecture Decision Records
+
+An ADR records one significant architectural decision: its context, the choice, the alternatives and the consequences. Agents and developers **must read the ADRs for an area before changing it**.
+
+## When to write one
+Write an ADR for decisions that are expensive to reverse or that every contributor must follow: a new framework, library category, data store, integration, cross-cutting convention (API shape, auth, error format), deployment or security model. Don't write ADRs for routine implementation choices.
+
+## Process
+1. Copy [template.md](template.md) to `NNNN-short-title.md` (next free number, never reused).
+2. Status **Proposed**; open a PR that links the issue it serves.
+3. Get approval from the team (PR review). Then set status **Accepted** and add it to the index below.
+4. Implementation PRs reference the ADR.
+5. To change a decision, write a new ADR and set the old one to **Superseded by NNNN** — never delete or rewrite history. Use **Deprecated** when a decision no longer applies and nothing replaces it.
+
+## Index
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-firebase-hosting-functions-github-actions.md) | Firebase Hosting + Cloud Functions, deployed only from GitHub Actions | Accepted |
+| [0002](0002-migrations-expand-contract.md) | Versioned migrations, expand then contract | Accepted |
+| [0003](0003-neon-postgres.md) | PostgreSQL on Neon as the application database | Accepted |
+| [0004](0004-openapi-first-contracts.md) | OpenAPI-first contracts with generated clients | Accepted |
+| [0005](0005-pnpm-monorepo-boundaries.md) | pnpm monorepo layout and dependency boundaries | Accepted |
+
+Pending ADRs are tracked as issues: see [../architecture/README.md](../architecture/README.md#pending-decisions).

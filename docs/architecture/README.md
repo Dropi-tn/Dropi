@@ -1,0 +1,42 @@
+# Dropi architecture
+
+Single source of truth for how Dropi is built. It describes the **implemented** system; anything planned is marked *planned* and links to its issue. When code and docs disagree, fix whichever is wrong in the same PR.
+
+| Document | Covers |
+|---|---|
+| [system-design.md](system-design.md) | Components, request flow, environments |
+| [backend.md](backend.md) | API server structure and implementation patterns |
+| [frontend.md](frontend.md) | Landing page, generated client, planned apps |
+| [data-model.md](data-model.md) | Tables, migrations, data ownership |
+| [api-design.md](api-design.md) | API contract workflow and conventions |
+| [infrastructure.md](infrastructure.md) | Firebase, Neon, CI/CD, IAM, environments |
+| [integrations.md](integrations.md) | External services (live and planned) |
+| [../adr/README.md](../adr/README.md) | Architecture Decision Records |
+| [../engineering/README.md](../engineering/README.md) | Workflow, coding standards, testing |
+| [../firebase-deployment.md](../firebase-deployment.md) | Deployment runbook (setup, rollback, troubleshooting) |
+
+## Accepted decisions
+| ADR | Decision |
+|---|---|
+| [0001](../adr/0001-firebase-hosting-functions-github-actions.md) | Firebase Hosting + one Cloud Function; deploys only via GitHub Actions + WIF |
+| [0002](../adr/0002-migrations-expand-contract.md) | Versioned SQL migrations, expand then contract |
+| [0003](../adr/0003-neon-postgres.md) | PostgreSQL on Neon via `DATABASE_URL`; Firestore is not the app database |
+| [0004](../adr/0004-openapi-first-contracts.md) | OpenAPI spec → Orval-generated zod schemas and React Query client |
+| [0005](../adr/0005-pnpm-monorepo-boundaries.md) | pnpm monorepo: `artifacts/*` apps, `lib/*` libraries, dependency direction |
+
+## Pending decisions
+These areas are **not decided yet**. Agents must follow the linked issue and must not introduce their own solution meanwhile.
+
+| Area | Issue |
+|---|---|
+| `/api/v1` versioning, error envelope, idempotency keys, pagination, money in the API | #76 (ADR), #77, #145 |
+| Authentication (Firebase Auth phone sign-in) and roles in Postgres | #94 (ADR), #96 |
+| Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 (ADR), #131, #134 |
+| Feature flags storage | #74 (ADR), #75 |
+| Online payments with Stripe | #109 (ADR), epic #27 |
+| Email via Firebase Trigger Email (migration before 2027-03-31) | #223 (ADR), epic #222 |
+| Courier app platform (PWA vs native) | #86 |
+| SMS provider, map provider | #163, #137 |
+| GitHub governance for production deploys | #90 |
+
+Open questions for the whole team are collected in #52; the phased roadmap is #53.
