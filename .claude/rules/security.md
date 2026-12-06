@@ -1,0 +1,10 @@
+# Security rules (every task)
+
+- Secrets live only in Google Secret Manager (function runtime, created by `infra/bootstrap.sh` `FUNCTION_SECRETS`) and GitHub Environment secrets (deploy job). Never in the repo, `.env` files that get committed, logs, issues or client bundles.
+- The browser only calls same-origin `/api/*`. No database URLs, Stripe secret keys or SMTP credentials in frontend code.
+- Tests that write to a database run only against a throwaway Postgres (CI service or local Docker). The integration tests **truncate tables**; never set `DATABASE_URL` to Neon when running them.
+- Never log request bodies, emails, phone numbers, addresses, tokens or card data. `artifacts/api-server/src/app.ts` keeps only method, path (no query) and status.
+- Validate every input with the generated api-zod schemas; compute amounts and prices server-side, never trust client values.
+- Every new private endpoint must be authenticated and check object ownership once auth exists (#96); until then, do not add endpoints that expose personal data.
+- Changes to `infra/bootstrap.sh`, IAM, `firebase.json` headers or CI permissions need a reviewer and a note in the PR about least privilege.
+- Report a suspected secret leak immediately in the PR/issue and follow the rotation runbook (#54).
