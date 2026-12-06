@@ -8,7 +8,7 @@ Details: [docs/architecture/data-model.md](../../docs/architecture/data-model.md
 
 1. Schema lives in `lib/db/src/schema/<table>.ts`, one file per table, exported from `lib/db/src/schema/index.ts` (table, insert schema via `drizzle-zod`, types).
 2. Every schema change ships a committed migration: `pnpm --filter @workspace/db run generate`. CI fails when the schema changes without one. Never edit a migration already on `main`.
-3. **Expand then contract.** A release may only add tables, nullable columns, indexes and backfills. Drops, renames, type changes and `SET NOT NULL` ship in a later release with the `E4-contract-migration` label. Rollback = redeploying older code, so old code must work on the new schema.
+3. **Expand then contract.** A release may only add tables, nullable columns, indexes and backfills. Drops, renames, type changes and `SET NOT NULL` ship in a later release with the `E4-contract-migration` label (enforced by `migration-lint.yml`). Every new migration starts with `SET lock_timeout = '5s';`. Rollback = redeploying older code, so old code must work on the new schema.
 4. Migrations run in the deploy job against Neon's **direct** URL before the new code goes live. Never run `drizzle-kit push` (or `push-force`) against Neon; `push` is for throwaway local databases only.
 5. Money is integer minor units (millimes); never floats. Timestamps are `timestamptz`.
 6. The pool in `lib/db/src/index.ts` is lazy and small (Cloud Functions × `PG_POOL_MAX`). Do not create other pools or connect at import time.
