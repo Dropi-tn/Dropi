@@ -34,7 +34,7 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Area | Issue |
 |---|---|
 | Identity Platform upgrade (SMS region policy, staff MFA) — rest of auth decided in ADR 0007 | #52 (item 17), #128, #130 |
-| Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 (ADR), #131, #134 |
+| Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 ([ADR 0013](../adr/0013-frontend-architecture.md), proposed), #131, #134 |
 | Feature flags storage | #74 (ADR), #75 |
 | Online payments with Stripe | #109 (ADR), epic #27 |
 | Email via Firebase Trigger Email (migration before 2027-03-31) | #223 (ADR), epic #222 |
