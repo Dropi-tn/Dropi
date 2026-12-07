@@ -37,7 +37,7 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 (ADR), #131, #134 |
 | Feature flags storage | #74 (ADR), #75 |
 | Online payments with Stripe | #109 (ADR), epic #27 |
-| Email via Firebase Trigger Email (migration before 2027-03-31) | #223 (ADR), epic #222 |
+| Email via Firebase Trigger Email (migration before 2027-03-31) | #223 ([ADR 0011](../adr/0011-email-trigger-email-outbox-relay.md), proposed), epic #222 |
 | Courier app platform (PWA vs native) | #86 |
 | SMS provider, map provider | #163, #137 |
 | GitHub governance for production deploys | #90 |
