@@ -39,7 +39,7 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Online payments with Stripe | #109 (ADR), epic #27 |
 | Email via Firebase Trigger Email (migration before 2027-03-31) | #223 (ADR), epic #222 |
 | Courier app platform (PWA vs native) | #86 |
-| SMS provider, map provider | #163, #137 |
+| SMS provider, map provider | #163, #137 ([ADR 0015](../adr/0015-map-provider.md), proposed) |
 | GitHub governance for production deploys | #90 |
 
 Open questions for the whole team are collected in #52; the phased roadmap is #53.
