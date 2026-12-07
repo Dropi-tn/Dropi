@@ -38,7 +38,7 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Feature flags storage | #74 (ADR), #75 |
 | Online payments with Stripe | #109 (ADR), epic #27 |
 | Email via Firebase Trigger Email (migration before 2027-03-31) | #223 (ADR), epic #222 |
-| Courier app platform (PWA vs native) | #86 |
+| Courier app platform (PWA vs native) | #86 ([ADR 0014](../adr/0014-courier-app-platform.md), proposed) |
 | SMS provider, map provider | #163, #137 |
 | GitHub governance for production deploys | #90 |
 
