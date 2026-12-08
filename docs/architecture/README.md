@@ -27,6 +27,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0006](../adr/0006-api-conventions.md) | API conventions: `/api/v1`, `ApiError` + `ErrorCode`, `Idempotency-Key`, cursor pagination, money in minor units |
 | [0007](../adr/0007-authentication-and-roles.md) | Firebase Auth (phone) for identity; users, roles and ownership in PostgreSQL; lazy provisioning |
 | [0008](../adr/0008-runtime-secrets-from-github.md) | Runtime secrets managed as GitHub Environment secrets, synced to Secret Manager on deploy |
+| [0009](../adr/0009-stripe-online-payments.md) | Stripe for online payments (US entity, TND else EUR, refund/fee policy); COD remains default |
 | [0011](../adr/0011-email-trigger-email-outbox-relay.md) | Email: Postgres outbox → relay → Firestore `mail` queue → Trigger Email → SMTP; migration to a self-managed function by 2027-02-28 |
 | [0012](../adr/0012-feature-flags-runtime-config.md) | Feature flags and pilot allow-lists in a Postgres `runtime_config` table, 60 s cache, fail closed, audited writes |
 | [0013](../adr/0013-frontend-architecture.md) | Frontend: static landing; one multi-entry Vite React app `artifacts/web` (`/app`, `/t`, `/ops` on one Hosting site); wouter, generated hooks, react-hook-form + api-zod, Lingui |
@@ -39,7 +40,6 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Area | Issue |
 |---|---|
 | Identity Platform upgrade (SMS region policy, staff MFA) — rest of auth decided in ADR 0007 | #52 (item 17), #128, #130 |
-| Online payments with Stripe | #109 (ADR), epic #27 |
 | SMS provider | #163 |
 | Email provider and sender domain (design decided in ADR 0011) | #117 |
 | GitHub governance for production deploys | #90 |

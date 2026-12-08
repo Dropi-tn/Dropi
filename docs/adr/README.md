@@ -23,6 +23,7 @@ Write an ADR for decisions that are expensive to reverse or that every contribut
 | [0006](0006-api-conventions.md) | HTTP API conventions: versioning, errors, idempotency, auth, pagination, money | Accepted |
 | [0007](0007-authentication-and-roles.md) | Firebase Auth phone sign-in; users and roles in PostgreSQL | Accepted (Identity Platform upgrade open) |
 | [0008](0008-runtime-secrets-from-github.md) | GitHub Environment secrets are the source of truth for runtime secrets | Accepted |
+| [0009](0009-stripe-online-payments.md) | Online payments with Stripe (US entity); cash on delivery stays the default | Accepted |
 | [0011](0011-email-trigger-email-outbox-relay.md) | Email via Postgres outbox → Firestore `mail` queue → Trigger Email; migration off Extensions before 2027-03-31 | Accepted |
 | [0012](0012-feature-flags-runtime-config.md) | Feature flags and pilot allow-lists in a Postgres `runtime_config` table | Accepted |
 | [0013](0013-frontend-architecture.md) | Frontend: static landing, one multi-entry Vite React app (`artifacts/web`, ops at `/ops`), Hosting layout | Accepted |
