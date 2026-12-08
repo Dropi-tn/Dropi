@@ -27,6 +27,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0006](../adr/0006-api-conventions.md) | API conventions: `/api/v1`, `ApiError` + `ErrorCode`, `Idempotency-Key`, cursor pagination, money in minor units |
 | [0007](../adr/0007-authentication-and-roles.md) | Firebase Auth (phone) for identity; users, roles and ownership in PostgreSQL; lazy provisioning |
 | [0008](../adr/0008-runtime-secrets-from-github.md) | Runtime secrets managed as GitHub Environment secrets, synced to Secret Manager on deploy |
+| [0011](../adr/0011-email-trigger-email-outbox-relay.md) | Email: Postgres outbox → relay → Firestore `mail` queue → Trigger Email → SMTP; migration to a self-managed function by 2027-02-28 |
 
 ## Pending decisions
 These areas are **not decided yet**. Agents must follow the linked issue and must not introduce their own solution meanwhile.
@@ -37,7 +38,7 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 (ADR), #131, #134 |
 | Feature flags storage | #74 (ADR), #75 |
 | Online payments with Stripe | #109 (ADR), epic #27 |
-| Email via Firebase Trigger Email (migration before 2027-03-31) | #223 (ADR), epic #222 |
+| Email provider and sender domain (design decided in ADR 0011) | #117 |
 | Courier app platform (PWA vs native) | #86 |
 | SMS provider, map provider | #163, #137 |
 | GitHub governance for production deploys | #90 |
