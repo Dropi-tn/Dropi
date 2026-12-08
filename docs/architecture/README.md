@@ -38,6 +38,7 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 (ADR), #131, #134 |
 | Feature flags storage | #74 (ADR), #75 |
 | Online payments with Stripe | #109 (ADR), epic #27 |
+| Email provider and sender domain (design decided in ADR 0011) | #117 |
 | Courier app platform (PWA vs native) | #86 |
 | SMS provider, map provider | #163, #137 |
 | GitHub governance for production deploys | #90 |
