@@ -16,6 +16,7 @@ artifacts/api-server/
   src/lib/seller-guide-pdf.ts  PDF generated in code
   src/lib/audit/            recordAuditEvent(): append-only audit log for sensitive actions
   src/lib/http-config.ts    trust proxy, CORS allow-list, body limit
+  src/lib/outbound-http/    safeDeliver(): SSRF-safe requests to user-supplied URLs (webhooks)
   src/middlewares/errors.ts JSON 404 for unknown /api paths + last-resort error handler
   test/                     vitest + supertest (contract + Postgres integration)
 ```
