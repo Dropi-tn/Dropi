@@ -7,7 +7,7 @@ Dropi is a Tunisia-focused parcel pickup and delivery service (cash on delivery 
 2. **Reuse before you add.** Search for an existing module, helper, component or generated client first. Do not duplicate business logic, utilities or API clients.
 3. **Stay in scope.** Implement only the assigned issue. Do not refactor or "improve" unrelated modules.
 4. **Architectural change = ADR first.** If the existing design can't support your task, stop, explain why, propose an ADR (status *Proposed*) and get approval before implementing it. See [docs/engineering/workflow.md](docs/engineering/workflow.md#architectural-changes).
-5. **Pending decisions are not yours to make silently.** Several areas (frontend app, feature flags, payments, email) are still being decided in issues listed in [docs/architecture/README.md](docs/architecture/README.md#pending-decisions). Follow the issue; don't pre-empt it.
+5. **Pending decisions are not yours to make silently.** Several areas (payments, SMS and email providers, Identity Platform, GitHub governance) are still being decided in issues listed in [docs/architecture/README.md](docs/architecture/README.md#pending-decisions). Follow the issue; don't pre-empt it.
 6. **Never** commit secrets, put connection strings or keys in client code, point tests at a real database, run `drizzle-kit push` against Neon, or bypass CI and reviews.
 
 ## Modular rules (loaded automatically from `.claude/rules/`)
