@@ -21,6 +21,7 @@
 
 ## Rules for adding an integration
 - Server-side only; credentials in Secret Manager via `FUNCTION_SECRETS` and `defineSecret`, never in the repo or client code.
+- Calls to URLs that users or shops supply (webhooks) use `safeDeliver()` from `artifacts/api-server/src/lib/outbound-http` (SSRF protection, #113).
 - Create clients lazily (no import-time connections), with timeouts and idempotency for retried calls.
 - Side effects that must happen exactly once after a database change go through the planned outbox (#112), not inline in the request.
 - Document the integration here and, for a new kind of dependency, in an ADR.
