@@ -29,6 +29,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0008](../adr/0008-runtime-secrets-from-github.md) | Runtime secrets managed as GitHub Environment secrets, synced to Secret Manager on deploy |
 | [0011](../adr/0011-email-trigger-email-outbox-relay.md) | Email: Postgres outbox → relay → Firestore `mail` queue → Trigger Email → SMTP; migration to a self-managed function by 2027-02-28 |
 | [0012](../adr/0012-feature-flags-runtime-config.md) | Feature flags and pilot allow-lists in a Postgres `runtime_config` table, 60 s cache, fail closed, audited writes |
+| [0013](../adr/0013-frontend-architecture.md) | Frontend: static landing; one multi-entry Vite React app `artifacts/web` (`/app`, `/t`, `/ops` on one Hosting site); wouter, generated hooks, react-hook-form + api-zod, Lingui |
 | [0014](../adr/0014-courier-app-platform.md) | Courier app: native Android app with Expo (React Native) in `artifacts/courier`; React pin follows the Expo SDK |
 | [0015](../adr/0015-map-provider.md) | Maps: Leaflet loaded on demand with OSM-based raster tiles from a referrer-keyed provider; no geocoding |
 
@@ -38,7 +39,6 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Area | Issue |
 |---|---|
 | Identity Platform upgrade (SMS region policy, staff MFA) — rest of auth decided in ADR 0007 | #52 (item 17), #128, #130 |
-| Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 (ADR), #131, #134 |
 | Online payments with Stripe | #109 (ADR), epic #27 |
 | SMS provider | #163 |
 | Email provider and sender domain (design decided in ADR 0011) | #117 |
