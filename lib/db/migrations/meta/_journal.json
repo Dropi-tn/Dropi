@@ -29,6 +29,13 @@
       "when": 1796600778260,
       "tag": "0003_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796753592279,
+      "tag": "0004_waitlist_calculator",
+      "breakpoints": true
     }
   ]
 }

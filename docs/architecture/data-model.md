@@ -21,7 +21,13 @@
 | `email` | text, not null | lower-cased and trimmed by the API |
 | `tag` | text, not null | `waitlist` or `seller-guide` (API enum) |
 | `monthly_orders` | text, nullable | `under-20`, `20-100`, `over-100` |
+| `lang` | text, nullable | time-calculator signups: page language `fr`, `ar` or `en` (validated by the API, #122) |
+| `send_report` | boolean, nullable | time-calculator signups: whether the visitor asked to receive the report by email |
+| `report` | jsonb, nullable | time-calculator inputs and results; bounded shape validated by the API (#122). No personal data beyond the row's email |
+| `report_sent_at` | timestamptz, nullable | set when the report email has been delivered |
 | `created_at`, `updated_at` | timestamptz | `updated_at` set on upsert |
+
+The four time-calculator columns (#121, migration `0004`) are nullable and NULL for the other forms, so older code keeps working (expand-only).
 
 Unique index `waitlist_signups_email_tag_unique (email, tag)` — one row per address and list. Owner: the waitlist routes in `artifacts/api-server/src/routes/waitlist/`. Contains personal data (email, first name).
 
