@@ -29,6 +29,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0008](../adr/0008-runtime-secrets-from-github.md) | Runtime secrets managed as GitHub Environment secrets, synced to Secret Manager on deploy |
 | [0011](../adr/0011-email-trigger-email-outbox-relay.md) | Email: Postgres outbox → relay → Firestore `mail` queue → Trigger Email → SMTP; migration to a self-managed function by 2027-02-28 |
 | [0012](../adr/0012-feature-flags-runtime-config.md) | Feature flags and pilot allow-lists in a Postgres `runtime_config` table, 60 s cache, fail closed, audited writes |
+| [0014](../adr/0014-courier-app-platform.md) | Courier app: native Android app with Expo (React Native) in `artifacts/courier`; React pin follows the Expo SDK |
 
 ## Pending decisions
 These areas are **not decided yet**. Agents must follow the linked issue and must not introduce their own solution meanwhile.
@@ -39,7 +40,6 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 (ADR), #131, #134 |
 | Online payments with Stripe | #109 (ADR), epic #27 |
 | Email provider and sender domain (design decided in ADR 0011) | #117 |
-| Courier app platform (PWA vs native) | #86 |
 | SMS provider, map provider | #163, #137 |
 | GitHub governance for production deploys | #90 |
 
