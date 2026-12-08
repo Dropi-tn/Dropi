@@ -28,6 +28,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0007](../adr/0007-authentication-and-roles.md) | Firebase Auth (phone) for identity; users, roles and ownership in PostgreSQL; lazy provisioning |
 | [0008](../adr/0008-runtime-secrets-from-github.md) | Runtime secrets managed as GitHub Environment secrets, synced to Secret Manager on deploy |
 | [0011](../adr/0011-email-trigger-email-outbox-relay.md) | Email: Postgres outbox → relay → Firestore `mail` queue → Trigger Email → SMTP; migration to a self-managed function by 2027-02-28 |
+| [0012](../adr/0012-feature-flags-runtime-config.md) | Feature flags and pilot allow-lists in a Postgres `runtime_config` table, 60 s cache, fail closed, audited writes |
 
 ## Pending decisions
 These areas are **not decided yet**. Agents must follow the linked issue and must not introduce their own solution meanwhile.
@@ -36,7 +37,6 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 |---|---|
 | Identity Platform upgrade (SMS region policy, staff MFA) — rest of auth decided in ADR 0007 | #52 (item 17), #128, #130 |
 | Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 (ADR), #131, #134 |
-| Feature flags storage | #74 (ADR), #75 |
 | Online payments with Stripe | #109 (ADR), epic #27 |
 | Email provider and sender domain (design decided in ADR 0011) | #117 |
 | Courier app platform (PWA vs native) | #86 |
