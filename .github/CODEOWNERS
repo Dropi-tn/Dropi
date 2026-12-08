@@ -3,7 +3,7 @@
 # Note: with no branch protection on the current plan this requests reviews but
 # cannot enforce them — see #90 for the enforcement decision.
 
-# Deployment, CI and infrastructure (merging to main deploys to production)
+# Deployment, CI and infrastructure (deployed by the manual production workflow)
 /.github/              @Bouchiba43
 /infra/                @Bouchiba43
 /firebase.json         @Bouchiba43

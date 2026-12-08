@@ -11,7 +11,7 @@ The Cloud Function reads `DATABASE_URL` from Google Secret Manager (`defineSecre
 - The runtime value is managed as the **GitHub Environment secret `DATABASE_URL`** (per environment).
 - The deploy job (`.github/workflows/_deploy.yml`) copies it to Secret Manager **before** `firebase deploy`, adding a new secret version only when the value differs; the function deploy then pins the latest version. The value is passed to that single step and never printed.
 - Secret Manager remains the runtime store (the function never sees GitHub). The Secret Manager secret and its IAM (runtime SA = accessor, deployer = admin on that secret only) are still created by `infra/bootstrap.sh`.
-- Rotation = change the GitHub secret, then deploy (push to `main` or run the workflow manually).
+- Rotation = change the GitHub secret, then run the *Deploy — production* workflow.
 
 ## Alternatives considered
 - **Keep Secret Manager as the only source, edited in Cloud Shell** — every rotation needs an Owner and a terminal; easy to forget the second copy.

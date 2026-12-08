@@ -11,8 +11,7 @@ The operational runbook (setup, IAM table, variables and secrets, rollback, trou
 | Workflow | Trigger | Does |
 |---|---|---|
 | `ci.yml` | PRs, push to `main` | shellcheck, codegen drift, migration drift + double apply on Postgres 18, tests, build, Firebase config validation, bundle loads without secrets, emulator full stack + landing browser check, docs link check |
-| `deploy-production.yml` → `_deploy.yml` | push to `main`, manual (typed confirmation) | validate env → build/verify → WIF auth → enable APIs → migrate Neon → `firebase deploy --only hosting,functions` → smoke test |
-| `deploy-development.yml` | push to `develop` | same as production, disabled until #42 |
+| `deploy-production.yml` → `_deploy.yml` | **manual only**: run from `main` by a user in `PROD_DEPLOYERS`, typed confirmation | validate env → build/verify → WIF auth → enable APIs → migrate Neon → `firebase deploy --only hosting,functions` → smoke test |
 
 Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-firebase-cli`.
 
@@ -31,7 +30,7 @@ Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-fire
 ## Known risks (tracked)
 | Risk | Issue |
 |---|---|
-| Anyone with write access can push to `main` (no branch protection on the current GitHub plan) | #90 |
+| Anyone with write access can push to `main` (no branch protection on the current plan); mitigated: pushes no longer deploy, deploys are manual and restricted to `PROD_DEPLOYERS` | #90 |
 | `--force` on deploy deletes functions missing from an older commit on rollback | #200 |
 | No monitoring/alerts or backups yet | #61, #57 |
-| Single environment (no dev project) | #42 |
+| Single environment by decision (no dev project): features ship dark behind flags; payments in Stripe test mode, sign-in with Firebase test numbers | #52 |

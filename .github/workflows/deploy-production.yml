@@ -1,11 +1,9 @@
 name: Deploy — production
 
+# Manual only (#90, decision 2026-12-08): merging to main does NOT deploy.
+# Only the GitHub users listed in the repository variable PROD_DEPLOYERS
+# (comma-separated) may run it, from main, with the typed confirmation.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
   workflow_dispatch:
     inputs:
       ref:
@@ -30,19 +28,28 @@ jobs:
     steps:
       - name: Check trigger
         env:
-          EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           CONFIRM: ${{ inputs.confirm }}
+          ACTOR: ${{ github.triggering_actor }}
+          DEPLOYERS: ${{ vars.PROD_DEPLOYERS }}
         run: |
+          if [[ -z "$DEPLOYERS" ]]; then
+            echo "::error::Repository variable PROD_DEPLOYERS is not set (comma-separated GitHub logins allowed to deploy)."
+            exit 1
+          fi
+          if [[ ",${DEPLOYERS// /}," != *",$ACTOR,"* ]]; then
+            echo "::error::$ACTOR may not deploy to production. Allowed: $DEPLOYERS (repository variable PROD_DEPLOYERS)."
+            exit 1
+          fi
           if [[ "$REF" != "refs/heads/main" ]]; then
             echo "::error::Production deploys must run from the main branch workflow (got $REF). Select 'main' in 'Use workflow from'."
             exit 1
           fi
-          if [[ "$EVENT" == "workflow_dispatch" && "$CONFIRM" != "production" ]]; then
+          if [[ "$CONFIRM" != "production" ]]; then
             echo "::error::Manual production deploy not confirmed: type exactly 'production' in the confirm field."
             exit 1
           fi
-          echo "Production deployment authorised ($EVENT)."
+          echo "Production deployment authorised for $ACTOR."
 
   deploy:
     name: Production
@@ -55,4 +62,4 @@ jobs:
     with:
       environment: production
       source-branch: main
-      ref: ${{ inputs.ref || github.sha }}
+      ref: ${{ inputs.ref }}

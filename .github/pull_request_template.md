@@ -1,4 +1,4 @@
-<!-- See docs/engineering/workflow.md. Merging to main deploys to production. -->
+<!-- See docs/engineering/workflow.md. Merging to main does not deploy; an allowed deployer runs "Deploy — production" manually. -->
 Closes #
 
 ## What and why
