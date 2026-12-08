@@ -7,6 +7,8 @@
 //
 // Guards against the regression where removed markup made the inline script
 // throw, so the form fell back to a native GET and signups were lost.
+// Also fails on any Content-Security-Policy violation, including Report-Only
+// ones (#79), so a stale inline-script hash in firebase.json is caught here.
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,6 +31,9 @@ ws.onmessage = (e) => { const m = JSON.parse(e.data);
   if (m.method === "Network.requestWillBeSent") requests.push(`${m.params.request.method} ${new URL(m.params.request.url).pathname}`); };
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 await send("Runtime.enable"); await send("Network.enable"); await send("Page.enable");
+// Record CSP violations (enforced and Report-Only) before any page script runs.
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__cspViolations = [];
+  document.addEventListener("securitypolicyviolation", (e) => window.__cspViolations.push(e.violatedDirective + " " + (e.blockedURI || "inline")));` });
 await send("Page.navigate", { url }); await sleep(2500);
 const evalJs = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result.result.value;
 await evalJs(`document.getElementById("email").value=${JSON.stringify(email)}; document.getElementById("waitlist-form").requestSubmit(); true`);
@@ -36,9 +41,10 @@ await sleep(3000);
 const state = await evalJs(`({ message: document.getElementById("form-message").textContent, search: location.search, lang: document.documentElement.lang })`);
 await evalJs(`document.querySelector('[data-lang="ar"]').click(); true`); await sleep(300);
 const ar = await evalJs(`({ dir: document.documentElement.dir, title: document.title })`);
-console.log(JSON.stringify({ exceptions, apiRequests: requests.filter((r) => r.includes("/api/")), state, ar }, null, 1));
+const cspViolations = await evalJs(`window.__cspViolations`);
+console.log(JSON.stringify({ exceptions, apiRequests: requests.filter((r) => r.includes("/api/")), state, ar, cspViolations }, null, 1));
 chrome.kill();
-const ok = exceptions.length === 0 && requests.includes("POST /api/waitlist") && state.search === "";
-if (!ok) console.error("::error::Landing page browser check failed (JS exception, or the waitlist form did not POST to /api/waitlist)");
+const ok = exceptions.length === 0 && requests.includes("POST /api/waitlist") && state.search === "" && cspViolations.length === 0;
+if (!ok) console.error("::error::Landing page browser check failed (JS exception, the waitlist form did not POST to /api/waitlist, or a CSP violation)");
 else console.log("Landing page browser check passed");
 process.exit(ok ? 0 : 1);

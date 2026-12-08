@@ -66,10 +66,10 @@ Design decisions:
   workflows/deploy-production.yml   manual production deploy (PROD_DEPLOYERS)
 infra/
   bootstrap.sh                 one-time / idempotent GCP + WIF provisioning
-  validate-firebase-config.mjs firebase.json ↔ built artifacts consistency checks
+  validate-firebase-config.mjs firebase.json ↔ built artifacts consistency checks (incl. CSP hashes)
   smoke-test.sh                read-only post-deploy checks
   emulator-test.sh             full-stack test: emulators (Hosting + function) -> Postgres
-  landing-browser-check.mjs    headless Chrome: no JS errors, waitlist form really POSTs
+  landing-browser-check.mjs    headless Chrome: no JS errors or CSP violations, waitlist form really POSTs
 lib/db/migrations/             committed SQL migrations (drizzle-kit)
 firebase.json
 ```

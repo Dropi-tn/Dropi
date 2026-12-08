@@ -4,7 +4,7 @@
 - The deployed page is the self-contained `artifacts/dropi/index.html`: inline CSS and an inline script with a `copy` dictionary in French, Tunisian Arabic and English. `setLanguage()` switches `lang` and `dir` (right-to-left for Arabic).
 - Vite (`vite.config.ts`) only copies/optimises it into `dist/public`, which Firebase Hosting serves. `vite.config.ts` requires `PORT` and `BASE_PATH` even for builds (use `PORT=5173 BASE_PATH=/`).
 - The page posts the waitlist form to `/api/waitlist` with `fetch`. The calculator dialog exists in the markup but isn't wired yet (#125, #196).
-- `infra/landing-browser-check.mjs` (CI) loads the page in headless Chrome, fails on any uncaught JS error and requires the waitlist form to POST.
+- `infra/landing-browser-check.mjs` (CI) loads the page in headless Chrome, fails on any uncaught JS error or Content-Security-Policy violation (Report-Only included, #79) and requires the waitlist form to POST. The CSP allows the inline script and style by hash: after editing them, update the hash in `firebase.json` (see [infrastructure.md](infrastructure.md#security-headers-firebasejson-source-)).
 
 ## React scaffold (present, unused)
 `artifacts/dropi/src` (React 19, Tailwind 4, wouter, shadcn/ui components in `src/components/ui`) is a placeholder from the project template; nothing imports it into the deployed page. `artifacts/mockup-sandbox` holds a second copy of the same UI kit for design mockups and is never deployed.

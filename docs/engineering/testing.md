@@ -8,9 +8,9 @@
 | Codegen drift | `pnpm --filter @workspace/api-spec run codegen` + `git diff --exit-code` | yes |
 | Migration drift + double apply | `lib/db`: `check`, `generate --name ci-drift-check`, `migrate` ×2 | yes |
 | Migration safety lint (E4 label, `lock_timeout`) | `scripts/check-migrations.mjs`, unit tests in `scripts/test/` | yes (`migration-lint.yml`; unit tests in `pnpm run test`) |
-| Firebase config validation | `node infra/validate-firebase-config.mjs` | yes |
+| Firebase config validation (incl. CSP hashes of the built landing page, #79) | `node infra/validate-firebase-config.mjs` | yes |
 | Full stack (Hosting → function → Postgres) | `infra/emulator-test.sh` under `firebase emulators:exec` | yes |
-| Landing page in headless Chrome | `infra/landing-browser-check.mjs` | yes |
+| Landing page in headless Chrome (no JS errors, form POSTs, no CSP violations) | `infra/landing-browser-check.mjs` | yes |
 | Post-deploy smoke (read-only) | `infra/smoke-test.sh <url>` | in the deploy job |
 | Documentation links | `pnpm run check:docs` | yes |
 
