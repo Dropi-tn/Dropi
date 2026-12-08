@@ -1,7 +1,7 @@
 # ADR 0013: Frontend architecture: static landing, one multi-entry Vite React app, Hosting layout
 
-Status: Proposed
-Date: 2026-12-07 (revised 2026-12-08 with the issue owner's choices: ops console on the main site, courier app in Expo per ADR 0014)
+Status: Accepted
+Date: 2026-12-07 (revised 2026-12-08 with the issue owner's choices: ops console on the main site, courier app in Expo per ADR 0014); accepted 2026-12-08 by the issue owner, firas-ben-said
 Issue: #82 (epic #4; scaffold #131; i18n #134; design tokens #132; courier platform #86)
 
 ## Context

@@ -20,4 +20,4 @@ Source of truth: [docs/architecture/](../../docs/architecture/README.md) and [do
 - Cross-cutting Express middleware: `artifacts/api-server/src/middlewares/`.
 
 ## Avoid
-Competing frameworks (NestJS, tRPC, GraphQL, other ORMs), a second database client, React on the landing page, new state-management or i18n libraries before their ADR (#82), copying shadcn components into yet another package, speculative abstractions.
+Competing frameworks (NestJS, tRPC, GraphQL, other ORMs), a second database client, React on the landing page, state-management, router or i18n libraries other than those in ADR 0013, copying shadcn components into yet another package, speculative abstractions.
