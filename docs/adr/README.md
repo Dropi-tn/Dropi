@@ -26,5 +26,6 @@ Write an ADR for decisions that are expensive to reverse or that every contribut
 | [0011](0011-email-trigger-email-outbox-relay.md) | Email via Postgres outbox → Firestore `mail` queue → Trigger Email; migration off Extensions before 2027-03-31 | Accepted |
 | [0012](0012-feature-flags-runtime-config.md) | Feature flags and pilot allow-lists in a Postgres `runtime_config` table | Accepted |
 | [0014](0014-courier-app-platform.md) | Courier app as a native Android app built with Expo (React Native) | Accepted |
+| [0015](0015-map-provider.md) | Map provider: Leaflet with OSM-based raster tiles from a keyed provider, loaded on demand | Accepted |
 
 Pending ADRs are tracked as issues: see [../architecture/README.md](../architecture/README.md#pending-decisions).

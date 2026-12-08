@@ -16,7 +16,7 @@
 | Firebase Trigger Email + SMTP provider (Firestore `mail` queue fed from a Postgres outbox) | design decided in [ADR 0011](../adr/0011-email-trigger-email-outbox-relay.md); provider pending (#117); Extensions shut down on 2027-03-31 → migration by 2027-02-28 | epic #222, #224–#232 |
 | SMS provider (booking/delivery notifications) | provider not chosen | #163, #164 |
 | Firebase Authentication (phone sign-in) + App Check | ADR pending | #94, #128, #130 |
-| Maps (address pins) | provider not chosen | #137 |
+| Maps (address pins) | Leaflet + OSM-based tiles from a keyed provider, provider account to choose on price ([ADR 0015](../adr/0015-map-provider.md)) | #137, #138 |
 | Cloud Storage (proof photos, courier documents) | planned | #105 |
 
 ## Rules for adding an integration
