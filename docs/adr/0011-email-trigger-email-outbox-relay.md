@@ -1,7 +1,7 @@
 # ADR 0011: Email through a Postgres outbox, a Firestore `mail` queue and Trigger Email, with a migration off Extensions before 2027-03-31
 
-Status: Proposed
-Date: 2026-12-07
+Status: Accepted
+Date: 2026-12-07; accepted 2026-12-08 by the issue owner, firas-ben-said
 Issue: #223 (epic #222; provider and sender domain: #117 / ADR 0010 proposed in PR #265)
 
 ## Context
