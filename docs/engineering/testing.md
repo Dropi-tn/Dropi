@@ -5,6 +5,7 @@
 |---|---|---|
 | Unit + contract (vitest + supertest, DB mocked) | `artifacts/api-server/test/*.test.ts` | yes |
 | Postgres integration (`describe.skipIf(!process.env.DATABASE_URL)`) | `artifacts/api-server/test/waitlist.integration.test.ts` | yes, against a Postgres 18 service |
+| Restricted runtime role (`dropi_app`, #64) | `artifacts/api-server/test/app-role.integration.test.ts`; the API tests run a second time connected as `dropi_app` | yes, CI fails if a table or sequence is not usable by the app role |
 | Codegen drift | `pnpm --filter @workspace/api-spec run codegen` + `git diff --exit-code` | yes |
 | Migration drift + double apply | `lib/db`: `check`, `generate --name ci-drift-check`, `migrate` ×2 | yes |
 | Migration safety lint (E4 label, `lock_timeout`) | `scripts/check-migrations.mjs`, unit tests in `scripts/test/` | yes (`migration-lint.yml`; unit tests in `pnpm run test`) |
@@ -24,6 +25,9 @@ export DATABASE_URL=postgres://postgres:postgres@localhost:55432/dropi_test   # 
 pnpm install --frozen-lockfile
 pnpm --filter @workspace/db run migrate
 pnpm run typecheck && pnpm run test
+# As the production runtime role (what CI does; the migration creates it NOLOGIN):
+psql "$DATABASE_URL" -c "ALTER ROLE dropi_app LOGIN PASSWORD 'ci-throwaway'"
+DATABASE_URL=postgres://dropi_app:ci-throwaway@localhost:55432/dropi_test pnpm --filter @workspace/api-server run test
 PORT=5173 BASE_PATH=/ NODE_ENV=production pnpm run build
 pnpm --filter @workspace/api-server run build:firebase
 npm install --omit=dev --prefix artifacts/api-server/dist-firebase
