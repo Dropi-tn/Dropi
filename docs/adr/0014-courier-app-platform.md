@@ -1,55 +1,55 @@
-# ADR 0014: Courier app as an installable PWA (Expo only if background GPS becomes a requirement)
+# ADR 0014: Courier app as a native Android app built with Expo (React Native)
 
 Status: Proposed
-Date: 2026-12-07
+Date: 2026-12-07 (revised 2026-12-08: the issue owner chose Expo over the installable PWA)
 Issue: #86 (epics #18–#23, #30; decision #52 item 10)
 
 ## Context
 Phase 3 replaces ops-by-phone with a courier app (#173 shell, #174 offline queue, #177 API, #178 proof capture). Couriers use **low-end Android phones on unreliable mobile data**. The platform choice affects:
 - **Offline:** jobs must stay visible, and pickup/deliver actions must queue and replay with `Idempotency-Key` (#145, #174).
 - **Camera:** proof photo compressed to ≤ 200 kB (#20, #178).
-- **GPS:** position at pickup and delivery. The live courier map (#30, phase 6) would like **background** location; the plan notes that this would need a native app.
+- **GPS:** position at pickup and delivery. The live courier map (#30, phase 6) needs **background** location, which a web app cannot provide.
 - **Update control:** a minimum supported version (#23, escalation E3) without blocking a courier mid-job.
-- **Cost and team:** a small web team; the repository is a pnpm TypeScript monorepo (ADR 0005). The frontend ADR (0013, proposed) reserves `/courier/*` in `artifacts/web` for a PWA.
-- The React version is pinned to `19.1.0` "because expo requires it", but no Expo app exists.
+- **Code sharing:** the repository is a pnpm TypeScript monorepo (ADR 0005), with a generated API client (ADR 0004).
+- The workspace already pins React to `19.1.0` "because expo requires it".
 
 ## Decision
-1. Build the courier app as an **installable PWA**: entry `courier/index.html` in `artifacts/web`, served at `/courier/*` on the main Hosting site (ADR 0013). It reuses the generated API client, `lib/ui`, `lib/i18n` and Firebase Auth like the other apps.
-2. **Offline:** a service worker precaches the shell and caches today's jobs (#173). Actions go to an IndexedDB queue and are replayed in order with their `Idempotency-Key` when the app is online or regains focus (#174). The Background Sync API is used where available, as an optimisation only. `navigator.storage.persist()` is requested to reduce eviction of the queue.
-3. **Camera:** `<input type="file" accept="image/*" capture="environment">`, then client-side resize and compression to ≤ 200 kB before upload (#178). No custom camera UI.
-4. **Location:** foreground Geolocation API at pickup, delivery and failed attempt only. **No background tracking** in the PWA. #30 starts with positions sent while the app is open.
-5. **Updates and minimum version (#23):** the build id is sent in a request header. Below the minimum, the API answers 426 **except** for the replay of queued actions, so a courier never loses work. The service worker activates a new version after the queue is empty.
-6. **Installation:** "Add to Home screen" through the web app manifest and an install prompt (#173). A Play Store listing through a Trusted Web Activity is optional later and does not change the code.
-7. **Revisit trigger:** if a phase requires background GPS (#30) or another native-only capability, write a new ADR for an Expo app in `artifacts/courier`, reusing the API client and i18n catalogs. This ADR is then superseded for the parts that change.
-8. **React pin:** because no Expo app is planned, the `react`/`react-dom` catalog entries move from the exact `19.1.0` pin to `^19` once this ADR and ADR 0013 are accepted (a separate small PR, with Dependabot handling updates).
+1. The courier app is an **Expo (React Native) app** in a new workspace package **`artifacts/courier`**, Android only. It reuses `@workspace/api-client-react` (React Query hooks and `setAuthTokenGetter`), `@workspace/api-zod` (form validation) and the `lib/i18n` catalogs (Lingui supports React Native). Web UI components (`lib/ui`) are not reused.
+2. **Expo SDK and React:** one Expo SDK version at a time. The workspace React catalog stays pinned to the exact React version that SDK requires, and web apps use the same version. SDK upgrades are their own PRs.
+3. **Builds and signing:** development builds (not Expo Go, because native Firebase modules need them). Release builds are produced from GitHub Actions, through EAS Build or a local Gradle build in CI (chosen in #173 on cost). The upload key lives in GitHub Environment secrets, and app signing is managed by Google Play. No signing material in the repository.
+4. **Distribution:** Google Play, **internal testing or closed testing track** for the courier team (not a public listing). The Play Console account and its one-time fee are an owner task.
+5. **Auth:** Firebase phone sign-in through the native Firebase SDK (`@react-native-firebase/auth`, with Play Integrity as the App Check provider). The ID token goes to the API as a bearer token, like the web apps (ADR 0007).
+6. **Offline:** the job list is cached and actions are queued in **SQLite** (`expo-sqlite`), then replayed in order with their `Idempotency-Key` when the network returns (#174). Unsent actions are visible to the courier.
+7. **Camera:** `expo-image-picker` (camera source), then `expo-image-manipulator` resize and compression to ≤ 200 kB before upload (#178).
+8. **Location:** foreground location at pickup, delivery and failed attempt from the start. **Background location** (#30) only once that phase starts, using `expo-location` with a task and a foreground-service notification. It needs the Play Console background-location declaration and a privacy notice update. Location data and its retention go into the retention register (#85).
+9. **Updates and minimum version (#23):** the app sends its native version and build number in a request header. Below the minimum, the API answers 426 **except** for replays of queued actions, so a courier never loses work. JavaScript-only fixes may ship as **over-the-air updates** (EAS Update or Expo's self-hosted updates protocol) on a channel tied to the native version. Native changes go through a Play release.
+10. **Tests:** unit tests with Jest (React Native preset). End-to-end tests on an Android emulator are a follow-up. The API is tested as today.
 
-### Criteria comparison
-| Criterion | Installable PWA | Expo (React Native) |
+### Criteria comparison (why Expo over the PWA)
+| Criterion | Expo (chosen) | Installable PWA |
 |---|---|---|
-| Offline shell and action queue | Yes (service worker, IndexedDB) | Yes (SQLite or AsyncStorage) |
-| Camera and compression | Yes (file capture plus canvas resize) | Yes (expo-camera, image-manipulator) |
-| Foreground GPS | Yes | Yes |
-| **Background GPS** (#30) | **No** | Yes (with OS permission prompts and battery cost) |
-| Update control (#23) | Immediate on next load; we control rollout | Store review for native changes; OTA updates for JS (EAS Update) |
-| Distribution | URL plus install prompt; no store needed | Play Store (one-time developer fee); internal testing tracks |
-| Code sharing with web apps | Full (same package, hooks, UI, i18n) | API client and catalogs only; UI rebuilt in React Native |
-| Team and tooling cost | Existing Vite pipeline, Playwright tests | New build pipeline (EAS or local Android builds), signing keys, device testing |
-| Low-end device footprint | No install size beyond cache | APK of several tens of MB |
+| **Background GPS** (#30) | **Yes** | No |
+| Offline shell and action queue | Yes (SQLite) | Yes (service worker, IndexedDB; the browser may evict storage) |
+| Camera and compression | Yes | Yes |
+| Update control (#23) | Store release for native changes; OTA for JS | Immediate on next load |
+| Distribution | Play internal or closed testing | URL plus install prompt |
+| Code sharing with web apps | API client, zod schemas, i18n catalogs | Everything, including UI |
+| Tooling cost | New pipeline (Android builds, signing, store), device testing | Existing Vite pipeline |
 
 ## Alternatives considered
-- **Expo now.** It brings background GPS, which no accepted requirement needs yet (#30 is phase 6). In exchange it adds a second UI stack, store releases, signing-key management and a slower update path for a pilot-sized courier team. Rejected for now; it remains the path in point 7.
-- **Plain responsive web pages without install or offline.** They fail the offline requirement (#174), and couriers lose actions in dead zones. Rejected.
-- **Capacitor (PWA wrapped natively).** It gives native plugins such as background location while reusing the web code. It is a reasonable middle path if point 7 triggers, and should be evaluated against Expo then. Not needed now.
+- **Installable PWA** in `artifacts/web` (the first proposal of this ADR). It is cheaper to build and reuses the web UI, but it cannot track location in the background, and Android may clear its offline storage. Rejected by the issue owner in favour of the native capabilities.
+- **Capacitor** (web code in a native shell). It reuses the web UI and has native plugins, but it is a third UI runtime model, and the team already has the React and Expo pin. Not chosen.
+- **Bare React Native without Expo.** More native configuration to maintain, and no managed build or update service. Not chosen.
 
 ## Consequences
-- The courier app ships with the existing web toolchain and deploy. Updates reach couriers on their next load.
-- Background location is unavailable. Live tracking (#30) is limited to couriers with the app open, and the ADR records that limit.
-- Browser storage can be cleared by the user or the OS. The queue must therefore show unsent actions clearly and replay quickly (#174).
-- iOS is not a target (couriers use Android). The PWA works on iOS Safari with fewer capabilities, such as no Background Sync.
-- The exact React pin is removed (point 8).
+- A second UI stack (React Native) next to the web apps, and courier screens are built separately from web screens.
+- New operational work: the Play Console account, signing and upload keys, release tracks, OTA channels, and device testing on low-end Android.
+- The React pin stays and moves only with Expo SDK upgrades (ADR 0013).
+- Issues #173 (shell), #174 (offline queue) and #178 (proof capture) are scoped for a PWA today and must be re-scoped for Expo: SQLite instead of IndexedDB, native camera, Play distribution.
+- Background location carries Play policy review and privacy obligations when #30 starts.
 
 ## Affected components
-`artifacts/web` (`courier` entry, service worker, manifest), `lib/api-spec/openapi.yaml` (version header and 426, #23), `pnpm-workspace.yaml` (React catalog), `firebase.json` (`/courier/**` rewrite, service-worker caching headers), [frontend](../architecture/frontend.md).
+New `artifacts/courier` (Expo), `pnpm-workspace.yaml` (catalog and React pin), root `tsconfig.json` (if it is a TypeScript project reference), `.github/workflows/` (Android build and release job), `lib/api-spec/openapi.yaml` (version header and 426, #23), `lib/i18n` (shared catalogs), [frontend](../architecture/frontend.md), retention register (#85).
 
 ## References
-#18, #19, #20, #21, #23, #30, #52, #145, #173, #174, #177, #178; ADR 0005, 0013 (proposed).
+#18, #19, #20, #21, #23, #30, #52, #85, #145, #173, #174, #177, #178; ADR 0004, 0005, 0007, 0013 (proposed).
