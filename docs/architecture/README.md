@@ -27,6 +27,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0006](../adr/0006-api-conventions.md) | API conventions: `/api/v1`, `ApiError` + `ErrorCode`, `Idempotency-Key`, cursor pagination, money in minor units |
 | [0007](../adr/0007-authentication-and-roles.md) | Firebase Auth (phone) for identity; users, roles and ownership in PostgreSQL; lazy provisioning |
 | [0008](../adr/0008-runtime-secrets-from-github.md) | Runtime secrets managed as GitHub Environment secrets, synced to Secret Manager on deploy |
+| [0012](../adr/0012-feature-flags-runtime-config.md) | Feature flags and pilot allow-lists in a Postgres `runtime_config` table, 60 s cache, fail closed, audited writes |
 
 ## Pending decisions
 These areas are **not decided yet**. Agents must follow the linked issue and must not introduce their own solution meanwhile.
@@ -35,7 +36,6 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 |---|---|
 | Identity Platform upgrade (SMS region policy, staff MFA) — rest of auth decided in ADR 0007 | #52 (item 17), #128, #130 |
 | Frontend app structure (customer app, tracking page, ops console), router, i18n | #82 (ADR), #131, #134 |
-| Feature flags storage | #74 ([ADR 0012](../adr/0012-feature-flags-runtime-config.md), proposed), #75 |
 | Online payments with Stripe | #109 (ADR), epic #27 |
 | Email via Firebase Trigger Email (migration before 2027-03-31) | #223 (ADR), epic #222 |
 | Courier app platform (PWA vs native) | #86 |

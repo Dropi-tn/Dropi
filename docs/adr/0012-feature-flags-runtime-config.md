@@ -1,7 +1,7 @@
 # ADR 0012: Feature flags and pilot allow-lists in a Postgres `runtime_config` table
 
-Status: Proposed
-Date: 2026-12-07
+Status: Accepted
+Date: 2026-12-07; accepted 2026-12-08 by the issue owner, firas-ben-said
 Issue: #74 (epic #3; implementation #75; decision #52 item 3)
 
 ## Context
