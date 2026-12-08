@@ -12,7 +12,7 @@
 ## Planned (not implemented — follow the issue)
 | Integration | Status | Issue |
 |---|---|---|
-| Stripe (online payments; cash on delivery stays default) | account eligibility/currency decision pending | epic #27, ADR #109 |
+| Stripe (online payments; cash on delivery stays default) | decided (ADR 0009): US entity, TND else EUR; implementation after the pilot | epic #27 |
 | Firebase Trigger Email + SMTP provider (Firestore `mail` queue fed from a Postgres outbox) | design decided in [ADR 0011](../adr/0011-email-trigger-email-outbox-relay.md); provider pending (#117); Extensions shut down on 2027-03-31 → migration by 2027-02-28 | epic #222, #224–#232 |
 | SMS provider (booking/delivery notifications) | provider not chosen | #163, #164 |
 | Firebase Authentication (phone sign-in) + App Check | ADR pending | #94, #128, #130 |
