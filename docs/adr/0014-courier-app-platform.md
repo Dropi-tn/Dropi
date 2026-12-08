@@ -1,7 +1,7 @@
 # ADR 0014: Courier app as a native Android app built with Expo (React Native)
 
-Status: Proposed
-Date: 2026-12-07 (revised 2026-12-08: the issue owner chose Expo over the installable PWA)
+Status: Accepted
+Date: 2026-12-07 (revised 2026-12-08: the issue owner chose Expo over the installable PWA); accepted 2026-12-08 by the issue owner, firas-ben-said
 Issue: #86 (epics #18–#23, #30; decision #52 item 10)
 
 ## Context
