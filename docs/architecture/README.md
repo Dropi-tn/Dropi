@@ -39,9 +39,10 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 
 | Area | Issue |
 |---|---|
-| Identity Platform upgrade (SMS region policy, staff MFA) — rest of auth decided in ADR 0007 | #52 (item 17), #128, #130 |
-| SMS provider | #163 |
-| Email provider and sender domain (design decided in ADR 0011) | #117 |
-| GitHub governance for production deploys | #90 |
+| Removing `roles/editor` from the default service accounts (deferred 2026-12-08) | #92 |
+| Pilot zones and prices (data from the team) | #142 |
+| Stripe go-live sign-off (after the pilot) | #220 |
+
+Decided on 2026-12-08 (see #52): Identity Platform upgrade (#128), SMS provider **Twilio** (#163), email provider **Brevo** with the sending domain once a domain is bought (#117, #199), manual-only production deploys (#90), Stripe (ADR 0009).
 
 Open questions for the whole team are collected in #52; the phased roadmap is #53.
