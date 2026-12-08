@@ -27,6 +27,11 @@ Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-fire
 - Least-privilege service accounts and roles are created only by `infra/bootstrap.sh` (run by an Owner in Cloud Shell, idempotent).
 - GitHub Environment `production`: variables `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`; secrets `DATABASE_URL_DIRECT` (owner/migrator, migrate step only) and `DATABASE_URL` (runtime role `dropi_app`, synced to Secret Manager before each function deploy — ADR 0008).
 
+## Logs and personal data (#91)
+- Application logs (pino, `artifacts/api-server/src/lib/logger.ts`) go to Cloud Logging. Retention is the Cloud Logging `_Default` bucket setting (30 days by default); do not extend it or export logs without updating the retention register (#85).
+- Never log request bodies, emails, phone numbers, addresses, tokens or codes. The logger enforces it as a safety net: the `err` serializer drops PostgreSQL `detail`, `parameters`, `where` and `internalQuery` (they can hold row values such as an email on a unique violation), and `redact` masks `email`, `phone`, `address`, `token`, `password` (up to three levels deep) and `code` (top level, `body`, `payload`).
+- Log the error object under `err` (`req.log.error({ err }, "message")`) so the serializer applies; the error code, constraint and table name stay available for diagnosis.
+
 ## Known risks (tracked)
 | Risk | Issue |
 |---|---|
