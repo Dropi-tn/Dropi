@@ -4,6 +4,7 @@
 // node_modules installed). Exits non-zero with actionable messages.
 //
 //   node infra/validate-firebase-config.mjs
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -45,6 +46,7 @@ if (!hosting || Array.isArray(hosting)) {
     fail(`hosting.public (${hosting.public}) has no index.html — build and assemble first (pnpm run build)`);
   } else {
     ok(`hosting.public contains index.html`);
+    checkCsp(hosting, readFileSync(path.join(publicDir, "index.html"), "utf8"));
   }
   // Every rewrite to a file must point at a built file (e.g. /app/index.html from artifacts/web, #131).
   for (const rewrite of hosting.rewrites ?? []) {
@@ -53,6 +55,40 @@ if (!hosting || Array.isArray(hosting)) {
     else fail(`rewrite ${rewrite.source} -> ${rewrite.destination}: no such file in ${hosting.public}`);
   }
   if (rewriteIndex(hosting, "**") !== (hosting.rewrites ?? []).length - 1) fail("the catch-all ** rewrite must be the last one");
+}
+
+// --- Content-Security-Policy (#79) ---------------------------------------
+// The landing page has an inline <script> and <style>; the CSP allows them by
+// sha256 hash. Any edit to them changes the hash, so the built index.html is
+// checked here (CI and every deploy) instead of finding out in production.
+function checkCsp(hostingConfig, html) {
+  const csp = (hostingConfig.headers ?? [])
+    .filter((h) => h.source === "**")
+    .flatMap((h) => h.headers ?? [])
+    .find((h) => /^Content-Security-Policy(-Report-Only)?$/i.test(h.key));
+  if (!csp) {
+    fail('firebase.json: no Content-Security-Policy(-Report-Only) header on source "**"');
+    return;
+  }
+  const directives = new Map(
+    csp.value.split(";").map((d) => d.trim().split(/\s+/)).filter((d) => d[0]).map(([name, ...v]) => [name.toLowerCase(), v]),
+  );
+  const sha256 = (text) => `'sha256-${createHash("sha256").update(text, "utf8").digest("base64")}'`;
+  const inline = (tag) =>
+    [...html.matchAll(new RegExp(String.raw`<${tag}\b([^>]*)>([\s\S]*?)</${tag}>`, "gi"))]
+      .filter(([, attrs]) => !/\bsrc\s*=/i.test(attrs))
+      .map(([, , body]) => body);
+  for (const [tag, directive] of [["script", "script-src"], ["style", "style-src"]]) {
+    const allowed = directives.get(directive) ?? directives.get("default-src") ?? [];
+    if (allowed.includes("'unsafe-inline'")) fail(`${csp.key}: ${directive} must not allow 'unsafe-inline' (use hashes)`);
+    for (const body of inline(tag)) {
+      const hash = sha256(body);
+      if (!allowed.includes(hash)) {
+        fail(`${csp.key}: ${directive} does not allow the inline <${tag}> of the built index.html; replace its stale hash with ${hash}`);
+      }
+    }
+  }
+  ok(`${csp.key} allows every inline script and style of index.html by hash`);
 }
 
 // --- Functions -----------------------------------------------------------

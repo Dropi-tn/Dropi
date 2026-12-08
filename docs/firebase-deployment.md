@@ -76,10 +76,10 @@ Design decisions:
   actions/require-prod-operator/    shared guard: PROD_DEPLOYERS, main, typed confirmation
 infra/
   bootstrap.sh                 one-time / idempotent GCP + WIF provisioning
-  validate-firebase-config.mjs firebase.json ↔ built artifacts consistency checks
+  validate-firebase-config.mjs firebase.json ↔ built artifacts consistency checks (incl. CSP hashes)
   smoke-test.sh                read-only post-deploy checks
   emulator-test.sh             full-stack test: emulators (Hosting + function) -> Postgres
-  landing-browser-check.mjs    headless Chrome: no JS errors, waitlist form really POSTs
+  landing-browser-check.mjs    headless Chrome: no JS errors or CSP violations, waitlist form really POSTs
   firestore-rules-test/        Firestore rules test in the emulator (npm ci from its lockfile)
 lib/db/migrations/             committed SQL migrations (drizzle-kit)
 firebase.json

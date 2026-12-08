@@ -9,6 +9,8 @@
 // throw, so the form fell back to a native GET and signups were lost.
 // Also checks, in FR/EN/AR and with JavaScript disabled, that the waitlist copy
 // says the email is stored (#87: the old fallback claimed nothing was saved).
+// Also fails on any Content-Security-Policy violation, including Report-Only
+// ones (#79), so a stale inline-script hash in firebase.json is caught here.
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,6 +33,9 @@ ws.onmessage = (e) => { const m = JSON.parse(e.data);
   if (m.method === "Network.requestWillBeSent") requests.push(`${m.params.request.method} ${new URL(m.params.request.url).pathname}`); };
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 await send("Runtime.enable"); await send("Network.enable"); await send("Page.enable");
+// Record CSP violations (enforced and Report-Only) before any page script runs.
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__cspViolations = [];
+  document.addEventListener("securitypolicyviolation", (e) => window.__cspViolations.push(e.violatedDirective + " " + (e.blockedURI || "inline")));` });
 await send("Page.navigate", { url }); await sleep(2500);
 const evalJs = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result.result.value;
 await evalJs(`document.getElementById("email").value=${JSON.stringify(email)}; document.getElementById("waitlist-form").requestSubmit(); true`);
@@ -51,6 +56,8 @@ for (const lang of ["ar", "en", "fr"]) {
   await evalJs(`document.querySelector('[data-lang="${lang}"]').click(); true`); await sleep(300);
   checkCopy(lang, lang, await readCopy());
 }
+// CSP violations so far (#79); read before the no-JS navigation resets the page.
+const cspViolations = [...(await evalJs(`window.__cspViolations`))];
 // Visitors without JavaScript (and crawlers/link previews) see the static French markup.
 await send("Emulation.setScriptExecutionDisabled", { value: true });
 await send("Page.navigate", { url }); await sleep(1500);
@@ -70,9 +77,10 @@ const inert = await evalJs(`(() => {
   return issues;
 })()`);
 copyIssues.push(...inert);
-console.log(JSON.stringify({ exceptions, apiRequests: requests.filter((r) => r.includes("/api/")), state, ar, copyIssues }, null, 1));
+cspViolations.push(...(await evalJs(`window.__cspViolations`)));
+console.log(JSON.stringify({ exceptions, apiRequests: requests.filter((r) => r.includes("/api/")), state, ar, copyIssues, cspViolations }, null, 1));
 chrome.kill();
-const ok = exceptions.length === 0 && requests.includes("POST /api/waitlist") && state.search === "" && copyIssues.length === 0;
-if (!ok) console.error("::error::Landing page browser check failed (JS exception, the waitlist form did not POST to /api/waitlist, or wrong stored-data copy)");
+const ok = exceptions.length === 0 && requests.includes("POST /api/waitlist") && state.search === "" && copyIssues.length === 0 && cspViolations.length === 0;
+if (!ok) console.error("::error::Landing page browser check failed (JS exception, the waitlist form did not POST to /api/waitlist, wrong stored-data copy, an inert control or a CSP violation)");
 else console.log("Landing page browser check passed");
 process.exit(ok ? 0 : 1);

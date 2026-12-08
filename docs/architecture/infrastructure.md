@@ -16,6 +16,16 @@ The operational runbook (setup, IAM table, variables and secrets, rollback, trou
 
 Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-firebase-cli`.
 
+## Security headers (`firebase.json`, source `**`)
+| Header | Value / purpose |
+|---|---|
+| `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Strict-Transport-Security` | baseline |
+| `Content-Security-Policy-Report-Only` (#79) | `default-src 'self'`; the landing page's single inline `<script>` and `<style>` are allowed **by sha256 hash** (no `'unsafe-inline'`); `img-src 'self' data:` (inline favicon); `connect-src 'self'` (same-origin `/api`); `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'` |
+| `Permissions-Policy` | camera, microphone, geolocation, payment, USB and motion sensors disabled |
+| `Cross-Origin-Opener-Policy: same-origin` | isolates the browsing context from cross-origin popups/openers |
+
+**The CSP hashes must match the built `index.html`.** Any edit to the inline script or style changes its hash: `infra/validate-firebase-config.mjs` (CI and every deploy) fails and prints the new `'sha256-…'` value to put in `firebase.json`, and the landing browser check fails on any CSP violation (Report-Only included). Hashes are computed on the LF checkout used by CI; a Windows checkout with `core.autocrlf` yields different hashes, so take the value from CI. The policy is **Report-Only** for now; switching to the enforcing `Content-Security-Policy` header is a follow-up once the landing script moves to a module (#7). Apps added under `/app`, `/t`, `/ops` (ADR 0013) need their own reviewed policy and may need to relax `Permissions-Policy` (e.g. `geolocation`).
+
 ## Supply chain
 - pnpm workspace: `--frozen-lockfile`, `minimumReleaseAge` (1 day), `onlyBuiltDependencies`, security `overrides` in `pnpm-workspace.yaml`.
 - CI gate: `pnpm audit --prod --audit-level high`; exceptions only in `auditConfig.ignoreGhsas` with reason + issue (none at the moment).
