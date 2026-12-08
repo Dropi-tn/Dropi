@@ -1,7 +1,7 @@
 # ADR 0015: Map provider: Leaflet with OSM-based raster tiles from a keyed provider, loaded only on demand
 
-Status: Proposed
-Date: 2026-12-07
+Status: Accepted
+Date: 2026-12-07; accepted 2026-12-08 by the issue owner, firas-ben-said
 Issue: #137 (epic #9; address book #136/#138; live map #30; decision #52 item 10)
 
 ## Context
