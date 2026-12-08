@@ -24,8 +24,7 @@ flowchart LR
 ## Environments
 | Environment | Firebase project | Database | Deployed from |
 |---|---|---|---|
-| production | `dropi-tn` | Neon main branch | `main` (automatic) |
-| development | *planned* `dropi-tn-dev` (#66) | *planned* Neon `dev` branch (#67) | `develop` (workflow present, disabled) |
+| production | `dropi-tn` | Neon main branch | `main`, manual workflow (`PROD_DEPLOYERS`) |
 | CI | `demo-dropi` (emulators, offline) | Postgres 18 service container | every PR and push to `main` |
 
 ## Cross-cutting properties

@@ -4,7 +4,7 @@ Dropi is deployed to Firebase entirely from GitHub Actions. After a one-time
 bootstrap, the day-to-day workflow is:
 
 1. Change variables in **GitHub → Settings → Environments** if needed.
-2. Push / merge to the deployment branch (`main` → production).
+2. Merge to `main`, then an allowed deployer (repository variable `PROD_DEPLOYERS`) runs **Actions → Deploy — production** (manual since #90).
 3. GitHub Actions builds, validates, deploys, smoke-tests and reports the result.
 
 No Firebase CLI login, service-account key or local deployment step is needed.
@@ -63,8 +63,7 @@ Design decisions:
   actions/setup-firebase-cli/  pinned firebase-tools                      (composite)
   workflows/ci.yml             pull requests
   workflows/_deploy.yml        reusable deploy job (all environments)
-  workflows/deploy-production.yml   main → production
-  workflows/deploy-development.yml  develop → development (disabled until enabled)
+  workflows/deploy-production.yml   manual production deploy (PROD_DEPLOYERS)
 infra/
   bootstrap.sh                 one-time / idempotent GCP + WIF provisioning
   validate-firebase-config.mjs firebase.json ↔ built artifacts consistency checks
@@ -225,7 +224,7 @@ for debugging.
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Environment | yes | `projects/123456789/locations/global/workloadIdentityPools/github/providers/github-actions` | printed by `bootstrap.sh`, or `gcloud iam workload-identity-pools providers describe github-actions --workload-identity-pool=github --location=global --project dropi-tn --format='value(name)'` |
 | `GCP_DEPLOY_SERVICE_ACCOUNT` | Environment | yes | `github-deployer@dropi-tn.iam.gserviceaccount.com` | printed by `bootstrap.sh` |
 | `APP_URL` | Environment | no | `https://dropi.tn` | only if you attach a custom domain; defaults to `https://<GCP_PROJECT_ID>.web.app` (used for the environment link and smoke tests) |
-| `DEPLOY_DEVELOPMENT_ENABLED` | Repository | no | `true` | set once a development environment exists (§10) |
+| `PROD_DEPLOYERS` | Repository | yes | `Bouchiba43,firas-ben-said` | GitHub logins allowed to run *Deploy — production* (#90) |
 
 **Secrets** (Settings → Environments → *env* → Secrets):
 
@@ -238,7 +237,7 @@ for debugging.
 Never commit a connection string and never put it in client code. **Rotation (ADR 0008):** change
 the role's password in Neon (or `ALTER ROLE … PASSWORD` as the owner), update the matching GitHub
 secret (`DATABASE_URL` for `dropi_app`, `DATABASE_URL_DIRECT` for the owner/migrator), then deploy
-(push to `main` or run *Deploy — production* manually). The deploy job copies `DATABASE_URL` into
+(run *Deploy — production*). The deploy job copies `DATABASE_URL` into
 Secret Manager and the function pins the new version. Disable old versions with
 `gcloud secrets versions disable <N> --secret=DATABASE_URL --project dropi-tn`. Step-by-step: [runbooks/secret-rotation.md](runbooks/secret-rotation.md). The test steps never receive the Neon URL: the integration tests empty their
 tables and run only against CI's throwaway Postgres.
@@ -253,9 +252,8 @@ with a message naming the missing or malformed variable and the Environment.
 | GitHub Environment | Firebase project | Branch | Workflow | Status |
 |---|---|---|---|---|
 | `production` | `dropi-tn` | `main` | `deploy-production.yml` | active |
-| `development` | *(your dev project)* | `develop` | `deploy-development.yml` | ready but disabled (`DEPLOY_DEVELOPMENT_ENABLED` unset) |
 
-Each environment has its own project ID, deployer identity and protection rules.
+There is **no development project** (decision 2026-12-08): new features are tested in CI (emulators, Postgres service), then released to production behind feature flags (default off), with Stripe test mode and Firebase test phone numbers. Each environment, if one is added later, has its own project ID, deployer identity and protection rules.
 Each one's variables live in its own GitHub Environment. All environments share
 the same reusable job (`_deploy.yml`), so adding one doesn't duplicate logic.
 
@@ -287,9 +285,9 @@ enabled: with only one Firebase project, a preview would share the production
 API and data. See §10 to enable them safely with a dev project.
 
 ### Production: `deploy-production.yml`
-Triggered by a push to `main` (changes to docs and `*.md` only are skipped) or a manual run.
+**Manual only** (#90): run from `main` by a GitHub user listed in the repository variable `PROD_DEPLOYERS` (currently Bouchiba43, firas-ben-said), with `confirm = production`. Merging to `main` alone deploys nothing.
 
-1. **Guard job.** Must run from `main`. A manual run requires typing `production`.
+1. **Guard job.** Must run from `main`, by a user in `PROD_DEPLOYERS`, with `production` typed in *confirm*.
 2. **Deploy job** (`_deploy.yml`, in the `production` Environment, which applies its protection rules):
    1. validate the Environment variables (fail fast)
    2. check out the requested commit and verify it's on `main`
@@ -305,9 +303,6 @@ Triggered by a push to `main` (changes to docs and `*.md` only are skipped) or a
    9. job summary: environment, project, commit, URL, status, rollback hint
 3. Only one production deploy runs at a time. A deploy in progress is never cancelled.
 4. The environment's URL appears on the PR and commit, and in **Code → Deployments**.
-
-### Development: `deploy-development.yml`
-Same as production, triggered from `develop`, once enabled.
 
 ---
 
@@ -393,17 +388,12 @@ Never point local tests at the production database: the integration tests empty 
 
 ## 10. Extending
 
-### Add the development (or staging) environment
+### Add an environment later (e.g. staging) — currently not planned
 
-1. Create a Firebase project, for example `dropi-tn-dev`, and upgrade it to Blaze.
-2. Bootstrap it in Cloud Shell:
-   `bash bootstrap.sh --project dropi-tn-dev --github-repo Dropi-tn/Dropi --github-repo-id 1475773238 --environment development=develop`
-3. Create the GitHub Environment `development` with the three printed variables.
-4. Create the `develop` branch, then set the repository variable
-   `DEPLOY_DEVELOPMENT_ENABLED=true` (Settings → Secrets and variables → Actions → Variables).
-
-For **staging**, copy `deploy-development.yml` to `deploy-staging.yml` and change the
-branch, the environment name and the guard. The deploy logic stays in `_deploy.yml`.
+1. Create a Firebase project (Blaze) and bootstrap it in Cloud Shell:
+   `bash bootstrap.sh --project <id> --github-repo Dropi-tn/Dropi --github-repo-id 1475773238 --environment staging=<branch>`
+2. Create the GitHub Environment with the three printed variables and its secrets.
+3. Copy `deploy-production.yml` to `deploy-<env>.yml`, change the environment name, source branch and guard. The deploy logic stays in `_deploy.yml`.
 
 ### PR preview channels (once a dev project exists)
 

@@ -9,7 +9,7 @@ The app was prototyped on Replit. The team wanted a managed platform for a low-t
 
 ## Decision
 - Firebase Hosting serves the static frontend; `/api/**` is rewritten to a single 2nd-gen Cloud Function `api` (Node 22, `europe-west1`) that runs the existing Express app.
-- Deployments run only in GitHub Actions (`.github/workflows/_deploy.yml`): `main` → production project `dropi-tn`; `develop` → development (pending #42).
+- Deployments run only in GitHub Actions (`.github/workflows/_deploy.yml`) to production project `dropi-tn`, from `main`. Since 2026-12-08 (#90) they are **manual** (*Deploy — production*, users in `PROD_DEPLOYERS`), not on every push. No development project (decision 2026-12-08).
 - GitHub authenticates to Google with Workload Identity Federation bound to the repository id and the `production` environment on `main`; no service-account keys.
 - GCP resources and IAM are created by the idempotent `infra/bootstrap.sh`, run once by a project Owner.
 
