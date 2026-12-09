@@ -58,6 +58,9 @@ One concept, one word per language. **Arabic entries marked “proposed” are d
 | terms of service | conditions d’utilisation | terms of service | — (legal text: use MSA) | شروط الاستخدام | |
 | privacy notice | politique de confidentialité | privacy notice | — (legal text: use MSA) | سياسة الخصوصية | |
 
+## Where strings live
+App strings are in `lib/i18n/catalogs/{fr,ar,en}.json` (ICU messages, explicit ids such as `app.signInTitle`). The landing page still has its own `copy` dictionary inside `artifacts/dropi/index.html` until it moves to the catalogs. A reviewer edits the JSON files directly. CI checks that all three languages have the same ids and placeholders.
+
 ## Native review process
 1. Any PR that adds or changes Arabic text says so in its description (“Arabic review needed”), lists the changed keys and requests the native reviewer. Machine-translated Arabic is never merged without this review.
 2. The native reviewer (Tunisian Arabic speaker, **to be named in #135**) checks register (Derja or MSA, per the table above), glossary terms and RTL rendering on a phone, then approves the PR or suggests replacements.

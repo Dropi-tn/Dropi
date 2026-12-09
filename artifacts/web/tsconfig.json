@@ -1,13 +1,34 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src/**/*", "vite.config.ts"],
-  "exclude": ["node_modules", "dist"],
+  "include": [
+    "src/**/*",
+    "vite.config.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ],
   "compilerOptions": {
     "noEmit": true,
     "jsx": "react-jsx",
-    "lib": ["esnext", "dom", "dom.iterable"],
+    "lib": [
+      "esnext",
+      "dom",
+      "dom.iterable"
+    ],
     "moduleResolution": "bundler",
-    "types": ["node", "vite/client"]
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "resolveJsonModule": true
   },
-  "references": [{ "path": "../../lib/api-client-react" }]
+  "references": [
+    {
+      "path": "../../lib/api-client-react"
+    },
+    {
+      "path": "../../lib/i18n"
+    }
+  ]
 }

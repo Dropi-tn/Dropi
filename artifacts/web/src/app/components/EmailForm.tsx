@@ -7,7 +7,7 @@ import {
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../../shared/auth";
 import { useLang, useT } from "../../shared/i18n";
-import { errorMessageId, messages, type MessageId } from "../messages";
+import { errorMessageId, type MessageId } from "../messages";
 import { alertBox, field, firebaseCode, linkButton, primaryButton } from "../ui";
 
 // Email + password sign-in and account creation (ADR 0016). The account still
@@ -19,7 +19,7 @@ const MIN_PASSWORD = 8;
 type Props = { onStart: () => void; onSignedIn: () => Promise<void> };
 
 export function EmailForm({ onStart, onSignedIn }: Props) {
-  const t = useT(messages);
+  const t = useT();
   const { lang } = useLang();
   const { auth } = useAuth();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");

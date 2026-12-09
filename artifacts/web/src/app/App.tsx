@@ -4,7 +4,6 @@ import { Link, Route, Router, Switch } from "wouter";
 import { createQueryClient } from "../shared/api";
 import { AuthProvider } from "../shared/auth";
 import { LANGS, LangProvider, useLang, useT } from "../shared/i18n";
-import { messages } from "./messages";
 import { HomePage } from "./pages/Home";
 import { SignInPage } from "./pages/SignIn";
 import { VerifyPhonePage } from "./pages/VerifyPhone";
@@ -35,7 +34,7 @@ export function App() {
 const LANG_NAMES = { fr: "FR", en: "EN", ar: "عربي" } as const;
 
 function Shell({ children }: { children: ReactNode }) {
-  const t = useT(messages);
+  const t = useT();
   const { lang, setLang } = useLang();
   return (
     <>
@@ -74,7 +73,7 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 function NotFound() {
-  const t = useT(messages);
+  const t = useT();
   return (
     <section className="space-y-4">
       <p>{t("notFound")}</p>

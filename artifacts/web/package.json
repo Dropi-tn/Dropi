@@ -11,8 +11,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@lingui/core": "catalog:",
+    "@lingui/react": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@workspace/api-client-react": "workspace:*",
+    "@workspace/i18n": "workspace:*",
     "firebase": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

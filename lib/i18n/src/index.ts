@@ -1,0 +1,41 @@
+// Shared i18n for Dropi apps (ADR 0013, #134): languages, direction and
+// formatting. Messages live in ../catalogs/{fr,ar,en}.json: flat
+// `{ "<explicit id>": "<ICU message>" }`, compiled at build time by the Vite
+// plugin in ./vite-plugin.ts and loaded lazily, one catalog per language.
+
+export const LANGS = ["fr", "ar", "en"] as const;
+export type Lang = (typeof LANGS)[number];
+export const DEFAULT_LANG: Lang = "fr";
+
+export const isLang = (value: unknown): value is Lang => (LANGS as readonly unknown[]).includes(value);
+
+/** Arabic is right-to-left; French and English left-to-right. */
+export const dirOf = (lang: Lang): "rtl" | "ltr" => (lang === "ar" ? "rtl" : "ltr");
+
+/**
+ * BCP 47 locale for `Intl`. Tunisian Arabic with **Western digits** (decided in
+ * #134: Tunisians read 0-9 on prices, phone numbers and codes).
+ */
+export const intlLocale = (lang: Lang): string => (lang === "ar" ? "ar-TN-u-nu-latn" : lang === "en" ? "en-TN" : "fr-TN");
+
+/**
+ * Money is stored as integer **millimes** (1 TND = 1000 millimes, ADR 0006).
+ * Shown with 3 decimals in the user's language: "7,500 DT", "TND 7.500", "7,500 د.ت.".
+ */
+export function formatMillimes(millimes: number, lang: Lang): string {
+  if (!Number.isInteger(millimes)) throw new TypeError("millimes must be an integer");
+  return new Intl.NumberFormat(intlLocale(lang), {
+    style: "currency",
+    currency: "TND",
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
+  }).format(millimes / 1000);
+}
+
+/** Dates and times in Tunisia's time zone, whatever the device says. */
+export function formatDateTime(date: Date, lang: Lang, options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }): string {
+  return new Intl.DateTimeFormat(intlLocale(lang), { timeZone: "Africa/Tunis", ...options }).format(date);
+}
+
+/** Wraps text in a left-to-right isolate so numbers, codes and emails keep their order inside Arabic text. */
+export const ltr = (text: string): string => `⁦${text}⁩`;

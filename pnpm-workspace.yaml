@@ -54,6 +54,9 @@ catalog:
   clsx: ^2.1.1
   drizzle-orm: ^0.45.2
   firebase: ^13.4.0 # web SDK, artifacts/web only (ADR 0013)
+  '@lingui/core': ^6.12.0 # i18n runtime, artifacts/web (ADR 0013, #134)
+  '@lingui/react': ^6.12.0
+  '@lingui/message-utils': ^6.12.0 # build-time ICU compiler (lib/i18n vite plugin)
   framer-motion: ^12.23.24
   lucide-react: ^0.545.0
   # Must be this exact version because expo requires it

@@ -38,6 +38,7 @@ These are the only libraries for these concerns; adding another needs an ADR.
 - **Forms:** `react-hook-form` with `@hookform/resolvers/zod`, using schemas imported from `@workspace/api-zod`. Payload schemas are never written by hand.
 - **Auth:** the Firebase Web SDK (modular `firebase/auth`, plus App Check from #130), loaded only by entries that sign in (`app`, `ops`), never by `t` or the landing page. `setAuthTokenGetter` supplies the ID token (ADR 0007).
 - **i18n:** **Lingui** (`@lingui/core`, `@lingui/react`) with ICU messages **compiled at build time**, so no ICU parser ships to the phone, and one lazily loaded catalog per language. Messages use explicit ids, so the same catalogs serve the landing page. `dir="rtl"` for `ar-TN`; logical CSS properties only (#134 adds the lint rule). Fallback if the team rejects Lingui: `react-intl` (same ICU format, larger runtime).
+  - *Implementation note (#134, 2026-12-09):* catalogs are JSON files with explicit ids in `lib/i18n/catalogs`. Instead of `@lingui/vite-plugin` and the Lingui CLI (v6 requires the Babel macro toolchain, which isn't needed with explicit ids), a 40-line Vite plugin compiles them at build time with Lingui's own `@lingui/message-utils` compiler. The runtime is `@lingui/core` and `@lingui/react`. The result is the same: compiled ICU, no parser in the bundle, one lazily loaded catalog per language.
 - **Styling:** Tailwind 4 with tokens from `lib/ui`.
 
 ### 4. Budgets and tests

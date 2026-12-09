@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import fr from "@workspace/i18n/catalogs/fr.json";
 import { describe, expect, it } from "vitest";
-import { errorMessageId, messages } from "./messages";
+import { errorMessageId } from "./messages";
 import { formatPhone, ltr, nationalDigits } from "./phone";
 
 describe("nationalDigits (#133)", () => {
@@ -38,11 +40,7 @@ describe("errorMessageId", () => {
   ])("%s -> %s", (code, id) => expect(errorMessageId(code)).toBe(id));
 });
 
-it("has every message in fr, ar and en", () => {
-  const ids = Object.keys(messages.fr).sort();
-  expect(Object.keys(messages.ar).sort()).toEqual(ids);
-  expect(Object.keys(messages.en).sort()).toEqual(ids);
-  for (const lang of ["fr", "ar", "en"] as const) {
-    for (const id of ids) expect(messages[lang][id as keyof typeof messages.fr].trim()).not.toBe("");
-  }
+it("every error maps to a message that exists in the catalogs", () => {
+  const codes = [...readFileSync(new URL("./messages.ts", import.meta.url), "utf8").matchAll(/case "([^"]+)"/g)].map((m) => m[1]);
+  for (const code of [...codes, null]) expect(Object.keys(fr), String(code)).toContain(`app.${errorMessageId(code)}`);
 });
