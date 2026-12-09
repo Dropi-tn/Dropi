@@ -4,6 +4,7 @@ import { GetMeResponse, ProvisionMeBody, ProvisionMeResponse, UpdateMeBody, Upda
 import { db, userRolesTable, usersTable } from "@workspace/db";
 import { ApiHttpError, forbidden } from "../../lib/api-error";
 import { loadPrincipal, type Principal } from "../../lib/auth/principal";
+import { revokeSessions } from "../../lib/auth/sessions";
 import { principalOf, requireUser } from "../../middlewares/auth";
 
 // /api/v1/me (ADR 0007, #129). Mounted in the `signedInRoutes` group: the token is
@@ -40,14 +41,38 @@ router.post("/me", async (req, res) => {
   if (!parsed.success) throw validationFailed();
 
   const auth = req.auth!;
+  // The phone number comes from the verified token only (never from the body).
+  const phone = auth.token.phone_number;
+  const hasPhone = typeof phone === "string" && E164.test(phone);
+
   if (auth.principal) {
-    res.status(200).json(ProvisionMeResponse.parse(toMe(auth.principal)));
+    const existing = auth.principal;
+    if (hasPhone && phone !== existing.phoneE164) {
+      // Phone number changed in Firebase (re-verified by SMS): store it and end the
+      // sessions signed in before this one (#97). This session stays valid.
+      try {
+        await db.transaction(async (tx) => {
+          await tx.update(usersTable).set({ phoneE164: phone, updatedAt: new Date() }).where(eq(usersTable.id, existing.userId));
+          await revokeSessions(tx, existing.userId, { userId: existing.userId, role: existing.roles[0]?.role ?? "customer" }, "phone_changed", {
+            before: new Date((auth.token.auth_time - 1) * 1000),
+            req,
+          });
+        });
+      } catch (err) {
+        if (isUniqueViolation(err, "users_phone_e164_unique")) {
+          throw new ApiHttpError(409, "conflict", "This phone number is already linked to another account.");
+        }
+        throw err;
+      }
+      const updated = await loadPrincipal(auth.token.uid);
+      res.status(200).json(ProvisionMeResponse.parse(toMe(updated!)));
+      return;
+    }
+    res.status(200).json(ProvisionMeResponse.parse(toMe(existing)));
     return;
   }
 
-  // The phone number comes from the verified token only (never from the body).
-  const phone = auth.token.phone_number;
-  if (typeof phone !== "string" || !E164.test(phone)) {
+  if (!hasPhone) {
     throw forbidden("Sign in with your phone number.", { reason: "phone_required" });
   }
 

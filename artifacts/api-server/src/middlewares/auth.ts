@@ -3,6 +3,7 @@ import type { UserRole } from "@workspace/db";
 import { forbidden, notFound, unauthenticated } from "../lib/api-error";
 import { isTokenError, verifyIdToken, type DecodedIdToken } from "../lib/auth/firebase";
 import { hasAnyRole, loadPrincipal, type Principal } from "../lib/auth/principal";
+import { isRevoked } from "../lib/auth/sessions";
 
 // Authentication and authorization for /api/v1 (ADR 0007, #96).
 //
@@ -50,6 +51,16 @@ export const authenticate: RequestHandler = async (req: Request, _res: Response,
   const principal = await loadPrincipal(token.uid);
   if (principal?.deletedAt) {
     next(unauthenticated("This account has been deleted."));
+    return;
+  }
+  // Revoked session (#97): signed in before the cutoff. A token refresh keeps the
+  // original auth_time, so only a new sign-in gets through.
+  if (principal && isRevoked(token.auth_time, principal.tokensValidAfter)) {
+    next(unauthenticated("Your session has ended. Sign in again.", { reason: "session_revoked" }));
+    return;
+  }
+  if (principal?.bannedAt) {
+    next(forbidden("This account is suspended.", { reason: "account_suspended" }));
     return;
   }
   req.auth = { token, principal };

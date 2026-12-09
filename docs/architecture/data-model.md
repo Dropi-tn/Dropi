@@ -64,6 +64,8 @@ Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE 
 | `lang` | text, nullable | `fr`, `ar` or `en` (CHECK) |
 | `created_at`, `updated_at` | timestamptz | |
 | `deleted_at` | timestamptz, nullable | set by account deletion (#165); a deleted user is refused by the API |
+| `tokens_valid_after` | timestamptz, nullable | session revocation (#97): ID tokens with `auth_time` at or before it are refused (401 `session_revoked`); whole seconds, never moved backwards |
+| `banned_at` | timestamptz, nullable | ban (#97): refused with 403 `account_suspended` even after a new sign-in |
 
 Created lazily by `POST /api/v1/me` (#129). Contains personal data (phone number); see the [retention register](../privacy/retention.md).
 
