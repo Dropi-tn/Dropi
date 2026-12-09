@@ -1,0 +1,52 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { dirOf, formatMillimes, isLang, LANGS, ltr } from "./index";
+import { compileCatalog } from "./vite-plugin";
+
+const catalog = (lang: string) =>
+  JSON.parse(readFileSync(new URL(`../catalogs/${lang}.json`, import.meta.url), "utf8")) as Record<string, string>;
+const placeholders = (message: string) => [...message.matchAll(/\{(\w+)/g)].map((m) => m[1]).sort();
+
+describe("catalogs (#134)", () => {
+  const fr = catalog("fr");
+
+  it.each(LANGS)("%s has exactly the same ids as fr (key parity)", (lang) => {
+    expect(Object.keys(catalog(lang)).sort()).toEqual(Object.keys(fr).sort());
+  });
+
+  it.each(LANGS)("%s: every message is non-empty, valid ICU and uses the same placeholders as fr", (lang) => {
+    const messages = catalog(lang);
+    expect(() => compileCatalog(messages, lang)).not.toThrow();
+    for (const [id, message] of Object.entries(messages)) {
+      expect(message.trim(), id).not.toBe("");
+      expect(placeholders(message), id).toEqual(placeholders(fr[id]));
+    }
+  });
+
+  it("ids are namespaced by surface (app., landing., t., ops.)", () => {
+    for (const id of Object.keys(fr)) expect(id).toMatch(/^(app|landing|t|ops|common)\.[A-Za-z0-9.]+$/);
+  });
+
+  it("plain text survives compilation unchanged (apostrophes are not ICU escapes)", () => {
+    expect(compileCatalog({ a: "We'll text you. It's fine." })).toEqual({ a: ["We'll text you. It's fine."] });
+  });
+});
+
+describe("formatting", () => {
+  it("formats millimes with 3 decimals and Western digits in every language", () => {
+    for (const lang of LANGS) {
+      const text = formatMillimes(7500, lang);
+      expect(text, lang).toMatch(/7[.,]500/);
+      expect(text, lang).not.toMatch(/[٠-٩]/); // no Arabic-Indic digits
+    }
+    expect(() => formatMillimes(1.5, "fr")).toThrow();
+  });
+
+  it("direction and helpers", () => {
+    expect(dirOf("ar")).toBe("rtl");
+    expect(dirOf("fr")).toBe("ltr");
+    expect(isLang("en")).toBe(true);
+    expect(isLang("de")).toBe(false);
+    expect(ltr("+216")).toBe("⁦+216⁩");
+  });
+});

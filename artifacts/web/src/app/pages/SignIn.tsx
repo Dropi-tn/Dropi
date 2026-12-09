@@ -6,7 +6,7 @@ import { useLang, useT } from "../../shared/i18n";
 import { EmailForm } from "../components/EmailForm";
 import { PhoneVerification } from "../components/PhoneVerification";
 import { useFinishSignIn } from "../finish-sign-in";
-import { errorMessageId, messages, type MessageId } from "../messages";
+import { errorMessageId, type MessageId } from "../messages";
 import { alertBox, firebaseCode, secondaryButton } from "../ui";
 
 // /app/sign-in (#133, ADR 0016): Google, email/password or phone + SMS code.
@@ -16,7 +16,7 @@ import { alertBox, firebaseCode, secondaryButton } from "../ui";
 type Method = "phone" | "email";
 
 export function SignInPage() {
-  const t = useT(messages);
+  const t = useT();
   const { lang } = useLang();
   const { auth, user, error: configError } = useAuth();
   const { finish, error: finishError, inProgress } = useFinishSignIn();

@@ -5,12 +5,12 @@ import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
 import { useLang, useT } from "../../shared/i18n";
-import { errorMessageId, messages } from "../messages";
+import { errorMessageId } from "../messages";
 import { END_SESSION } from "../finish-sign-in";
 import { formatPhone, ltr } from "../phone";
 
 export function HomePage() {
-  const t = useT(messages);
+  const t = useT();
   const { user, error } = useAuth();
   if (error) return <p role="alert">{t("configError")}</p>;
   if (user === undefined) return <p aria-busy="true">{t("loading")}</p>;
@@ -21,7 +21,7 @@ export function HomePage() {
 }
 
 function SignedOut() {
-  const t = useT(messages);
+  const t = useT();
   return (
     <section className="space-y-6">
       <h1 className="font-serif text-4xl tracking-tight">{t("welcomeTitle")}</h1>
@@ -38,7 +38,7 @@ function SignedOut() {
 
 
 function SignedIn() {
-  const t = useT(messages);
+  const t = useT();
   const { lang } = useLang();
   const { signOut } = useAuth();
   const [, navigate] = useLocation();

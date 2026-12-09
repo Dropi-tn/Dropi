@@ -2,7 +2,7 @@ import { linkWithPhoneNumber, RecaptchaVerifier, signInWithPhoneNumber, type Con
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "../../shared/auth";
 import { useLang, useT } from "../../shared/i18n";
-import { errorMessageId, messages, type MessageId } from "../messages";
+import { errorMessageId, type MessageId } from "../messages";
 import { formatPhone, ltr, nationalDigits } from "../phone";
 import { alertBox, field, firebaseCode, linkButton, primaryButton } from "../ui";
 
@@ -39,7 +39,7 @@ type Props = {
 };
 
 export function PhoneVerification({ mode, onVerified, onConfirming, error: outerError, intro }: Props) {
-  const t = useT(messages);
+  const t = useT();
   const { lang } = useLang();
   const { auth } = useAuth();
   const [step, setStep] = useState<{ kind: "phone" } | { kind: "code"; digits: string; confirmation: ConfirmationResult }>({

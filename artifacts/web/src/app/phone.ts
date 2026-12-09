@@ -10,5 +10,5 @@ export function nationalDigits(input: string): string | null {
 /** "20123456" -> "+216 20 123 456" */
 export const formatPhone = (digits: string) => `+216 ${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5)}`;
 
-/** Wraps text in a left-to-right isolate so numbers keep their order inside Arabic sentences. */
-export const ltr = (text: string) => `⁦${text}⁩`;
+/** Left-to-right isolate for numbers inside Arabic text (shared helper). */
+export { ltr } from "@workspace/i18n";

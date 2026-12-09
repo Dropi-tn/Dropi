@@ -3,14 +3,13 @@ import { useAuth } from "../../shared/auth";
 import { useT } from "../../shared/i18n";
 import { PhoneVerification } from "../components/PhoneVerification";
 import { useFinishSignIn } from "../finish-sign-in";
-import { messages } from "../messages";
 import { linkButton } from "../ui";
 
 // /app/verify-phone (ADR 0016): a Google or email account verifies its +216
 // number once; it is linked to the same Firebase user, then the Dropi account
 // is created. Later sign-ins need no code.
 export function VerifyPhonePage() {
-  const t = useT(messages);
+  const t = useT();
   const { user, signOut, error: configError } = useAuth();
   const { finish, error, inProgress } = useFinishSignIn();
   const [, navigate] = useLocation();

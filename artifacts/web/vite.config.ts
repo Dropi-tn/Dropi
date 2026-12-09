@@ -2,6 +2,7 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
+import { linguiCatalogs } from "@workspace/i18n/vite";
 
 // One Vite app with one HTML entry per surface (ADR 0013). Today: the customer
 // app at /app. The tracking (/t) and ops (/ops) entries are added the same way.
@@ -12,7 +13,7 @@ const root = import.meta.dirname;
 export default defineConfig({
   root,
   base: "/",
-  plugins: [react(), tailwindcss()],
+  plugins: [linguiCatalogs(), react(), tailwindcss()],
   build: {
     outDir: path.join(root, "dist"),
     emptyOutDir: true,
