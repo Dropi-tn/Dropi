@@ -24,13 +24,17 @@ import type {
   ClientConfig,
   ForbiddenResponse,
   HealthStatus,
+  ListSlotsParams,
   Me,
+  NotFoundResponse,
   ProvisionMeInput,
+  SlotList,
   UnauthenticatedResponse,
   UpdateMeInput,
   ValidationFailedResponse,
   WaitlistSignupInput,
-  WaitlistSignupResponse
+  WaitlistSignupResponse,
+  ZoneList
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -670,6 +674,169 @@ export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListZonesUrl = () => {
+
+
+
+
+  return `/api/v1/zones`
+}
+
+/**
+ * Public (no sign-in; App Check still applies in production). A small reference list, not paginated, sorted for display. Cacheable for 5 minutes.
+ * @summary Active delivery zones
+ */
+export const listZones = async ( options?: Parameters<typeof customFetch>[1]): Promise<ZoneList> => {
+
+  return customFetch<ZoneList>(getListZonesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListZonesQueryKey = () => {
+    return [
+    `/api/v1/zones`
+    ] as const;
+    }
+
+
+export const getListZonesQueryOptions = <TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListZonesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listZones>>> = ({ signal }) => listZones({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListZonesQueryResult = NonNullable<Awaited<ReturnType<typeof listZones>>>
+export type ListZonesQueryError = ErrorType<UnauthenticatedResponse>
+
+
+/**
+ * Public (no sign-in; App Check still applies in production). A small reference list, not paginated, sorted for display. Cacheable for 5 minutes.
+ * @summary Active delivery zones
+ */
+export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListZonesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListSlotsUrl = (params: ListSlotsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/slots?${stringifiedParams}` : `/api/v1/slots`
+}
+
+/**
+ * Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time) and later than now, sorted by start. Full slots are included with `remaining: 0`. Cacheable for 30 seconds; booking re-checks capacity.
+ * @summary Upcoming pickup slots of a zone on a day, with remaining capacity
+ */
+export const listSlots = async (params: ListSlotsParams, options?: Parameters<typeof customFetch>[1]): Promise<SlotList> => {
+
+  return customFetch<SlotList>(getListSlotsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSlotsQueryKey = (params?: ListSlotsParams,) => {
+    return [
+    `/api/v1/slots`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSlotsQueryOptions = <TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse>>(params: ListSlotsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSlotsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSlots>>> = ({ signal }) => listSlots(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSlotsQueryResult = NonNullable<Awaited<ReturnType<typeof listSlots>>>
+export type ListSlotsQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse>
+
+
+/**
+ * Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time) and later than now, sorted by start. Full slots are included with `remaining: 0`. Cacheable for 30 seconds; booking re-checks capacity.
+ * @summary Upcoming pickup slots of a zone on a day, with remaining capacity
+ */
+export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse>>(
+ params: ListSlotsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSlotsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

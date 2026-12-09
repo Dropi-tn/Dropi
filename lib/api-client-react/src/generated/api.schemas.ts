@@ -5,6 +5,38 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type ZoneName = {
+  fr: string;
+  ar: string;
+  en: string;
+};
+
+export interface Zone {
+  /** Stable zone code (also used by the `pilotCities` setting). */
+  code: string;
+  name: ZoneName;
+}
+
+export interface ZoneList {
+  items: Zone[];
+}
+
+export interface Slot {
+  /** Slot id (opaque). */
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  /**
+     * Places left; 0 when full.
+     * @minimum 0
+     */
+  remaining: number;
+}
+
+export interface SlotList {
+  items: Slot[];
+}
+
 export interface ClientConfig {
   /** Quotes and order creation are open. */
   booking: boolean;
@@ -169,6 +201,11 @@ export type ForbiddenResponse = ApiError;
 export type ValidationFailedResponse = ApiError;
 
 /**
+ * Not found (also for objects that belong to someone else)
+ */
+export type NotFoundResponse = ApiError;
+
+/**
  * Page size for cursor pagination (ADR 0006).
  */
 export type LimitParameter = number;
@@ -182,4 +219,17 @@ export type CursorParameter = string;
  * Client-generated UUID; repeats return the stored response (ADR 0006).
  */
 export type IdempotencyKeyParameter = string;
+
+export type ListSlotsParams = {
+  /**
+   * Zone code (from GET /v1/zones).
+   * @pattern ^[a-z0-9-]{1,40}$
+   */
+  zone: string;
+  /**
+   * Day in Africa/Tunis time (YYYY-MM-DD), today up to 60 days ahead.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  date: string;
+};
 

@@ -16,6 +16,8 @@ tags:
     description: The signed-in user (ADR 0007)
   - name: config
     description: Client-visible feature flags and settings (ADR 0012)
+  - name: catalog
+    description: Public reference data for booking (zones and pickup slots, #139)
 paths:
   /healthz:
     get:
@@ -195,6 +197,72 @@ paths:
                 $ref: "#/components/schemas/ClientConfig"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+  /v1/zones:
+    get:
+      operationId: listZones
+      tags: [catalog]
+      summary: Active delivery zones
+      description: >-
+        Public (no sign-in; App Check still applies in production). A small reference list,
+        not paginated, sorted for display. Cacheable for 5 minutes.
+      security: []
+      responses:
+        "200":
+          description: Active zones
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: "public, max-age=300"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZoneList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /v1/slots:
+    get:
+      operationId: listSlots
+      tags: [catalog]
+      summary: Upcoming pickup slots of a zone on a day, with remaining capacity
+      description: >-
+        Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time)
+        and later than now, sorted by start. Full slots are included with `remaining: 0`.
+        Cacheable for 30 seconds; booking re-checks capacity.
+      security: []
+      parameters:
+        - name: zone
+          in: query
+          required: true
+          description: Zone code (from GET /v1/zones).
+          schema:
+            type: string
+            pattern: "^[a-z0-9-]{1,40}$"
+        - name: date
+          in: query
+          required: true
+          description: Day in Africa/Tunis time (YYYY-MM-DD), today up to 60 days ahead.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: Slots of the day
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: "public, max-age=30"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlotList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     bearerAuth:
@@ -221,7 +289,68 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ApiError"
+    NotFound:
+      description: Not found (also for objects that belong to someone else)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
   schemas:
+    Zone:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          description: Stable zone code (also used by the `pilotCities` setting).
+        name:
+          type: object
+          additionalProperties: false
+          required: [fr, ar, en]
+          properties:
+            fr:
+              type: string
+            ar:
+              type: string
+            en:
+              type: string
+    ZoneList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Zone"
+    Slot:
+      type: object
+      additionalProperties: false
+      required: [id, startsAt, endsAt, remaining]
+      properties:
+        id:
+          type: string
+          description: Slot id (opaque).
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        remaining:
+          type: integer
+          minimum: 0
+          description: Places left; 0 when full.
+    SlotList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Slot"
     ClientConfig:
       type: object
       additionalProperties: false

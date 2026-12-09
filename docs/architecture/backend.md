@@ -14,7 +14,8 @@ artifacts/api-server/
   src/routes/waitlist/      POST /waitlist, GET /seller-guide.pdf
   src/routes/v1/            /api/v1 router: private by default (public / signed-in / user route groups)
   src/routes/v1/me.ts       GET/POST/PATCH /v1/me: lazy provisioning of the signed-in user (#129)
-  src/routes/v1/config.ts   GET /v1/config: client-visible flags, the only public /v1 route (#75)
+  src/routes/v1/config.ts   GET /v1/config: client-visible flags, public (#75)
+  src/routes/v1/catalog.ts  GET /v1/zones, GET /v1/slots: public reference data, CDN-cacheable (#139)
   src/lib/api-error.ts      ApiHttpError + unauthenticated() / forbidden() / notFound() (ADR 0006 bodies)
   src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres;
                             sessions.ts: revokeSessions, banUser/unbanUser, grantRole/removeRole (audited, #97)
