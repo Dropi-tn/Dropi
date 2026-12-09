@@ -26,4 +26,4 @@
 - Retried side-effecting mutations accept `Idempotency-Key` (`#/components/parameters/IdempotencyKey`); required for money; storage in #145.
 - Lists: `limit` + `cursor` parameters (`#/components/parameters/Limit`, `Cursor`), response `{ items, nextCursor }`.
 - Money: integer minor units (`priceMillimes`; `amountMinor` + `currency` for Stripe), `type: integer` with `maximum: 9007199254740991`, never `format: int64`.
-- Auth: `Authorization: Bearer <Firebase ID token>`, 401 vs 403 — details in the auth ADR (#94).
+- Auth ([ADR 0007](../adr/0007-authentication-and-roles.md)): `Authorization: Bearer <Firebase ID token>`. Every `/v1` route is private unless it is in the public allow-list of `src/routes/v1/index.ts`. 401 `unauthenticated` = no, invalid or expired token, or a deleted account. 403 `forbidden` = signed in but not allowed (wrong role, or not provisioned yet: `details.reason = "not_provisioned"`, call `POST /v1/me`). 404 = missing **or** someone else's object. In the spec, private operations declare `security: [{ bearerAuth: [] }]`.

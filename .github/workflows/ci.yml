@@ -94,6 +94,15 @@ jobs:
       - name: Setup Firebase CLI
         uses: ./.github/actions/setup-firebase-cli
 
+      - name: Auth emulator tests (#96)
+        # Real Firebase ID tokens from the Auth emulator (phone sign-in, no SMS) verified
+        # by the Admin SDK, against the CI Postgres as the runtime role dropi_app.
+        env:
+          DATABASE_URL: postgres://dropi_app:ci-throwaway@localhost:5432/dropi_test
+        run: |
+          firebase emulators:exec --project demo-dropi --only auth \
+            "pnpm --filter @workspace/api-server exec vitest run emulator.test"
+
       - name: Firestore rules test (emulator, #224)
         # Deny-all rules for the email queue: no client may read or write `mail`,
         # `mail_templates` or any other path. Offline ("demo-" project).

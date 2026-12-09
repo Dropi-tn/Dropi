@@ -12,6 +12,10 @@ artifacts/api-server/
   src/routes/index.ts       mounts domain routers
   src/routes/health.ts      GET /healthz (no DB) and GET /readyz (SELECT 1)
   src/routes/waitlist/      POST /waitlist, GET /seller-guide.pdf
+  src/routes/v1/            /api/v1 router: private by default (public / signed-in / user route groups)
+  src/lib/api-error.ts      ApiHttpError + unauthenticated() / forbidden() / notFound() (ADR 0006 bodies)
+  src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres
+  src/middlewares/auth.ts   authenticate, requireUser, requireRole(), assertOwns(), principalOf()
   src/lib/logger.ts         pino logger (JSON in production)
   src/lib/seller-guide-pdf.ts  PDF generated in code
   src/lib/audit/            recordAuditEvent(): append-only audit log for sensitive actions
@@ -25,7 +29,18 @@ artifacts/api-server/
 - **Route module per domain**: `src/routes/<domain>/index.ts` exports an `IRouter`; register it in `src/routes/index.ts`.
 - **Validation**: parse request bodies with generated api-zod schemas (`safeParse` → `400`), build responses with the generated response schema (`.parse`). See `routes/waitlist/index.ts`.
 - **Database**: import `db` and tables from `@workspace/db`; use Drizzle query builders; upserts with `onConflictDoUpdate` on a unique index.
-- **Errors (current)**: `res.status(4xx|5xx).json({ error })`; unexpected errors are logged with `req.log.error({ err }, "…")` and return a generic message. `src/middlewares/errors.ts` turns anything that escapes a handler into JSON: malformed JSON → 400 (in the deployed function the Cloud Functions framework parses JSON first and answers parse errors itself — HTML, no stack), oversized body → 413, unknown `/api` path → 404, otherwise 500 `{error, requestId}` (stack only in logs). The standard envelope (`code`, `requestId` everywhere) is pending (#76, #77).
+- **Errors (current)**: `res.status(4xx|5xx).json({ error })`; unexpected errors are logged with `req.log.error({ err }, "…")` and return a generic message. `src/middlewares/errors.ts` turns anything that escapes a handler into JSON: malformed JSON → 400 (in the deployed function the Cloud Functions framework parses JSON first and answers parse errors itself — HTML, no stack), oversized body → 413, unknown `/api` path → 404, otherwise 500 `{error, requestId}` (stack only in logs). On `/api/v1` every error carries `code` and `requestId` (`ApiHttpError`); legacy routes keep their bodies (#77).
+- **Authentication and authorization (`/api/v1`, ADR 0007, #96)**: add a router to one of the groups in `src/routes/v1/index.ts`:
+  - `publicRoutes`: no token; an explicit, reviewed allow-list (empty today, pinned by a test).
+  - `signedInRoutes`: a verified Firebase ID token; the user may not be provisioned yet (only `/v1/me`).
+  - `userRoutes`: a verified token **and** a provisioned, non-deleted Postgres user.
+
+  Anything else, including unknown paths, answers 401 without a token. Inside a handler:
+  - use `principalOf(req)` for the user and roles, always from Postgres, never from token claims;
+  - use `requireRole("ops", …)` for role-only routes (403);
+  - use `assertOwns(principal, row?.ownerId, { staffRoles })` for objects. Someone else's object is a 404, the same as a missing one.
+
+  Throw `ApiHttpError` (`src/lib/api-error.ts`) for 4xx; the error handler writes `{ error, code, details?, requestId }`. `/v1` responses are `Cache-Control: private, no-store`.
 - **Domain logic** that outgrows a handler goes into `src/lib/<domain>/` as plain functions (no service/repository/controller layers, no DI container).
 - **Configuration and secrets**: read from `process.env` lazily; production secrets come from `defineSecret` in `src/function.ts` and `FUNCTION_SECRETS` in `infra/bootstrap.sh`.
 - **Logging**: use `req.log` inside requests and `logger` elsewhere; never log bodies or personal data.
@@ -35,6 +50,5 @@ artifacts/api-server/
 ## Known gaps (tracked)
 | Gap | Issue |
 |---|---|
-| No authentication middleware | #96 |
 | No rate limiting | #119, #120 |
 | No request IDs / Cloud Logging severity mapping | #60 |

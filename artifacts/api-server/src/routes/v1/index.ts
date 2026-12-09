@@ -1,0 +1,43 @@
+import { Router, type IRouter, type RequestHandler } from "express";
+import { notFound } from "../../lib/api-error";
+import { authenticate, requireUser } from "../../middlewares/auth";
+
+// /api/v1 (ADR 0006). Private by default (ADR 0007, #96): every route is mounted
+// in one of three groups, and only the first is reachable without a token.
+//
+//   publicRoutes    no token. Explicit allow-list; each entry needs a reason.
+//   signedInRoutes  valid Firebase ID token, user may not be provisioned yet
+//                   (only POST/GET /v1/me, #129).
+//   userRoutes      valid token and a provisioned, active user. Use requireRole()
+//                   and assertOwns() inside for roles and ownership.
+//
+// A router added anywhere else, or a path that matches nothing, is answered after
+// `authenticate`, so it can never be public by accident.
+
+export type V1Routes = {
+  publicRoutes: RequestHandler[];
+  signedInRoutes: RequestHandler[];
+  userRoutes: RequestHandler[];
+};
+
+export const V1_ROUTES: V1Routes = {
+  publicRoutes: [],
+  signedInRoutes: [],
+  userRoutes: [],
+};
+
+export function createV1Router(routes: V1Routes = V1_ROUTES): IRouter {
+  const v1: IRouter = Router();
+  // Responses may carry personal data: never cached by Hosting's CDN or browsers.
+  v1.use((_req, res, next) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    next();
+  });
+  for (const route of routes.publicRoutes) v1.use(route);
+  v1.use(authenticate);
+  for (const route of routes.signedInRoutes) v1.use(route);
+  v1.use(requireUser);
+  for (const route of routes.userRoutes) v1.use(route);
+  v1.use((_req, _res, next) => next(notFound()));
+  return v1;
+}

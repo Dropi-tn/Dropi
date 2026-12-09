@@ -420,6 +420,8 @@ printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/
 # Full stack + browser check (needs firebase-tools and Google Chrome; no login required):
 firebase emulators:exec --project demo-dropi --only hosting,functions \
   "bash infra/emulator-test.sh && node infra/landing-browser-check.mjs http://127.0.0.1:5000/"
+# Auth emulator tests (no Java needed; DATABASE_URL = throwaway DB, as dropi_app like CI):
+firebase emulators:exec --project demo-dropi --only auth "pnpm --filter @workspace/api-server exec vitest run emulator.test"
 # Firestore rules (needs Java 21 for the emulator):
 npm ci --prefix infra/firestore-rules-test
 firebase emulators:exec --project demo-dropi --only firestore "npm test --prefix infra/firestore-rules-test"
