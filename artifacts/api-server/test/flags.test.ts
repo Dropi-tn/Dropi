@@ -1,0 +1,92 @@
+import { describe, expect, it, vi } from "vitest";
+import { clientConfig, createFlagReader, defaultFlags, parseRuntimeConfig } from "../src/lib/flags";
+
+// Feature flags (ADR 0012, #75): pure parser, cache TTL and fail-closed reader.
+
+describe("parseRuntimeConfig", () => {
+  it("defaults: every flag off, no pilot city", () => {
+    expect(parseRuntimeConfig([]).flags).toEqual({
+      booking: false,
+      online_payment: false,
+      shop_cod: false,
+      auto_dispatch: false,
+      live_map: false,
+      email: false,
+      pilot_cities: [],
+    });
+  });
+
+  it("parses valid values, ignores unknown keys and keeps defaults for invalid values", () => {
+    const { flags, warnings } = parseRuntimeConfig([
+      { key: "booking", value: true },
+      { key: "pilot_cities", value: ["tunis", "ariana", "tunis"] },
+      { key: "live_map", value: "yes" },
+      { key: "made_up", value: true },
+    ]);
+    expect(flags.booking).toBe(true);
+    expect(flags.pilot_cities).toEqual(["tunis", "ariana"]);
+    expect(flags.live_map).toBe(false);
+    expect(warnings).toEqual([
+      { key: "live_map", reason: "invalid_value" },
+      { key: "made_up", reason: "unknown_key" },
+    ]);
+  });
+
+  it.each([[["Tunis"]], [["a b"]], ["tunis"], [[1]]])("PILOT_CITIES rejects %j (stays closed)", (value) => {
+    expect(parseRuntimeConfig([{ key: "pilot_cities", value }]).flags.pilot_cities).toEqual([]);
+  });
+
+  it("clientConfig exposes only client-visible keys, under API names", () => {
+    const flags = { ...defaultFlags(), booking: true, auto_dispatch: true, email: true, pilot_cities: ["tunis"] };
+    expect(clientConfig(flags)).toEqual({
+      booking: true,
+      onlinePayment: false,
+      shopCod: false,
+      liveMap: false,
+      pilotCities: ["tunis"],
+    });
+  });
+});
+
+describe("createFlagReader", () => {
+  it("caches for the TTL, then refreshes", async () => {
+    let t = 0;
+    let rows = [{ key: "booking", value: false }];
+    const load = vi.fn(async () => rows);
+    const reader = createFlagReader({ load, now: () => t, ttlMs: 60_000 });
+    expect((await reader.get()).booking).toBe(false);
+    rows = [{ key: "booking", value: true }];
+    t = 59_999;
+    expect((await reader.get()).booking).toBe(false);
+    t = 60_000;
+    expect((await reader.get()).booking).toBe(true);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails closed: defaults when the first read fails, last good snapshot afterwards", async () => {
+    let t = 0;
+    let fail = true;
+    const reader = createFlagReader({
+      load: async () => {
+        if (fail) throw new Error("db down");
+        return [{ key: "booking", value: true }];
+      },
+      now: () => t,
+      ttlMs: 1000,
+    });
+    expect(await reader.get()).toEqual(defaultFlags());
+    fail = false;
+    t = 1000;
+    expect((await reader.get()).booking).toBe(true);
+    fail = true;
+    t = 2000;
+    expect((await reader.get()).booking).toBe(true); // keeps the last good value
+  });
+
+  it("shares one query between concurrent callers", async () => {
+    const load = vi.fn(async () => [{ key: "booking", value: true }]);
+    const reader = createFlagReader({ load, now: () => 0 });
+    await Promise.all([reader.get(), reader.get(), reader.get()]);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});

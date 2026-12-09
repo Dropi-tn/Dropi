@@ -14,11 +14,15 @@ artifacts/api-server/
   src/routes/waitlist/      POST /waitlist, GET /seller-guide.pdf
   src/routes/v1/            /api/v1 router: private by default (public / signed-in / user route groups)
   src/routes/v1/me.ts       GET/POST/PATCH /v1/me: lazy provisioning of the signed-in user (#129)
+  src/routes/v1/config.ts   GET /v1/config: client-visible flags, the only public /v1 route (#75)
   src/lib/api-error.ts      ApiHttpError + unauthenticated() / forbidden() / notFound() (ADR 0006 bodies)
   src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres;
                             sessions.ts: revokeSessions, banUser/unbanUser, grantRole/removeRole (audited, #97)
   src/middlewares/auth.ts   authenticate, requireUser, requireRole(), assertOwns(), principalOf()
   src/cli/grant-role.ts     role changes from the guarded grant-role.yml workflow only (#160)
+  src/lib/flags/            feature flags (ADR 0012, #75): registry (defaults off), pure parser, 60 s cached
+                            fail-closed reader `flags.get()`. Guard a route with `(await flags.get()).booking`
+  src/cli/set-config.ts     flag changes from the guarded set-config.yml workflow only (#75)
   src/middlewares/app-check.ts  requireAppCheck: X-Firebase-AppCheck on every /v1 request in production (#130)
   src/lib/auth/phone.ts     Tunisia-only phone numbers for accounts (#130)
   src/lib/logger.ts         pino logger (JSON in production)

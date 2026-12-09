@@ -5,6 +5,19 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface ClientConfig {
+  /** Quotes and order creation are open. */
+  booking: boolean;
+  /** Card payment (Stripe) is offered. */
+  onlinePayment: boolean;
+  /** Shop cash-on-delivery flows are open. */
+  shopCod: boolean;
+  /** Live courier position on the tracking page. */
+  liveMap: boolean;
+  /** Zone or city codes open for booking. */
+  pilotCities: string[];
+}
+
 /**
  * Interface language (`ar` is Tunisian Arabic, right-to-left).
  */
