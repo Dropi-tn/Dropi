@@ -50,6 +50,9 @@ One concept, one word per language. **Arabic entries marked “proposed” are d
 | cancel | annuler | cancel | بطّل — proposed | إلغاء | |
 | reschedule | reprogrammer | reschedule | بدّل الموعد — proposed | تغيير الموعد | |
 | account | compte | account | حساب — proposed | حساب | |
+| sign in / sign out | se connecter / se déconnecter | sign in / sign out | ادخل / اخرج — proposed (customer app #133) | تسجيل الدخول / تسجيل الخروج | |
+| phone number | numéro de téléphone | phone number | نومرو التليفون — proposed (#133) | رقم الهاتف | always in an LTR isolate |
+| verification code | code de vérification | verification code | الكود — proposed (#133) | رمز التحقق | |
 | waitlist | liste d’attente | waitlist | قائمة الانتظار (current) | قائمة الانتظار | |
 | shop, seller | boutique, vendeur | shop, seller | حانوت، اللي يبيع — proposed | بائع | landing: “les petites boutiques qui vendent sur les réseaux sociaux” |
 | terms of service | conditions d’utilisation | terms of service | — (legal text: use MSA) | شروط الاستخدام | |

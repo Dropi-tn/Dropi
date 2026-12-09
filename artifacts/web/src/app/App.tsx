@@ -6,6 +6,7 @@ import { AuthProvider } from "../shared/auth";
 import { LANGS, LangProvider, useLang, useT } from "../shared/i18n";
 import { messages } from "./messages";
 import { HomePage } from "./pages/Home";
+import { SignInPage } from "./pages/SignIn";
 
 // Customer app, served at /app/* (Hosting rewrite /app/** -> /app/index.html).
 export function App() {
@@ -18,6 +19,7 @@ export function App() {
             <Shell>
               <Switch>
                 <Route path="/" component={HomePage} />
+                <Route path="/sign-in" component={SignInPage} />
                 <Route component={NotFound} />
               </Switch>
             </Shell>
@@ -46,7 +48,7 @@ function Shell({ children }: { children: ReactNode }) {
               <path d="m7 12 9 5 9-5m-9 5v9" strokeWidth="1.6" />
             </svg>
           </span>
-          Dropi
+          dropi
         </a>
         <div role="group" aria-label={t("langLabel")} className="flex gap-1 rounded-full border border-line p-1">
           {LANGS.map((code) => (

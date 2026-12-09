@@ -16,6 +16,8 @@
 | Firebase config validation | `node infra/validate-firebase-config.mjs` | yes |
 | Full stack (Hosting → function → Postgres) | `infra/emulator-test.sh` under `firebase emulators:exec` | yes |
 | Landing page in headless Chrome | `infra/landing-browser-check.mjs` | yes |
+| Customer app phone sign-in, end to end in headless Chrome (#133) | `infra/app-browser-check.mjs` | yes (Auth/Hosting/Functions emulators) |
+| Customer app units: API headers, phone parsing, error messages, fr/ar/en completeness | `artifacts/web/src/**/*.test.ts` | yes |
 | Post-deploy smoke (read-only) | `infra/smoke-test.sh <url>` | in the deploy job |
 | Documentation links | `pnpm run check:docs` | yes |
 
@@ -37,8 +39,8 @@ pnpm --filter @workspace/api-server run build:firebase
 npm install --omit=dev --prefix artifacts/api-server/dist-firebase
 node infra/validate-firebase-config.mjs
 printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/.secret.local
-firebase emulators:exec --project demo-dropi --only hosting,functions \
-  "bash infra/emulator-test.sh && node infra/landing-browser-check.mjs http://127.0.0.1:5000/"
+firebase emulators:exec --project demo-dropi --only auth,hosting,functions \
+  "bash infra/emulator-test.sh && node infra/landing-browser-check.mjs http://127.0.0.1:5000/ && node infra/app-browser-check.mjs http://127.0.0.1:5000"
 rm -f artifacts/api-server/dist-firebase/.secret.local
 pnpm run check:docs
 ```
