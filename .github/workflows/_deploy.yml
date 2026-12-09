@@ -133,7 +133,10 @@ jobs:
         run: |
           mapfile -t apis < <(bash -c 'source <(sed -n "/^REQUIRED_APIS=(/,/^)/p" infra/bootstrap.sh); printf "%s\n" "${REQUIRED_APIS[@]}"')
           if (( ${#apis[@]} == 0 )); then echo "::error::Could not read REQUIRED_APIS from infra/bootstrap.sh"; exit 1; fi
-          gcloud services enable "${apis[@]}" --project "$GCP_PROJECT_ID" --quiet
+          # The Service Usage API accepts at most 20 services per call.
+          for ((i = 0; i < ${#apis[@]}; i += 20)); do
+            gcloud services enable "${apis[@]:i:20}" --project "$GCP_PROJECT_ID" --quiet
+          done
 
       - name: Sync the runtime DATABASE_URL to Secret Manager (GitHub secret is the source of truth)
         # ADR 0008: the function reads DATABASE_URL from Secret Manager; its value is managed

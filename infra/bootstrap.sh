@@ -163,7 +163,10 @@ fi
 
 # --- 1. APIs ----------------------------------------------------------------
 log "Enabling required APIs (idempotent; may take a minute)"
-"${GC[@]}" services enable "${REQUIRED_APIS[@]}"
+# The Service Usage API accepts at most 20 services per call.
+for ((i = 0; i < ${#REQUIRED_APIS[@]}; i += 20)); do
+  "${GC[@]}" services enable "${REQUIRED_APIS[@]:i:20}"
+done
 ok "${#REQUIRED_APIS[@]} APIs enabled"
 
 BILLING="$(gcloud billing projects describe "$PROJECT_ID" --format='value(billingEnabled)' 2>/dev/null || true)"
