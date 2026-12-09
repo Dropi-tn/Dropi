@@ -1,0 +1,43 @@
+import { getApps, initializeApp, type App } from "firebase-admin/app";
+import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
+
+// Firebase Admin SDK, created lazily on the first verification: the bundle must
+// load without credentials (the Firebase CLI imports it at deploy time, ADR 0001).
+//
+// Project and credentials come from the environment: in Cloud Functions the
+// runtime service account and GCLOUD_PROJECT; under `firebase emulators:exec` the
+// Auth emulator (FIREBASE_AUTH_EMULATOR_HOST, which the SDK honours by itself).
+// Verifying ID tokens needs no IAM role: the SDK checks the signature against
+// Google's public keys and the audience/issuer against the project id.
+
+let app: App | undefined;
+
+function adminApp(): App {
+  app ??= getApps()[0] ?? initializeApp();
+  return app;
+}
+
+export type { DecodedIdToken };
+
+/** Verify a Firebase ID token (signature, expiry, audience, issuer). */
+export function verifyIdToken(idToken: string): Promise<DecodedIdToken> {
+  return getAuth(adminApp()).verifyIdToken(idToken);
+}
+
+/**
+ * True for errors that mean "this token is not acceptable" (malformed, expired,
+ * wrong project, revoked, bad signature), as opposed to configuration or network
+ * failures, which must surface as 500 rather than masquerade as 401.
+ */
+export function isTokenError(err: unknown): boolean {
+  const code = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
+  return (
+    typeof code === "string" &&
+    (code === "auth/argument-error" ||
+      code === "auth/id-token-expired" ||
+      code === "auth/id-token-revoked" ||
+      code === "auth/invalid-id-token" ||
+      code === "auth/user-disabled" ||
+      code === "auth/user-not-found")
+  );
+}

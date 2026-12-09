@@ -1,0 +1,109 @@
+import type { NextFunction, Request, RequestHandler, Response } from "express";
+import type { UserRole } from "@workspace/db";
+import { forbidden, notFound, unauthenticated } from "../lib/api-error";
+import { isTokenError, verifyIdToken, type DecodedIdToken } from "../lib/auth/firebase";
+import { hasAnyRole, loadPrincipal, type Principal } from "../lib/auth/principal";
+
+// Authentication and authorization for /api/v1 (ADR 0007, #96).
+//
+// - `authenticate`: requires `Authorization: Bearer <Firebase ID token>`, verifies it
+//   and loads the Postgres user (roles included). Mounted at the top of the /v1
+//   router, so every /v1 route is private unless it is listed as public before it.
+// - `requireUser`: the user must exist in Postgres (provisioned by POST /v1/me).
+// - `requireRole(...)`: the user must hold one of the roles.
+// - `assertOwns(...)`: object-level check; another user's object is a 404.
+
+export type AuthContext = {
+  token: DecodedIdToken;
+  /** Null until the user calls POST /api/v1/me (lazy provisioning, #129). */
+  principal: Principal | null;
+};
+
+declare global {
+  namespace Express {
+    interface Request {
+      auth?: AuthContext;
+    }
+  }
+}
+
+// RFC 6750 b64token; Firebase ID tokens are three base64url segments.
+const BEARER = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/;
+
+export const authenticate: RequestHandler = async (req: Request, _res: Response, next: NextFunction) => {
+  const match = BEARER.exec(req.headers.authorization ?? "");
+  if (!match) {
+    next(unauthenticated());
+    return;
+  }
+
+  let token: DecodedIdToken;
+  try {
+    token = await verifyIdToken(match[1]);
+  } catch (err) {
+    // A bad token is the client's problem (401); anything else (no project id,
+    // key fetch failure) is ours and must not be hidden behind a 401.
+    next(isTokenError(err) ? unauthenticated("Invalid or expired sign-in. Sign in again.") : err);
+    return;
+  }
+
+  const principal = await loadPrincipal(token.uid);
+  if (principal?.deletedAt) {
+    next(unauthenticated("This account has been deleted."));
+    return;
+  }
+  req.auth = { token, principal };
+  next();
+};
+
+/** The principal of a request that passed `requireUser`. */
+export function principalOf(req: Request): Principal {
+  const principal = req.auth?.principal;
+  if (!principal) throw new Error("principalOf() used on a route without requireUser");
+  return principal;
+}
+
+export const requireUser: RequestHandler = (req, _res, next) => {
+  if (!req.auth) {
+    next(unauthenticated());
+    return;
+  }
+  if (!req.auth.principal) {
+    next(forbidden("Finish signing in first (POST /api/v1/me).", { reason: "not_provisioned" }));
+    return;
+  }
+  next();
+};
+
+/** Allow the request only if the user holds at least one of `roles`. */
+export function requireRole(...roles: UserRole[]): RequestHandler {
+  if (roles.length === 0) throw new Error("requireRole() needs at least one role");
+  return (req, _res, next) => {
+    const principal = req.auth?.principal;
+    if (!principal) {
+      next(req.auth ? forbidden("Finish signing in first (POST /api/v1/me).", { reason: "not_provisioned" }) : unauthenticated());
+      return;
+    }
+    next(hasAnyRole(principal, roles) ? undefined : forbidden());
+  };
+}
+
+/**
+ * Object-level authorization. Passes when the object exists and belongs to the
+ * principal, or the principal holds one of `staffRoles` (e.g. ops reading any
+ * order). Otherwise throws 404, the same answer as for a missing object, so ids
+ * of other users' objects cannot be probed (ADR 0006).
+ *
+ *   const order = await findOrder(id);
+ *   assertOwns(principalOf(req), order?.customerId, { staffRoles: ["ops", "support"] });
+ */
+export function assertOwns(
+  principal: Principal,
+  ownerUserId: string | null | undefined,
+  options: { staffRoles?: readonly UserRole[] } = {},
+): void {
+  if (ownerUserId === null || ownerUserId === undefined) throw notFound();
+  if (ownerUserId === principal.userId) return;
+  if (options.staffRoles && hasAnyRole(principal, options.staffRoles)) return;
+  throw notFound();
+}
