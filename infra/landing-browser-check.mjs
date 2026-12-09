@@ -55,6 +55,21 @@ for (const lang of ["ar", "en", "fr"]) {
 await send("Emulation.setScriptExecutionDisabled", { value: true });
 await send("Page.navigate", { url }); await sleep(1500);
 checkCopy("no-js", "fr", await readCopy());
+// No visible control may be inert (#196): every visible in-page link targets a visible
+// element, and no visible button is a calculator opener without a handler.
+await send("Emulation.setScriptExecutionDisabled", { value: false });
+await send("Page.navigate", { url }); await sleep(2000);
+const inert = await evalJs(`(() => {
+  const visible = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+  const issues = [];
+  for (const a of document.querySelectorAll('a[href^="#"]')) {
+    const id = a.getAttribute("href").slice(1);
+    if (visible(a) && id && !visible(document.getElementById(id))) issues.push("link to hidden or missing #" + id);
+  }
+  for (const b of document.querySelectorAll("[data-open-calculator]")) if (visible(b)) issues.push("visible calculator button without a handler");
+  return issues;
+})()`);
+copyIssues.push(...inert);
 console.log(JSON.stringify({ exceptions, apiRequests: requests.filter((r) => r.includes("/api/")), state, ar, copyIssues }, null, 1));
 chrome.kill();
 const ok = exceptions.length === 0 && requests.includes("POST /api/waitlist") && state.search === "" && copyIssues.length === 0;

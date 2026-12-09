@@ -16,6 +16,7 @@
   <style>
     :root{--paper:#f4f0e7;--paper-deep:#e9e2d3;--ink:#183b36;--muted:#52645c;--green:#1d554a;--green-dark:#143f38;--lime:#d9ed79;--coral:#a4442e;--line:rgba(24,59,54,.16);--serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
     *{box-sizing:border-box}
+    [hidden]{display:none!important} /* beats component display rules (e.g. the calculator kept hidden until #125) */
     html{scroll-behavior:smooth;scroll-padding-top:90px}
     body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
     a{color:inherit}
@@ -296,7 +297,7 @@
       <span>dropi</span>
     </a>
     <div class="top-actions">
-      <a class="nav-free-calculator" href="#time-calculator" data-i18n="navCalculator">Calculateur</a>
+      <a class="nav-free-calculator" href="#time-calculator" data-i18n="navCalculator" data-calculator-entry hidden>Calculateur</a>
       <a class="nav-login" href="/app/sign-in" data-i18n="navLogin">Se connecter</a>
       <div class="lang-switch" role="group" aria-label="Choisir la langue">
         <button type="button" data-lang="fr" aria-pressed="true">FR</button>
@@ -360,7 +361,9 @@
         <article class="step"><div class="step-top"><span class="step-number">03</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 7h17v12h-17zM3.5 11h17M7 15h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3.5v4m-2-2 2 2 2-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><h3 data-i18n="step3Title">Réglez et suivez comme vous voulez</h3><p data-i18n="step3Text">Payez dans l’application ou en espèces, puis suivez la livraison en direct.</p></article>
       </div>
     </section>
-    <section class="lead-magnet" id="time-calculator" aria-labelledby="calculator-section-title">
+    <!-- Hidden until the calculator is wired (#125): its buttons had no handler (#196). Remove `hidden` from the
+         three [data-calculator-entry] elements when #125 ships. -->
+    <section class="lead-magnet" id="time-calculator" aria-labelledby="calculator-section-title" data-calculator-entry hidden>
       <div class="lead-magnet-inner">
         <div>
           <p class="section-kicker" data-i18n="calculatorKicker">Calculateur gratuit</p>
@@ -408,7 +411,7 @@
       </div>
     </section>
   </main>
-  <dialog class="calculator-dialog" id="calculator-dialog" aria-labelledby="calculator-dialog-title">
+  <dialog class="calculator-dialog" id="calculator-dialog" aria-labelledby="calculator-dialog-title" data-calculator-entry hidden>
     <div class="calculator-dialog-header">
       <div><h2 id="calculator-dialog-title" data-i18n="calculatorDialogTitle">Comment envoyez-vous vos colis aujourd’hui ?</h2><p data-i18n="calculatorDialogSubtitle">Valeurs que vous pouvez modifier</p></div>
       <button class="calculator-dialog-close" type="button" id="close-calculator" aria-label="Fermer le calculateur" data-i18n-aria="calculatorClose">×</button>
