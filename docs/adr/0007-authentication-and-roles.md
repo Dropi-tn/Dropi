@@ -28,6 +28,7 @@ Phase 2 introduces private data (addresses, orders) and staff tools (ops console
 
 ### Abuse protection
 - **App Check** (reCAPTCHA Enterprise) on web clients; per-phone and per-IP limits (Postgres-backed, #119) on sign-in-related endpoints; SMS budget alerts (#130).
+- *Implementation note (#130, 2026-12-09):* the API verifies App Check on every `/api/v1` request in production (`src/middlewares/app-check.ts`), accepts only `+216` numbers, and the TN-only SMS region policy is set in Identity Platform. Enforcing App Check on Identity Toolkit itself (SMS sending) is a console switch, flipped once the web app sends App Check tokens. The budget alert is the bootstrap's opt-in `--budget`.
 
 ### Testing
 - The Firebase **Auth emulator** with test phone numbers is used in CI and local runs; no real SMS in tests.

@@ -4,6 +4,7 @@ import { GetMeResponse, ProvisionMeBody, ProvisionMeResponse, UpdateMeBody, Upda
 import { db, userRolesTable, usersTable } from "@workspace/db";
 import { ApiHttpError, forbidden } from "../../lib/api-error";
 import { loadPrincipal, type Principal } from "../../lib/auth/principal";
+import { isAllowedPhone, isE164 } from "../../lib/auth/phone";
 import { revokeSessions } from "../../lib/auth/sessions";
 import { principalOf, requireUser } from "../../middlewares/auth";
 
@@ -11,8 +12,6 @@ import { principalOf, requireUser } from "../../middlewares/auth";
 // verified, but POST must work before the user exists (lazy provisioning).
 
 const router: IRouter = Router();
-
-const E164 = /^\+[1-9][0-9]{6,14}$/;
 
 const toMe = (p: Principal) => ({
   id: p.userId,
@@ -43,11 +42,14 @@ router.post("/me", async (req, res) => {
   const auth = req.auth!;
   // The phone number comes from the verified token only (never from the body).
   const phone = auth.token.phone_number;
-  const hasPhone = typeof phone === "string" && E164.test(phone);
+  const hasPhone = isE164(phone);
+  const notSupported = () =>
+    forbidden("Dropi is only available with a Tunisian phone number.", { reason: "phone_country_not_supported" });
 
   if (auth.principal) {
     const existing = auth.principal;
     if (hasPhone && phone !== existing.phoneE164) {
+      if (!isAllowedPhone(phone)) throw notSupported();
       // Phone number changed in Firebase (re-verified by SMS): store it and end the
       // sessions signed in before this one (#97). This session stays valid.
       try {
@@ -75,6 +77,7 @@ router.post("/me", async (req, res) => {
   if (!hasPhone) {
     throw forbidden("Sign in with your phone number.", { reason: "phone_required" });
   }
+  if (!isAllowedPhone(phone)) throw notSupported();
 
   let created = false;
   try {

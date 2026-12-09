@@ -1,4 +1,5 @@
 import { getApps, initializeApp, type App } from "firebase-admin/app";
+import { getAppCheck, type VerifyAppCheckTokenResponse } from "firebase-admin/app-check";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 
 // Firebase Admin SDK, created lazily on the first verification: the bundle must
@@ -40,4 +41,19 @@ export function isTokenError(err: unknown): boolean {
       code === "auth/user-disabled" ||
       code === "auth/user-not-found")
   );
+}
+
+/**
+ * Verify a Firebase App Check token (#130): proves the request comes from our
+ * registered app (reCAPTCHA Enterprise on the web, Play Integrity on Android).
+ * Checked locally against the public App Check keys; no IAM role needed.
+ */
+export function verifyAppCheckToken(token: string): Promise<VerifyAppCheckTokenResponse> {
+  return getAppCheck(adminApp()).verifyToken(token);
+}
+
+/** True for App Check errors caused by the token itself (malformed, expired, wrong project). */
+export function isAppCheckTokenError(err: unknown): boolean {
+  const code = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
+  return code === "app-check/invalid-argument" || code === "app-check/app-check-token-expired";
 }
