@@ -5,6 +5,59 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+/**
+ * Interface language (`ar` is Tunisian Arabic, right-to-left).
+ */
+export type Lang = typeof Lang[keyof typeof Lang];
+
+
+export const Lang = {
+  fr: 'fr',
+  ar: 'ar',
+  en: 'en',
+} as const;
+
+export type Role = typeof Role[keyof typeof Role];
+
+
+export const Role = {
+  customer: 'customer',
+  courier: 'courier',
+  ops: 'ops',
+  support: 'support',
+  admin: 'admin',
+  shop_member: 'shop_member',
+} as const;
+
+export interface RoleGrant {
+  role: Role;
+  /**
+     * Set only for `shop_member`.
+     * @nullable
+     */
+  shopId: string | null;
+}
+
+export interface Me {
+  id: string;
+  /**
+     * Verified phone number in E.164 (from Firebase Authentication).
+     * @nullable
+     */
+  phoneE164: string | null;
+  lang: Lang | null;
+  roles: RoleGrant[];
+  createdAt: string;
+}
+
+export interface ProvisionMeInput {
+  lang?: Lang;
+}
+
+export interface UpdateMeInput {
+  lang: Lang;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -79,6 +132,21 @@ export interface ApiError {
   /** Correlates the response with server logs. */
   requestId?: string;
 }
+
+/**
+ * Missing, invalid or expired ID token, or a deleted account
+ */
+export type UnauthenticatedResponse = ApiError;
+
+/**
+ * Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me)
+ */
+export type ForbiddenResponse = ApiError;
+
+/**
+ * Invalid request body
+ */
+export type ValidationFailedResponse = ApiError;
 
 /**
  * Page size for cursor pagination (ADR 0006).

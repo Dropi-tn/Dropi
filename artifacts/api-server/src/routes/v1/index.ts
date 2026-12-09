@@ -1,6 +1,7 @@
 import { Router, type IRouter, type RequestHandler } from "express";
 import { notFound } from "../../lib/api-error";
 import { authenticate, requireUser } from "../../middlewares/auth";
+import meRouter from "./me";
 
 // /api/v1 (ADR 0006). Private by default (ADR 0007, #96): every route is mounted
 // in one of three groups, and only the first is reachable without a token.
@@ -22,7 +23,8 @@ export type V1Routes = {
 
 export const V1_ROUTES: V1Routes = {
   publicRoutes: [],
-  signedInRoutes: [],
+  // /me: POST provisions the user, so it must run before requireUser (#129).
+  signedInRoutes: [meRouter],
   userRoutes: [],
 };
 

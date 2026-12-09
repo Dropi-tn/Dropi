@@ -54,3 +54,57 @@ export const CreateWaitlistSignupResponse = zod.object({
 export const DownloadSellerGuideResponse = zod.unknown()
 
 
+/**
+ * @summary The signed-in user, with roles from the database
+ */
+export const GetMeResponse = zod.object({
+  "id": zod.uuid(),
+  "phoneE164": zod.string().nullable().describe('Verified phone number in E.164 (from Firebase Authentication).'),
+  "lang": zod.union([zod.enum(['fr', 'ar', 'en']).describe('Interface language (`ar` is Tunisian Arabic, right-to-left).'),zod.null()]),
+  "roles": zod.array(zod.object({
+  "role": zod.enum(['customer', 'courier', 'ops', 'support', 'admin', 'shop_member']),
+  "shopId": zod.uuid().nullable().describe('Set only for `shop_member`.')
+})),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * Creates the Dropi user for the verified Firebase identity, with the phone number taken from the ID token and the `customer` role. Calling it again returns the existing user (200) and changes nothing.
+ * @summary Create the user on first sign-in (idempotent)
+ */
+export const ProvisionMeBody = zod.object({
+  "lang": zod.enum(['fr', 'ar', 'en']).optional().describe('Interface language (`ar` is Tunisian Arabic, right-to-left).')
+})
+
+export const ProvisionMeResponse = zod.object({
+  "id": zod.uuid(),
+  "phoneE164": zod.string().nullable().describe('Verified phone number in E.164 (from Firebase Authentication).'),
+  "lang": zod.union([zod.enum(['fr', 'ar', 'en']).describe('Interface language (`ar` is Tunisian Arabic, right-to-left).'),zod.null()]),
+  "roles": zod.array(zod.object({
+  "role": zod.enum(['customer', 'courier', 'ops', 'support', 'admin', 'shop_member']),
+  "shopId": zod.uuid().nullable().describe('Set only for `shop_member`.')
+})),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Update the signed-in user's preferences
+ */
+export const UpdateMeBody = zod.object({
+  "lang": zod.enum(['fr', 'ar', 'en']).describe('Interface language (`ar` is Tunisian Arabic, right-to-left).')
+})
+
+export const UpdateMeResponse = zod.object({
+  "id": zod.uuid(),
+  "phoneE164": zod.string().nullable().describe('Verified phone number in E.164 (from Firebase Authentication).'),
+  "lang": zod.union([zod.enum(['fr', 'ar', 'en']).describe('Interface language (`ar` is Tunisian Arabic, right-to-left).'),zod.null()]),
+  "roles": zod.array(zod.object({
+  "role": zod.enum(['customer', 'courier', 'ops', 'support', 'admin', 'shop_member']),
+  "shopId": zod.uuid().nullable().describe('Set only for `shop_member`.')
+})),
+  "createdAt": zod.coerce.date()
+})
+
+

@@ -1,0 +1,91 @@
+import { Router, type IRouter, type Request } from "express";
+import { eq } from "drizzle-orm";
+import { GetMeResponse, ProvisionMeBody, ProvisionMeResponse, UpdateMeBody, UpdateMeResponse } from "@workspace/api-zod";
+import { db, userRolesTable, usersTable } from "@workspace/db";
+import { ApiHttpError, forbidden } from "../../lib/api-error";
+import { loadPrincipal, type Principal } from "../../lib/auth/principal";
+import { principalOf, requireUser } from "../../middlewares/auth";
+
+// /api/v1/me (ADR 0007, #129). Mounted in the `signedInRoutes` group: the token is
+// verified, but POST must work before the user exists (lazy provisioning).
+
+const router: IRouter = Router();
+
+const E164 = /^\+[1-9][0-9]{6,14}$/;
+
+const toMe = (p: Principal) => ({
+  id: p.userId,
+  phoneE164: p.phoneE164,
+  lang: p.lang,
+  roles: p.roles,
+  createdAt: p.createdAt,
+});
+
+const validationFailed = () => new ApiHttpError(400, "validation_failed", "Please check the request.");
+
+const bodyOf = (req: Request) =>
+  req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+
+// Drizzle wraps driver errors (DrizzleQueryError) and keeps the pg error in `cause`.
+function isUniqueViolation(err: unknown, constraint: string): boolean {
+  for (let e: unknown = err; typeof e === "object" && e !== null; e = (e as { cause?: unknown }).cause) {
+    const { code, constraint: name } = e as { code?: unknown; constraint?: unknown };
+    if (code === "23505" && name === constraint) return true;
+  }
+  return false;
+}
+
+router.post("/me", async (req, res) => {
+  const parsed = ProvisionMeBody.safeParse(bodyOf(req));
+  if (!parsed.success) throw validationFailed();
+
+  const auth = req.auth!;
+  if (auth.principal) {
+    res.status(200).json(ProvisionMeResponse.parse(toMe(auth.principal)));
+    return;
+  }
+
+  // The phone number comes from the verified token only (never from the body).
+  const phone = auth.token.phone_number;
+  if (typeof phone !== "string" || !E164.test(phone)) {
+    throw forbidden("Sign in with your phone number.", { reason: "phone_required" });
+  }
+
+  let created = false;
+  try {
+    await db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(usersTable)
+        .values({ firebaseUid: auth.token.uid, phoneE164: phone, lang: parsed.data.lang ?? null })
+        .onConflictDoNothing({ target: usersTable.firebaseUid })
+        .returning({ id: usersTable.id });
+      if (inserted.length === 0) return; // a concurrent first call created it
+      await tx.insert(userRolesTable).values({ userId: inserted[0].id, role: "customer" });
+      created = true;
+    });
+  } catch (err) {
+    // The number is still attached to another (older) Dropi account.
+    if (isUniqueViolation(err, "users_phone_e164_unique")) {
+      throw new ApiHttpError(409, "conflict", "This phone number is already linked to another account.");
+    }
+    throw err;
+  }
+
+  const principal = await loadPrincipal(auth.token.uid);
+  if (!principal) throw new Error("user missing right after provisioning");
+  res.status(created ? 201 : 200).json(ProvisionMeResponse.parse(toMe(principal)));
+});
+
+router.get("/me", requireUser, (req, res) => {
+  res.json(GetMeResponse.parse(toMe(principalOf(req))));
+});
+
+router.patch("/me", requireUser, async (req, res) => {
+  const parsed = UpdateMeBody.safeParse(bodyOf(req));
+  if (!parsed.success) throw validationFailed();
+  const principal = principalOf(req);
+  await db.update(usersTable).set({ lang: parsed.data.lang, updatedAt: new Date() }).where(eq(usersTable.id, principal.userId));
+  res.json(UpdateMeResponse.parse(toMe({ ...principal, lang: parsed.data.lang })));
+});
+
+export default router;

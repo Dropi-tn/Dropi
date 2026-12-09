@@ -20,6 +20,15 @@
 - Contract tests in `artifacts/api-server/test/waitlist.test.ts` pin paths, codes and bodies. **Breaking changes (E1)** — removing/renaming fields or paths, changing status codes or required fields — need the `E1-breaking-api` label and approval; prefer additive changes.
 - Enums in the spec are closed: adding a value is additive, removing one is breaking.
 
+## `/api/v1` endpoints (implemented)
+| Endpoint | Auth | Notes |
+|---|---|---|
+| `POST /v1/me` | token (user may not exist) | Creates the user on first sign-in: phone from the verified token (never the body), role `customer`, optional `lang`. 201 created, 200 already existed (idempotent, also under concurrency), 403 `phone_required` without a phone identity, 409 when the number still belongs to another account. |
+| `GET /v1/me` | user | `{ id, phoneE164, lang, roles: [{ role, shopId }], createdAt }`; roles from Postgres. |
+| `PATCH /v1/me` | user | `{ lang }` (`fr`, `ar`, `en`). |
+
+Clients call `POST /v1/me` right after every sign-in, then use the returned roles and language.
+
 ## Conventions for new endpoints ([ADR 0006](../adr/0006-api-conventions.md))
 - New business endpoints under `/api/v1/...`; legacy routes above stay frozen.
 - Errors: `ApiError` (`error`, `code` from `ErrorCode`, optional `details`, `requestId`); `/v1` always sends `code`. Status mapping in the ADR (404 also for other users' objects).
