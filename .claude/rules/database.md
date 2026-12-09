@@ -12,5 +12,5 @@ Details: [docs/architecture/data-model.md](../../docs/architecture/data-model.md
 4. Migrations run in the deploy job against Neon's **direct** URL before the new code goes live. Never run `drizzle-kit push` (or `push-force`) against Neon; `push` is for throwaway local databases only.
 5. Money is integer minor units (millimes); never floats. Timestamps are `timestamptz`.
 6. The pool in `lib/db/src/index.ts` is lazy and small (Cloud Functions × `PG_POOL_MAX`). Do not create other pools or connect at import time.
-7. Personal data columns must be added to the retention register (#85) in the same PR.
+7. Personal data columns must be added to the [retention register](../../docs/privacy/retention.md) in the same PR.
 8. The API runs as `dropi_app` (DML only). Migrations must not depend on the app role having more rights; tables created by migrations get its grants through default privileges (`0001_app_role.sql`). Never grant DDL to `dropi_app`.

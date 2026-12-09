@@ -36,7 +36,7 @@ Unique index `waitlist_signups_email_tag_unique (email, tag)` — one row per ad
 | `request_id` | text | correlates with logs |
 | `summary` | jsonb | ids and changed field names only — **no personal data** |
 
-Append-only: `dropi_app` has only `INSERT, SELECT`; triggers reject `UPDATE`, `DELETE` and `TRUNCATE` for every role (migration `0002_audit_events.sql`). Corrections are new events. Write it with `recordAuditEvent()` (`artifacts/api-server/src/lib/audit/`) inside the same transaction as the change. Retention to be set in the register (#85).
+Append-only: `dropi_app` has only `INSERT, SELECT`; triggers reject `UPDATE`, `DELETE` and `TRUNCATE` for every role (migration `0002_audit_events.sql`). Corrections are new events. Write it with `recordAuditEvent()` (`artifacts/api-server/src/lib/audit/`) inside the same transaction as the change. Retention: 3 years ([retention register](../privacy/retention.md)).
 
 ### `outbox` — `lib/db/src/schema/outbox.ts` (#112)
 Generic transactional outbox for emails, SMS and outbound webhooks: the side effect is written in the same transaction as the business change and delivered later by a worker, so it is sent if and only if the change committed.
@@ -59,7 +59,7 @@ Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE 
 - One file per table; export the table, a `createInsertSchema` insert schema and inferred types.
 - Integer minor units for money (millimes), never floats; `timestamptz` for time.
 - Expand-only migrations per release; contract steps later with the `E4-contract-migration` label.
-- Every personal-data column is listed in the retention register (#85).
+- Every personal-data column is listed in the [retention register](../privacy/retention.md).
 
 ## Planned (see the roadmap #53)
 Users and roles (#95), addresses (#100), zones/prices/slots (#99), orders and order events (#101), idempotency keys (#145), tracking tokens (#102), ledger (#107), payments (#110). A Firestore database exists in project `dropi-tn` but holds no application data; it is reserved for the planned email queue (#224).

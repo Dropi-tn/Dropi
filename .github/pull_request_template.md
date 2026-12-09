@@ -13,6 +13,7 @@ Closes #
 - [ ] No breaking API change, or labelled `E1-breaking-api` and approved
 - [ ] Docs/ADRs updated; `pnpm run check:docs` passes
 - [ ] No secrets or personal data in code, logs or this PR
+- [ ] New or changed personal data (columns, files, log fields, third parties) recorded in `docs/privacy/retention.md`
 
 ## Rollback
 
