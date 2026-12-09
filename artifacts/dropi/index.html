@@ -94,6 +94,7 @@
     .step p{max-width:290px;color:var(--muted);font-size:14px;line-height:1.7;margin:0}
     .nav-free-calculator{color:var(--green);font-size:13px;font-weight:750;text-decoration:none;white-space:nowrap}
     .nav-free-calculator:hover{text-decoration:underline;text-underline-offset:4px}
+    .nav-login{color:var(--green);font-size:13px;font-weight:750;white-space:nowrap;text-underline-offset:4px}
     .lead-magnet{background:var(--green);color:#f7f3e8;padding:86px clamp(24px,8.3vw,132px)}
     .lead-magnet-inner{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.8fr);align-items:center;gap:clamp(34px,7vw,94px)}
     .lead-magnet .section-kicker{color:var(--lime)}
@@ -257,6 +258,7 @@
       .lang-switch button{padding:6px 5px;font-size:10px}
       .lang-switch{grid-column:2;grid-row:1;justify-self:end}
       .nav-free-calculator{grid-column:1;grid-row:2;align-self:center;justify-self:start;font-size:10px}
+      .nav-login{grid-column:1;grid-row:2;align-self:center;justify-self:end;font-size:10px}
       .nav-cta{grid-column:2;grid-row:2;justify-self:end;font-size:10px;padding:8px 8px;gap:4px}
       .nav-cta svg{display:none}
       .hero{padding:56px 22px 48px;gap:6px}
@@ -295,6 +297,7 @@
     </a>
     <div class="top-actions">
       <a class="nav-free-calculator" href="#time-calculator" data-i18n="navCalculator">Calculateur</a>
+      <a class="nav-login" href="/app/sign-in" data-i18n="navLogin">Se connecter</a>
       <div class="lang-switch" role="group" aria-label="Choisir la langue">
         <button type="button" data-lang="fr" aria-pressed="true">FR</button>
         <button type="button" data-lang="en" aria-pressed="false">EN</button>
@@ -606,6 +609,7 @@
         serverError:"L’inscription n’a pas pu être enregistrée. Réessayez, s’il vous plaît.",
         sending:"Envoi en cours…",
         navCalculator:"Calculateur",
+        navLogin:"Se connecter",
         calculatorKicker:"Calculateur gratuit",
         calculatorTitle:"Combien de temps perdez-vous pour envoyer un colis ?",
         calculatorIntroCopy:"Faites le calcul en 30 secondes : déplacements, attente, et le trajet de votre proche pour récupérer le colis.",
@@ -684,6 +688,7 @@
         serverError:"We couldn’t save your signup. Please try again.",
         sending:"Sending…",
         navCalculator:"Calculator",
+        navLogin:"Sign in",
         calculatorKicker:"Free calculator",
         calculatorTitle:"How much time do you lose sending a parcel?",
         calculatorIntroCopy:"Work it out in 30 seconds: your trips, waiting time, and your recipient’s trip to collect the parcel.",
@@ -762,6 +767,7 @@
         serverError:"لم نتمكن من حفظ تسجيلك. حاول مرة أخرى من فضلك.",
         sending:"جارٍ الإرسال…",
         navCalculator:"الحاسبة",
+        navLogin:"دخول",
         calculatorKicker:"حاسبة مجانية",
         calculatorTitle:"كم من الوقت تخسر لإرسال طرد؟",
         calculatorIntroCopy:"احسبها في 30 ثانية: تنقّلك، وقت الانتظار، ومشوار الشخص الذي سيستلم الطرد.",
@@ -859,7 +865,7 @@
           guideFormMessage.textContent="";
         }
       }
-      document.querySelectorAll("[data-lang]").forEach(function(button){button.addEventListener("click",function(){setLanguage(button.dataset.lang)})});
+      document.querySelectorAll("[data-lang]").forEach(function(button){button.addEventListener("click",function(){setLanguage(button.dataset.lang);try{localStorage.setItem("dropi.lang",button.dataset.lang)}catch(e){}})}); // the customer app (/app) opens in the chosen language
       setLanguage("fr");
       // The seller-guide dialog was removed from the markup (see #7); only wire it if present.
       if(guideDialog){

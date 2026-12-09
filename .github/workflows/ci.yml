@@ -115,10 +115,11 @@ jobs:
             "npm test --prefix infra/firestore-rules-test"
 
       - name: Full-stack test (Firebase emulators -> Postgres)
-        # Hosting -> /api rewrite -> Cloud Function -> CI Postgres, then the landing
-        # page in headless Chrome (no JS errors, form really POSTs). Offline
-        # ("demo-" project); the function reads DATABASE_URL from .secret.local.
+        # Hosting -> /api rewrite -> Cloud Function -> CI Postgres, then in headless
+        # Chrome the landing page (no JS errors, form really POSTs) and phone sign-in
+        # in the customer app (#133: Auth emulator code -> POST /api/v1/me -> home).
+        # Offline ("demo-" project); the function reads DATABASE_URL from .secret.local.
         run: |
           printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/.secret.local
-          firebase emulators:exec --project demo-dropi --only hosting,functions \
-            "bash infra/emulator-test.sh && node infra/landing-browser-check.mjs http://127.0.0.1:5000/"
+          firebase emulators:exec --project demo-dropi --only auth,hosting,functions \
+            "bash infra/emulator-test.sh && node infra/landing-browser-check.mjs http://127.0.0.1:5000/ && node infra/app-browser-check.mjs http://127.0.0.1:5000"

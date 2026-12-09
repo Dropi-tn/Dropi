@@ -1,0 +1,128 @@
+// End-to-end check of phone sign-in in the customer app (#133), in headless Chrome
+// over the DevTools Protocol (no extra dependencies, like landing-browser-check.mjs).
+// Runs under `firebase emulators:exec --only auth,hosting,functions` (offline
+// "demo-dropi" project): the app on localhost uses the Auth emulator, and the SMS
+// code is read from the emulator's REST API. Moves to Playwright with #71.
+//
+//   node infra/app-browser-check.mjs http://127.0.0.1:5000
+//
+// Checks: landing "sign in" link -> /app/sign-in; invalid number refused; sign-in
+// with number + code creates the account (POST /api/v1/me 201) and shows it;
+// the session survives a reload (GET /api/v1/me 200); sign-out; ar is RTL with
+// the number kept LTR; en copy; no uncaught JS exception anywhere.
+import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const base = (process.argv[2] ?? "").replace(/\/+$/, "");
+if (!base) { console.error("usage: app-browser-check.mjs BASE_URL"); process.exit(2); }
+const AUTH_EMULATOR = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099"}`;
+const chromeBin = process.env.CHROME_BIN ?? "google-chrome";
+const port = 9334;
+const profile = mkdtempSync(path.join(tmpdir(), "app-check-"));
+const chrome = spawn(chromeBin, ["--headless=new", `--remote-debugging-port=${port}`, "--no-first-run", "--no-sandbox",
+  "--lang=fr-FR", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let targets; for (let i = 0; i < 100; i++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); break; } catch { await sleep(200); } }
+const page = targets.find((t) => t.type === "page");
+const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+let id = 0; const pending = new Map(); const exceptions = []; const responses = []; const reqs = new Map();
+ws.onmessage = (e) => { const m = JSON.parse(e.data);
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+  if (m.method === "Runtime.exceptionThrown") exceptions.push(m.params.exceptionDetails.exception?.description?.split("\n")[0] ?? m.params.exceptionDetails.text);
+  if (m.method === "Network.requestWillBeSent") reqs.set(m.params.requestId, m.params.request.method);
+  if (m.method === "Network.responseReceived") {
+    const u = new URL(m.params.response.url);
+    if (u.pathname.startsWith("/api/")) responses.push(`${reqs.get(m.params.requestId)} ${u.pathname} ${m.params.response.status}`);
+  } };
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const evalJs = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result.result?.value;
+const text = () => evalJs(`document.querySelector("main")?.innerText ?? ""`);
+async function waitFor(expr, what, ms = 15000) {
+  for (let t = 0; t < ms; t += 200) { if (await evalJs(expr)) return; await sleep(200); }
+  throw new Error(`timed out waiting for ${what}; page says: ${JSON.stringify(await text())}`);
+}
+async function goto(url) { await send("Page.navigate", { url }); await sleep(300); }
+async function type(selector, value) {
+  await evalJs(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.focus(); el.select?.(); return true })()`);
+  await send("Input.insertText", { text: value }); // real input events, so React sees them
+}
+const click = (selector) => evalJs(`document.querySelector(${JSON.stringify(selector)}).click(), true`);
+
+const failures = [];
+const check = (name, ok, detail = "") => { console.log(`  ${ok ? "✔" : "✘"} ${name}${ok ? "" : ` ${detail}`}`); if (!ok) failures.push(name); };
+const national = `2${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
+const e164 = `+216${national}`;
+const shown = `+216 ${national.slice(0, 2)} ${national.slice(2, 5)} ${national.slice(5)}`;
+
+try {
+  await send("Runtime.enable"); await send("Network.enable"); await send("Page.enable");
+
+  // 1. The landing page links to sign-in.
+  await goto(`${base}/`);
+  await waitFor(`!!document.querySelector('a.nav-login')`, "the landing sign-in link");
+  check("landing links to /app/sign-in", (await evalJs(`document.querySelector('a.nav-login').getAttribute('href')`)) === "/app/sign-in");
+  await click('[data-lang="fr"]'); // the language chosen on the landing page carries over to the app
+  await click("a.nav-login");
+  await waitFor(`location.pathname === "/app/sign-in" && !!document.querySelector("#phone")`, "the phone form");
+  check("sign-in page in French (language from the landing page)", (await text()).includes("Connexion"), JSON.stringify(await text()));
+
+  // 2. Invalid number: refused in the browser, no SMS requested.
+  await type("#phone", "1234");
+  await click("form button[type=submit]");
+  await waitFor(`!!document.querySelector('[role=alert]')`, "the invalid-number message");
+  check("invalid number refused", (await evalJs(`document.querySelector('[role=alert]').innerText`)).includes("8 chiffres"));
+
+  // 3. Number -> SMS code (from the Auth emulator) -> account created.
+  await type("#phone", `${national.slice(0, 2)} ${national.slice(2, 5)} ${national.slice(5)}`);
+  await click("form button[type=submit]");
+  await waitFor(`!!document.querySelector("#code")`, "the code form");
+  check("code screen shows the number", (await text()).includes(shown));
+  check("resend is on a countdown", /Renvoyer le code dans \d+ s/.test(await text()));
+  let code;
+  for (let i = 0; i < 25 && !code; i++) {
+    const { verificationCodes = [] } = await (await fetch(`${AUTH_EMULATOR}/emulator/v1/projects/demo-dropi/verificationCodes`)).json();
+    code = verificationCodes.filter((c) => c.phoneNumber === e164).at(-1)?.code;
+    if (!code) await sleep(200);
+  }
+  if (!code) throw new Error("the Auth emulator has no verification code for the test number");
+  await type("#code", code === "000000" ? "111111" : "000000"); // a wrong code first
+  await waitFor(`!!document.querySelector('[role=alert]')`, "the wrong-code message");
+  check("wrong code refused", (await evalJs(`document.querySelector('[role=alert]').innerText`)).includes("Code incorrect"));
+  await type("#code", code); // six digits submit by themselves (paste / autofill)
+  await waitFor(`["/app", "/app/"].includes(location.pathname) && document.querySelector("main").innerText.includes("Connecté avec")`, "the signed-in home");
+  check("signed-in home shows the number", (await text()).includes(shown));
+  check("account created (POST /api/v1/me 201)", responses.includes("POST /api/v1/me 201"), JSON.stringify(responses));
+
+  // 4. The session survives a reload; the API recognises the account.
+  responses.length = 0;
+  await goto(`${base}/app`);
+  await waitFor(`document.querySelector("main")?.innerText.includes("Connecté avec")`, "the home after reload");
+  check("still signed in after reload (GET /api/v1/me 200)", responses.includes("GET /api/v1/me 200"), JSON.stringify(responses));
+  await goto(`${base}/app/sign-in`);
+  await waitFor(`["/app", "/app/"].includes(location.pathname)`, "the redirect of a signed-in user away from sign-in");
+  check("signed-in user is sent home from /app/sign-in", true);
+
+  // 5. Arabic: right-to-left, number still left-to-right.
+  await evalJs(`[...document.querySelectorAll('header [aria-pressed]')].find((b) => b.textContent === "عربي").click(), true`);
+  await waitFor(`document.documentElement.dir === "rtl"`, "dir=rtl");
+  check("ar is right-to-left", (await evalJs(`document.documentElement.lang`)) === "ar");
+  check("ar text, number isolated LTR", (await evalJs(`document.querySelector("main").textContent`)).includes(`⁦${shown}⁩`));
+
+  // 6. Sign out (in English).
+  await evalJs(`[...document.querySelectorAll('header [aria-pressed]')].find((b) => b.textContent === "EN").click(), true`);
+  await waitFor(`document.documentElement.dir === "ltr" && document.querySelector("main").innerText.includes("Sign out")`, "the English home");
+  await evalJs(`[...document.querySelectorAll("main button")].find((b) => b.textContent === "Sign out").click(), true`);
+  await waitFor(`document.querySelector("main").innerText.includes("Sign in or create an account")`, "the signed-out home");
+  check("signed out", true);
+} catch (err) {
+  check("flow completed", false, String(err.message ?? err));
+}
+
+check("no uncaught JS exceptions", exceptions.length === 0, JSON.stringify(exceptions));
+chrome.kill();
+if (failures.length) { console.error(`::error::Customer app sign-in check failed: ${failures.join("; ")}`); process.exit(1); }
+console.log("Customer app sign-in check passed");
+process.exit(0);
