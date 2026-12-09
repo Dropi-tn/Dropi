@@ -11,7 +11,7 @@ The constraints:
 - PostgreSQL is the only application database (ADR 0003). Neon is already reached on every request, and the `db` pool is lazy.
 - Schema changes are expand-only migrations (ADR 0002). Sensitive actions go to the append-only audit log (#98, `recordAuditEvent()`).
 - The function scales to several instances, each with its own memory.
-- No flag code exists yet. #75 implements the reader once this ADR is accepted.
+- Implemented in #75: `runtime_config` (migration 0006), `artifacts/api-server/src/lib/flags/`, `GET /api/v1/config`, and the `set-config.yml` workflow (`src/cli/set-config.ts`).
 
 ## Decision
 1. **Storage.** A Postgres table `runtime_config` (`lib/db/src/schema/runtime-config.ts`, expand-only migration):

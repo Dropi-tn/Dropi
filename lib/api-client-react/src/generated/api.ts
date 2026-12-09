@@ -21,6 +21,7 @@ import type {
 
 import type {
   ApiError,
+  ClientConfig,
   ForbiddenResponse,
   HealthStatus,
   Me,
@@ -602,4 +603,82 @@ export const useUpdateMe = <TError = ErrorType<ValidationFailedResponse | Unauth
       > => {
       return useMutation(getUpdateMeMutationOptions(options));
     }
+
+export const getGetConfigUrl = () => {
+
+
+
+
+  return `/api/v1/config`
+}
+
+/**
+ * Public (no sign-in; App Check still applies in production). Only the keys marked client-visible in the server registry (ADR 0012). Flags are UI hints: the API checks them again on every guarded route. Values are at most 60 s old.
+ * @summary Client-visible feature flags and settings
+ */
+export const getConfig = async ( options?: Parameters<typeof customFetch>[1]): Promise<ClientConfig> => {
+
+  return customFetch<ClientConfig>(getGetConfigUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetConfigQueryKey = () => {
+    return [
+    `/api/v1/config`
+    ] as const;
+    }
+
+
+export const getGetConfigQueryOptions = <TData = Awaited<ReturnType<typeof getConfig>>, TError = ErrorType<UnauthenticatedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetConfigQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getConfig>>> = ({ signal }) => getConfig({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getConfig>>>
+export type GetConfigQueryError = ErrorType<UnauthenticatedResponse>
+
+
+/**
+ * Public (no sign-in; App Check still applies in production). Only the keys marked client-visible in the server registry (ADR 0012). Flags are UI hints: the API checks them again on every guarded route. Values are at most 60 s old.
+ * @summary Client-visible feature flags and settings
+ */
+export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TError = ErrorType<UnauthenticatedResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

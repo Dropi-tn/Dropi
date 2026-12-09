@@ -108,3 +108,16 @@ export const UpdateMeResponse = zod.object({
 })
 
 
+/**
+ * Public (no sign-in; App Check still applies in production). Only the keys marked client-visible in the server registry (ADR 0012). Flags are UI hints: the API checks them again on every guarded route. Values are at most 60 s old.
+ * @summary Client-visible feature flags and settings
+ */
+export const GetConfigResponse = zod.object({
+  "booking": zod.boolean().describe('Quotes and order creation are open.'),
+  "onlinePayment": zod.boolean().describe('Card payment (Stripe) is offered.'),
+  "shopCod": zod.boolean().describe('Shop cash-on-delivery flows are open.'),
+  "liveMap": zod.boolean().describe('Live courier position on the tracking page.'),
+  "pilotCities": zod.array(zod.string()).describe('Zone or city codes open for booking.')
+})
+
+

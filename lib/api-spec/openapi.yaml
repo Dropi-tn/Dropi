@@ -14,6 +14,8 @@ tags:
     description: Dropi waitlist signups and seller guide
   - name: me
     description: The signed-in user (ADR 0007)
+  - name: config
+    description: Client-visible feature flags and settings (ADR 0012)
 paths:
   /healthz:
     get:
@@ -174,6 +176,25 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/config:
+    get:
+      operationId: getConfig
+      tags: [config]
+      summary: Client-visible feature flags and settings
+      description: >-
+        Public (no sign-in; App Check still applies in production). Only the keys marked
+        client-visible in the server registry (ADR 0012). Flags are UI hints: the API checks
+        them again on every guarded route. Values are at most 60 s old.
+      security: []
+      responses:
+        "200":
+          description: Current client configuration (defaults when unset; every flag off)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientConfig"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
 components:
   securitySchemes:
     bearerAuth:
@@ -201,6 +222,28 @@ components:
           schema:
             $ref: "#/components/schemas/ApiError"
   schemas:
+    ClientConfig:
+      type: object
+      additionalProperties: false
+      required: [booking, onlinePayment, shopCod, liveMap, pilotCities]
+      properties:
+        booking:
+          type: boolean
+          description: Quotes and order creation are open.
+        onlinePayment:
+          type: boolean
+          description: Card payment (Stripe) is offered.
+        shopCod:
+          type: boolean
+          description: Shop cash-on-delivery flows are open.
+        liveMap:
+          type: boolean
+          description: Live courier position on the tracking page.
+        pilotCities:
+          type: array
+          description: Zone or city codes open for booking.
+          items:
+            type: string
     Lang:
       type: string
       description: Interface language (`ar` is Tunisian Arabic, right-to-left).

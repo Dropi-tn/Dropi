@@ -2,6 +2,7 @@ import { Router, type IRouter, type RequestHandler } from "express";
 import { notFound } from "../../lib/api-error";
 import { requireAppCheck } from "../../middlewares/app-check";
 import { authenticate, requireUser } from "../../middlewares/auth";
+import configRouter from "./config";
 import meRouter from "./me";
 
 // /api/v1 (ADR 0006). Private by default (ADR 0007, #96): every route is mounted
@@ -23,7 +24,8 @@ export type V1Routes = {
 };
 
 export const V1_ROUTES: V1Routes = {
-  publicRoutes: [],
+  // GET /config: client-visible flags, needed before sign-in (ADR 0012 §6, #75).
+  publicRoutes: [configRouter],
   // /me: POST provisions the user, so it must run before requireUser (#129).
   signedInRoutes: [meRouter],
   userRoutes: [],

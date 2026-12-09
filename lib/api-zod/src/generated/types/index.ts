@@ -8,6 +8,7 @@
 
 export * from './apiError';
 export * from './apiErrorDetails';
+export * from './clientConfig';
 export * from './cursorParameter';
 export * from './errorCode';
 export * from './forbiddenResponse';

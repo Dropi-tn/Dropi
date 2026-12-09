@@ -43,6 +43,13 @@
       "when": 1796836095305,
       "tag": "0005_session_revocation",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796858177370,
+      "tag": "0006_runtime_config",
+      "breakpoints": true
     }
   ]
 }

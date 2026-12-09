@@ -187,8 +187,11 @@ describe("private by default", () => {
     expect((await request(app).get("/api/v1/brand-new").set("Authorization", "Bearer tok.customer.a")).status).toBe(200);
   });
 
-  it("has no public /v1 routes yet (adding one is a reviewed, explicit change)", () => {
-    expect(V1_ROUTES.publicRoutes).toHaveLength(0);
+  it("has exactly the reviewed public /v1 routes (adding one is an explicit change)", async () => {
+    // Only GET /v1/config (ADR 0012 §6, #75). Anything else needs a reviewed reason here.
+    expect(V1_ROUTES.publicRoutes).toHaveLength(1);
+    expect((await request(realApp).get("/api/v1/config")).status).toBe(200);
+    expect((await request(realApp).post("/api/v1/config")).status).toBe(401);
   });
 
   it("answers any /api/v1 path on the real app with 401 JSON and no caching", async () => {

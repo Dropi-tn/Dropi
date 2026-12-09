@@ -1,0 +1,66 @@
+name: Set a feature flag — production
+
+# Feature flags and runtime settings change only here until the ops console exists
+# (ADR 0012 §5, #75): manually, by a user listed in PROD_DEPLOYERS, with the typed
+# confirmation. The change and its audit event (config.set, { key, from, to } and the
+# operator's GitHub login) are written in one transaction; re-running is a no-op.
+# Every instance applies it within the 60 s cache TTL. `default` deletes the row
+# (back to the registry default: flags off, no pilot city).
+on:
+  workflow_dispatch:
+    inputs:
+      key:
+        description: Flag or setting.
+        type: choice
+        options: [booking, online_payment, shop_cod, auto_dispatch, live_map, email, pilot_cities]
+        required: true
+      value:
+        description: 'JSON value (true, false, ["tunis","ariana"]) or "default".'
+        required: true
+      confirm:
+        description: Type "production" to confirm a configuration change in production.
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: set-config-production
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Authorisation checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read # to load the local guard action
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/require-prod-operator
+        with:
+          confirm: ${{ inputs.confirm }}
+          deployers: ${{ vars.PROD_DEPLOYERS }}
+          action: change feature flags in production
+
+  set-config:
+    name: Set the value
+    needs: guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production # DATABASE_URL: the runtime role dropi_app (DML only) is enough
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Set the value (audited)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          CONFIG_KEY: ${{ inputs.key }}
+          CONFIG_VALUE: ${{ inputs.value }}
+          CONFIG_OPERATOR: ${{ github.triggering_actor }}
+        run: pnpm --filter @workspace/api-server exec tsx src/cli/set-config.ts
