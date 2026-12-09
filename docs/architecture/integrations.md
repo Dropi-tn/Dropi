@@ -12,15 +12,16 @@
 ## Planned (not implemented — follow the issue)
 | Integration | Status | Issue |
 |---|---|---|
-| Stripe (online payments; cash on delivery stays default) | account eligibility/currency decision pending | epic #27, ADR #109 |
-| Firebase Trigger Email + SMTP provider (Firestore `mail` queue fed from a Postgres outbox) | Firebase Extensions shut down on 2027-03-31 → migration planned | epic #222, ADR #223, #232 |
+| Stripe (online payments; cash on delivery stays default) | decided (ADR 0009): US entity, TND else EUR; implementation after the pilot | epic #27 |
+| Firebase Trigger Email + SMTP provider (Firestore `mail` queue fed from a Postgres outbox) | design decided in [ADR 0011](../adr/0011-email-trigger-email-outbox-relay.md); provider pending (#117); Extensions shut down on 2027-03-31 → migration by 2027-02-28 | epic #222, #224–#232 |
 | SMS provider (booking/delivery notifications) | provider not chosen | #163, #164 |
 | Firebase Authentication (phone sign-in) + App Check | ADR pending | #94, #128, #130 |
-| Maps (address pins) | provider not chosen | #137 |
+| Maps (address pins) | Leaflet + OSM-based tiles from a keyed provider, provider account to choose on price ([ADR 0015](../adr/0015-map-provider.md)) | #137, #138 |
 | Cloud Storage (proof photos, courier documents) | planned | #105 |
 
 ## Rules for adding an integration
 - Server-side only; credentials in Secret Manager via `FUNCTION_SECRETS` and `defineSecret`, never in the repo or client code.
+- Calls to URLs that users or shops supply (webhooks) use `safeDeliver()` from `artifacts/api-server/src/lib/outbound-http` (SSRF protection, #113).
 - Create clients lazily (no import-time connections), with timeouts and idempotency for retried calls.
 - Side effects that must happen exactly once after a database change go through the planned outbox (#112), not inline in the request.
 - Document the integration here and, for a new kind of dependency, in an ADR.

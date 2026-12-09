@@ -18,7 +18,7 @@ Full version: [docs/engineering/workflow.md](../../docs/engineering/workflow.md)
 - Rebase on `main` before opening the PR; resolve conflicts by keeping both intents, never by deleting the other change.
 - Generated files (`lib/api-zod/src/generated`, `lib/api-client-react/src/generated`) and migrations are conflict hot spots: regenerate after rebasing instead of hand-merging; never edit or renumber a migration that is already on `main`.
 - If two open PRs change the same contract (OpenAPI path, table, shared module), the second one waits or coordinates in the issue.
-- Merging to `main` deploys to production. Don't merge red CI; don't merge your own PR without the team's agreed review.
+- Merging to `main` does **not** deploy: production deploys are run manually by an allowed deployer (`PROD_DEPLOYERS`, #90). Don't merge red CI; don't merge your own PR without the team's agreed review; tell the deployer what needs releasing.
 
 ## Definition of done
 Tests and checks pass · acceptance criteria met · docs updated · no unrelated changes · summary of files, decisions, debt and limitations posted on the PR.

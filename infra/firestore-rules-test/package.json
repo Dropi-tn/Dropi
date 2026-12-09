@@ -1,0 +1,13 @@
+{
+  "name": "dropi-firestore-rules-test",
+  "private": true,
+  "type": "module",
+  "description": "Firestore security rules test (#224), run in the Firestore emulator. Installed with npm ci from the committed lockfile.",
+  "scripts": {
+    "test": "node --test rules.test.mjs"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.4.0"
+  }
+}

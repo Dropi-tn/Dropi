@@ -41,10 +41,14 @@ describe.skipIf(!hasDb)("audit log (append-only)", () => {
     expect(rows[0].n).toBe(0);
   });
 
-  it("rejects UPDATE, DELETE and TRUNCATE for every role (trigger)", async () => {
-    await expect(dbModule.pool.query("update audit_events set action = 'tampered'")).rejects.toThrow(/append-only/);
-    await expect(dbModule.pool.query("delete from audit_events")).rejects.toThrow(/append-only/);
-    await expect(dbModule.pool.query("truncate audit_events")).rejects.toThrow(/append-only/);
+  it("rejects UPDATE, DELETE and TRUNCATE (trigger for the owner, privileges for the app role)", async () => {
+    // Connected as the owner (local run), the append-only trigger fires; connected as
+    // the restricted app role (CI, #64), the missing privilege is reported first.
+    const { rows } = await dbModule.pool.query("select current_user = 'dropi_app' as is_app_role");
+    const expected = rows[0].is_app_role ? /permission denied/ : /append-only/;
+    await expect(dbModule.pool.query("update audit_events set action = 'tampered'")).rejects.toThrow(expected);
+    await expect(dbModule.pool.query("delete from audit_events")).rejects.toThrow(expected);
+    await expect(dbModule.pool.query("truncate audit_events")).rejects.toThrow(expected);
   });
 
   it("gives the app role INSERT/SELECT only", async () => {

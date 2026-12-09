@@ -2,7 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 
 // Runs only when DATABASE_URL points at a migrated test database (CI does this).
-// Never point it at production: every test empties waitlist_signups.
+// Never point it at production: every test empties waitlist_signups. It also runs as the restricted
+// app role `dropi_app` (no TRUNCATE), hence DELETE rather than TRUNCATE (#64).
 const hasDb = Boolean(process.env.DATABASE_URL);
 
 describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
@@ -15,7 +16,7 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
   });
 
   beforeEach(async () => {
-    await dbModule.pool.query("TRUNCATE waitlist_signups RESTART IDENTITY");
+    await dbModule.pool.query("DELETE FROM waitlist_signups");
   });
 
   afterAll(async () => {

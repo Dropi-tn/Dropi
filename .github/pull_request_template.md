@@ -1,4 +1,4 @@
-<!-- See docs/engineering/workflow.md. Merging to main deploys to production. -->
+<!-- See docs/engineering/workflow.md. Merging to main does not deploy; an allowed deployer runs "Deploy — production" manually. -->
 Closes #
 
 ## What and why
@@ -13,6 +13,7 @@ Closes #
 - [ ] No breaking API change, or labelled `E1-breaking-api` and approved
 - [ ] Docs/ADRs updated; `pnpm run check:docs` passes
 - [ ] No secrets or personal data in code, logs or this PR
+- [ ] New or changed personal data (columns, files, log fields, third parties) recorded in `docs/privacy/retention.md`
 
 ## Rollback
 

@@ -393,13 +393,13 @@
       <div class="waitlist-inner">
         <p class="section-kicker" data-i18n="waitKicker">À vous de jouer</p>
         <h2 class="section-title" id="waitlist-title" data-i18n="waitTitle">Soyez là dès le premier envoi.</h2>
-        <p class="waitlist-copy" data-i18n="waitCopy">Laissez votre e-mail pour marquer votre intérêt. L’inscription ne sera pas transmise ni enregistrée : Dropi est encore en préparation.</p>
+        <p class="waitlist-copy" data-i18n="waitCopy">Votre adresse e-mail sera ajoutée à la liste d’attente Dropi. Pas de carte bancaire requise.</p>
         <form id="waitlist-form" novalidate>
           <div class="form-row">
             <div class="field"><label for="email" data-i18n="emailLabel">Votre adresse e-mail</label><input id="email" name="email" type="email" autocomplete="email" placeholder="vous@exemple.tn" required aria-describedby="form-note form-message" data-i18n-placeholder="emailPlaceholder" dir="ltr"></div>
             <button class="button-primary" type="submit"><span data-i18n="formCta">Rejoindre la liste</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           </div>
-          <p class="form-note" id="form-note" data-i18n="formNote">Aucune donnée n’est envoyée ni enregistrée. Pas de carte bancaire requise.</p>
+          <p class="form-note" id="form-note" data-i18n="formNote">Votre inscription sera enregistrée dans la liste d’attente Dropi.</p>
           <div class="form-message" id="form-message" role="status" aria-live="polite"></div>
         </form>
       </div>
@@ -526,10 +526,10 @@
     (function(){
       const copy={
         fr:{
-          skip:"Aller au contenu",navCta:"Rejoindre la liste d’attente",eyebrow:"Bientôt en Tunisie",heroTitle:"Envoyez vos colis.<br><em>Sans bouger.</em>",heroText:"Un colis à expédier ? Organisez votre envoi depuis chez vous, à l’heure qui vous arrange. Dropi arrive bientôt pour simplifier les livraisons en Tunisie.",join:"Rejoindre la liste d’attente",free:"Gratuit · Sans carte bancaire",parcelArtLabel:"Illustration d’un colis en route vers sa destination",routeLabel:"DE CHEZ VOUS → À DESTINATION",routeFoot:"À VOTRE RYTHME",floatNote:"Le coursier vient à vous",problemKicker:"On connaît la situation",problemTitle:"Envoyer un colis ne devrait pas prendre toute la journée.",problem1Title:"Le temps perdu",problem1Text:"Entre le trajet, la file et les horaires, expédier un paquet peut vite bousculer votre journée.",problem2Title:"Le flou sur la livraison",problem2Text:"Une fois le colis parti, difficile de savoir où il en est et quand il arrivera.",problem3Title:"Le détour et le prix",problem3Text:"Trouver un point de dépôt pratique et comprendre les frais ne devrait pas être un casse-tête.",stepsKicker:"Simple, du départ à l’arrivée",stepsTitle:"Un envoi qui s’organise autour de vous.",stepsIntro:"Pensé pour les particuliers et les petites boutiques qui vendent sur les réseaux sociaux.",step1Title:"Préparez votre envoi",step1Text:"Indiquez les adresses de retrait et de livraison, puis choisissez le créneau qui vous convient.",step2Title:"Remettez-le à votre porte",step2Text:"Un coursier passe à l’adresse prévue. Vous lui confiez votre colis, tout simplement.",step3Title:"Suivez et réglez comme vous voulez",step3Text:"Payez dans l’application ou en espèces, puis suivez la livraison en direct.",proofKicker:"Avant le lancement",proofTitle:"On construit Dropi avec vous.",proofNote:"Ces espaces sont réservés aux retours de personnes qui auront testé le service. Aucun témoignage n’est publié pour le moment.",quoteLabel:"Retour d’un testeur — à venir",waitKicker:"À vous de jouer",waitTitle:"Soyez là dès le premier envoi.",waitCopy:"Laissez votre e-mail pour marquer votre intérêt. L’inscription ne sera pas transmise ni enregistrée : Dropi est encore en préparation.",emailLabel:"Votre adresse e-mail",emailPlaceholder:"vous@exemple.tn",formCta:"Rejoindre la liste d’attente",formNote:"Aucune donnée n’est envoyée ni enregistrée. Pas de carte bancaire requise.",success:"Merci pour votre intérêt ! Rien n’a été envoyé ni enregistré. Dropi est encore en préparation.",invalid:"Vérifiez le format de votre adresse e-mail, s’il vous plaît.",footer:"Imaginé pour la Tunisie. Bientôt près de chez vous."
+          skip:"Aller au contenu",navCta:"Rejoindre la liste d’attente",eyebrow:"Bientôt en Tunisie",heroTitle:"Envoyez vos colis.<br><em>Sans bouger.</em>",heroText:"Un colis à expédier ? Organisez votre envoi depuis chez vous, à l’heure qui vous arrange. Dropi arrive bientôt pour simplifier les livraisons en Tunisie.",join:"Rejoindre la liste d’attente",free:"Gratuit · Sans carte bancaire",parcelArtLabel:"Illustration d’un colis en route vers sa destination",routeLabel:"DE CHEZ VOUS → À DESTINATION",routeFoot:"À VOTRE RYTHME",floatNote:"Le coursier vient à vous",problemKicker:"On connaît la situation",problemTitle:"Envoyer un colis ne devrait pas prendre toute la journée.",problem1Title:"Le temps perdu",problem1Text:"Entre le trajet, la file et les horaires, expédier un paquet peut vite bousculer votre journée.",problem2Title:"Le flou sur la livraison",problem2Text:"Une fois le colis parti, difficile de savoir où il en est et quand il arrivera.",problem3Title:"Le détour et le prix",problem3Text:"Trouver un point de dépôt pratique et comprendre les frais ne devrait pas être un casse-tête.",stepsKicker:"Simple, du départ à l’arrivée",stepsTitle:"Un envoi qui s’organise autour de vous.",stepsIntro:"Pensé pour les particuliers et les petites boutiques qui vendent sur les réseaux sociaux.",step1Title:"Préparez votre envoi",step1Text:"Indiquez les adresses de retrait et de livraison, puis choisissez le créneau qui vous convient.",step2Title:"Remettez-le à votre porte",step2Text:"Un coursier passe à l’adresse prévue. Vous lui confiez votre colis, tout simplement.",step3Title:"Suivez et réglez comme vous voulez",step3Text:"Payez dans l’application ou en espèces, puis suivez la livraison en direct.",proofKicker:"Avant le lancement",proofTitle:"On construit Dropi avec vous.",proofNote:"Ces espaces sont réservés aux retours de personnes qui auront testé le service. Aucun témoignage n’est publié pour le moment.",quoteLabel:"Retour d’un testeur — à venir",waitKicker:"À vous de jouer",waitTitle:"Soyez là dès le premier envoi.",waitCopy:"Votre adresse e-mail sera ajoutée à la liste d’attente Dropi. Pas de carte bancaire requise.",emailLabel:"Votre adresse e-mail",emailPlaceholder:"vous@exemple.tn",formCta:"Rejoindre la liste d’attente",formNote:"Votre inscription sera enregistrée dans la liste d’attente Dropi.",success:"Merci ! Votre adresse est ajoutée à la liste d’attente Dropi.",invalid:"Vérifiez le format de votre adresse e-mail, s’il vous plaît.",footer:"Imaginé pour la Tunisie. Bientôt près de chez vous."
         },
         ar:{
-          skip:"انتقل إلى المحتوى",navCta:"انضم إلى قائمة الانتظار",eyebrow:"قريبًا في تونس",heroTitle:"أرسل طرودك.<br><em>من غير ما تخرج.</em>",heroText:"عندك طرد تحب تبعثه؟ حضّر الإرسال من دارك واختار الوقت اللي يناسبك. قريبًا، Dropi باش تسهّل توصيل الطرود في تونس.",join:"انضم إلى قائمة الانتظار",free:"الانضمام مجاني · لا حاجة إلى بطاقة بنكية",parcelArtLabel:"رسم توضيحي لطرد في طريقه إلى وجهته",routeLabel:"من دارك → إلى وجهته",routeFoot:"على راحتك",floatNote:"الموصل يجي لعندك",problemKicker:"نعرفوا الحكاية",problemTitle:"إرسال طرد ما يلزمش ياخذ نهارك الكل.",problem1Title:"وقت يضيع",problem1Text:"بين الطريق والصفوف ومواعيد العمل، بعث طرد ينجم يبدّل برنامج نهارك الكل.",problem2Title:"ما تعرفش وين وصل",problem2Text:"كي يخرج الطرد، موش ديما واضح وين وصل ولا وقتاش يوصل.",problem3Title:"المشوار والكلفة",problem3Text:"تلقى نقطة إيداع مناسبة وتفهم معلوم التوصيل ما يلزمهمش يكونوا حكاية معقدة.",stepsKicker:"بسهولة، من الإرسال للتوصيل",stepsTitle:"إرسال يتنظّم على وقتك.",stepsIntro:"خدمة للأفراد وللمشاريع الصغيرة اللي تبيع على مواقع التواصل الاجتماعي.",step1Title:"حضّر الإرسال",step1Text:"اكتب عنوان الاستلام وعنوان التوصيل، وبعد اختار الوقت اللي يناسبك.",step2Title:"سلّم الطرد من باب دارك",step2Text:"الموصل يجي للعنوان في الوقت المتفق عليه، وتعطيه الطرد بكل سهولة.",step3Title:"تابع وخلّص بالطريقة اللي تناسبك",step3Text:"خلّص من التطبيق ولا نقدًا، وتابع التوصيل لحظة بلحظة.",proofKicker:"قبل الإطلاق",proofTitle:"نبنيو Dropi معاكم.",proofNote:"المساحات هاذي مخصّصة لآراء أشخاص يجرّبوا الخدمة. حاليًا ما فما حتى شهادة منشورة.",quoteLabel:"رأي أحد المجرّبين — قريبًا",waitKicker:"دورك توّة",waitTitle:"كون حاضر من أول توصيل.",waitCopy:"اكتب بريدك الإلكتروني للتعبير عن اهتمامك. التسجيل ما يتبعثش وما يتخزّنش: Dropi ما زالت قيد التحضير.",emailLabel:"بريدك الإلكتروني",emailPlaceholder:"name@example.tn",formCta:"انضم إلى قائمة الانتظار",formNote:"ما يتبعت وما يتخزّن حتى معطى. ما تحتاجش بطاقة بنكية.",success:"شكرًا على اهتمامك! ما تبعث حتى شيء وما تخزّن حتى معطى. Dropi ما زالت قيد التحضير.",invalid:"من فضلك، تأكد من صيغة البريد الإلكتروني.",footer:"فكرة تونسية. قريبًا في حومتك."
+          skip:"انتقل إلى المحتوى",navCta:"انضم إلى قائمة الانتظار",eyebrow:"قريبًا في تونس",heroTitle:"أرسل طرودك.<br><em>من غير ما تخرج.</em>",heroText:"عندك طرد تحب تبعثه؟ حضّر الإرسال من دارك واختار الوقت اللي يناسبك. قريبًا، Dropi باش تسهّل توصيل الطرود في تونس.",join:"انضم إلى قائمة الانتظار",free:"الانضمام مجاني · لا حاجة إلى بطاقة بنكية",parcelArtLabel:"رسم توضيحي لطرد في طريقه إلى وجهته",routeLabel:"من دارك → إلى وجهته",routeFoot:"على راحتك",floatNote:"الموصل يجي لعندك",problemKicker:"نعرفوا الحكاية",problemTitle:"إرسال طرد ما يلزمش ياخذ نهارك الكل.",problem1Title:"وقت يضيع",problem1Text:"بين الطريق والصفوف ومواعيد العمل، بعث طرد ينجم يبدّل برنامج نهارك الكل.",problem2Title:"ما تعرفش وين وصل",problem2Text:"كي يخرج الطرد، موش ديما واضح وين وصل ولا وقتاش يوصل.",problem3Title:"المشوار والكلفة",problem3Text:"تلقى نقطة إيداع مناسبة وتفهم معلوم التوصيل ما يلزمهمش يكونوا حكاية معقدة.",stepsKicker:"بسهولة، من الإرسال للتوصيل",stepsTitle:"إرسال يتنظّم على وقتك.",stepsIntro:"خدمة للأفراد وللمشاريع الصغيرة اللي تبيع على مواقع التواصل الاجتماعي.",step1Title:"حضّر الإرسال",step1Text:"اكتب عنوان الاستلام وعنوان التوصيل، وبعد اختار الوقت اللي يناسبك.",step2Title:"سلّم الطرد من باب دارك",step2Text:"الموصل يجي للعنوان في الوقت المتفق عليه، وتعطيه الطرد بكل سهولة.",step3Title:"تابع وخلّص بالطريقة اللي تناسبك",step3Text:"خلّص من التطبيق ولا نقدًا، وتابع التوصيل لحظة بلحظة.",proofKicker:"قبل الإطلاق",proofTitle:"نبنيو Dropi معاكم.",proofNote:"المساحات هاذي مخصّصة لآراء أشخاص يجرّبوا الخدمة. حاليًا ما فما حتى شهادة منشورة.",quoteLabel:"رأي أحد المجرّبين — قريبًا",waitKicker:"دورك توّة",waitTitle:"كون حاضر من أول توصيل.",waitCopy:"سيُضاف بريدك الإلكتروني إلى قائمة انتظار Dropi. لا حاجة إلى بطاقة بنكية.",emailLabel:"بريدك الإلكتروني",emailPlaceholder:"name@example.tn",formCta:"انضم إلى قائمة الانتظار",formNote:"سيُحفظ تسجيلك في قائمة انتظار Dropi.",success:"شكرًا لك! تمت إضافة بريدك إلى قائمة انتظار Dropi.",invalid:"من فضلك، تأكد من صيغة البريد الإلكتروني.",footer:"فكرة تونسية. قريبًا في حومتك."
         }
       };
       Object.assign(copy.fr,{
@@ -591,21 +591,18 @@
         quoteKais:"“For my orders, arranging pickup in advance and knowing the price upfront would make all the difference.”",
         waitKicker:"Your turn",
         waitTitle:"Be ready to send your first package.",
-        waitCopy:"Leave your email to show your interest. Your signup won’t be sent or saved: Dropi is still in preparation.",
+        waitCopy:"Your email will be added to the Dropi waitlist. No bank card required.",
         emailLabel:"Your email address",
         emailPlaceholder:"you@example.com",
         formCta:"Join the waitlist",
-        formNote:"Your details won’t be sent or saved. No bank card required.",
-        success:"Thanks for your interest! Nothing was sent or saved. Dropi is still in preparation.",
+        formNote:"Your signup will be saved to the Dropi waitlist.",
+        success:"Thanks! Your email has been added to the Dropi waitlist.",
         invalid:"Please check that your email address is valid.",
         footer:"Made for Tunisia. Coming soon to your neighborhood.",
         brandHome:"Dropi, home",
         brandTop:"Dropi, back to top"
       };
       Object.assign(copy.fr,{
-        waitCopy:"Votre adresse e-mail sera ajoutée à la liste d’attente Dropi. Pas de carte bancaire requise.",
-        formNote:"Votre inscription sera enregistrée dans la liste d’attente Dropi.",
-        success:"Merci ! Votre adresse est ajoutée à la liste d’attente Dropi.",
         serverError:"L’inscription n’a pas pu être enregistrée. Réessayez, s’il vous plaît.",
         sending:"Envoi en cours…",
         navCalculator:"Calculateur",
@@ -684,9 +681,6 @@
         increaseRecipient:"Augmenter le temps de trajet du proche"
       });
       Object.assign(copy.en,{
-        waitCopy:"Your email will be added to the Dropi waitlist. No bank card required.",
-        formNote:"Your signup will be saved to the Dropi waitlist.",
-        success:"Thanks! Your email has been added to the Dropi waitlist.",
         serverError:"We couldn’t save your signup. Please try again.",
         sending:"Sending…",
         navCalculator:"Calculator",
@@ -765,9 +759,6 @@
         increaseRecipient:"Increase recipient travel time"
       });
       Object.assign(copy.ar,{
-        waitCopy:"سيُضاف بريدك الإلكتروني إلى قائمة انتظار Dropi. لا حاجة إلى بطاقة بنكية.",
-        formNote:"سيُحفظ تسجيلك في قائمة انتظار Dropi.",
-        success:"شكرًا لك! تمت إضافة بريدك إلى قائمة انتظار Dropi.",
         serverError:"لم نتمكن من حفظ تسجيلك. حاول مرة أخرى من فضلك.",
         sending:"جارٍ الإرسال…",
         navCalculator:"الحاسبة",

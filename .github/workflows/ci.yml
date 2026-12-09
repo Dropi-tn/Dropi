@@ -77,6 +77,14 @@ jobs:
           pnpm --filter @workspace/db run migrate
           pnpm --filter @workspace/db run migrate
 
+      - name: Tests as the restricted runtime role dropi_app (#64)
+        # Production runs as dropi_app (DML only). Give the role a throwaway CI password
+        # (the migration creates it NOLOGIN) and run the API tests, incl. the Postgres
+        # integration tests, with it, so a table the role cannot use fails here and not in production.
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE dropi_app LOGIN PASSWORD 'ci-throwaway'"
+          DATABASE_URL=postgres://dropi_app:ci-throwaway@localhost:5432/dropi_test pnpm --filter @workspace/api-server run test
+
       - name: Build and verify (tests incl. Postgres integration, build, Firebase config)
         uses: ./.github/actions/build-and-verify
 
@@ -85,6 +93,17 @@ jobs:
 
       - name: Setup Firebase CLI
         uses: ./.github/actions/setup-firebase-cli
+
+      - name: Firestore rules test (emulator, #224)
+        # Deny-all rules for the email queue: no client may read or write `mail`,
+        # `mail_templates` or any other path. Offline ("demo-" project).
+        # The emulator needs Java 21 (firebase-tools 15); the runner image ships it.
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          java -version
+          npm ci --no-audit --no-fund --prefix infra/firestore-rules-test
+          firebase emulators:exec --project demo-dropi --only firestore \
+            "npm test --prefix infra/firestore-rules-test"
 
       - name: Full-stack test (Firebase emulators -> Postgres)
         # Hosting -> /api rewrite -> Cloud Function -> CI Postgres, then the landing

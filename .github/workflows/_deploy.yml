@@ -163,13 +163,15 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
         run: pnpm --filter @workspace/db run migrate
 
-      - name: Deploy Hosting and Functions
+      - name: Deploy Hosting, Functions and Firestore rules
+        # firestore:rules only (deny-all rules for the email queue, #224): no indexes,
+        # so the deployer needs roles/firebaserules.admin and no Firestore data role.
         env:
           DEPLOY_MESSAGE: "${{ inputs.environment }} ${{ steps.meta.outputs.short_sha }} (run ${{ github.run_id }})"
         run: |
           firebase deploy \
             --project "$GCP_PROJECT_ID" \
-            --only hosting,functions \
+            --only hosting,functions,firestore:rules \
             --message "$DEPLOY_MESSAGE" \
             --non-interactive \
             --force

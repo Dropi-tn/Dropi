@@ -37,6 +37,7 @@ REQUIRED_APIS=(
   firebasehosting.googleapis.com
   secretmanager.googleapis.com         # DATABASE_URL for the function
   firebaserules.googleapis.com
+  firestore.googleapis.com            # email queue (Trigger Email, ADR 0011)
   cloudfunctions.googleapis.com
   run.googleapis.com
   compute.googleapis.com               # creates the default compute SA used by function builds
@@ -60,14 +61,26 @@ DEPLOYER_PROJECT_ROLES=(
   roles/cloudfunctions.admin            # create/update functions, set invoker IAM
   roles/run.admin                       # 2nd-gen functions are Cloud Run services (public invoker)
   roles/artifactregistry.admin          # function images + cleanup policy (--force)
-  roles/firebaserules.admin             # security rules (Cloud Storage, later phases)
+  roles/firebaserules.admin             # Firestore security rules (deny-all, #224); Cloud Storage later
   roles/serviceusage.serviceUsageAdmin  # enable APIs + generate service identities
   roles/browser                         # read project metadata/billing state/IAM policy
 )
 
-# The runtime SA needs no project-level role: it only reads the DATABASE_URL
-# secret (granted on that secret below). Data lives in Neon PostgreSQL.
-RUNTIME_PROJECT_ROLES=()
+# Runtime SA: data lives in Neon PostgreSQL (secrets are granted per secret below).
+# Its only project role is for the email queue: the outbox relay writes `mail`
+# documents to Firestore (ADR 0011, #224). datastore.user is the smallest
+# predefined role that can write documents; the deny-all rules do not apply to it.
+RUNTIME_PROJECT_ROLES=(
+  roles/datastore.user
+)
+
+# Firestore database used by the email queue. The first bootstrap run created the
+# (default) database in eur3, a location the Trigger Email extension supports.
+FIRESTORE_DATABASE="(default)"
+FIRESTORE_LOCATION="eur3"
+# TTL on the extension's delivery.expireAt field (TTL_EXPIRE_TYPE/VALUE = 7 days).
+MAIL_COLLECTION="mail"
+MAIL_TTL_FIELD="delivery.expireAt"
 
 # Secrets the function reads (firebase-functions defineSecret). Values are
 # prompted for (hidden) when the secret has no version yet; never pass them as
@@ -111,6 +124,7 @@ done
 
 log()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 ok()   { printf '    \033[32m✔\033[0m %s\n' "$*"; }
+warn() { printf '    \033[33m!\033[0m %s\n' "$*"; }
 die()  { printf '\n\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ -n "$PROJECT_ID" ]]     || die "--project is required"
@@ -282,10 +296,36 @@ if [[ "$HARDEN_DEFAULT_SAS" == "true" ]]; then
   }
   remove_binding "serviceAccount:$COMPUTE_SA" roles/editor
   remove_binding "serviceAccount:$APPENGINE_SA" roles/editor
-  # Firestore-era leftovers (the app database is Neon, ADR 0003). The email queue
-  # (#224) will grant what it needs explicitly.
-  remove_binding "serviceAccount:$RUNTIME_SA" roles/datastore.user
+  # Firestore-era leftover (the app database is Neon, ADR 0003). The runtime SA keeps
+  # roles/datastore.user, granted above for the email queue (#224).
   remove_binding "serviceAccount:$DEPLOYER_SA" roles/datastore.indexAdmin
+fi
+
+# --- 4d. Firestore email queue (ADR 0011, #224) --------------------------------
+# Firestore holds only the Trigger Email queue (`mail`, `mail_templates`). Client
+# access is denied by firestore.rules, which the deploy workflow releases.
+log "Ensuring the Firestore database $FIRESTORE_DATABASE (email queue)"
+if DB_LOCATION="$("${GC[@]}" firestore databases describe --database="$FIRESTORE_DATABASE" --format='value(locationId)' 2>/dev/null)"; then
+  ok "database $FIRESTORE_DATABASE exists in $DB_LOCATION"
+  [[ "$DB_LOCATION" == "$FIRESTORE_LOCATION" ]] \
+    || warn "database is in $DB_LOCATION, expected $FIRESTORE_LOCATION: check the Trigger Email DATABASE_REGION before installing the extension (ADR 0011)"
+else
+  "${GC[@]}" firestore databases create --database="$FIRESTORE_DATABASE" \
+    --location="$FIRESTORE_LOCATION" --type=firestore-native >/dev/null
+  ok "created database $FIRESTORE_DATABASE in $FIRESTORE_LOCATION"
+fi
+
+log "Ensuring the TTL policy $MAIL_COLLECTION.$MAIL_TTL_FIELD (queued mail deleted after expiry)"
+TTL_STATE="$("${GC[@]}" firestore fields ttls list --database="$FIRESTORE_DATABASE" \
+  --collection-group="$MAIL_COLLECTION" --format='value(name.basename(),ttlConfig.state)' 2>/dev/null \
+  | awk -v f="$MAIL_TTL_FIELD" '$1 == f { print $2 }')"
+if [[ "$TTL_STATE" == "ACTIVE" || "$TTL_STATE" == "CREATING" ]]; then
+  ok "TTL policy on $MAIL_TTL_FIELD is $TTL_STATE"
+else
+  # --async: building the policy can take a while; the list command shows progress.
+  "${GC[@]}" firestore fields ttls update "$MAIL_TTL_FIELD" --database="$FIRESTORE_DATABASE" \
+    --collection-group="$MAIL_COLLECTION" --enable-ttl --async >/dev/null
+  ok "TTL policy on $MAIL_TTL_FIELD requested (check: gcloud firestore fields ttls list --project $PROJECT_ID)"
 fi
 
 # --- 5. Workload Identity Federation -----------------------------------------

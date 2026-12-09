@@ -1,0 +1,37 @@
+name: Migration lint
+
+# ADR 0002 (expand then contract), enforced. Separate from CI so that adding or
+# removing the E4 label re-runs only this quick check, not the whole pipeline.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - "lib/db/migrations/**"
+      - "scripts/check-migrations.mjs"
+      - ".github/workflows/migration-lint.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-lint-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  migrations:
+    name: Contract migrations need the E4 label
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Scan new and changed migrations
+        env:
+          # Passed through env, never interpolated into the script.
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-migrations.mjs --base "$BASE_SHA" --labels "$LABELS"

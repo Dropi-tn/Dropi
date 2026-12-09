@@ -4,7 +4,7 @@ Dropi is deployed to Firebase entirely from GitHub Actions. After a one-time
 bootstrap, the day-to-day workflow is:
 
 1. Change variables in **GitHub → Settings → Environments** if needed.
-2. Push / merge to the deployment branch (`main` → production).
+2. Merge to `main`, then an allowed deployer (repository variable `PROD_DEPLOYERS`) runs **Actions → Deploy — production** (manual since #90).
 3. GitHub Actions builds, validates, deploys, smoke-tests and reports the result.
 
 No Firebase CLI login, service-account key or local deployment step is needed.
@@ -22,6 +22,7 @@ flowchart LR
   gha[GitHub Actions] -->|OIDC → Workload Identity Federation| deployer[github-deployer SA]
   deployer -->|firebase deploy| hosting & fn
   gha -->|"drizzle migrate (DATABASE_URL_DIRECT)"| pg
+  fn -.->|"email queue only (ADR 0011)"| fs[(Firestore default<br/>eur3 · deny-all rules)]
 ```
 
 | Piece | Source | Firebase / GCP service |
@@ -30,6 +31,7 @@ flowchart LR
 | API: `/api/healthz`, `/api/readyz`, `POST /api/waitlist`, `/api/seller-guide.pdf` | `artifacts/api-server` (Express 5). `src/function.ts` wraps it, `build.mjs --target=firebase` bundles it to `dist-firebase/` | Cloud Functions 2nd gen (`api`, `europe-west1`) |
 | Waitlist data | `lib/db` (Drizzle schema), `lib/db/migrations` (committed SQL) | Neon PostgreSQL (outside Google Cloud), table `waitlist_signups` |
 | Database credentials | `DATABASE_URL` | Google Secret Manager (function) + GitHub Environment secret (migrations) |
+| Email queue (Trigger Email, ADR 0011) | `firestore.rules` (deny all client access), `firestore.indexes.json` (empty) | Firestore `(default)` database in `eur3`, collections `mail` and `mail_templates`; TTL on `mail.delivery.expireAt` |
 | Deploy config | `firebase.json` | — |
 | Project infrastructure (APIs, service accounts, IAM, WIF) | `infra/bootstrap.sh` | IAM, Workload Identity Federation |
 
@@ -51,6 +53,10 @@ Design decisions:
 - **Cost guards.** The function has `maxInstances: 5`, 256 MiB and a 30 s timeout. Old function
   container images are cleaned up automatically (`--force` sets the Artifact
   Registry cleanup policy).
+- **Firestore is only the email queue** (ADR 0011, #224), not an application database
+  (ADR 0003). Its rules deny every client read and write; only server identities (the
+  runtime SA and the Trigger Email extension) write, and they bypass rules. Queued mail
+  expires through a TTL policy on `delivery.expireAt` created by the bootstrap.
 - **Not used, so not configured:** Firebase Authentication, Cloud Storage, App Check,
   Realtime Database. See §10 to add them.
 
@@ -63,16 +69,18 @@ Design decisions:
   actions/setup-firebase-cli/  pinned firebase-tools                      (composite)
   workflows/ci.yml             pull requests
   workflows/_deploy.yml        reusable deploy job (all environments)
-  workflows/deploy-production.yml   main → production
-  workflows/deploy-development.yml  develop → development (disabled until enabled)
+  workflows/deploy-production.yml   manual production deploy (PROD_DEPLOYERS)
 infra/
   bootstrap.sh                 one-time / idempotent GCP + WIF provisioning
   validate-firebase-config.mjs firebase.json ↔ built artifacts consistency checks
   smoke-test.sh                read-only post-deploy checks
   emulator-test.sh             full-stack test: emulators (Hosting + function) -> Postgres
   landing-browser-check.mjs    headless Chrome: no JS errors, waitlist form really POSTs
+  firestore-rules-test/        Firestore rules test in the emulator (npm ci from its lockfile)
 lib/db/migrations/             committed SQL migrations (drizzle-kit)
 firebase.json
+firestore.rules                deny-all rules (email queue, ADR 0011)
+firestore.indexes.json         no indexes
 ```
 
 ---
@@ -194,13 +202,14 @@ production** runs and reports the URL. Or trigger it by hand (§7).
 | | | `roles/cloudfunctions.admin` | create/update functions; the CLI checks `cloudfunctions.functions.setIamPolicy` for HTTPS functions |
 | | | `roles/run.admin` | 2nd-gen functions are Cloud Run services; making `api` publicly invokable sets Run IAM |
 | | | `roles/artifactregistry.admin` | function images; `--force` sets the image cleanup policy |
-| | | `roles/firebaserules.admin` | security rules (Cloud Storage, later phases) |
+| | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules`, #224); Cloud Storage rules later. No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
 | | | `roles/secretmanager.admin` **on secret `DATABASE_URL` only** | the CLI verifies/grants the runtime SA's access on every deploy |
 | | | `roles/serviceusage.serviceUsageAdmin` | the CLI calls `generateServiceIdentity` for 2nd-gen functions; the workflow re-enables required APIs |
 | | | `roles/browser` | read project metadata, billing state (Blaze check) and IAM policy (CLI pre-checks) |
 | | | `roles/iam.serviceAccountUser` **on `dropi-api-runtime`, the default compute SA and (if it exists) the App Engine default SA `<project>@appspot.gserviceaccount.com` only** (the CLI checks the latter before every functions deploy) | deploy functions that run as or build with those accounts |
 | | | `roles/iam.workloadIdentityUser` **on itself**, for `principalSet://…/attribute.deploy_target/production:refs/heads/main` | lets only the production job impersonate it |
-| `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string. Nothing else. |
+| `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string |
+| | | `roles/datastore.user` | write `mail` documents to the Firestore email queue (outbox relay, ADR 0011). The smallest predefined role that writes documents; it also reads them, which the status sync (#228) needs. Firestore holds only the queue |
 | `<PROJECT_NUMBER>-compute@developer.gserviceaccount.com` (Google-managed default) | Cloud Build for 2nd-gen functions | `roles/cloudbuild.builds.builder` | newer projects no longer grant this by default, so builds fail without it |
 
 The deployer has **no** Owner, Editor or IAM-admin rights and can't change project IAM, so IAM
@@ -225,7 +234,7 @@ for debugging.
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Environment | yes | `projects/123456789/locations/global/workloadIdentityPools/github/providers/github-actions` | printed by `bootstrap.sh`, or `gcloud iam workload-identity-pools providers describe github-actions --workload-identity-pool=github --location=global --project dropi-tn --format='value(name)'` |
 | `GCP_DEPLOY_SERVICE_ACCOUNT` | Environment | yes | `github-deployer@dropi-tn.iam.gserviceaccount.com` | printed by `bootstrap.sh` |
 | `APP_URL` | Environment | no | `https://dropi.tn` | only if you attach a custom domain; defaults to `https://<GCP_PROJECT_ID>.web.app` (used for the environment link and smoke tests) |
-| `DEPLOY_DEVELOPMENT_ENABLED` | Repository | no | `true` | set once a development environment exists (§10) |
+| `PROD_DEPLOYERS` | Repository | yes | `Bouchiba43,firas-ben-said` | GitHub logins allowed to run *Deploy — production* (#90) |
 
 **Secrets** (Settings → Environments → *env* → Secrets):
 
@@ -238,7 +247,7 @@ for debugging.
 Never commit a connection string and never put it in client code. **Rotation (ADR 0008):** change
 the role's password in Neon (or `ALTER ROLE … PASSWORD` as the owner), update the matching GitHub
 secret (`DATABASE_URL` for `dropi_app`, `DATABASE_URL_DIRECT` for the owner/migrator), then deploy
-(push to `main` or run *Deploy — production* manually). The deploy job copies `DATABASE_URL` into
+(run *Deploy — production*). The deploy job copies `DATABASE_URL` into
 Secret Manager and the function pins the new version. Disable old versions with
 `gcloud secrets versions disable <N> --secret=DATABASE_URL --project dropi-tn`. Step-by-step: [runbooks/secret-rotation.md](runbooks/secret-rotation.md). The test steps never receive the Neon URL: the integration tests empty their
 tables and run only against CI's throwaway Postgres.
@@ -253,9 +262,8 @@ with a message naming the missing or malformed variable and the Environment.
 | GitHub Environment | Firebase project | Branch | Workflow | Status |
 |---|---|---|---|---|
 | `production` | `dropi-tn` | `main` | `deploy-production.yml` | active |
-| `development` | *(your dev project)* | `develop` | `deploy-development.yml` | ready but disabled (`DEPLOY_DEVELOPMENT_ENABLED` unset) |
 
-Each environment has its own project ID, deployer identity and protection rules.
+There is **no development project** (decision 2026-12-08): new features are tested in CI (emulators, Postgres service), then released to production behind feature flags (default off), with Stripe test mode and Firebase test phone numbers. Each environment, if one is added later, has its own project ID, deployer identity and protection rules.
 Each one's variables live in its own GitHub Environment. All environments share
 the same reusable job (`_deploy.yml`), so adding one doesn't duplicate logic.
 
@@ -279,6 +287,9 @@ the same reusable job (`_deploy.yml`), so adding one doesn't duplicate logic.
 7. **full stack under the Firebase emulators**: Hosting → rewrite → function → CI Postgres,
    including the upsert, then the landing page in headless Chrome (no JS errors, the waitlist
    form really POSTs). Offline (`demo-dropi`), no cloud credentials.
+8. **Firestore rules test** in the Firestore emulator (`infra/firestore-rules-test`):
+   unauthenticated and signed-in clients, even ones claiming an admin role, can't read
+   or write `mail`, `mail_templates` or any other path.
 
 CI also runs on every push to `main`.
 
@@ -287,9 +298,9 @@ enabled: with only one Firebase project, a preview would share the production
 API and data. See §10 to enable them safely with a dev project.
 
 ### Production: `deploy-production.yml`
-Triggered by a push to `main` (changes to docs and `*.md` only are skipped) or a manual run.
+**Manual only** (#90): run from `main` by a GitHub user listed in the repository variable `PROD_DEPLOYERS` (currently Bouchiba43, firas-ben-said), with `confirm = production`. Merging to `main` alone deploys nothing.
 
-1. **Guard job.** Must run from `main`. A manual run requires typing `production`.
+1. **Guard job.** Must run from `main`, by a user in `PROD_DEPLOYERS`, with `production` typed in *confirm*.
 2. **Deploy job** (`_deploy.yml`, in the `production` Environment, which applies its protection rules):
    1. validate the Environment variables (fail fast)
    2. check out the requested commit and verify it's on `main`
@@ -298,16 +309,13 @@ Triggered by a push to `main` (changes to docs and `*.md` only are skipped) or a
    5. ensure the required APIs are enabled
    6. **apply database migrations** to Neon (`DATABASE_URL_DIRECT`); a failure stops the deploy
       before any code changes
-   7. `firebase deploy --only hosting,functions --force --non-interactive`
+   7. `firebase deploy --only hosting,functions,firestore:rules --force --non-interactive`
    8. **smoke test the live URL** (read-only): page, SPA fallback, `/api/healthz`,
       `/api/readyz` (a real `SELECT 1` on Neon), validation of `POST /api/waitlist` (400),
       and the PDF endpoint
    9. job summary: environment, project, commit, URL, status, rollback hint
 3. Only one production deploy runs at a time. A deploy in progress is never cancelled.
 4. The environment's URL appears on the PR and commit, and in **Code → Deployments**.
-
-### Development: `deploy-development.yml`
-Same as production, triggered from `develop`, once enabled.
 
 ---
 
@@ -384,6 +392,9 @@ printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/
 # Full stack + browser check (needs firebase-tools and Google Chrome; no login required):
 firebase emulators:exec --project demo-dropi --only hosting,functions \
   "bash infra/emulator-test.sh && node infra/landing-browser-check.mjs http://127.0.0.1:5000/"
+# Firestore rules (needs Java 21 for the emulator):
+npm ci --prefix infra/firestore-rules-test
+firebase emulators:exec --project demo-dropi --only firestore "npm test --prefix infra/firestore-rules-test"
 ```
 
 For local API development: `DATABASE_URL=<local or Neon dev-branch URL> PORT=8080 pnpm --filter @workspace/api-server run dev`.
@@ -393,17 +404,12 @@ Never point local tests at the production database: the integration tests empty 
 
 ## 10. Extending
 
-### Add the development (or staging) environment
+### Add an environment later (e.g. staging) — currently not planned
 
-1. Create a Firebase project, for example `dropi-tn-dev`, and upgrade it to Blaze.
-2. Bootstrap it in Cloud Shell:
-   `bash bootstrap.sh --project dropi-tn-dev --github-repo Dropi-tn/Dropi --github-repo-id 1475773238 --environment development=develop`
-3. Create the GitHub Environment `development` with the three printed variables.
-4. Create the `develop` branch, then set the repository variable
-   `DEPLOY_DEVELOPMENT_ENABLED=true` (Settings → Secrets and variables → Actions → Variables).
-
-For **staging**, copy `deploy-development.yml` to `deploy-staging.yml` and change the
-branch, the environment name and the guard. The deploy logic stays in `_deploy.yml`.
+1. Create a Firebase project (Blaze) and bootstrap it in Cloud Shell:
+   `bash bootstrap.sh --project <id> --github-repo Dropi-tn/Dropi --github-repo-id 1475773238 --environment staging=<branch>`
+2. Create the GitHub Environment with the three printed variables and its secrets.
+3. Copy `deploy-production.yml` to `deploy-<env>.yml`, change the environment name, source branch and guard. The deploy logic stays in `_deploy.yml`.
 
 ### PR preview channels (once a dev project exists)
 

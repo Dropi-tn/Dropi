@@ -1,0 +1,67 @@
+# Data retention register
+
+Single list of every place Dropi keeps **personal data**: what is stored, why, how long, and how it is removed. It applies to the INPDP declaration (#170), the privacy notice (#83), account deletion and export (#165, epic #48), and the retention job (#115).
+
+**Rule for every PR:** a PR that adds or changes a column, file, log field or third-party transfer containing personal data updates this register in the same PR ([database rules](../../.claude/rules/database.md), [PR template](../../.github/pull_request_template.md)).
+
+## Decided retention periods (2026-12-08, #85)
+| Category | Retention |
+|---|---|
+| Waitlist sign-ups | until the person unsubscribes, or **24 months after the last contact** |
+| Customer and courier accounts | **until the account is deleted** |
+| Orders and cash records | **10 years** (accounting); **anonymised after 12 months**, except the fields accounting needs |
+| Proof-of-delivery photos | **90 days** |
+| Audit log | **3 years** |
+| Server logs | **30 days** |
+
+Rows below marked **Open** have no agreed period yet. Collecting that data in production waits for a decision recorded in this file.
+
+## Register
+Columns: **Data** (where it lives) · **Personal fields** · **Purpose** · **Retention** · **Removal** (how, and who runs it) · **Status**.
+
+### Implemented today
+| Data | Personal fields | Purpose | Retention | Removal | Status |
+|---|---|---|---|---|---|
+| `waitlist_signups` (Postgres, `lib/db/src/schema/waitlist-signups.ts`) | `email`, `first_name`, `monthly_orders` | launch notification, seller guide, calculator report | until unsubscribe, or 24 months after `updated_at` (last contact) | row **deleted** by the retention job (#115); deleted at once on unsubscribe (#229) | Decided |
+| `audit_events` (Postgres) | `actor_id` (user id); `summary` holds **no** personal data by rule | accountability for sensitive actions | 3 years after `occurred_at` | purge of expired rows by #115. The table is append-only (triggers reject `DELETE` for every role, migration `0002_audit_events.sql`), so #115 must add a controlled purge path, for example a migration-owned function or time partitions | Decided; purge mechanism to build |
+| `outbox` (Postgres) | `payload` (recipient email or phone, message data) | deliver emails, SMS and webhooks once | `sent` and `failed` rows: **30 days** after `created_at` (proposed, aligned with logs) | rows deleted by #115 | Proposed: confirm in review |
+| Server logs (Cloud Logging, `_Default` bucket) | request method, path, status, request id; **no** bodies, emails, phones or tokens by rule (#91) | operations and debugging | 30 days | Cloud Logging bucket retention (30 days) | Decided |
+| Cloud Run request logs of the API function | client IP address, user agent | operations, abuse detection | 30 days | Cloud Logging bucket retention | Decided |
+
+### Planned (with the issue that introduces the data)
+| Data | Personal fields | Purpose | Retention | Removal | Status |
+|---|---|---|---|---|---|
+| Firestore `mail` queue (ADR 0011, #224) | recipient email, template data | hand emails to the sender | **7 days** after the document is created | Firestore TTL policy on `delivery.expireAt` | Decided (ADR 0011) |
+| Trigger Email extension logs (ADR 0011, #225) | info logs: recipients and rendered content; error logs: document path and SMTP error, which may contain an address | sending diagnostics | info logs **not kept** (log exclusion); error logs 30 days | Cloud Logging exclusion and bucket retention | Decided (ADR 0011) |
+| Brevo, the email provider (#117) | recipient email, message content, delivery events | sending email (processor) | provider's log retention, to be set to the shortest available | Brevo account settings; listed as a processor in the notice (#83) | Open: check Brevo settings |
+| Twilio, the SMS provider (#163) | recipient phone, message text | SMS notifications (processor) | provider's log retention, shortest available | Twilio settings; listed as a processor | Open: check Twilio settings |
+| Firebase Authentication user (ADR 0007) | phone number (E.164), uid | sign-in | until the account is deleted | `deleteUser` in account deletion (#165) | Decided |
+| `users`, `user_roles` (#95) | `phone_e164`, name if collected, `firebase_uid` | account and authorization | until the account is deleted | anonymised by account deletion (#165); rows needed by orders keep only the id | Decided |
+| `addresses` (#100) | label, governorate, delegation, area, landmark, street, `lat`/`lng`, recipient name and phone | pickup and delivery | until the customer deletes the address or the account | soft delete (`deleted_at`) then hard delete by #115 after 30 days (proposed); copies inside orders follow the order rule | Decided (account); 30-day purge proposed |
+| `orders`, `order_events` (#101) | sender and recipient names, phones, address snapshot, notes, delivery code (hashed) | perform and prove the delivery | 10 years; personal fields **anonymised after 12 months**; amounts, dates, ids, zones and status kept for accounting | anonymisation by #115 | Decided |
+| Cash and ledger entries (#107, #22) | courier id, order id, amounts | cash-on-delivery accounting | 10 years | none before 10 years; no free-text personal data allowed in ledger rows | Decided |
+| Payments (ADR 0009, #110) | Stripe ids, amount, currency, status; **no card data** (Stripe Payment Element, SAQ A) | online payment and refunds | 10 years (accounting) | none before 10 years | Decided |
+| Stripe (processor) | card and billing data held by Stripe | payment processing | Stripe's own retention | Stripe dashboard; listed as a processor | Decided (ADR 0009) |
+| Tracking tokens and delivery codes (#102, #103) | token hash, delivery code hash, attempt counts | recipient tracking link and code check | until the token expires plus 30 days (proposed) | deleted by #115 | Proposed: confirm in #103 |
+| Proof-of-delivery photos (Cloud Storage, #105, #178) | photo of parcel or place (may show people or addresses) | proof of delivery and disputes | **90 days** after delivery | Cloud Storage lifecycle rule (age 90 days) plus removal of the path from Postgres | Decided |
+| Courier documents (ID card, licence; #18) | images and numbers of the national ID card (CIN) and driving licence only (decided 2026-12-08, #52 item 16) | courier vetting | **Open**: retention period not decided yet | — | Planned: collection decided (CIN + licence only); do not collect before the retention period is decided |
+| Courier locations (#30, ADR 0014 background GPS) | position, time, courier id | dispatch and live map | **Open** | — | Open: decide before #30 |
+| Idempotency keys (#145) | request hash, response body (may contain personal data) | safe retries | 24 hours (proposed) | deleted by #115 or the middleware | Proposed: confirm in #145 |
+| Rate-limit counters (#119) | phone or IP-derived key | abuse protection | the window length plus 1 day | deleted by #119's own cleanup | Proposed |
+| Support and ops reveals (#104, #185) | reveal events in `audit_events` | accountability | 3 years (audit log rule) | as audit log | Decided |
+
+## Removal rules
+- **Deletion** removes the row or object. **Anonymisation** replaces personal fields with `NULL` or a fixed placeholder, keeps ids and non-personal fields, and must make re-identification impractical (no hashes of phone numbers or emails).
+- Backups: Neon point-in-time history holds deleted data for the plan's restore window, then drops it. The notice (#83) states this.
+- Account deletion (#165) applies the account rows above at once. Orders follow the 12-month anonymisation and 10-year accounting rule.
+- The retention job (#115) runs on a schedule, supports a dry run, and records each run in the audit log (counts only).
+
+## Hosting locations (for the notice and the INPDP transfer, #170)
+| Where | Provider and region |
+|---|---|
+| Application database | Neon PostgreSQL, eu-central-1 (Frankfurt) |
+| API, Hosting, logs, Firestore mail queue, Cloud Storage | Google Cloud / Firebase, europe-west1 (Belgium) |
+| Email, SMS and payment processors | Brevo, Twilio, Stripe (regions per each provider's terms) |
+
+## Changing this register
+A change of a retention period is a team decision recorded in #52 or the issue that owns the data, then applied here and in the notice (#83) in the same PR.

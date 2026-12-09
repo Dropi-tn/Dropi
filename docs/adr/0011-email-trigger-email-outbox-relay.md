@@ -1,0 +1,105 @@
+# ADR 0011: Email through a Postgres outbox, a Firestore `mail` queue and Trigger Email, with a migration off Extensions before 2027-03-31
+
+Status: Accepted
+Date: 2026-12-07; accepted 2026-12-08 by the issue owner, firas-ben-said
+Issue: #223 (epic #222; provider and sender domain: #117 / ADR 0010 proposed in PR #265)
+
+## Context
+Dropi must send transactional email: the calculator report (#127), waitlist double opt-in (#118), and later account, order, payment and shop notifications (#233–#238). The team chose Firebase's **Trigger Email** extension (`firebase/firestore-send-email`, epic #222). It sends one email for each document written to a Firestore collection.
+
+The existing architecture imposes these constraints:
+- All application data lives in **PostgreSQL on Neon** (ADR 0003). Firestore is not an application database.
+- Side effects that must happen exactly once after a database change go through the **transactional outbox** (`outbox` table and `enqueueOutbox()`, #112, [data model](../architecture/data-model.md)). A side effect is sent if and only if its business transaction committed.
+- The API is one Express app in a 2nd-gen Cloud Function in `europe-west1` (ADR 0001). Clients are created lazily, so the bundle loads without credentials. Secrets live in Secret Manager (ADR 0008).
+- Personal data (email addresses, message content) must never be logged ([security rules](../../.claude/rules/security.md)).
+- **Firebase Extensions shut down on 2027-03-31** (epic #222, citing the Firebase "migrate" page). The extension is a stop-gap, and the email design must survive its removal without application code changes.
+
+### Verified extension facts
+These come from the extension source at **version 0.2.11** (`extension.yaml`, `functions/src/index.ts`, `logs.ts` and `POSTINSTALL.md` on the `master` branch of `github.com/firebase/extensions`, read 2026-12-07). Re-check them against the version pinned at install time (#225).
+
+| Item | Value |
+|---|---|
+| Function | `processQueue`, 2nd gen, runtime `nodejs22`, timeout 120 s, trigger `google.cloud.firestore.document.v1.written` on `${MAIL_COLLECTION}/{documentId}` |
+| Role granted to the extension's service account | `roles/datastore.user` |
+| `DATABASE` | Firestore database id, default `(default)` |
+| `DATABASE_REGION` | Firestore location; the function triggers in this region. `europe-west1` and `eur3` are among the supported options |
+| `AUTH_TYPE` | `UsernamePassword` (default) or `OAuth2` |
+| `SMTP_CONNECTION_URI` | `smtp(s)://[user@]host:port`; the password goes in `SMTP_PASSWORD`, not in the URI. Port 25 is blocked on GCP, so use 587 or 465 |
+| `SMTP_PASSWORD` | `type: secret` (Secret Manager) |
+| `HOST`, `OAUTH_PORT`, `OAUTH_SECURE`, `USER`, `CLIENT_ID`, `CLIENT_SECRET`, `REFRESH_TOKEN` | OAuth2 only; the three credentials are `type: secret` |
+| `MAIL_COLLECTION` | default `mail` |
+| `DEFAULT_FROM` (required), `DEFAULT_REPLY_TO` | sender identity (from #117) |
+| `USERS_COLLECTION` | resolves `toUids` against a Firestore users collection |
+| `TEMPLATES_COLLECTION` | Handlebars templates keyed by name (fields `subject`, `html`, `text`, `amp`, `attachments`, `partial`) |
+| `TTL_EXPIRE_TYPE` | `never` (default), `hour`, `day`, `week`, `month`, `year` |
+| `TTL_EXPIRE_VALUE` | positive integer, default `1` |
+| `TLS_OPTIONS` | optional JSON |
+| Delivery states (`delivery.state`) | `PENDING` (set by the extension on a new document) → `PROCESSING` (60 s lease) → `SUCCESS` or `ERROR`. A writer sets `RETRY` to request a new attempt. A `PROCESSING` document whose lease expires becomes `ERROR` |
+| Delivery fields | `delivery.startTime`, `endTime`, `attempts`, `error`, `leaseExpireTime`, `expireAt` (only when the TTL type is not `never`), `info.{messageId, accepted, rejected, pending, response}` |
+| TTL | The extension only writes `delivery.expireAt`. A Firestore TTL policy on that field has to be created separately |
+| Automatic retries | **None.** The extension tries once; a retry happens only when someone writes `RETRY` |
+| Logging | At info level, `processQueue` logs the whole `mailOptions` object (recipients, subject, rendered HTML and text) before sending. Errors are logged with the document path and the SMTP error text |
+
+## Decision
+
+### 1. Flow
+```
+business transaction ──► outbox row (kind = email, dedupe_key)      [Postgres, atomic with the change]
+relay (scheduled)    ──► mail/{outboxId} created with firebase-admin [Firestore, create-only]
+Trigger Email        ──► SMTP provider (#117)                          [extension, later our own function]
+status sync (#228)   ──► reads delivery.* back into Postgres
+```
+- **Enqueue (#226):** `enqueueEmail(tx, { to, template, data, locale, dedupeKey, category })` is a thin wrapper over `enqueueOutbox(tx, { kind: "email", ... })` and runs inside the caller's transaction. `dedupeKey` names the logical message (for example `waitlist:<id>:confirm`), so a business operation can be retried without sending a second email.
+- **Relay (#226):** a scheduled function (Cloud Scheduler, #114) runs every minute. It claims due `email` rows with `FOR UPDATE SKIP LOCKED` and writes `mail/<outboxId>` with `DocumentReference.create()`, never `set()`. Because the document id is deterministic, a relay that crashes after writing to Firestore but before committing in Postgres does not send twice: on the next run `create()` fails with `ALREADY_EXISTS`, and the relay treats that as success. After a successful create, the outbox row becomes `sent` with `sent_at`, meaning **handed to the mail queue**, not delivered. Firestore write errors back off through `attempts` and `next_attempt_at`, as the outbox already allows. The relay never logs the payload.
+- **Delivery outcome (#228):** a scheduled sync reads `delivery.state`, `attempts`, `error` and `info.messageId` back into Postgres. Where they are stored is #228's decision. It writes `RETRY` only for transient failures (connection errors, SMTP 4xx), up to a maximum number of attempts. Permanent failures (SMTP 5xx, rejected recipients) go to a suppression list. Delivery is **at least once** at the SMTP layer: if the function dies after the provider accepted the message, the lease expires and the document shows `ERROR`. So a lease-expiry `ERROR` is never retried automatically.
+
+### 2. What goes into Firestore (data minimisation)
+- A `mail` document contains only `to` (one address), `template: { name, data }` with the **minimum** data the template renders, and optionally `headers` (for example `List-Unsubscribe`, #229) and `categories`. It has no user ids, phone numbers or Postgres rows beyond what the email shows.
+- `USERS_COLLECTION` stays **unset**: recipients are resolved in Postgres (#229), never through `toUids`.
+- **TTL:** `TTL_EXPIRE_TYPE=day`, `TTL_EXPIRE_VALUE=7`, plus a TTL policy on `mail` for `delivery.expireAt` (#224). Seven days leaves time for the status sync (#228) to read results back. Firestore deletes expired documents some time after expiry, not immediately.
+- **Logs:** because the extension logs recipients and rendered content at info level, #225 adds a Cloud Logging **exclusion** on the `_Default` sink for the extension function's logs below `WARNING`. Its error logs are kept, because they hold the document path and the SMTP error, which may include the recipient address. Their retention is recorded in the retention register (#85). The exact log resource name is verified at install time. The self-managed function (section 5) removes this gap because we control its logs.
+
+### 3. Templates
+- Templates are **Handlebars documents in a Firestore templates collection** (`TEMPLATES_COLLECTION=mail_templates`). Their source of truth is a folder in this repo, with a shared base layout as a `partial`, `subject`, `html` and `text` per template, and one template per locale (for example `waitlist_confirm_fr`, `_ar`, `_en`). Arabic templates use `dir="rtl"`.
+- The deploy workflow syncs templates (#227): it creates or updates them by name and never deletes a template that queued mail may still reference.
+- Snapshot tests render every template with Handlebars and sample data in CI (#227, #230). Templates escape by default; `{{{ }}}` is used only for URLs the server builds.
+- Why not inline HTML rendered by the API: rendering in the extension keeps `mail` documents small and keeps rendered content out of Postgres. Templates stay reviewable code either way. The migrated function (section 5) keeps the same templates collection and Handlebars, so templates survive the migration unchanged.
+
+### 4. Firestore and IAM (#224, #225)
+- Firestore database in **`europe-west1`**, the same region as the API function, and a supported `DATABASE_REGION`. Use `(default)` if the project has none or has one in a supported location. Otherwise create a named database (`mail`) in `europe-west1` and set `DATABASE` to it. `dropi-tn-dev` gets its own database (#66).
+  - *Implementation note (#224, 2026-12-09):* `dropi-tn` already has a `(default)` database in `eur3`, a supported `DATABASE_REGION`, so it is used (`DATABASE=(default)`, `DATABASE_REGION=eur3`). There is no dev project (#66 closed by the 2026-12-08 decisions, #52), so this applies to production only.
+- Firestore security rules **deny all** client reads and writes on every path. Only server identities write, through the Admin SDK, which bypasses rules.
+- The API runtime service account gets `roles/datastore.user`, granted explicitly in `infra/bootstrap.sh` (it was removed as a leftover by `--harden-default-sas`, #92). The extension's service account receives the same role from the extension itself.
+- Firestore is a **delivery queue only**. Nothing reads it as a source of truth, and ADR 0003 is unchanged.
+
+### 5. Migration off Extensions (#232)
+- **Target:** a self-managed 2nd-gen Firestore-triggered function in this repository's Functions codebase, deployed by the existing GitHub Actions workflow (ADR 0001). It is ported from the Apache-2.0 extension source at the pinned version, unless Firebase publishes an official replacement for Trigger Email before the decision date below, in which case that replacement is evaluated first.
+- **Contract kept unchanged:** collection `mail`, document id `<outboxId>`, fields `to`, `template.{name,data}`, `headers` and `categories`, the `delivery.*` fields and states above, the `mail_templates` collection, SMTP through Secret Manager. The relay (#226), the status sync (#228) and the templates (#227) do not change.
+- **Order:** deploy on `dropi-tn-dev` next to the extension using a different collection, switch the dev relay, verify end to end (#230), then do the same in production and uninstall the extension instance.
+- **Deadlines:** choose the target by **2027-01-31**; production migrated and the extension uninstalled by **2027-02-28**, one month before the 2027-03-31 shutdown.
+- Re-verify the shutdown date and any official migration tooling on the Firebase "migrate" page when #232 starts. The page could not be read from the environment where this ADR was written.
+
+### 6. Rollout
+Sending is behind the `email` flag (#226), whose storage is decided in #74. Until the provider and domain (#117) are verified, the extension is installed only on `dropi-tn-dev`.
+
+## Alternatives considered
+- **Write `mail` documents directly in the request (no outbox).** Firestore and Postgres cannot commit atomically: an email could go out for a rolled-back change, or be lost after a commit. Rejected (#112 exists for this).
+- **Relay with `set()` or an auto-generated id.** A relay crash between the Firestore write and the Postgres commit would send a duplicate. Rejected in favour of a deterministic id and `create()`.
+- **Send SMTP directly from the relay with nodemailer and skip the extension.** This is simpler and avoids a migration, but it goes against the team's choice in #222. It is close to where section 5 ends up anyway. If the team prefers to skip the extension now, #225 and #232 collapse into one issue, and this ADR's contract still holds.
+- **Inline HTML rendered by the API (no templates collection).** Possible, and it avoids template sync. Rejected for the reasons in section 3. It stays available as a per-message fallback (`message.html`).
+- **Firestore TTL `never`.** Personal data would stay in Firestore indefinitely. Rejected.
+- **Rely on extension retries.** The extension does not retry on its own. Retries are explicit and bounded (#228).
+
+## Consequences
+- Email latency is up to about 1–2 minutes (scheduled relay every minute, then the trigger). That is acceptable for reports and notifications. One-time codes keep using SMS or Firebase Auth, not email.
+- Two new runtime pieces: a scheduled relay (#114 enables scheduled functions) and, after #232, a Firestore-triggered sender. Both deploy with the existing workflow. ADR 0001's "one function" for the HTTP API stays true; these are background functions in the same codebase.
+- New infrastructure: a Firestore database, rules, a TTL policy, IAM (#224); an extension manifest and secret parameter (#225); a log exclusion (#225).
+- Personal data now also exists in Firestore (up to TTL) and in extension error logs. Both must appear in the retention register (#85).
+- Hard external deadline: #232 must finish before 2027-03-31, with internal deadlines on 2027-01-31 and 2027-02-28.
+
+## Affected components
+`artifacts/api-server/src/lib/outbox/` and a new `src/lib/email/` (#226), the scheduled relay and status sync (#226, #228), `lib/db/src/schema` (delivery or suppression storage, #228/#229), `firebase.json` (`firestore`, `extensions`), `firestore.rules`, `extensions/` (#224, #225), `infra/bootstrap.sh` (Firestore role, extension deployer IAM), `.github/workflows/_deploy.yml` (`--only` list, template sync), [integrations](../architecture/integrations.md), [data model](../architecture/data-model.md), the email runbook (#231).
+
+## References
+Epic #222; #85, #112, #114, #117, #118, #127, #224–#233; ADR 0001, 0003, 0008; ADR 0010 (email provider, proposed in PR #265).
+Extension source: `firebase/extensions` repository, `firestore-send-email/` (`extension.yaml` v0.2.11, `functions/src/index.ts`, `functions/src/logs.ts`, `POSTINSTALL.md`, `CHANGELOG.md`).
