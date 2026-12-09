@@ -20,3 +20,5 @@
 export * from "./waitlist-signups";
 export * from "./audit-events";
 export * from "./outbox";
+export * from "./users";
+export * from "./user-roles";
