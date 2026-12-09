@@ -1,0 +1,72 @@
+name: Grant or remove a role — production
+
+# Roles are never granted over HTTP (ADR 0007, #160). Staff and courier roles are
+# changed only here: manually, by a user listed in PROD_DEPLOYERS, from main, with
+# the typed confirmation. The person must have signed in once (POST /api/v1/me).
+# The change and its audit event (with the operator's GitHub login) are written in
+# one transaction; re-running is a no-op; removing a role ends the user's sessions.
+on:
+  workflow_dispatch:
+    inputs:
+      firebase_uid:
+        description: Firebase Auth uid of the person (Firebase console → Authentication → Users → User UID).
+        required: true
+      role:
+        description: Role to grant or remove.
+        type: choice
+        options: [ops, support, admin, courier]
+        required: true
+      action:
+        description: Grant or remove.
+        type: choice
+        options: [grant, remove]
+        default: grant
+        required: true
+      confirm:
+        description: Type "production" to confirm a change of roles in production.
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: grant-role-production
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Authorisation checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read # to load the local guard action
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/require-prod-operator
+        with:
+          confirm: ${{ inputs.confirm }}
+          deployers: ${{ vars.PROD_DEPLOYERS }}
+          action: change user roles in production
+
+  change-role:
+    name: Change role
+    needs: guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production # DATABASE_URL: the runtime role dropi_app (DML only) is enough
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Change the role (audited)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ROLE_UID: ${{ inputs.firebase_uid }}
+          ROLE_NAME: ${{ inputs.role }}
+          ROLE_ACTION: ${{ inputs.action }}
+          ROLE_OPERATOR: ${{ github.triggering_actor }}
+        run: pnpm --filter @workspace/api-server exec tsx src/cli/grant-role.ts

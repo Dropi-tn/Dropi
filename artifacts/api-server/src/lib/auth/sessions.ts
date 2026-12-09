@@ -22,7 +22,11 @@ import { recordAuditEvent } from "../audit";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Tx;
 
-export type Actor = { userId: string | null; role: UserRole | "system" };
+/**
+ * Who made the change. `githubLogin` identifies a team member acting through a
+ * manual GitHub workflow (e.g. granting the first staff role, #160).
+ */
+export type Actor = { userId: string | null; role: UserRole | "system"; githubLogin?: string };
 
 export type RevocationReason = "ban" | "role_removed" | "phone_changed" | "account_deleted" | "manual";
 
@@ -36,7 +40,14 @@ const audit = (
 ) =>
   recordAuditEvent(
     executor,
-    { actorId: actor.userId, actorRole: actor.role, action, entityType: "user", entityId: userId, summary },
+    {
+      actorId: actor.userId,
+      actorRole: actor.role,
+      action,
+      entityType: "user",
+      entityId: userId,
+      summary: actor.githubLogin ? { ...summary, via: "github-workflow", githubLogin: actor.githubLogin } : summary,
+    },
     req,
   );
 

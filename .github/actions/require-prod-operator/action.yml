@@ -1,0 +1,44 @@
+name: Require a production operator
+description: >-
+  Fail unless the run was triggered by a user listed in the repository variable
+  PROD_DEPLOYERS, from the main branch workflow, with the typed confirmation
+  "production" (#90). Shared by every manual workflow that acts on production.
+inputs:
+  confirm:
+    description: The value typed in the workflow's confirm input.
+    required: true
+  deployers:
+    description: Comma-separated GitHub logins (pass vars.PROD_DEPLOYERS).
+    required: true
+  action:
+    description: What is being authorised, for the messages (e.g. "deploy to production").
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Check trigger
+      shell: bash
+      env:
+        REF: ${{ github.ref }}
+        ACTOR: ${{ github.triggering_actor }}
+        CONFIRM: ${{ inputs.confirm }}
+        DEPLOYERS: ${{ inputs.deployers }}
+        ACTION: ${{ inputs.action }}
+      run: |
+        if [[ -z "$DEPLOYERS" ]]; then
+          echo "::error::Repository variable PROD_DEPLOYERS is not set (comma-separated GitHub logins allowed to act on production)."
+          exit 1
+        fi
+        if [[ ",${DEPLOYERS// /}," != *",$ACTOR,"* ]]; then
+          echo "::error::$ACTOR may not $ACTION. Allowed: $DEPLOYERS (repository variable PROD_DEPLOYERS)."
+          exit 1
+        fi
+        if [[ "$REF" != "refs/heads/main" ]]; then
+          echo "::error::This workflow must run from the main branch workflow (got $REF). Select 'main' in 'Use workflow from'."
+          exit 1
+        fi
+        if [[ "$CONFIRM" != "production" ]]; then
+          echo "::error::Not confirmed: type exactly 'production' in the confirm field to $ACTION."
+          exit 1
+        fi
+        echo "Authorised for $ACTOR: $ACTION."
