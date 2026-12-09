@@ -194,6 +194,34 @@ production** runs and reports the URL. Or trigger it by hand (§7).
 
 ---
 
+### D. Firebase Authentication (console only, #128)
+
+The Identity Toolkit configuration can't be deployed by the Firebase CLI, so these
+settings are made once in the Firebase console (**Authentication**) by a project Owner.
+Their APIs (`identitytoolkit`, `firebaseappcheck`, `recaptchaenterprise`) are in
+`REQUIRED_APIS`. Applied to `dropi-tn` on 2026-12-09.
+
+| Setting | Where | Value |
+|---|---|---|
+| Identity Platform | Settings → Upgrade | upgraded (decision 2026-12-08, #52); needed for the SMS region policy and staff MFA |
+| Phone provider | Sign-in method → Phone | enabled (only provider) |
+| SMS region policy | Settings → SMS region policy | **Allow** list: Tunisia (TN) only (SMS-pumping defence, #130) |
+| Authorized domains | Settings → Authorized domains | `localhost`, `dropi-tn.firebaseapp.com`, `dropi-tn.web.app` (add the custom domain when bought, #199) |
+| Test phone number | Sign-in method → Phone → Phone numbers for testing | `+216 20000001`, code `123456`: no SMS is sent, used for manual checks |
+
+The API needs no extra IAM to verify ID tokens (public keys). Check from any machine
+(the web API key is public by design; it is served at `/__/firebase/init.json`):
+
+```bash
+KEY=$(curl -s https://dropi-tn.web.app/__/firebase/init.json | python3 -c 'import json,sys;print(json.load(sys.stdin)["apiKey"])')
+curl -s "https://identitytoolkit.googleapis.com/v1/projects?key=$KEY"          # authorizedDomains
+# Test number: a session is returned without a real reCAPTCHA token and no SMS is sent
+curl -s -X POST "https://identitytoolkit.googleapis.com/v1/accounts:sendVerificationCode?key=$KEY" \
+  -H 'content-type: application/json' -d '{"phoneNumber":"+21620000001","recaptchaToken":"test"}'
+```
+
+CI and local tests use the **Auth emulator** (`firebase emulators:exec --only auth`), never this project.
+
 ## 4. Service accounts and IAM
 
 | Service account | Used by | Roles (project-level unless noted) | Why |
@@ -425,7 +453,7 @@ functions and data.
 | Service | Steps |
 |---|---|
 | Cloud Storage | Add `"storage": {"rules": "storage.rules"}` to `firebase.json` and commit `storage.rules`. Add `firebasestorage.googleapis.com` to `REQUIRED_APIS`. Grant the deployer `roles/firebasestorage.admin` in the bootstrap and re-run it. Add `storage` to `--only` in `_deploy.yml`. |
-| Authentication | Enable providers in the console (the Identity Toolkit config isn't deployable via the Firebase CLI). Add `identitytoolkit.googleapis.com` to `REQUIRED_APIS`. Verify ID tokens in the API with `firebase-admin/auth`. |
+| Authentication | Done for phone sign-in: see [§3 D](#d-firebase-authentication-console-only-128). Another provider: enable it in the console (the Identity Toolkit config isn't deployable via the Firebase CLI) and record it in §3 D. |
 | Secrets for the function | Add the name to `FUNCTION_SECRETS` in `infra/bootstrap.sh` and re-run it (it creates the secret, prompts for the value and sets IAM). Use `defineSecret("NAME")` and `secrets: [...]` in `src/function.ts`. |
 | Scheduled functions | Add `cloudscheduler.googleapis.com` and grant `roles/cloudscheduler.admin` to the deployer. |
 | A database table/column | Change `lib/db/src/schema`, run `pnpm --filter @workspace/db run generate`, commit the migration. Expand-only; drops/renames ship a release later (ADR 0002). |

@@ -15,7 +15,7 @@
 | Stripe (online payments; cash on delivery stays default) | decided (ADR 0009): US entity, TND else EUR; implementation after the pilot | epic #27 |
 | Firebase Trigger Email + SMTP provider (Firestore `mail` queue fed from a Postgres outbox) | design decided in [ADR 0011](../adr/0011-email-trigger-email-outbox-relay.md); provider pending (#117); Extensions shut down on 2027-03-31 → migration by 2027-02-28 | epic #222, #224–#232 |
 | SMS provider (booking/delivery notifications) | provider not chosen | #163, #164 |
-| Firebase Authentication (phone sign-in) + App Check | ADR pending | #94, #128, #130 |
+| Firebase Authentication (phone sign-in) + App Check | Identity Platform enabled, phone provider, TN-only SMS region, test number (console, [runbook §3 D](../firebase-deployment.md#d-firebase-authentication-console-only-128)); API verification in progress ([ADR 0007](../adr/0007-authentication-and-roles.md)) | #128, #96, #130 |
 | Maps (address pins) | Leaflet + OSM-based tiles from a keyed provider, provider account to choose on price ([ADR 0015](../adr/0015-map-provider.md)) | #137, #138 |
 | Cloud Storage (proof photos, courier documents) | planned | #105 |
 

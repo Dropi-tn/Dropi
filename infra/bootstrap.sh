@@ -38,6 +38,9 @@ REQUIRED_APIS=(
   secretmanager.googleapis.com         # DATABASE_URL for the function
   firebaserules.googleapis.com
   firestore.googleapis.com            # email queue (Trigger Email, ADR 0011)
+  identitytoolkit.googleapis.com       # Firebase Authentication / Identity Platform (phone sign-in, ADR 0007)
+  firebaseappcheck.googleapis.com      # App Check for the web apps (#130)
+  recaptchaenterprise.googleapis.com   # App Check / phone-auth reCAPTCHA provider (#130)
   cloudfunctions.googleapis.com
   run.googleapis.com
   compute.googleapis.com               # creates the default compute SA used by function builds
