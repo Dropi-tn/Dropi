@@ -7,6 +7,8 @@
 //
 // Guards against the regression where removed markup made the inline script
 // throw, so the form fell back to a native GET and signups were lost.
+// Also checks, in FR/EN/AR and with JavaScript disabled, that the waitlist copy
+// says the email is stored (#87: the old fallback claimed nothing was saved).
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,9 +38,26 @@ await sleep(3000);
 const state = await evalJs(`({ message: document.getElementById("form-message").textContent, search: location.search, lang: document.documentElement.lang })`);
 await evalJs(`document.querySelector('[data-lang="ar"]').click(); true`); await sleep(300);
 const ar = await evalJs(`({ dir: document.documentElement.dir, title: document.title })`);
-console.log(JSON.stringify({ exceptions, apiRequests: requests.filter((r) => r.includes("/api/")), state, ar }, null, 1));
+// Waitlist copy must say the signup is stored, never that nothing is sent or saved (#87).
+const FALSE_COPY = /ni enregistr|won’t be sent or saved|يتخزّن|ما يتبعت/;
+const STORED = { fr: "enregistrée dans la liste d’attente", en: "saved to the Dropi waitlist", ar: "سيُحفظ تسجيلك" };
+const readCopy = () => evalJs(`[document.querySelector('[data-i18n="waitCopy"]').textContent, document.getElementById("form-note").textContent].join(" ")`);
+const copyIssues = [];
+const checkCopy = (where, lang, text) => {
+  if (!text.includes(STORED[lang])) copyIssues.push(`${where}: missing "${STORED[lang]}"`);
+  if (FALSE_COPY.test(text)) copyIssues.push(`${where}: false "nothing is stored" copy`);
+};
+for (const lang of ["ar", "en", "fr"]) {
+  await evalJs(`document.querySelector('[data-lang="${lang}"]').click(); true`); await sleep(300);
+  checkCopy(lang, lang, await readCopy());
+}
+// Visitors without JavaScript (and crawlers/link previews) see the static French markup.
+await send("Emulation.setScriptExecutionDisabled", { value: true });
+await send("Page.navigate", { url }); await sleep(1500);
+checkCopy("no-js", "fr", await readCopy());
+console.log(JSON.stringify({ exceptions, apiRequests: requests.filter((r) => r.includes("/api/")), state, ar, copyIssues }, null, 1));
 chrome.kill();
-const ok = exceptions.length === 0 && requests.includes("POST /api/waitlist") && state.search === "";
-if (!ok) console.error("::error::Landing page browser check failed (JS exception, or the waitlist form did not POST to /api/waitlist)");
+const ok = exceptions.length === 0 && requests.includes("POST /api/waitlist") && state.search === "" && copyIssues.length === 0;
+if (!ok) console.error("::error::Landing page browser check failed (JS exception, the waitlist form did not POST to /api/waitlist, or wrong stored-data copy)");
 else console.log("Landing page browser check passed");
 process.exit(ok ? 0 : 1);
