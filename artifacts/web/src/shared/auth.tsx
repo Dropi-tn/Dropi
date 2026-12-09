@@ -15,6 +15,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<Auth | null>(null);
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [error, setError] = useState<Error | null>(null);
+  // Firebase reuses the same User object when it changes (e.g. a phone number is
+  // linked, ADR 0016), so a counter forces consumers to re-render.
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let unsubscribe = () => {};
@@ -23,7 +26,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (clients) => {
         if (cancelled) return;
         setAuth(clients.auth);
-        unsubscribe = onIdTokenChanged(clients.auth, setUser);
+        unsubscribe = onIdTokenChanged(clients.auth, (next) => {
+          setUser(next);
+          setVersion((v) => v + 1);
+        });
       },
       (err: unknown) => {
         if (cancelled) return;
@@ -47,7 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         queryClient.clear(); // no cached personal data survives a sign-out
       },
     }),
-    [auth, user, error, queryClient],
+    // `version` is listed on purpose: see above.
+    [auth, user, error, queryClient, version],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -29,5 +29,6 @@ Write an ADR for decisions that are expensive to reverse or that every contribut
 | [0013](0013-frontend-architecture.md) | Frontend: static landing, one multi-entry Vite React app (`artifacts/web`, ops at `/ops`), Hosting layout | Accepted |
 | [0014](0014-courier-app-platform.md) | Courier app as a native Android app built with Expo (React Native) | Accepted |
 | [0015](0015-map-provider.md) | Map provider: Leaflet with OSM-based raster tiles from a keyed provider, loaded on demand | Accepted |
+| [0016](0016-google-and-email-sign-in.md) | Google and email/password sign-in, with a phone number verified once | Accepted |
 
 Pending ADRs are tracked as issues: see [../architecture/README.md](../architecture/README.md#pending-decisions).

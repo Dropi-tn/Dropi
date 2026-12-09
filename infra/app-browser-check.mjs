@@ -9,7 +9,9 @@
 // Checks: landing "sign in" link -> /app/sign-in; invalid number refused; sign-in
 // with number + code creates the account (POST /api/v1/me 201) and shows it;
 // the session survives a reload (GET /api/v1/me 200); sign-out; ar is RTL with
-// the number kept LTR; en copy; no uncaught JS exception anywhere.
+// the number kept LTR; en copy. Email (ADR 0016): account creation -> one-time
+// phone verification (a number already used is refused) -> home; sign-out, then
+// email sign-in again lands home with no code. No uncaught JS exception anywhere.
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,9 +55,20 @@ const click = (selector) => evalJs(`document.querySelector(${JSON.stringify(sele
 
 const failures = [];
 const check = (name, ok, detail = "") => { console.log(`  ${ok ? "✔" : "✘"} ${name}${ok ? "" : ` ${detail}`}`); if (!ok) failures.push(name); };
-const national = `2${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
+const randomNational = (first) => `${first}${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
+const display = (n) => `+216 ${n.slice(0, 2)} ${n.slice(2, 5)} ${n.slice(5)}`;
+const national = randomNational(2);
 const e164 = `+216${national}`;
-const shown = `+216 ${national.slice(0, 2)} ${national.slice(2, 5)} ${national.slice(5)}`;
+const shown = display(national);
+async function smsCode(number) {
+  for (let i = 0; i < 25; i++) {
+    const { verificationCodes = [] } = await (await fetch(`${AUTH_EMULATOR}/emulator/v1/projects/demo-dropi/verificationCodes`)).json();
+    const code = verificationCodes.filter((c) => c.phoneNumber === number).at(-1)?.code;
+    if (code) return code;
+    await sleep(200);
+  }
+  throw new Error(`the Auth emulator has no verification code for ${number}`);
+}
 
 try {
   await send("Runtime.enable"); await send("Network.enable"); await send("Page.enable");
@@ -81,13 +94,7 @@ try {
   await waitFor(`!!document.querySelector("#code")`, "the code form");
   check("code screen shows the number", (await text()).includes(shown));
   check("resend is on a countdown", /Renvoyer le code dans \d+ s/.test(await text()));
-  let code;
-  for (let i = 0; i < 25 && !code; i++) {
-    const { verificationCodes = [] } = await (await fetch(`${AUTH_EMULATOR}/emulator/v1/projects/demo-dropi/verificationCodes`)).json();
-    code = verificationCodes.filter((c) => c.phoneNumber === e164).at(-1)?.code;
-    if (!code) await sleep(200);
-  }
-  if (!code) throw new Error("the Auth emulator has no verification code for the test number");
+  const code = await smsCode(e164);
   await type("#code", code === "000000" ? "111111" : "000000"); // a wrong code first
   await waitFor(`!!document.querySelector('[role=alert]')`, "the wrong-code message");
   check("wrong code refused", (await evalJs(`document.querySelector('[role=alert]').innerText`)).includes("Code incorrect"));
@@ -117,6 +124,59 @@ try {
   await evalJs(`[...document.querySelectorAll("main button")].find((b) => b.textContent === "Sign out").click(), true`);
   await waitFor(`document.querySelector("main").innerText.includes("Sign in or create an account")`, "the signed-out home");
   check("signed out", true);
+
+  // 7. Email account (ADR 0016): create -> verify a phone once -> home.
+  const email = `check-${Date.now()}@example.com`, password = "correct-horse-1";
+  await evalJs(`[...document.querySelectorAll('header [aria-pressed]')].find((b) => b.textContent === "FR").click(), true`);
+  await goto(`${base}/app/sign-in`);
+  await waitFor(`!!document.querySelector("#tab-email")`, "the sign-in methods");
+  check("Google button offered", (await text()).includes("Continuer avec Google"));
+  await click("#tab-email");
+  await waitFor(`!!document.querySelector("#email")`, "the email form");
+  await evalJs(`[...document.querySelectorAll("main button")].find((b) => b.textContent.startsWith("Pas de compte")).click(), true`);
+  await type("#email", email);
+  await type("#password", "short");
+  await click("form button[type=submit]");
+  await waitFor(`!!document.querySelector('[role=alert]')`, "the weak-password message");
+  check("short password refused", (await evalJs(`document.querySelector('[role=alert]').innerText`)).includes("8 caractères"));
+  await type("#password", password);
+  await click("form button[type=submit]");
+  await waitFor(`location.pathname === "/app/verify-phone" && !!document.querySelector("#phone")`, "the phone verification page");
+  check("new email account must verify a phone", (await text()).includes("Vérifiez votre numéro"));
+  // A number that already belongs to the first account is refused.
+  await type("#phone", national);
+  await click("form button[type=submit]");
+  await waitFor(`!!document.querySelector("#code")`, "the code form (number in use)");
+  await type("#code", await smsCode(e164));
+  await waitFor(`!!document.querySelector('[role=alert]')`, "the number-in-use message");
+  const inUse = await evalJs(`document.querySelector('[role=alert]').innerText`);
+  check("number of another account refused", inUse.includes("déjà lié"), JSON.stringify(inUse));
+  const national2 = randomNational(5), e1642 = `+216${national2}`;
+  await type("#phone", national2);
+  await click("form button[type=submit]");
+  await waitFor(`!!document.querySelector("#code")`, "the code form");
+  responses.length = 0;
+  await type("#code", await smsCode(e1642));
+  await waitFor(`["/app", "/app/"].includes(location.pathname) && document.querySelector("main").innerText.includes("Connecté avec")`, "the home of the email account");
+  check("email account home shows the verified number", (await text()).includes(display(national2)));
+  check("email account created (POST /api/v1/me 201)", responses.includes("POST /api/v1/me 201"), JSON.stringify(responses));
+  await evalJs(`[...document.querySelectorAll("main button")].find((b) => b.textContent === "Se déconnecter").click(), true`);
+  await waitFor(`document.querySelector("main").innerText.includes("Se connecter ou créer un compte")`, "signed out");
+
+  // 8. Email sign-in again: straight home, no SMS code.
+  await goto(`${base}/app/sign-in`);
+  await waitFor(`!!document.querySelector("#tab-email")`, "the sign-in methods");
+  await click("#tab-email");
+  await waitFor(`!!document.querySelector("#email")`, "the email form");
+  await type("#email", email);
+  await type("#password", "wrong-password-1");
+  await click("form button[type=submit]");
+  await waitFor(`!!document.querySelector('[role=alert]')`, "the wrong-password message");
+  check("wrong password refused", (await evalJs(`document.querySelector('[role=alert]').innerText`)).includes("incorrect"));
+  await type("#password", password);
+  await click("form button[type=submit]");
+  await waitFor(`["/app", "/app/"].includes(location.pathname) && document.querySelector("main").innerText.includes("Connecté avec")`, "the home after email sign-in");
+  check("email sign-in again needs no code", (await text()).includes(display(national2)));
 } catch (err) {
   check("flow completed", false, String(err.message ?? err));
 }

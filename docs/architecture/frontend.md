@@ -18,13 +18,16 @@ artifacts/web/
   src/shared/auth.tsx     AuthProvider/useAuth (Firebase state; roles come from GET /api/v1/me)
   src/shared/i18n.tsx     fr/ar/en switch, lang + dir on <html>, choice kept in localStorage (until Lingui, #134)
 ```
-- **Phone sign-in (#133)**, `src/app/pages/SignIn.tsx` at `/app/sign-in`, linked from the landing header ("Se connecter"):
-  1. The user enters `+216` and 8 digits (`autocomplete=tel-national`, LTR inside RTL) and taps to send. An invisible reCAPTCHA runs, then `signInWithPhoneNumber`.
-  2. The code field takes 6 digits (`autocomplete=one-time-code`) and submits by itself when pasted or autofilled. There's no time limit for typing it. Resend is offered after a 30 s countdown, and the user can change the number.
-  3. `POST /api/v1/me` creates the account on the first sign-in (sign-in and sign-up are one flow).
-  4. Firebase and API errors map to messages in `messages.ts`: wrong or expired code, too many attempts, non-Tunisian number, App Check, suspended or ended session. When the API refuses the session, the app signs out.
+- **Sign-in (#133, [ADR 0016](../adr/0016-google-and-email-sign-in.md))**, `src/app/pages/SignIn.tsx` at `/app/sign-in`, linked from the landing header ("Se connecter"). Sign-in and sign-up are one flow. There are three ways in:
+  - **Google** (popup; the popup resolver loads only with this page);
+  - **email and password**, with account creation, a verification email and forgot password (`components/EmailForm.tsx`);
+  - **phone**:
+    1. `components/PhoneVerification.tsx`: the user enters `+216` and 8 digits (`autocomplete=tel-national`, LTR inside RTL). An invisible reCAPTCHA runs, then `signInWithPhoneNumber`. If nothing answers within 60 s, the attempt stops with a message.
+    2. The code field takes 6 digits (`autocomplete=one-time-code`) and submits by itself when pasted or autofilled. There's no time limit for typing it. Resend is offered after a 30 s countdown, and the user can change the number.
+- **Phone verified once** (`pages/VerifyPhone.tsx`, `/app/verify-phone`): a Google or email account without a phone links a `+216` number with one SMS code (`linkWithPhoneNumber`). A number that belongs to another account is refused. Later sign-ins need no code.
+- After any sign-in, `finish-sign-in.ts` refreshes the ID token so it carries `phone_number`. `POST /api/v1/me` then creates the account or returns it. Firebase and API errors map to messages in `messages.ts`. When the API refuses the session, the app signs out.
 - The home (`pages/Home.tsx`) loads `GET /api/v1/me`. If the account doesn't exist yet it provisions it. On `session_revoked` or `account_suspended` it signs out and returns to sign-in with the message. The language chosen on the landing page carries over through `localStorage` (`dropi.lang`).
-- `infra/app-browser-check.mjs` (CI, under the Auth, Hosting and Functions emulators) runs the whole flow in headless Chrome: landing link, invalid number, wrong code, account creation, reload, Arabic RTL, sign-out.
+- `infra/app-browser-check.mjs` (CI, under the Auth, Hosting and Functions emulators) runs the phone and email flows in headless Chrome. Phone: landing link, invalid number, wrong code, account creation, reload, Arabic RTL, sign-out. Email: weak password, the one-time phone verification (including a number already in use), wrong password, and signing in again without a code. Google sign-in is checked by hand, because the popup can't be driven headless.
 - Local development: `pnpm --filter @workspace/web run dev`, with the Auth emulator (`firebase emulators:start --only auth --project demo-dropi`) and the API (`/api` proxied to `API_ORIGIN`, default `http://127.0.0.1:8080`).
 - The App Check site key is the GitHub Environment variable `APP_CHECK_SITE_KEY`, built in by the deploy as `VITE_APP_CHECK_SITE_KEY`. It's public by design.
 - The former `artifacts/dropi/src` React scaffold was removed. `artifacts/mockup-sandbox` keeps its own UI-kit copy for design mockups and is never deployed (`lib/ui`, #132, becomes the single UI kit).
