@@ -30,10 +30,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let targets; for (let i = 0; i < 100; i++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); break; } catch { await sleep(200); } }
 const page = targets.find((t) => t.type === "page");
 const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+let onPaused = null; // set by the support-contact step (Fetch interception)
 let id = 0; const pending = new Map(); const exceptions = []; const responses = []; const reqs = new Map();
 ws.onmessage = (e) => { const m = JSON.parse(e.data);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
   if (m.method === "Runtime.exceptionThrown") exceptions.push(m.params.exceptionDetails.exception?.description?.split("\n")[0] ?? m.params.exceptionDetails.text);
+  if (m.method === "Fetch.requestPaused") onPaused?.(m.params);
   if (m.method === "Network.requestWillBeSent") reqs.set(m.params.requestId, m.params.request.method);
   if (m.method === "Network.responseReceived") {
     const u = new URL(m.params.response.url);
@@ -81,6 +83,8 @@ try {
   await click("a.nav-login");
   await waitFor(`location.pathname === "/app/sign-in" && !!document.querySelector("#phone")`, "the phone form");
   check("sign-in page in French (language from the landing page)", (await text()).includes("Connexion"), JSON.stringify(await text()));
+  await sleep(500);
+  check("no support contact while support_phone is unset", !(await evalJs(`!!document.querySelector('footer a[href^="tel:"]')`)));
 
   // 2. Invalid number: refused in the browser, no SMS requested.
   await type("#phone", "1234");
@@ -177,6 +181,26 @@ try {
   await click("form button[type=submit]");
   await waitFor(`["/app", "/app/"].includes(location.pathname) && document.querySelector("main").innerText.includes("Connecté avec")`, "the home after email sign-in");
   check("email sign-in again needs no code", (await text()).includes(display(national2)));
+
+  // 8. Support contact (#167): with support_phone set (GET /api/v1/config stubbed in the
+  // browser), the footer offers a call and a WhatsApp link in fr, ar and en.
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/v1/config*" }] });
+  onPaused = (p) => void send("Fetch.fulfillRequest", {
+    requestId: p.requestId, responseCode: 200,
+    responseHeaders: [{ name: "Content-Type", value: "application/json" }],
+    body: Buffer.from(JSON.stringify({ booking: false, onlinePayment: false, shopCod: false, liveMap: false,
+      pilotCities: [], supportPhone: "+21671000000", supportWhatsapp: true })).toString("base64"),
+  });
+  for (const [lang, label, words] of [["fr", "FR", "Appelez le"], ["ar", "عربي", "كلمنا"], ["en", "EN", "Call"]]) {
+    await goto(`${base}/app`);
+    await waitFor(`!!document.querySelector('header [aria-pressed]')`, "the header");
+    await evalJs(`[...document.querySelectorAll('header [aria-pressed]')].find((b) => b.textContent === ${JSON.stringify(label)}).click(), true`);
+    await waitFor(`!!document.querySelector('footer a[href="tel:+21671000000"]') && document.documentElement.lang === ${JSON.stringify(lang)}`, `the ${lang} support link`);
+    const footer = await evalJs(`document.querySelector("footer").textContent`);
+    check(`support contact in ${lang}`, footer.includes(words) && footer.includes("+216 71 000 000"), JSON.stringify(footer));
+    check(`WhatsApp link in ${lang}`, await evalJs(`document.querySelector('footer a[href="https://wa.me/21671000000"]')?.rel === "noopener noreferrer"`));
+  }
+  await send("Fetch.disable");
 } catch (err) {
   check("flow completed", false, String(err.message ?? err));
 }

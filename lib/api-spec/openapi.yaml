@@ -225,7 +225,7 @@ components:
     ClientConfig:
       type: object
       additionalProperties: false
-      required: [booking, onlinePayment, shopCod, liveMap, pilotCities]
+      required: [booking, onlinePayment, shopCod, liveMap, pilotCities, supportPhone, supportWhatsapp]
       properties:
         booking:
           type: boolean
@@ -244,6 +244,12 @@ components:
           description: Zone or city codes open for booking.
           items:
             type: string
+        supportPhone:
+          type: [string, "null"]
+          description: Support contact in E.164 (+216…), or null when none is configured.
+        supportWhatsapp:
+          type: boolean
+          description: The support number also answers on WhatsApp.
     Lang:
       type: string
       description: Interface language (`ar` is Tunisian Arabic, right-to-left).

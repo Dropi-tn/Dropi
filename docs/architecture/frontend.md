@@ -18,6 +18,7 @@ artifacts/web/
   src/shared/auth.tsx     AuthProvider/useAuth (Firebase state; roles come from GET /api/v1/me)
   src/shared/i18n.tsx     Lingui (I18nProvider) with the lib/i18n catalogs, one lazily loaded chunk per language;
                           lang + dir on <html>; choice kept in localStorage (dropi.lang); useT() for `app.*` ids
+  src/shared/config.ts    useClientConfig(): GET /api/v1/config (client-visible flags, ADR 0012), cached 5 min
 ```
 - **Sign-in (#133, [ADR 0016](../adr/0016-google-and-email-sign-in.md))**, `src/app/pages/SignIn.tsx` at `/app/sign-in`, linked from the landing header ("Se connecter"). Sign-in and sign-up are one flow. There are three ways in:
   - **Google** (popup; the popup resolver loads only with this page);
@@ -28,7 +29,8 @@ artifacts/web/
 - **Phone verified once** (`pages/VerifyPhone.tsx`, `/app/verify-phone`): a Google or email account without a phone links a `+216` number with one SMS code (`linkWithPhoneNumber`). A number that belongs to another account is refused. Later sign-ins need no code.
 - After any sign-in, `finish-sign-in.ts` refreshes the ID token so it carries `phone_number`. `POST /api/v1/me` then creates the account or returns it. Firebase and API errors map to messages in `messages.ts`. When the API refuses the session, the app signs out.
 - The home (`pages/Home.tsx`) loads `GET /api/v1/me`. If the account doesn't exist yet it provisions it. On `session_revoked` or `account_suspended` it signs out and returns to sign-in with the message. The language chosen on the landing page carries over through `localStorage` (`dropi.lang`).
-- `infra/app-browser-check.mjs` (CI, under the Auth, Hosting and Functions emulators) runs the phone and email flows in headless Chrome. Phone: landing link, invalid number, wrong code, account creation, reload, Arabic RTL, sign-out. Email: weak password, the one-time phone verification (including a number already in use), wrong password, and signing in again without a code. Google sign-in is checked by hand, because the popup can't be driven headless.
+- **Support contact (#167):** the footer of every screen, error states included, shows "Need help? Call …" and an optional WhatsApp link (`components/SupportContact.tsx`). Both come from the `support_phone` and `support_whatsapp` runtime settings, changed with the `set-config.yml` workflow. The footer is empty while they're unset.
+- `infra/app-browser-check.mjs` (CI, under the Auth, Hosting and Functions emulators) runs the phone and email flows in headless Chrome. Phone: landing link, invalid number, wrong code, account creation, reload, Arabic RTL, sign-out. Email: weak password, the one-time phone verification (including a number already in use), wrong password, and signing in again without a code. Support contact: hidden by default; with `/api/v1/config` stubbed, shown in fr, ar and en. Google sign-in is checked by hand, because the popup can't be driven headless.
 - Local development: `pnpm --filter @workspace/web run dev`, with the Auth emulator (`firebase emulators:start --only auth --project demo-dropi`) and the API (`/api` proxied to `API_ORIGIN`, default `http://127.0.0.1:8080`).
 - The App Check site key is the GitHub Environment variable `APP_CHECK_SITE_KEY`, built in by the deploy as `VITE_APP_CHECK_SITE_KEY`. It's public by design.
 - The former `artifacts/dropi/src` React scaffold was removed. `artifacts/mockup-sandbox` keeps its own UI-kit copy for design mockups and is never deployed. The apps use `lib/ui` (#132).

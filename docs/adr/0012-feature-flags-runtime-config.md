@@ -40,6 +40,8 @@ The constraints:
 | `live_map` | boolean | yes | live courier position on tracking |
 | `email` | boolean | no | outbox email relay (ADR 0011, #226) |
 | `pilot_cities` | string[] | yes | cities open for booking (zone or city codes from #99) |
+| `support_phone` | string (+216 E.164) or null | yes | support contact shown by the apps (#167, added later) |
+| `support_whatsapp` | boolean | yes | the support number also answers on WhatsApp (#167, added later) |
 
 `min_app_version` (epic #23) and further keys are added to the registry by the issues that need them. Adding a key needs no migration.
 

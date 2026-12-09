@@ -16,6 +16,13 @@ export interface ClientConfig {
   liveMap: boolean;
   /** Zone or city codes open for booking. */
   pilotCities: string[];
+  /**
+     * Support contact in E.164 (+216…), or null when none is configured.
+     * @nullable
+     */
+  supportPhone: string | null;
+  /** The support number also answers on WhatsApp. */
+  supportWhatsapp: boolean;
 }
 
 /**

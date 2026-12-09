@@ -411,8 +411,10 @@ The job connects as `dropi_app` (Environment secret `DATABASE_URL`). It writes t
 ### Turning a feature flag on or off (#75)
 
 Flags live in the `runtime_config` table (ADR 0012); a missing row means the default (every flag off, no pilot city). Use **Actions → Set a feature flag — production** (`set-config.yml`), run by a user in `PROD_DEPLOYERS`, typing `production`:
-- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email` or `pilot_cities`;
-- **value**: JSON (`true`, `false`, `["tunis","ariana"]`), or `default` to delete the row.
+- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `pilot_cities`, `support_phone` or `support_whatsapp`;
+- **value**: JSON (`true`, `false`, `["tunis","ariana"]`, `"+21671000000"`), or `default` to delete the row.
+
+The support contact (#167) is `support_phone`, a Tunisian number in E.164 (JSON string, with the quotes). Set `support_whatsapp` to `true` if that number answers on WhatsApp. The customer app shows the contact in its footer and next to errors, and shows nothing while it is unset.
 
 The value is checked against the registry before anything is written. The change and an `audit_events` row (`config.set`, from/to, your GitHub login) are written in one transaction, and re-running changes nothing. Every instance applies the change within **60 s**, so a flag set to `false` is the kill switch. Client-visible values are served by `GET /api/v1/config`.
 
