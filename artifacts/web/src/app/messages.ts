@@ -149,6 +149,7 @@ export function errorMessageId(code: string | null | undefined): MessageId {
     case "auth/invalid-app-credential":
       return "captchaFailed";
     case "auth/network-request-failed":
+    case "auth/timeout": // no answer from reCAPTCHA / Identity Toolkit
       return "network";
     case "auth/invalid-verification-code":
     case "auth/missing-verification-code":
