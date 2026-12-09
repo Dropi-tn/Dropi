@@ -62,7 +62,7 @@ Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE 
 - Every personal-data column is listed in the retention register (#85).
 
 ## Planned (see the roadmap #53)
-Users and roles (#95), addresses (#100), zones/prices/slots (#99), orders and order events (#101), idempotency keys (#145), tracking tokens (#102), ledger (#107), payments (#110). A Firestore database exists in project `dropi-tn` but holds no application data; it is reserved for the planned email queue (#224).
+Users and roles (#95), addresses (#100), zones/prices/slots (#99), orders and order events (#101), idempotency keys (#145), tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 
 ## Known inconsistencies
 - `lib/db` (drizzle-zod, `zod/v4` import) and the generated `lib/api-zod` (Orval `version: 4`) both use zod 4 (`catalog: zod ^4.6.7`). API payloads are validated with `lib/api-zod`; `lib/db` insert schemas are for database-level use.

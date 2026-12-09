@@ -6,12 +6,13 @@ The operational runbook (setup, IAM table, variables and secrets, rollback, trou
 - **Firebase project `dropi-tn`** (Blaze): Hosting serves `artifacts/dropi/dist/public`; `firebase.json` rewrites `/api/**` to function `api` in `europe-west1` and sets security headers.
 - **Cloud Function `api`**: 2nd gen, Node 22, 256 MiB, `maxInstances: 5`, runs as `dropi-api-runtime@…`, reads secret `DATABASE_URL` (Secret Manager).
 - **Neon PostgreSQL** (eu-central-1): pooled URL for the function, direct URL for migrations.
+- **Firestore `(default)`** (eur3): only the email queue (`mail`, `mail_templates`; ADR 0011, #224). `firestore.rules` denies all client access (tested in the emulator; the validator rejects any rule other than `if false`); the runtime SA writes with `roles/datastore.user`; a TTL policy on `delivery.expireAt` (created by the bootstrap) deletes queued mail after 7 days.
 
 ## CI/CD (`.github/`)
 | Workflow | Trigger | Does |
 |---|---|---|
-| `ci.yml` | PRs, push to `main` | shellcheck, codegen drift, migration drift + double apply on Postgres 18, tests, build, Firebase config validation, bundle loads without secrets, emulator full stack + landing browser check, docs link check |
-| `deploy-production.yml` → `_deploy.yml` | **manual only**: run from `main` by a user in `PROD_DEPLOYERS`, typed confirmation | validate env → build/verify → WIF auth → enable APIs → migrate Neon → `firebase deploy --only hosting,functions` → smoke test |
+| `ci.yml` | PRs, push to `main` | shellcheck, codegen drift, migration drift + double apply on Postgres 18, tests, build, Firebase config validation, bundle loads without secrets, emulator full stack + landing browser check, Firestore rules test (emulator), docs link check |
+| `deploy-production.yml` → `_deploy.yml` | **manual only**: run from `main` by a user in `PROD_DEPLOYERS`, typed confirmation | validate env → build/verify → WIF auth → enable APIs → migrate Neon → `firebase deploy --only hosting,functions,firestore:rules` → smoke test |
 
 Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-firebase-cli`.
 
@@ -20,7 +21,8 @@ Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-fire
 - CI gate: `pnpm audit --prod --audit-level high`; exceptions only in `auditConfig.ignoreGhsas` with reason + issue (none at the moment).
 - Cloud Functions runtime: committed `artifacts/api-server/functions-runtime/{package.json,package-lock.json}` copied into the bundle by `build.mjs` (fails if versions drift from the workspace) and installed with `npm ci` in CI and Cloud Build.
 - firebase-tools: committed `.github/actions/setup-firebase-cli/{package.json,package-lock.json}`, installed with `npm ci`.
-- Dependabot (`.github/dependabot.yml`): GitHub Actions + the three npm lockfiles, weekly, with a cooldown.
+- Firestore rules test: committed `infra/firestore-rules-test/{package.json,package-lock.json}` (CI only), installed with `npm ci`.
+- Dependabot (`.github/dependabot.yml`): GitHub Actions + the four npm lockfiles, weekly, with a cooldown.
 
 ## Identity and access
 - GitHub → Google via **Workload Identity Federation**, restricted to repository id `1475773238` and `environment:production` on `refs/heads/main`. No service-account keys.

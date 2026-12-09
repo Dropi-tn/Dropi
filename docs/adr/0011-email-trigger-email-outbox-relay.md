@@ -67,6 +67,7 @@ status sync (#228)   ──► reads delivery.* back into Postgres
 
 ### 4. Firestore and IAM (#224, #225)
 - Firestore database in **`europe-west1`**, the same region as the API function, and a supported `DATABASE_REGION`. Use `(default)` if the project has none or has one in a supported location. Otherwise create a named database (`mail`) in `europe-west1` and set `DATABASE` to it. `dropi-tn-dev` gets its own database (#66).
+  - *Implementation note (#224, 2026-12-09):* `dropi-tn` already has a `(default)` database in `eur3`, a supported `DATABASE_REGION`, so it is used (`DATABASE=(default)`, `DATABASE_REGION=eur3`). There is no dev project (#66 closed by the 2026-12-08 decisions, #52), so this applies to production only.
 - Firestore security rules **deny all** client reads and writes on every path. Only server identities write, through the Admin SDK, which bypasses rules.
 - The API runtime service account gets `roles/datastore.user`, granted explicitly in `infra/bootstrap.sh` (it was removed as a leftover by `--harden-default-sas`, #92). The extension's service account receives the same role from the extension itself.
 - Firestore is a **delivery queue only**. Nothing reads it as a source of truth, and ADR 0003 is unchanged.

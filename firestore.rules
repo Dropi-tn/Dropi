@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// Firestore is not an application database (ADR 0003). It only holds the email
+// queue (ADR 0011, #224): the `mail` collection consumed by the Trigger Email
+// extension and its `mail_templates` collection. Both contain personal data and
+// are written only by server identities (the API runtime service account and the
+// extension), which bypass these rules. Clients get no access to any path.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

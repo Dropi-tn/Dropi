@@ -23,3 +23,9 @@ updates:
     directory: /.github/actions/setup-firebase-cli
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+  - package-ecosystem: npm # Firestore rules test (CI only, not deployed)
+    directory: /infra/firestore-rules-test
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      firebase: { patterns: ["*"] }

@@ -22,6 +22,7 @@ flowchart LR
   gha[GitHub Actions] -->|OIDC → Workload Identity Federation| deployer[github-deployer SA]
   deployer -->|firebase deploy| hosting & fn
   gha -->|"drizzle migrate (DATABASE_URL_DIRECT)"| pg
+  fn -.->|"email queue only (ADR 0011)"| fs[(Firestore default<br/>eur3 · deny-all rules)]
 ```
 
 | Piece | Source | Firebase / GCP service |
@@ -30,6 +31,7 @@ flowchart LR
 | API: `/api/healthz`, `/api/readyz`, `POST /api/waitlist`, `/api/seller-guide.pdf` | `artifacts/api-server` (Express 5). `src/function.ts` wraps it, `build.mjs --target=firebase` bundles it to `dist-firebase/` | Cloud Functions 2nd gen (`api`, `europe-west1`) |
 | Waitlist data | `lib/db` (Drizzle schema), `lib/db/migrations` (committed SQL) | Neon PostgreSQL (outside Google Cloud), table `waitlist_signups` |
 | Database credentials | `DATABASE_URL` | Google Secret Manager (function) + GitHub Environment secret (migrations) |
+| Email queue (Trigger Email, ADR 0011) | `firestore.rules` (deny all client access), `firestore.indexes.json` (empty) | Firestore `(default)` database in `eur3`, collections `mail` and `mail_templates`; TTL on `mail.delivery.expireAt` |
 | Deploy config | `firebase.json` | — |
 | Project infrastructure (APIs, service accounts, IAM, WIF) | `infra/bootstrap.sh` | IAM, Workload Identity Federation |
 
@@ -51,6 +53,10 @@ Design decisions:
 - **Cost guards.** The function has `maxInstances: 5`, 256 MiB and a 30 s timeout. Old function
   container images are cleaned up automatically (`--force` sets the Artifact
   Registry cleanup policy).
+- **Firestore is only the email queue** (ADR 0011, #224), not an application database
+  (ADR 0003). Its rules deny every client read and write; only server identities (the
+  runtime SA and the Trigger Email extension) write, and they bypass rules. Queued mail
+  expires through a TTL policy on `delivery.expireAt` created by the bootstrap.
 - **Not used, so not configured:** Firebase Authentication, Cloud Storage, App Check,
   Realtime Database. See §10 to add them.
 
@@ -70,8 +76,11 @@ infra/
   smoke-test.sh                read-only post-deploy checks
   emulator-test.sh             full-stack test: emulators (Hosting + function) -> Postgres
   landing-browser-check.mjs    headless Chrome: no JS errors, waitlist form really POSTs
+  firestore-rules-test/        Firestore rules test in the emulator (npm ci from its lockfile)
 lib/db/migrations/             committed SQL migrations (drizzle-kit)
 firebase.json
+firestore.rules                deny-all rules (email queue, ADR 0011)
+firestore.indexes.json         no indexes
 ```
 
 ---
@@ -193,13 +202,14 @@ production** runs and reports the URL. Or trigger it by hand (§7).
 | | | `roles/cloudfunctions.admin` | create/update functions; the CLI checks `cloudfunctions.functions.setIamPolicy` for HTTPS functions |
 | | | `roles/run.admin` | 2nd-gen functions are Cloud Run services; making `api` publicly invokable sets Run IAM |
 | | | `roles/artifactregistry.admin` | function images; `--force` sets the image cleanup policy |
-| | | `roles/firebaserules.admin` | security rules (Cloud Storage, later phases) |
+| | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules`, #224); Cloud Storage rules later. No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
 | | | `roles/secretmanager.admin` **on secret `DATABASE_URL` only** | the CLI verifies/grants the runtime SA's access on every deploy |
 | | | `roles/serviceusage.serviceUsageAdmin` | the CLI calls `generateServiceIdentity` for 2nd-gen functions; the workflow re-enables required APIs |
 | | | `roles/browser` | read project metadata, billing state (Blaze check) and IAM policy (CLI pre-checks) |
 | | | `roles/iam.serviceAccountUser` **on `dropi-api-runtime`, the default compute SA and (if it exists) the App Engine default SA `<project>@appspot.gserviceaccount.com` only** (the CLI checks the latter before every functions deploy) | deploy functions that run as or build with those accounts |
 | | | `roles/iam.workloadIdentityUser` **on itself**, for `principalSet://…/attribute.deploy_target/production:refs/heads/main` | lets only the production job impersonate it |
-| `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string. Nothing else. |
+| `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string |
+| | | `roles/datastore.user` | write `mail` documents to the Firestore email queue (outbox relay, ADR 0011). The smallest predefined role that writes documents; it also reads them, which the status sync (#228) needs. Firestore holds only the queue |
 | `<PROJECT_NUMBER>-compute@developer.gserviceaccount.com` (Google-managed default) | Cloud Build for 2nd-gen functions | `roles/cloudbuild.builds.builder` | newer projects no longer grant this by default, so builds fail without it |
 
 The deployer has **no** Owner, Editor or IAM-admin rights and can't change project IAM, so IAM
@@ -277,6 +287,9 @@ the same reusable job (`_deploy.yml`), so adding one doesn't duplicate logic.
 7. **full stack under the Firebase emulators**: Hosting → rewrite → function → CI Postgres,
    including the upsert, then the landing page in headless Chrome (no JS errors, the waitlist
    form really POSTs). Offline (`demo-dropi`), no cloud credentials.
+8. **Firestore rules test** in the Firestore emulator (`infra/firestore-rules-test`):
+   unauthenticated and signed-in clients, even ones claiming an admin role, can't read
+   or write `mail`, `mail_templates` or any other path.
 
 CI also runs on every push to `main`.
 
@@ -296,7 +309,7 @@ API and data. See §10 to enable them safely with a dev project.
    5. ensure the required APIs are enabled
    6. **apply database migrations** to Neon (`DATABASE_URL_DIRECT`); a failure stops the deploy
       before any code changes
-   7. `firebase deploy --only hosting,functions --force --non-interactive`
+   7. `firebase deploy --only hosting,functions,firestore:rules --force --non-interactive`
    8. **smoke test the live URL** (read-only): page, SPA fallback, `/api/healthz`,
       `/api/readyz` (a real `SELECT 1` on Neon), validation of `POST /api/waitlist` (400),
       and the PDF endpoint
@@ -379,6 +392,9 @@ printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/
 # Full stack + browser check (needs firebase-tools and Google Chrome; no login required):
 firebase emulators:exec --project demo-dropi --only hosting,functions \
   "bash infra/emulator-test.sh && node infra/landing-browser-check.mjs http://127.0.0.1:5000/"
+# Firestore rules (needs Java 21 for the emulator):
+npm ci --prefix infra/firestore-rules-test
+firebase emulators:exec --project demo-dropi --only firestore "npm test --prefix infra/firestore-rules-test"
 ```
 
 For local API development: `DATABASE_URL=<local or Neon dev-branch URL> PORT=8080 pnpm --filter @workspace/api-server run dev`.
