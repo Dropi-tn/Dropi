@@ -80,6 +80,27 @@ Created lazily by `POST /api/v1/me` (#129). Contains personal data (phone number
 
 Unique `(user_id, role, shop_id)` with `NULLS NOT DISTINCT`: a global role is held at most once, `shop_member` once per shop. **The API reads roles from this table on every request**; Firebase custom claims are only a UI hint. Staff roles (`ops`, `support`, `admin`) are never granted over HTTP (#160) and every grant or removal is audited.
 
+### `runtime_config` — `lib/db/src/schema/runtime-config.ts` (#75, ADR 0012)
+| Column | Type | Notes |
+|---|---|---|
+| `key` | text PK | a key of the registry in `artifacts/api-server/src/lib/flags/registry.ts`; other keys are ignored |
+| `value` | jsonb | validated by the registry's schema on read; an invalid value falls back to the default |
+| `updated_at` | timestamptz | |
+| `updated_by` | text, nullable | `github:<login>` of the operator |
+
+No row = default (every flag off). Written only by `set-config.yml` (audited); read through a 60 s cache. No personal data.
+
+### `idempotency_keys` — `lib/db/src/schema/idempotency-keys.ts` (#145, ADR 0006 §5)
+| Column | Type | Notes |
+|---|---|---|
+| `user_id`, `key` | uuid FK → `users.id` (cascade), text | primary key: keys are per user |
+| `request_hash` | text | SHA-256 of method, path and canonical JSON body (not the body) |
+| `status` | text | `in_progress` or `completed` (CHECK); completed rows have `response_code` and `completed_at` |
+| `response_code`, `response_body` | integer, jsonb | the stored response, replayed to retries; **may contain personal data** |
+| `created_at`, `completed_at` | timestamptz | index on `created_at` for the 48 h clean-up |
+
+Used by the `idempotent()` middleware (`artifacts/api-server/src/middlewares/idempotency.ts`). Rows older than 48 h are ignored and deleted in small batches by the API; see the [retention register](../privacy/retention.md).
+
 ## Conventions
 - One file per table; export the table, a `createInsertSchema` insert schema and inferred types.
 - Integer minor units for money (millimes), never floats; `timestamptz` for time.
@@ -87,7 +108,7 @@ Unique `(user_id, role, shop_id)` with `NULLS NOT DISTINCT`: a global role is he
 - Every personal-data column is listed in the [retention register](../privacy/retention.md).
 
 ## Planned (see the roadmap #53)
-Addresses (#100), zones/prices/slots (#99), orders and order events (#101), idempotency keys (#145), tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
+Addresses (#100), zones/prices/slots (#99), orders and order events (#101), tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 
 ## Known inconsistencies
 - `lib/db` (drizzle-zod, `zod/v4` import) and the generated `lib/api-zod` (Orval `version: 4`) both use zod 4 (`catalog: zod ^4.6.7`). API payloads are validated with `lib/api-zod`; `lib/db` insert schemas are for database-level use.

@@ -10,6 +10,7 @@
 | Role changes by workflow CLI (#160) | `artifacts/api-server/test/grant-role.integration.test.ts` | yes (Postgres) |
 | Feature flags: parser, TTL cache, fail closed (#75) | `artifacts/api-server/test/flags.test.ts` | no |
 | Flag flip within the TTL, audited CLI (#75) | `artifacts/api-server/test/flags.integration.test.ts` | yes (Postgres) |
+| Idempotency-Key: replay, 10 concurrent → 1 side effect, mismatch, expiry (#145) | `artifacts/api-server/test/idempotency.integration.test.ts` | yes (Postgres) |
 | App Check enforcement and Tunisia-only numbers (#130) | `artifacts/api-server/test/app-check.test.ts` | yes |
 | Auth: real ID tokens from the Auth emulator + Postgres (#96) | `artifacts/api-server/test/*.emulator.test.ts` under `firebase emulators:exec --only auth` | yes (CI step *Auth emulator tests*) |
 | Codegen drift | `pnpm --filter @workspace/api-spec run codegen` + `git diff --exit-code` | yes |
