@@ -24,3 +24,7 @@ export * from "./users";
 export * from "./user-roles";
 export * from "./runtime-config";
 export * from "./idempotency-keys";
+export * from "./zones";
+export * from "./price-tables";
+export * from "./prices";
+export * from "./slots";

@@ -57,6 +57,13 @@
       "when": 1796859466151,
       "tag": "0007_idempotency_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796860023891,
+      "tag": "0008_zones_prices_slots",
+      "breakpoints": true
     }
   ]
 }

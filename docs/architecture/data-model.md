@@ -101,6 +101,18 @@ No row = default (every flag off). Written only by `set-config.yml` (audited); r
 
 Used by the `idempotent()` middleware (`artifacts/api-server/src/middlewares/idempotency.ts`). Rows older than 48 h are ignored and deleted in small batches by the API; see the [retention register](../privacy/retention.md).
 
+### Pricing and slots — `zones`, `price_tables`, `prices`, `slots` (#99, epic #10)
+Reference data, no personal data. The tables ship empty; the reviewed pilot zones and prices are loaded by #142.
+
+| Table | Columns | Rules |
+|---|---|---|
+| `zones` (`zones.ts`) | `id` uuid PK, `code`, `name_fr`, `name_ar`, `name_en`, `active`, `sort_order`, `created_at` | `code` unique, `^[a-z0-9-]{1,40}$` (the same codes as the `pilot_cities` setting) |
+| `price_tables` (`price-tables.ts`) | `id` uuid PK, `name`, `status`, `activated_at`, `created_at`, `created_by` | `status` ∈ `draft`, `active`, `archived`; partial unique index `price_tables_one_active`, so **at most one active table**. Activation (#140) archives the old one and activates the new one in one transaction |
+| `prices` (`prices.ts`) | PK (`price_table_id` FK cascade, `from_zone_id` FK, `to_zone_id` FK, `size`), `amount_millimes` integer | `amount_millimes >= 0`; `size` from `PARCEL_SIZES` (`small`, `medium`, `large`) checked in TypeScript, and only its format in SQL, so a new size needs no contract migration |
+| `slots` (`slots.ts`) | `id` bigserial PK, `zone_id` FK, `starts_at`, `ends_at`, `capacity`, `booked`, `created_at` | `ends_at > starts_at`; unique (`zone_id`, `starts_at`); `0 <= booked <= capacity`, so **overbooking is impossible**. Book with `UPDATE slots SET booked = booked + 1 WHERE id = $1 AND booked < capacity` (0 rows = full) |
+
+Orders (#101) store a snapshot of their price, so archiving or editing a price table never changes an existing order.
+
 ## Conventions
 - One file per table; export the table, a `createInsertSchema` insert schema and inferred types.
 - Integer minor units for money (millimes), never floats; `timestamptz` for time.
@@ -108,7 +120,7 @@ Used by the `idempotent()` middleware (`artifacts/api-server/src/middlewares/ide
 - Every personal-data column is listed in the [retention register](../privacy/retention.md).
 
 ## Planned (see the roadmap #53)
-Addresses (#100), zones/prices/slots (#99), orders and order events (#101), tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
+Addresses (#100), orders and order events (#101), tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 
 ## Known inconsistencies
 - `lib/db` (drizzle-zod, `zod/v4` import) and the generated `lib/api-zod` (Orval `version: 4`) both use zod 4 (`catalog: zod ^4.6.7`). API payloads are validated with `lib/api-zod`; `lib/db` insert schemas are for database-level use.
