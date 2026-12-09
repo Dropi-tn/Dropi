@@ -14,3 +14,4 @@ Details: [docs/architecture/frontend.md](../../docs/architecture/frontend.md).
 4. Frontends call the API only through `@workspace/api-client-react` (generated hooks / `customFetch`), same-origin `/api/*`.
 5. Every UI change must keep `infra/landing-browser-check.mjs` green (no JS errors, waitlist form posts) and must not break the forms when an element is removed — guard optional DOM lookups.
 6. `artifacts/mockup-sandbox` is a design canvas only: never deploy it or import from it.
+7. Apps take colours, fonts and shared components from `lib/ui` (`@workspace/ui`, `@workspace/ui/theme.css`). No hard-coded hex colours in app code, and no copies of shadcn components.

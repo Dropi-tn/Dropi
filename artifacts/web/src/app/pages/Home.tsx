@@ -8,12 +8,13 @@ import { useLang, useT } from "../../shared/i18n";
 import { errorMessageId } from "../messages";
 import { END_SESSION } from "../finish-sign-in";
 import { formatPhone, ltr } from "../phone";
+import { buttonClass, Loading, Notice, PageTitle } from "@workspace/ui";
 
 export function HomePage() {
   const t = useT();
   const { user, error } = useAuth();
   if (error) return <p role="alert">{t("configError")}</p>;
-  if (user === undefined) return <p aria-busy="true">{t("loading")}</p>;
+  if (user === undefined) return <Loading>{t("loading")}</Loading>;
   if (!user) return <SignedOut />;
   // Google/email accounts verify a phone number once before anything else (ADR 0016).
   if (!user.phoneNumber) return <Redirect to="/verify-phone" replace />;
@@ -24,11 +25,11 @@ function SignedOut() {
   const t = useT();
   return (
     <section className="space-y-6">
-      <h1 className="font-serif text-4xl tracking-tight">{t("welcomeTitle")}</h1>
+      <PageTitle>{t("welcomeTitle")}</PageTitle>
       <p className="text-muted">{t("welcomeText")}</p>
       <Link
         href="/sign-in"
-        className="block w-full rounded-full bg-green px-5 py-3.5 text-center font-bold text-paper no-underline hover:bg-green-dark"
+        className={buttonClass("primary", "no-underline")}
       >
         {t("signInCta")}
       </Link>
@@ -64,17 +65,17 @@ function SignedIn() {
     const phone = me.data.phoneE164;
     return (
       <section className="space-y-6">
-        <h1 className="font-serif text-4xl tracking-tight">{t("welcomeTitle")}</h1>
+        <PageTitle>{t("welcomeTitle")}</PageTitle>
         {phone && (
           <p>
             {t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}
           </p>
         )}
-        <p className="rounded-xl border border-line bg-paper-deep p-4 text-muted">{t("comingSoon")}</p>
+        <Notice>{t("comingSoon")}</Notice>
         <button
           type="button"
           onClick={() => void signOut()}
-          className="cursor-pointer rounded-full border border-green px-5 py-3 font-bold text-green hover:bg-green hover:text-paper"
+          className={buttonClass("secondary")}
         >
           {t("signOut")}
         </button>
@@ -93,12 +94,12 @@ function SignedIn() {
             provision.reset();
             void me.refetch();
           }}
-          className="cursor-pointer font-bold text-green underline"
+          className={buttonClass("link")}
         >
           {t("retry")}
         </button>
       </section>
     );
   }
-  return <p aria-busy="true">{t("loading")}</p>;
+  return <Loading>{t("loading")}</Loading>;
 }

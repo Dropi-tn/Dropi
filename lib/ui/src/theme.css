@@ -1,0 +1,34 @@
+/*
+ * Dropi design tokens (#132): the landing page palette (artifacts/dropi/index.html
+ * :root) as Tailwind 4 theme variables, for every React app. Import after
+ * Tailwind:  @import "tailwindcss"; @import "@workspace/ui/theme.css";
+ * plus  @source "<path to>/lib/ui/src";  so the components' classes are generated.
+ * Contrast of the text pairs is checked in src/contrast.test.ts (WCAG AA).
+ */
+@theme {
+  --color-paper: #f4f0e7;
+  --color-paper-deep: #e9e2d3;
+  --color-ink: #183b36;
+  --color-muted: #52645c;
+  --color-green: #1d554a;
+  --color-green-dark: #143f38;
+  --color-lime: #d9ed79;
+  --color-coral: #a4442e;
+  --color-coral-tint: #f3e3dc;
+  --color-line: rgb(24 59 54 / 0.16);
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-coral);
+    outline-offset: 3px;
+  }
+}

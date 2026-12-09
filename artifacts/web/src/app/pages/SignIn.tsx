@@ -6,8 +6,8 @@ import { useLang, useT } from "../../shared/i18n";
 import { EmailForm } from "../components/EmailForm";
 import { PhoneVerification } from "../components/PhoneVerification";
 import { useFinishSignIn } from "../finish-sign-in";
-import { errorMessageId, type MessageId } from "../messages";
-import { alertBox, firebaseCode, secondaryButton } from "../ui";
+import { Alert, buttonClass, Divider, Loading, PageTitle, SegmentedTabs } from "@workspace/ui";
+import { errorMessageId, firebaseCode, type MessageId } from "../messages";
 
 // /app/sign-in (#133, ADR 0016): Google, email/password or phone + SMS code.
 // Sign-in and sign-up are one flow; a Google/email account without a phone
@@ -30,7 +30,7 @@ export function SignInPage() {
   });
 
   if (configError) return <p role="alert">{t("configError")}</p>;
-  if (user === undefined || !auth) return <p aria-busy="true">{t("loading")}</p>;
+  if (user === undefined || !auth) return <Loading>{t("loading")}</Loading>;
   // Already signed in (and not in the middle of signing in here): move on.
   if (user && !inProgress.current) return <Redirect to={user.phoneNumber ? "/" : "/verify-phone"} replace />;
 
@@ -63,31 +63,15 @@ export function SignInPage() {
     }
   }
 
-  const tab = (value: Method, label: string) => (
-    <button
-      type="button"
-      role="tab"
-      id={`tab-${value}`}
-      aria-selected={method === value}
-      aria-controls={`panel-${value}`}
-      onClick={() => setMethod(value)}
-      className="flex-1 cursor-pointer rounded-full px-4 py-2 text-sm font-bold text-muted aria-selected:bg-green aria-selected:text-paper"
-    >
-      {label}
-    </button>
-  );
-
   return (
     <section className="space-y-6">
-      <h1 className="font-serif text-4xl tracking-tight">{t("signInTitle")}</h1>
+      <PageTitle>{t("signInTitle")}</PageTitle>
       <p className="text-muted">{t("signInIntro")}</p>
       {arrivalError && (
-        <p role="alert" className={alertBox}>
-          {t(arrivalError)}
-        </p>
+        <Alert>{t(arrivalError)}</Alert>
       )}
 
-      <button type="button" onClick={() => void onGoogle()} disabled={googleBusy} className={secondaryButton}>
+      <button type="button" onClick={() => void onGoogle()} disabled={googleBusy} className={buttonClass("secondary")}>
         <svg viewBox="0 0 48 48" className="size-5" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.6 9.5 24 9.5z" />
           <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.5 5.8c4.4-4 6.8-10 6.8-17.2z" />
@@ -97,21 +81,20 @@ export function SignInPage() {
         {googleBusy ? t("loading") : t("continueGoogle")}
       </button>
       {topError && (
-        <p role="alert" className={alertBox}>
-          {t(topError)}
-        </p>
+        <Alert>{t(topError)}</Alert>
       )}
 
-      <div className="flex items-center gap-3 text-sm text-muted" aria-hidden="true">
-        <span className="h-px flex-1 bg-line" />
-        {t("orDivider")}
-        <span className="h-px flex-1 bg-line" />
-      </div>
+      <Divider>{t("orDivider")}</Divider>
 
-      <div role="tablist" aria-label={t("methodLabel")} className="flex gap-1 rounded-full border border-line p-1">
-        {tab("phone", t("tabPhone"))}
-        {tab("email", t("tabEmail"))}
-      </div>
+      <SegmentedTabs
+        label={t("methodLabel")}
+        value={method}
+        onChange={setMethod}
+        options={[
+          { value: "phone", label: t("tabPhone") },
+          { value: "email", label: t("tabEmail") },
+        ]}
+      />
       <div role="tabpanel" id={`panel-${method}`} aria-labelledby={`tab-${method}`}>
         {method === "phone" ? (
           <PhoneVerification
