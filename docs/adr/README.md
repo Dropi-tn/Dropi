@@ -21,7 +21,7 @@ Write an ADR for decisions that are expensive to reverse or that every contribut
 | [0004](0004-openapi-first-contracts.md) | OpenAPI-first contracts with generated clients | Accepted |
 | [0005](0005-pnpm-monorepo-boundaries.md) | pnpm monorepo layout and dependency boundaries | Accepted |
 | [0006](0006-api-conventions.md) | HTTP API conventions: versioning, errors, idempotency, auth, pagination, money | Accepted |
-| [0007](0007-authentication-and-roles.md) | Firebase Auth phone sign-in; users and roles in PostgreSQL | Accepted (Identity Platform upgrade open) |
+| [0007](0007-authentication-and-roles.md) | Firebase Auth phone sign-in; users and roles in PostgreSQL | Accepted |
 | [0008](0008-runtime-secrets-from-github.md) | GitHub Environment secrets are the source of truth for runtime secrets | Accepted |
 | [0009](0009-stripe-online-payments.md) | Online payments with Stripe (US entity); cash on delivery stays the default | Accepted |
 | [0011](0011-email-trigger-email-outbox-relay.md) | Email via Postgres outbox → Firestore `mail` queue → Trigger Email; migration off Extensions before 2027-03-31 | Accepted |

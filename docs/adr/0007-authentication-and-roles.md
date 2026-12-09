@@ -1,6 +1,6 @@
 # ADR 0007: Authentication with Firebase Auth, users and roles in PostgreSQL
 
-Status: Accepted (open item: Identity Platform upgrade, see below)
+Status: Accepted (Identity Platform upgrade approved 2026-12-08 and applied 2026-12-09, #128)
 Date: 2026-12-06 (accepted by the issue owner, Bouchiba43)
 Issue: #94
 
@@ -11,7 +11,7 @@ Phase 2 introduces private data (addresses, orders) and staff tools (ops console
 
 ### Identity provider
 - **Firebase Authentication** issues identities. Customers and couriers sign in with **phone number + SMS code**; numbers are stored and compared in **E.164** (`+216` and 8 digits), normalised server-side.
-- **Staff** (ops, support, admin) also sign in with their phone number. MFA for staff is required once the Identity Platform upgrade is approved (open item); until then staff accounts are limited to named people and every privileged action is audited (#98).
+- **Staff** (ops, support, admin) also sign in with their phone number. MFA for staff is required (Identity Platform is enabled; staff MFA is implemented with the ops console hardening, #104); staff accounts are limited to named people and every privileged action is audited (#98).
 - Web clients attach the Firebase **ID token** through `setAuthTokenGetter` in `lib/api-client-react/src/custom-fetch.ts`; no cookies or server sessions (no CSRF surface).
 
 ### Verification and provisioning (API)
@@ -31,8 +31,8 @@ Phase 2 introduces private data (addresses, orders) and staff tools (ops console
 ### Testing
 - The Firebase **Auth emulator** with test phone numbers is used in CI and local runs; no real SMS in tests.
 
-## Open item (decision in #52, item 17)
-**Identity Platform upgrade** (paid): required for the SMS region policy (allow only Tunisia, the main SMS-pumping defence) and for TOTP MFA for staff. Until approved: App Check + rate limits + budget alerts are the SMS-abuse controls, and staff MFA is not available.
+## Identity Platform (resolved; decision in #52, item 17)
+**Identity Platform upgrade** (paid): required for the SMS region policy (allow only Tunisia, the main SMS-pumping defence) and for TOTP MFA for staff. Approved on 2026-12-08 and applied on 2026-12-09 together with the phone provider, the TN-only SMS region policy, the authorized domains and a test phone number. The console settings are listed in [the deployment runbook](../firebase-deployment.md#d-firebase-authentication-console-only-128).
 
 ## Alternatives considered
 - **Own SMS OTP implementation** — reimplements rate limiting, code storage and delivery security; Firebase Auth already does this.
