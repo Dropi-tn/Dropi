@@ -196,6 +196,13 @@ describe("private by default", () => {
     expect(res.body).toMatchObject({ code: "unauthenticated", error: "Sign in required." });
   });
 
+  it("refuses to provision an identity without a verified phone number", async () => {
+    // tok.new verifies to a token without `phone_number` (e.g. another sign-in provider).
+    const res = await request(realApp).post("/api/v1/me").set("Authorization", "Bearer tok.new").send({});
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ code: "forbidden", details: { reason: "phone_required" } });
+  });
+
   it("keeps the legacy routes public", async () => {
     const res = await request(realApp).get("/api/healthz");
     expect(res.status).toBe(200);

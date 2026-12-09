@@ -13,6 +13,7 @@ artifacts/api-server/
   src/routes/health.ts      GET /healthz (no DB) and GET /readyz (SELECT 1)
   src/routes/waitlist/      POST /waitlist, GET /seller-guide.pdf
   src/routes/v1/            /api/v1 router: private by default (public / signed-in / user route groups)
+  src/routes/v1/me.ts       GET/POST/PATCH /v1/me: lazy provisioning of the signed-in user (#129)
   src/lib/api-error.ts      ApiHttpError + unauthenticated() / forbidden() / notFound() (ADR 0006 bodies)
   src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres
   src/middlewares/auth.ts   authenticate, requireUser, requireRole(), assertOwns(), principalOf()
