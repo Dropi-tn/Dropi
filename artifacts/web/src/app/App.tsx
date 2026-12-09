@@ -4,6 +4,7 @@ import { Link, Route, Router, Switch } from "wouter";
 import { createQueryClient } from "../shared/api";
 import { AuthProvider } from "../shared/auth";
 import { LANGS, LangProvider, useLang, useT } from "../shared/i18n";
+import { SupportContact } from "./components/SupportContact";
 import { HomePage } from "./pages/Home";
 import { SignInPage } from "./pages/SignIn";
 import { VerifyPhonePage } from "./pages/VerifyPhone";
@@ -68,6 +69,10 @@ function Shell({ children }: { children: ReactNode }) {
       <main id="main" className="mx-auto w-full max-w-md px-5 py-10">
         {children}
       </main>
+      {/* On every screen, errors included (#167); empty until support_phone is set. */}
+      <footer className="mx-auto w-full max-w-md border-t border-line px-5 py-6">
+        <SupportContact />
+      </footer>
     </>
   );
 }

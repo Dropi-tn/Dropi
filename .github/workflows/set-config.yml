@@ -12,10 +12,10 @@ on:
       key:
         description: Flag or setting.
         type: choice
-        options: [booking, online_payment, shop_cod, auto_dispatch, live_map, email, pilot_cities]
+        options: [booking, online_payment, shop_cod, auto_dispatch, live_map, email, pilot_cities, support_phone, support_whatsapp]
         required: true
       value:
-        description: 'JSON value (true, false, ["tunis","ariana"]) or "default".'
+        description: 'JSON value (true, false, ["tunis","ariana"], "+21671000000") or "default".'
         required: true
       confirm:
         description: Type "production" to confirm a configuration change in production.
