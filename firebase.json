@@ -78,12 +78,21 @@
       ]
     }
   ],
+  "firestore": {
+    "database": "(default)",
+    "location": "eur3",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
   "emulators": {
     "hosting": {
       "port": 5000
     },
     "functions": {
       "port": 5001
+    },
+    "firestore": {
+      "port": 8085
     },
     "ui": {
       "enabled": false

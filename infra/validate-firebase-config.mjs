@@ -125,16 +125,33 @@ for (const rewrite of hosting?.rewrites ?? []) {
   }
 }
 
-// --- Firestore -----------------------------------------------------------
-if (config.firestore) {
-  const rulesFile = path.join(root, config.firestore.rules ?? "");
-  if (!existsSync(rulesFile)) fail(`firestore.rules file ${config.firestore.rules} is missing`);
-  else if (!/rules_version\s*=\s*'2'/.test(readFileSync(rulesFile, "utf8"))) {
-    fail(`${config.firestore.rules} must declare rules_version = '2'`);
-  } else ok(`${config.firestore.rules} present`);
-  const indexes = readJson(config.firestore.indexes ?? "firestore.indexes.json");
+// --- Firestore (email queue only, ADR 0011 / #224) ------------------------
+// The `mail` queue holds personal data and only server identities write it, so the
+// rules must exist and must not grant any client access (allow ... if false only).
+const firestore = config.firestore;
+if (!firestore || Array.isArray(firestore)) {
+  fail("firebase.json: expected a single `firestore` object (rules for the email queue, #224)");
+} else {
+  if (firestore.database !== "(default)") {
+    fail(`firestore.database must be "(default)" (the existing eur3 database used by the email queue), got ${firestore.database}`);
+  }
+  const rulesFile = path.join(root, firestore.rules ?? "");
+  if (!firestore.rules || !existsSync(rulesFile)) {
+    fail(`firestore.rules file ${firestore.rules ?? "(not set)"} is missing`);
+  } else {
+    const source = readFileSync(rulesFile, "utf8").replace(/\/\/.*$/gm, "");
+    const allows = [...source.matchAll(/\ballow\b[^;]*;/g)].map((m) => m[0].replace(/\s+/g, " "));
+    if (!/rules_version\s*=\s*'2'/.test(source)) {
+      fail(`${firestore.rules} must declare rules_version = '2'`);
+    } else if (allows.length === 0) {
+      fail(`${firestore.rules} has no allow statement (expected an explicit deny-all: allow read, write: if false;)`);
+    } else if (allows.some((a) => !/:\s*if\s+false\s*;$/.test(a))) {
+      fail(`${firestore.rules} grants client access (${allows.filter((a) => !/:\s*if\s+false\s*;$/.test(a)).join(" | ")}); only "if false" is allowed (#224)`);
+    } else ok(`${firestore.rules} present, deny-all`);
+  }
+  const indexes = readJson(firestore.indexes ?? "firestore.indexes.json");
   if (indexes && !Array.isArray(indexes.indexes)) fail("firestore indexes file must contain an `indexes` array");
-  else if (indexes) ok(`${config.firestore.indexes} valid`);
+  else if (indexes) ok(`${firestore.indexes} valid`);
 }
 
 // --- No environment-specific values committed ----------------------------
