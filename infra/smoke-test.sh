@@ -39,6 +39,15 @@ expect "GET /api/healthz body"        "$(curl -sS --max-time 20 "$BASE_URL/api/h
 expect "GET /api/readyz (database)"  "$(curl -sS --max-time 20 "$BASE_URL/api/readyz")" '{"status":"ok"}'
 expect "POST /api/waitlist invalid -> 400" \
   "$("${CURL[@]}" -X POST -H 'Content-Type: application/json' -d '{"email":"invalid","tag":"waitlist"}' "$BASE_URL/api/waitlist")" 400
+# /api/v1 is private by default (#96); deployed functions also enforce App Check (#130),
+# so an anonymous call is refused before authentication. Never cached.
+v1="$(curl -sS --max-time 20 -D - -o /dev/null -w '%{http_code}' "$BASE_URL/api/v1/me" | tr -d '\r')"
+expect "GET /api/v1/me anonymous -> 401" "$(tail -n1 <<<"$v1")" 401
+expect "GET /api/v1/me not cacheable" "$(grep -ci '^cache-control:.*no-store' <<<"$v1" || true)" 1
+if [[ ! "$BASE_URL" =~ ^http://(127\.0\.0\.1|localhost) ]]; then
+  expect "GET /api/v1/me requires App Check" \
+    "$(curl -sS --max-time 20 "$BASE_URL/api/v1/me" | grep -c '"reason":"app_check_required"' || true)" 1
+fi
 # The Cloud Functions framework parses JSON before Express and answers parse errors
 # itself (HTML), so only "400 and no stack trace" can be asserted here.
 malformed="$(curl -sS --max-time 20 -w '\n%{http_code}' -X POST -H 'Content-Type: application/json' -d '{' "$BASE_URL/api/waitlist")"

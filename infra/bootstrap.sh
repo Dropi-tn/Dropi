@@ -29,6 +29,7 @@ GITHUB_REPO=""
 GITHUB_REPO_ID=""
 ASSUME_YES="false"
 HARDEN_DEFAULT_SAS="false"
+BUDGET_AMOUNT=""   # optional monthly budget alert, e.g. 20USD (#130)
 
 # APIs the project needs. The deploy workflow also (re-)enables these, so an
 # API added here is picked up on the next deployment.
@@ -104,6 +105,10 @@ Flags:
   --yes                      Do not ask for confirmation
   --harden-default-sas       Remove roles/editor from the default compute and App Engine
                              service accounts and drop unused Firestore-era roles (#92)
+  --budget AMOUNT            Create (once) a monthly budget alert for this project, e.g. 20USD,
+                             in the billing account's currency (#130: SMS spend guard). Needs
+                             a billing role on the billing account (Billing Account
+                             Administrator or Costs Manager); skipped with a warning otherwise.
 EOF
 }
 
@@ -115,6 +120,7 @@ while [[ $# -gt 0 ]]; do
     --environment) ENVIRONMENTS+=("$2"); shift 2 ;;
     --yes|-y) ASSUME_YES="true"; shift ;;
     --harden-default-sas) HARDEN_DEFAULT_SAS="true"; shift ;;
+    --budget) BUDGET_AMOUNT="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -329,6 +335,36 @@ else
   "${GC[@]}" firestore fields ttls update "$MAIL_TTL_FIELD" --database="$FIRESTORE_DATABASE" \
     --collection-group="$MAIL_COLLECTION" --enable-ttl --async >/dev/null
   ok "TTL policy on $MAIL_TTL_FIELD requested (check: gcloud firestore fields ttls list --project $PROJECT_ID)"
+fi
+
+# --- 4e. Budget alert (opt-in, #130) ------------------------------------------
+# Phone sign-in SMS are billed per message; a budget alert is the last line of
+# defence against SMS pumping (after the TN-only region policy and App Check).
+if [[ -n "$BUDGET_AMOUNT" ]]; then
+  log "Ensuring a monthly budget alert of $BUDGET_AMOUNT"
+  [[ "$BUDGET_AMOUNT" =~ ^[0-9]+(\.[0-9]+)?[A-Z]{3}$ ]] || die "--budget must look like 20USD or 50EUR"
+  BUDGET_NAME="$PROJECT_ID monthly budget"
+  BILLING_ACCOUNT="$("${GC[@]}" billing projects describe "$PROJECT_ID" --format='value(billingAccountName)' 2>/dev/null | sed 's|^billingAccounts/||')"
+  if [[ -z "$BILLING_ACCOUNT" ]]; then
+    warn "could not read the billing account of $PROJECT_ID; budget skipped"
+  elif ! "${GC[@]}" services enable billingbudgets.googleapis.com >/dev/null 2>&1; then
+    warn "could not enable billingbudgets.googleapis.com; budget skipped"
+  elif EXISTING="$("${GC[@]}" billing budgets list --billing-account="$BILLING_ACCOUNT" \
+        --filter="displayName=\"$BUDGET_NAME\"" --format='value(name)' 2>/dev/null)"; then
+    if [[ -n "$EXISTING" ]]; then
+      ok "budget '$BUDGET_NAME' already exists (change the amount in the console: Billing > Budgets & alerts)"
+    elif "${GC[@]}" billing budgets create --billing-account="$BILLING_ACCOUNT" \
+        --display-name="$BUDGET_NAME" --budget-amount="$BUDGET_AMOUNT" \
+        --filter-projects="projects/$PROJECT_ID" --calendar-period=month \
+        --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 \
+        --threshold-rule=percent=1.0 --threshold-rule=percent=1.0,basis=forecasted-spend >/dev/null; then
+      ok "budget '$BUDGET_NAME' created: e-mails to billing admins at 50%, 90%, 100% and forecast 100%"
+    else
+      warn "budget creation failed (needs Billing Account Administrator or Costs Manager); create it in the console"
+    fi
+  else
+    warn "no permission to list budgets on billing account $BILLING_ACCOUNT; create it in the console"
+  fi
 fi
 
 # --- 5. Workload Identity Federation -----------------------------------------

@@ -7,6 +7,7 @@
 | Postgres integration (`describe.skipIf(!process.env.DATABASE_URL)`) | `artifacts/api-server/test/waitlist.integration.test.ts` | yes, against a Postgres 18 service |
 | Restricted runtime role (`dropi_app`, #64) | `artifacts/api-server/test/app-role.integration.test.ts`; the API tests run a second time connected as `dropi_app` | yes, CI fails if a table or sequence is not usable by the app role |
 | Auth: authorization matrix (mocked tokens) | `artifacts/api-server/test/auth.test.ts` | yes |
+| App Check enforcement and Tunisia-only numbers (#130) | `artifacts/api-server/test/app-check.test.ts` | yes |
 | Auth: real ID tokens from the Auth emulator + Postgres (#96) | `artifacts/api-server/test/*.emulator.test.ts` under `firebase emulators:exec --only auth` | yes (CI step *Auth emulator tests*) |
 | Codegen drift | `pnpm --filter @workspace/api-spec run codegen` + `git diff --exit-code` | yes |
 | Migration drift + double apply | `lib/db`: `check`, `generate --name ci-drift-check`, `migrate` ×2 | yes |

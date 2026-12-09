@@ -222,6 +222,18 @@ curl -s -X POST "https://identitytoolkit.googleapis.com/v1/accounts:sendVerifica
 
 CI and local tests use the **Auth emulator** (`firebase emulators:exec --only auth`), never this project.
 
+**Abuse protection (#130).** Phone sign-in SMS are billed per message, so SMS pumping is the main cost risk:
+- **SMS region policy**: Tunisia only (table above). The API also refuses to create or move an account to a non-`+216` number (`403 phone_country_not_supported`).
+- **App Check on the API**: every `/api/v1` request in the deployed function must carry a valid `X-Firebase-AppCheck` token, or it gets `401 app_check_required` / `app_check_failed`. It's off in tests and emulators; `APP_CHECK_ENFORCE=true|false` overrides. The post-deploy smoke test checks it.
+- **App Check registration**: a console step, to do when the web app ships (#131/#133):
+  1. Go to **App Check → Apps**.
+  2. Register the web app with **reCAPTCHA Enterprise** (create the site key for `dropi-tn.web.app`). The Expo courier app uses Play Integrity (ADR 0014).
+  3. Watch the **Authentication** metrics until almost every request is verified.
+  4. Then go to **App Check → APIs → Identity Toolkit → Enforce**, so Firebase refuses to send SMS to unverified clients.
+  Don't enforce before the app sends App Check tokens: sign-in would stop working.
+- **Firebase's own limits**: Identity Platform rate-limits verification codes per phone number and per IP by itself. Per-IP limits on the API's own endpoints come with the rate limiter (#119).
+- **Budget alert**: run `bash bootstrap.sh … --budget 20USD` once, using the billing account's currency. It creates a monthly project budget that e-mails the billing admins at 50 %, 90 % and 100 %, and at a forecast of 100 %. It needs Billing Account Administrator or Costs Manager on the billing account; otherwise create it in **Billing → Budgets & alerts**.
+
 ## 4. Service accounts and IAM
 
 | Service account | Used by | Roles (project-level unless noted) | Why |

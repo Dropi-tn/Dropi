@@ -1,5 +1,6 @@
 import { Router, type IRouter, type RequestHandler } from "express";
 import { notFound } from "../../lib/api-error";
+import { requireAppCheck } from "../../middlewares/app-check";
 import { authenticate, requireUser } from "../../middlewares/auth";
 import meRouter from "./me";
 
@@ -35,6 +36,8 @@ export function createV1Router(routes: V1Routes = V1_ROUTES): IRouter {
     res.setHeader("Cache-Control", "private, no-store");
     next();
   });
+  // App Check first (#130): even public /v1 routes only serve our own apps.
+  v1.use(requireAppCheck);
   for (const route of routes.publicRoutes) v1.use(route);
   v1.use(authenticate);
   for (const route of routes.signedInRoutes) v1.use(route);
