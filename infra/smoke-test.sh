@@ -35,6 +35,13 @@ expect() { # expect NAME ACTUAL EXPECTED
 expect "GET / -> 200"                 "$("${CURL[@]}" "$BASE_URL/")" 200
 expect "GET / serves the Dropi page"  "$(curl -sS --max-time 20 "$BASE_URL/" | grep -c '<title>.*Dropi' || true)" 1
 expect "GET /unknown/path -> SPA 200" "$("${CURL[@]}" "$BASE_URL/smoke-test/unknown")" 200
+# Customer app (artifacts/web, #131): /app and deep links serve the app shell, not the landing page.
+for p in /app /app/ /app/smoke-test/deep-link; do
+  expect "GET $p serves the customer app" "$(curl -sS --max-time 20 -L "$BASE_URL$p" | grep -c 'src="/web-assets/app-' || true)" 1
+done
+app_js="$(curl -sS --max-time 20 "$BASE_URL/app" | grep -o '/web-assets/app-[A-Za-z0-9_-]*\.js' | head -n1)"
+expect "GET app bundle cached as immutable" \
+  "$(curl -sS --max-time 20 -D - -o /dev/null "$BASE_URL$app_js" | tr -d '\r' | grep -ci '^cache-control:.*immutable' || true)" 1
 expect "GET /api/healthz body"        "$(curl -sS --max-time 20 "$BASE_URL/api/healthz")" '{"status":"ok"}'
 expect "GET /api/readyz (database)"  "$(curl -sS --max-time 20 "$BASE_URL/api/readyz")" '{"status":"ok"}'
 expect "POST /api/waitlist invalid -> 400" \
