@@ -32,7 +32,11 @@ Clients call `POST /v1/me` right after every sign-in, then use the returned role
 ## Conventions for new endpoints ([ADR 0006](../adr/0006-api-conventions.md))
 - New business endpoints under `/api/v1/...`; legacy routes above stay frozen.
 - Errors: `ApiError` (`error`, `code` from `ErrorCode`, optional `details`, `requestId`); `/v1` always sends `code`. Status mapping in the ADR (404 also for other users' objects).
-- Retried side-effecting mutations accept `Idempotency-Key` (`#/components/parameters/IdempotencyKey`); required for money; storage in #145.
+- Retried side-effecting mutations accept `Idempotency-Key` (`#/components/parameters/IdempotencyKey`, a UUID); required for money. Use the middleware after `requireUser`: `router.post("/orders", idempotent({ required: true }), handler)` (`src/middlewares/idempotency.ts`, #145):
+  - keys are per user and kept 48 h; the first request claims the key, so of N concurrent identical requests exactly one runs the handler;
+  - same key and body (any key order) → the stored response, with `Idempotent-Replayed: true`; different method, path or body → 422 `idempotency_mismatch`; still running → 409 `idempotency_in_progress` with `Retry-After: 1`;
+  - a 5xx or thrown error releases the key, so the client can retry; only `res.json` responses are stored;
+  - limitation: if the instance dies after the side effect but before the response is stored, the key is retaken after 2 minutes. Money endpoints also rely on their own unique constraints.
 - Lists: `limit` + `cursor` parameters (`#/components/parameters/Limit`, `Cursor`), response `{ items, nextCursor }`.
 - Money: integer minor units (`priceMillimes`; `amountMinor` + `currency` for Stripe), `type: integer` with `maximum: 9007199254740991`, never `format: int64`.
 - Auth ([ADR 0007](../adr/0007-authentication-and-roles.md)): `Authorization: Bearer <Firebase ID token>`. Every `/v1` route is private unless it is in the public allow-list of `src/routes/v1/index.ts`. 401 `unauthenticated` = no App Check token in production (`app_check_required` / `app_check_failed`: send `X-Firebase-AppCheck`), no, invalid or expired token, a deleted account, or a revoked session (`details.reason = "session_revoked"`: sign in again). 403 `forbidden` = signed in but not allowed (wrong role, suspended: `account_suspended`, or not provisioned yet: `details.reason = "not_provisioned"`, call `POST /v1/me`). 404 = missing **or** someone else's object. In the spec, private operations declare `security: [{ bearerAuth: [] }]`.
