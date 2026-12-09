@@ -18,6 +18,7 @@ artifacts/api-server/
   src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres;
                             sessions.ts: revokeSessions, banUser/unbanUser, grantRole/removeRole (audited, #97)
   src/middlewares/auth.ts   authenticate, requireUser, requireRole(), assertOwns(), principalOf()
+  src/cli/grant-role.ts     role changes from the guarded grant-role.yml workflow only (#160)
   src/middlewares/app-check.ts  requireAppCheck: X-Firebase-AppCheck on every /v1 request in production (#130)
   src/lib/auth/phone.ts     Tunisia-only phone numbers for accounts (#130)
   src/lib/logger.ts         pino logger (JSON in production)

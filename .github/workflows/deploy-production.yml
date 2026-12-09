@@ -25,31 +25,17 @@ jobs:
     name: Pre-deployment checks
     runs-on: ubuntu-24.04
     timeout-minutes: 2
+    permissions:
+      contents: read # to load the local guard action
     steps:
-      - name: Check trigger
-        env:
-          REF: ${{ github.ref }}
-          CONFIRM: ${{ inputs.confirm }}
-          ACTOR: ${{ github.triggering_actor }}
-          DEPLOYERS: ${{ vars.PROD_DEPLOYERS }}
-        run: |
-          if [[ -z "$DEPLOYERS" ]]; then
-            echo "::error::Repository variable PROD_DEPLOYERS is not set (comma-separated GitHub logins allowed to deploy)."
-            exit 1
-          fi
-          if [[ ",${DEPLOYERS// /}," != *",$ACTOR,"* ]]; then
-            echo "::error::$ACTOR may not deploy to production. Allowed: $DEPLOYERS (repository variable PROD_DEPLOYERS)."
-            exit 1
-          fi
-          if [[ "$REF" != "refs/heads/main" ]]; then
-            echo "::error::Production deploys must run from the main branch workflow (got $REF). Select 'main' in 'Use workflow from'."
-            exit 1
-          fi
-          if [[ "$CONFIRM" != "production" ]]; then
-            echo "::error::Manual production deploy not confirmed: type exactly 'production' in the confirm field."
-            exit 1
-          fi
-          echo "Production deployment authorised for $ACTOR."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/require-prod-operator
+        with:
+          confirm: ${{ inputs.confirm }}
+          deployers: ${{ vars.PROD_DEPLOYERS }}
+          action: deploy to production
 
   deploy:
     name: Production

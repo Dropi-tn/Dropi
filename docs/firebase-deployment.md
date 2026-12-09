@@ -70,6 +70,8 @@ Design decisions:
   workflows/ci.yml             pull requests
   workflows/_deploy.yml        reusable deploy job (all environments)
   workflows/deploy-production.yml   manual production deploy (PROD_DEPLOYERS)
+  workflows/grant-role.yml          manual, audited staff/courier role changes (PROD_DEPLOYERS, #160)
+  actions/require-prod-operator/    shared guard: PROD_DEPLOYERS, main, typed confirmation
 infra/
   bootstrap.sh                 one-time / idempotent GCP + WIF provisioning
   validate-firebase-config.mjs firebase.json ↔ built artifacts consistency checks
@@ -391,6 +393,15 @@ branch at a timestamp, verify it, then restore; writes after that time are lost)
 history window depends on the Neon plan (short on the free plan); see the backup issue.
 
 ---
+
+### Granting staff and courier roles (#160)
+
+Roles are never granted over HTTP (ADR 0007). Use **Actions → Grant or remove a role — production** (`grant-role.yml`), run by a user in `PROD_DEPLOYERS`, from `main`, typing `production`:
+1. The person signs in once in the app with their phone number. This creates their Dropi user (`POST /api/v1/me`).
+2. Copy their **User UID** from Firebase console → Authentication → Users.
+3. Run the workflow with the uid, the role (`ops`, `support`, `admin` or `courier`) and `grant` or `remove`.
+
+The job connects as `dropi_app` (Environment secret `DATABASE_URL`). It writes the role and an `audit_events` row with your GitHub login in one transaction. Re-running changes nothing, and removing a role ends the person's sessions (#97). The log shows ids only. The guard is the shared action `.github/actions/require-prod-operator`, also used by the production deploy.
 
 ## 9. Troubleshooting
 
