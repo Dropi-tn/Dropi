@@ -55,6 +55,29 @@ Generic transactional outbox for emails, SMS and outbound webhooks: the side eff
 
 Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE status = 'pending' AND next_attempt_at <= now() ... FOR UPDATE SKIP LOCKED`). Enqueue with `enqueueOutbox(tx, { kind, dedupeKey, payload })` (`artifacts/api-server/src/lib/outbox/`) inside the business transaction; a duplicate key returns `{ enqueued: false }` without aborting the transaction. Workers, retry policy and purge of sent rows belong to the consuming issues (#164 SMS, #194 webhooks, email relay #226) and to the retention job (#115).
 
+### `users` — `lib/db/src/schema/users.ts` (#95, ADR 0007)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | `gen_random_uuid()`; the id used everywhere for ownership (no sequential ids to guess) |
+| `firebase_uid` | text, **unique**, not null | Firebase Auth uid (the token's `sub`) |
+| `phone_e164` | text, **unique**, nullable | from the verified token, never from a request body; CHECK E.164 format; NULL once anonymised |
+| `lang` | text, nullable | `fr`, `ar` or `en` (CHECK) |
+| `created_at`, `updated_at` | timestamptz | |
+| `deleted_at` | timestamptz, nullable | set by account deletion (#165); a deleted user is refused by the API |
+
+Created lazily by `POST /api/v1/me` (#129). Contains personal data (phone number); see the [retention register](../privacy/retention.md).
+
+### `user_roles` — `lib/db/src/schema/user-roles.ts` (#95, ADR 0007)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial PK | |
+| `user_id` | uuid, FK → `users.id` | |
+| `role` | text | CHECK: `customer`, `courier`, `ops`, `support`, `admin`, `shop_member` |
+| `shop_id` | uuid, nullable | required exactly for `shop_member` (CHECK); FK added with the shops table (#28) |
+| `created_at` | timestamptz | |
+
+Unique `(user_id, role, shop_id)` with `NULLS NOT DISTINCT`: a global role is held at most once, `shop_member` once per shop. **The API reads roles from this table on every request**; Firebase custom claims are only a UI hint. Staff roles (`ops`, `support`, `admin`) are never granted over HTTP (#160) and every grant or removal is audited.
+
 ## Conventions
 - One file per table; export the table, a `createInsertSchema` insert schema and inferred types.
 - Integer minor units for money (millimes), never floats; `timestamptz` for time.
@@ -62,7 +85,7 @@ Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE 
 - Every personal-data column is listed in the [retention register](../privacy/retention.md).
 
 ## Planned (see the roadmap #53)
-Users and roles (#95), addresses (#100), zones/prices/slots (#99), orders and order events (#101), idempotency keys (#145), tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
+Addresses (#100), zones/prices/slots (#99), orders and order events (#101), idempotency keys (#145), tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 
 ## Known inconsistencies
 - `lib/db` (drizzle-zod, `zod/v4` import) and the generated `lib/api-zod` (Orval `version: 4`) both use zod 4 (`catalog: zod ^4.6.7`). API payloads are validated with `lib/api-zod`; `lib/db` insert schemas are for database-level use.
