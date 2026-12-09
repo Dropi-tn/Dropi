@@ -48,6 +48,8 @@ jobs:
       # Public reCAPTCHA Enterprise site key registered in App Check, built into the
       # customer app (#131). Without it the app cannot call /api/v1 in production.
       VITE_APP_CHECK_SITE_KEY: ${{ vars.APP_CHECK_SITE_KEY }}
+      # Firebase web app ID (public), needed by App Check when the Hosting config lacks it.
+      VITE_FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
     steps:
       - name: Validate environment configuration
         env:
@@ -85,6 +87,10 @@ jobs:
             echo "::warning title=Missing variable APP_CHECK_SITE_KEY::The customer app is built without App Check, so sign-in (/api/v1) fails in production. Register the web app in App Check (reCAPTCHA Enterprise) and set APP_CHECK_SITE_KEY in Environment '$DEPLOY_ENVIRONMENT' (docs/firebase-deployment.md §3 D)."
           elif [[ ! "$VITE_APP_CHECK_SITE_KEY" =~ ^[A-Za-z0-9_-]{20,64}$ ]]; then
             echo "::error title=Invalid variable APP_CHECK_SITE_KEY::APP_CHECK_SITE_KEY must be a reCAPTCHA Enterprise site key."
+            errors=$((errors + 1))
+          fi
+          if [[ -n "$VITE_FIREBASE_APP_ID" && ! "$VITE_FIREBASE_APP_ID" =~ ^1:[0-9]+:web:[0-9a-f]+$ ]]; then
+            echo "::error title=Invalid variable FIREBASE_APP_ID::FIREBASE_APP_ID must look like 1:<project number>:web:<hex>."
             errors=$((errors + 1))
           fi
           if (( errors > 0 )); then
