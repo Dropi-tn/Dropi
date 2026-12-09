@@ -3,7 +3,7 @@ import { useAuth } from "../../shared/auth";
 import { useT } from "../../shared/i18n";
 import { PhoneVerification } from "../components/PhoneVerification";
 import { useFinishSignIn } from "../finish-sign-in";
-import { linkButton } from "../ui";
+import { buttonClass, Loading, PageTitle } from "@workspace/ui";
 
 // /app/verify-phone (ADR 0016): a Google or email account verifies its +216
 // number once; it is linked to the same Firebase user, then the Dropi account
@@ -15,13 +15,13 @@ export function VerifyPhonePage() {
   const [, navigate] = useLocation();
 
   if (configError) return <p role="alert">{t("configError")}</p>;
-  if (user === undefined) return <p aria-busy="true">{t("loading")}</p>;
+  if (user === undefined) return <Loading>{t("loading")}</Loading>;
   if (!user) return <Redirect to="/sign-in" replace />;
   if (user.phoneNumber && !inProgress.current) return <Redirect to="/" replace />;
 
   return (
     <section className="space-y-6">
-      <h1 className="font-serif text-4xl tracking-tight">{t("verifyPhoneTitle")}</h1>
+      <PageTitle>{t("verifyPhoneTitle")}</PageTitle>
       <PhoneVerification
         mode="link"
         intro={t("verifyPhoneIntro")}
@@ -33,7 +33,7 @@ export function VerifyPhonePage() {
       />
       <button
         type="button"
-        className={`${linkButton} text-sm`}
+        className={buttonClass("link", "text-sm")}
         onClick={() => void signOut().then(() => navigate("/sign-in", { replace: true }))}
       >
         {t("useAnotherAccount")}

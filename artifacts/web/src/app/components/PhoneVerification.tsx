@@ -2,9 +2,9 @@ import { linkWithPhoneNumber, RecaptchaVerifier, signInWithPhoneNumber, type Con
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "../../shared/auth";
 import { useLang, useT } from "../../shared/i18n";
-import { errorMessageId, type MessageId } from "../messages";
 import { formatPhone, ltr, nationalDigits } from "../phone";
-import { alertBox, field, firebaseCode, linkButton, primaryButton } from "../ui";
+import { Alert, buttonClass, cx, inputClass } from "@workspace/ui";
+import { errorMessageId, firebaseCode, type MessageId } from "../messages";
 
 // Number (+216 and 8 digits) -> SMS code, used two ways:
 // - "sign-in": phone sign-in (signInWithPhoneNumber, #133);
@@ -162,9 +162,7 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
   }
 
   const alert = shownError && (
-    <p role="alert" className={alertBox}>
-      {t(shownError)}
-    </p>
+    <Alert>{t(shownError)}</Alert>
   );
 
   return (
@@ -191,7 +189,7 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
               maxLength={16}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className={`${field} tracking-wider`}
+              className={cx(inputClass, "tracking-wider")}
               placeholder="20 123 456"
             />
           </div>
@@ -199,7 +197,7 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
             {t("phoneHint")}
           </p>
           {alert}
-          <button type="submit" disabled={busy} className={primaryButton}>
+          <button type="submit" disabled={busy} className={buttonClass("primary")}>
             {busy ? t("sending") : t("sendCode")}
           </button>
         </form>
@@ -233,19 +231,17 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
               setCode(value);
               if (value.length === CODE_LENGTH) void verify(value); // pasted or autofilled
             }}
-            className={`${field} text-center text-2xl tracking-[0.5em]`}
+            className={cx(inputClass, "text-center text-2xl tracking-[0.5em]")}
           />
           {alert}
           {notice && (
-            <p role="status" className="text-sm text-green">
-              {t(notice)}
-            </p>
+            <Alert tone="status">{t(notice)}</Alert>
           )}
-          <button type="submit" disabled={busy} className={primaryButton}>
+          <button type="submit" disabled={busy} className={buttonClass("primary")}>
             {busy ? t("verifying") : t("verify")}
           </button>
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <button type="button" onClick={() => void onResend()} disabled={busy || resendIn > 0} className={linkButton}>
+            <button type="button" onClick={() => void onResend()} disabled={busy || resendIn > 0} className={buttonClass("link")}>
               {resendIn > 0 ? t("resendIn", { s: resendIn }) : t("resend")}
             </button>
             <button
@@ -255,7 +251,7 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
                 setError(null);
                 setNotice(null);
               }}
-              className={linkButton}
+              className={buttonClass("link")}
             >
               {t("changeNumber")}
             </button>

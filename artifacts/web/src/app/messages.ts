@@ -56,3 +56,7 @@ export function errorMessageId(code: string | null | undefined): MessageId {
       return "genericError";
   }
 }
+
+/** Firebase error code of an error, if any. */
+export const firebaseCode = (err: unknown): string | null =>
+  typeof err === "object" && err !== null && "code" in err && typeof err.code === "string" ? err.code : null;

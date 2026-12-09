@@ -7,8 +7,8 @@ import {
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../../shared/auth";
 import { useLang, useT } from "../../shared/i18n";
-import { errorMessageId, type MessageId } from "../messages";
-import { alertBox, field, firebaseCode, linkButton, primaryButton } from "../ui";
+import { Alert, buttonClass, inputClass } from "@workspace/ui";
+import { errorMessageId, firebaseCode, type MessageId } from "../messages";
 
 // Email + password sign-in and account creation (ADR 0016). The account still
 // verifies a phone number once afterwards (/verify-phone).
@@ -90,7 +90,7 @@ export function EmailForm({ onStart, onSignedIn }: Props) {
           aria-invalid={error === "emailInvalid" || error === "emailRequiredForReset"}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className={field}
+          className={inputClass}
         />
       </div>
       <div className="space-y-2">
@@ -107,7 +107,7 @@ export function EmailForm({ onStart, onSignedIn }: Props) {
           aria-invalid={error === "weakPassword" || error === "wrongCredentials"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className={field}
+          className={inputClass}
         />
         {mode === "sign-up" && (
           <p id="password-hint" className="text-sm text-muted">
@@ -116,22 +116,18 @@ export function EmailForm({ onStart, onSignedIn }: Props) {
         )}
       </div>
       {error && (
-        <p role="alert" className={alertBox}>
-          {t(error)}
-        </p>
+        <Alert>{t(error)}</Alert>
       )}
       {notice && (
-        <p role="status" className="text-sm text-green">
-          {t(notice)}
-        </p>
+        <Alert tone="status">{t(notice)}</Alert>
       )}
-      <button type="submit" disabled={busy} className={primaryButton}>
+      <button type="submit" disabled={busy} className={buttonClass("primary")}>
         {busy ? t("loading") : mode === "sign-up" ? t("emailSignUp") : t("emailSignIn")}
       </button>
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <button
           type="button"
-          className={linkButton}
+          className={buttonClass("link")}
           onClick={() => {
             setMode(mode === "sign-in" ? "sign-up" : "sign-in");
             setError(null);
@@ -141,7 +137,7 @@ export function EmailForm({ onStart, onSignedIn }: Props) {
           {mode === "sign-in" ? t("toSignUp") : t("toSignIn")}
         </button>
         {mode === "sign-in" && (
-          <button type="button" className={linkButton} onClick={() => void onForgot()}>
+          <button type="button" className={buttonClass("link")} onClick={() => void onForgot()}>
             {t("forgotPassword")}
           </button>
         )}
