@@ -26,6 +26,9 @@ const AUTH_EMULATOR_URL = "http://127.0.0.1:9099";
 
 /** reCAPTCHA Enterprise site key registered in App Check (public; GitHub variable APP_CHECK_SITE_KEY). */
 const APP_CHECK_SITE_KEY: string = import.meta.env.VITE_APP_CHECK_SITE_KEY ?? "";
+/** Firebase web app ID (public; GitHub variable FIREBASE_APP_ID). App Check needs it, and
+ *  /__/firebase/init.json only includes it when a web app is linked to the Hosting site. */
+const FIREBASE_APP_ID: string = import.meta.env.VITE_FIREBASE_APP_ID ?? "";
 
 export type FirebaseClients = { auth: Auth; appCheck: AppCheck | null };
 
@@ -33,7 +36,8 @@ async function loadConfig(): Promise<FirebaseOptions> {
   if (isLocal) return EMULATOR_CONFIG;
   const res = await fetch("/__/firebase/init.json");
   if (!res.ok) throw new Error(`Firebase config unavailable (${res.status})`);
-  return (await res.json()) as FirebaseOptions;
+  const config = (await res.json()) as FirebaseOptions;
+  return { ...config, appId: config.appId || FIREBASE_APP_ID || undefined };
 }
 
 let clients: Promise<FirebaseClients> | null = null;

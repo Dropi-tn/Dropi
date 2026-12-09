@@ -278,6 +278,7 @@ for debugging.
 | `GCP_DEPLOY_SERVICE_ACCOUNT` | Environment | yes | `github-deployer@dropi-tn.iam.gserviceaccount.com` | printed by `bootstrap.sh` |
 | `APP_URL` | Environment | no | `https://dropi.tn` | only if you attach a custom domain; defaults to `https://<GCP_PROJECT_ID>.web.app` (used for the environment link and smoke tests) |
 | `APP_CHECK_SITE_KEY` | Environment | for sign-in | `6Lc…` | public reCAPTCHA Enterprise site key of the web app registered in App Check (§3 D). Built into the customer app. Without it the deploy warns, and `/api/v1` calls from the app get 401 `app_check_required` |
+| `FIREBASE_APP_ID` | Environment | for sign-in | `1:324597913182:web:…` | public ID of the `dropi-web` Firebase web app (Project settings → Your apps). App Check needs it; built into the customer app because Hosting's `/__/firebase/init.json` omits it unless the app is linked to the site |
 | `PROD_DEPLOYERS` | Repository | yes | `Bouchiba43,firas-ben-said` | GitHub logins allowed to run *Deploy — production* (#90) |
 
 **Secrets** (Settings → Environments → *env* → Secrets):
