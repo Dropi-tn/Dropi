@@ -10,7 +10,7 @@ Phase 2 introduces private data (addresses, orders) and staff tools (ops console
 ## Decision
 
 ### Identity provider
-- **Firebase Authentication** issues identities. Customers and couriers sign in with **phone number + SMS code**; numbers are stored and compared in **E.164** (`+216` and 8 digits), normalised server-side.
+- **Firebase Authentication** issues identities. Customers and couriers sign in with **phone number + SMS code** (*amended by [ADR 0016](0016-google-and-email-sign-in.md): customers may also use Google or email/password, and verify their phone number once*); numbers are stored and compared in **E.164** (`+216` and 8 digits), normalised server-side.
 - **Staff** (ops, support, admin) also sign in with their phone number. MFA for staff is required (Identity Platform is enabled; staff MFA is implemented with the ops console hardening, #104); staff accounts are limited to named people and every privileged action is audited (#98).
 - Web clients attach the Firebase **ID token** through `setAuthTokenGetter` in `lib/api-client-react/src/custom-fetch.ts`; no cookies or server sessions (no CSRF surface).
 
@@ -39,7 +39,7 @@ Phase 2 introduces private data (addresses, orders) and staff tools (ops console
 ## Alternatives considered
 - **Own SMS OTP implementation** — reimplements rate limiting, code storage and delivery security; Firebase Auth already does this.
 - **Roles only in Firebase custom claims** — claims refresh up to an hour late and live outside the database that enforces ownership; rejected as source of truth.
-- **Email/password** — most customers use phone numbers; adds password reset and verification flows.
+- **Email/password** — most customers use phone numbers; adds password reset and verification flows. *Revisited in [ADR 0016](0016-google-and-email-sign-in.md): allowed for customers, with the phone verified once.*
 - **Blocking functions for provisioning** — needs Identity Platform; lazy provisioning is simpler.
 
 ## Consequences

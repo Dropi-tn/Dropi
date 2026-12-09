@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMeQueryKey, useGetMe, useProvisionMe } from "@workspace/api-client-react";
 import { useEffect } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
 import { useLang, useT } from "../../shared/i18n";
 import { errorMessageId, messages } from "../messages";
+import { END_SESSION } from "../finish-sign-in";
 import { formatPhone, ltr } from "../phone";
 
 export function HomePage() {
@@ -14,6 +15,8 @@ export function HomePage() {
   if (error) return <p role="alert">{t("configError")}</p>;
   if (user === undefined) return <p aria-busy="true">{t("loading")}</p>;
   if (!user) return <SignedOut />;
+  // Google/email accounts verify a phone number once before anything else (ADR 0016).
+  if (!user.phoneNumber) return <Redirect to="/verify-phone" replace />;
   return <SignedIn />;
 }
 
@@ -33,8 +36,6 @@ function SignedOut() {
   );
 }
 
-// Reasons after which the Firebase session must end (#97): back to sign-in with the message.
-const END_SESSION = new Set(["session_revoked", "account_suspended", "unauthenticated", "app_check_required", "app_check_failed"]);
 
 function SignedIn() {
   const t = useT(messages);

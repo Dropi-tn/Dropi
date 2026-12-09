@@ -7,6 +7,7 @@ import { LANGS, LangProvider, useLang, useT } from "../shared/i18n";
 import { messages } from "./messages";
 import { HomePage } from "./pages/Home";
 import { SignInPage } from "./pages/SignIn";
+import { VerifyPhonePage } from "./pages/VerifyPhone";
 
 // Customer app, served at /app/* (Hosting rewrite /app/** -> /app/index.html).
 export function App() {
@@ -20,6 +21,7 @@ export function App() {
               <Switch>
                 <Route path="/" component={HomePage} />
                 <Route path="/sign-in" component={SignInPage} />
+                <Route path="/verify-phone" component={VerifyPhonePage} />
                 <Route component={NotFound} />
               </Switch>
             </Shell>

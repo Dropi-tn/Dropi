@@ -207,7 +207,8 @@ Their APIs (`identitytoolkit`, `firebaseappcheck`, `recaptchaenterprise`) are in
 | Setting | Where | Value |
 |---|---|---|
 | Identity Platform | Settings → Upgrade | upgraded (decision 2026-12-08, #52); needed for the SMS region policy and staff MFA |
-| Phone provider | Sign-in method → Phone | enabled (only provider) |
+| Phone provider | Sign-in method → Phone | enabled |
+| Google and Email/Password providers (ADR 0016, #303) | Sign-in method → Google; Email/Password | enabled (email link sign-in off). Keep **one account per email address** (User account linking, default). Templates → set the sender name and French text of the password-reset and verification emails |
 | SMS region policy | Settings → SMS region policy | **Allow** list: Tunisia (TN) only (SMS-pumping defence, #130) |
 | Authorized domains | Settings → Authorized domains | `localhost`, `dropi-tn.firebaseapp.com`, `dropi-tn.web.app` (add the custom domain when bought, #199) |
 | Test phone number | Sign-in method → Phone → Phone numbers for testing | `+216 20000001`, code `123456`: no SMS is sent, used for manual checks |

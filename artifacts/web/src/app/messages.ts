@@ -15,7 +15,7 @@ export const messages = {
     configError: "Le service de connexion est indisponible. Réessayez plus tard.",
     signInCta: "Se connecter ou créer un compte",
     signInTitle: "Connexion",
-    signInIntro: "Entrez votre numéro tunisien. Nous vous envoyons un code par SMS. Pas encore de compte ? Il est créé à la première connexion.",
+    signInIntro: "Connectez-vous avec Google, votre e-mail ou votre numéro. Pas encore de compte ? Il est créé à la première connexion.",
     phoneLabel: "Numéro de téléphone",
     phoneHint: "8 chiffres, par exemple 20 123 456",
     sendCode: "Recevoir le code",
@@ -44,6 +44,32 @@ export const messages = {
     signedInAs: "Connecté avec le {phone}",
     comingSoon: "L’envoi de colis arrive bientôt dans votre espace.",
     signOut: "Se déconnecter",
+    phoneIntro: "Nous vous envoyons un code par SMS.",
+    orDivider: "ou",
+    continueGoogle: "Continuer avec Google",
+    tabPhone: "Téléphone",
+    tabEmail: "E-mail",
+    methodLabel: "Méthode de connexion",
+    emailLabel: "Adresse e-mail",
+    passwordLabel: "Mot de passe",
+    passwordHint: "8 caractères minimum",
+    emailSignIn: "Se connecter",
+    emailSignUp: "Créer mon compte",
+    toSignUp: "Pas de compte ? Créer un compte",
+    toSignIn: "Déjà un compte ? Se connecter",
+    forgotPassword: "Mot de passe oublié ?",
+    resetSent: "Si un compte existe pour cette adresse, nous venons d’envoyer un e-mail pour choisir un nouveau mot de passe.",
+    emailRequiredForReset: "Entrez d’abord votre adresse e-mail.",
+    emailInvalid: "Adresse e-mail invalide.",
+    wrongCredentials: "E-mail ou mot de passe incorrect.",
+    emailInUse: "Un compte existe déjà avec cet e-mail. Connectez-vous.",
+    weakPassword: "Mot de passe trop court : 8 caractères minimum.",
+    popupBlocked: "La fenêtre Google a été bloquée. Autorisez les fenêtres pop-up et réessayez.",
+    otherProvider: "Ce compte utilise une autre méthode de connexion. Essayez Google ou votre e-mail et mot de passe.",
+    verifyPhoneTitle: "Vérifiez votre numéro",
+    verifyPhoneIntro: "Une seule fois : le coursier vous appelle sur ce numéro. Ensuite, vous vous connectez sans code.",
+    phoneInUse: "Ce numéro est déjà lié à un autre compte Dropi. Connectez-vous avec ce numéro.",
+    useAnotherAccount: "Utiliser un autre compte",
   },
   ar: {
     skip: "انتقل إلى المحتوى",
@@ -57,7 +83,7 @@ export const messages = {
     configError: "خدمة الدخول غير متوفرة حاليًا. حاول مرة أخرى لاحقًا.",
     signInCta: "ادخل ولا اعمل حساب",
     signInTitle: "الدخول",
-    signInIntro: "اكتب نومرو تليفونك التونسي ونبعثولك كود في SMS. ما عندكش حساب؟ يتعمل وحدو أول مرة تدخل.",
+    signInIntro: "ادخل بـ Google ولا بالإيمايل ولا بنومرو تليفونك. ما عندكش حساب؟ يتعمل وحدو أول مرة تدخل.",
     phoneLabel: "نومرو التليفون",
     phoneHint: "8 أرقام، مثلاً 20 123 456",
     sendCode: "ابعثلي الكود",
@@ -86,6 +112,32 @@ export const messages = {
     signedInAs: "داخل بالنومرو {phone}",
     comingSoon: "إرسال الطرود باش يكون متوفر قريب في فضاءك.",
     signOut: "اخرج",
+    phoneIntro: "نبعثولك كود في SMS.",
+    orDivider: "ولا",
+    continueGoogle: "كمّل بـ Google",
+    tabPhone: "تليفون",
+    tabEmail: "إيمايل",
+    methodLabel: "طريقة الدخول",
+    emailLabel: "الإيمايل",
+    passwordLabel: "كلمة السر",
+    passwordHint: "8 حروف على الأقل",
+    emailSignIn: "ادخل",
+    emailSignUp: "اعمل حسابي",
+    toSignUp: "ما عندكش حساب؟ اعمل حساب",
+    toSignIn: "عندك حساب؟ ادخل",
+    forgotPassword: "نسيت كلمة السر؟",
+    resetSent: "كان فما حساب بالإيمايل هذا، بعثنالك إيمايل باش تختار كلمة سر جديدة.",
+    emailRequiredForReset: "اكتب الإيمايل متاعك قبل.",
+    emailInvalid: "الإيمايل هذا موش صحيح.",
+    wrongCredentials: "الإيمايل ولا كلمة السر غالطين.",
+    emailInUse: "فما حساب بالإيمايل هذا. ادخل بيه.",
+    weakPassword: "كلمة السر قصيرة برشا: 8 حروف على الأقل.",
+    popupBlocked: "المتصفح سكّر نافذة Google. اسمح بالنوافذ المنبثقة وعاود.",
+    otherProvider: "الحساب هذا يدخل بطريقة أخرى. جرّب Google ولا الإيمايل وكلمة السر.",
+    verifyPhoneTitle: "أكّد نومرو تليفونك",
+    verifyPhoneIntro: "مرة برك: الموصّل يكلمك على النومرو هذا. من بعد تدخل بلا كود.",
+    phoneInUse: "النومرو هذا مربوط بحساب Dropi آخر. ادخل بالنومرو هذا.",
+    useAnotherAccount: "استعمل حساب آخر",
   },
   en: {
     skip: "Skip to content",
@@ -99,7 +151,7 @@ export const messages = {
     configError: "Sign-in is unavailable right now. Please try again later.",
     signInCta: "Sign in or create an account",
     signInTitle: "Sign in",
-    signInIntro: "Enter your Tunisian number and we'll text you a code. No account yet? It's created the first time you sign in.",
+    signInIntro: "Sign in with Google, your email or your phone number. No account yet? It's created the first time you sign in.",
     phoneLabel: "Phone number",
     phoneHint: "8 digits, for example 20 123 456",
     sendCode: "Send me a code",
@@ -128,6 +180,32 @@ export const messages = {
     signedInAs: "Signed in as {phone}",
     comingSoon: "Sending parcels is coming soon to your space.",
     signOut: "Sign out",
+    phoneIntro: "We'll text you a code.",
+    orDivider: "or",
+    continueGoogle: "Continue with Google",
+    tabPhone: "Phone",
+    tabEmail: "Email",
+    methodLabel: "Sign-in method",
+    emailLabel: "Email address",
+    passwordLabel: "Password",
+    passwordHint: "At least 8 characters",
+    emailSignIn: "Sign in",
+    emailSignUp: "Create my account",
+    toSignUp: "No account? Create one",
+    toSignIn: "Already have an account? Sign in",
+    forgotPassword: "Forgot your password?",
+    resetSent: "If an account exists for this address, we've sent an email to choose a new password.",
+    emailRequiredForReset: "Enter your email address first.",
+    emailInvalid: "This email address is not valid.",
+    wrongCredentials: "Wrong email or password.",
+    emailInUse: "An account already uses this email. Sign in instead.",
+    weakPassword: "Password too short: at least 8 characters.",
+    popupBlocked: "The Google window was blocked. Allow pop-ups and try again.",
+    otherProvider: "This account uses another sign-in method. Try Google or your email and password.",
+    verifyPhoneTitle: "Verify your number",
+    verifyPhoneIntro: "Just once: the courier calls you on this number. After that you sign in without a code.",
+    phoneInUse: "This number is already linked to another Dropi account. Sign in with that number.",
+    useAnotherAccount: "Use another account",
   },
 } satisfies Messages<string>;
 
@@ -136,6 +214,23 @@ export type MessageId = keyof (typeof messages)["fr"];
 /** Message for a Firebase Auth error code or an API reason (`details.reason`). */
 export function errorMessageId(code: string | null | undefined): MessageId {
   switch (code) {
+    case "auth/credential-already-in-use": // linking a number that belongs to another account
+      return "phoneInUse";
+    case "auth/invalid-email":
+      return "emailInvalid";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+    case "auth/invalid-login-credentials":
+      return "wrongCredentials";
+    case "auth/email-already-in-use":
+      return "emailInUse";
+    case "auth/weak-password":
+      return "weakPassword";
+    case "auth/popup-blocked":
+      return "popupBlocked";
+    case "auth/account-exists-with-different-credential":
+      return "otherProvider";
     case "auth/invalid-phone-number":
     case "auth/missing-phone-number":
       return "phoneInvalid";
