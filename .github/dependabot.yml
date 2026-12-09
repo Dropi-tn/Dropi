@@ -1,4 +1,5 @@
-# Dependency update PRs. Each PR runs CI; merging to main deploys, so review them like any change.
+# Dependency update PRs. Each PR runs CI; review them like any change. Merging does not deploy
+# (production deploys are manual, #90).
 # cooldown: don't propose releases younger than N days (mirrors pnpm minimumReleaseAge).
 version: 2
 updates:
@@ -15,6 +16,10 @@ updates:
     open-pull-requests-limit: 5
     groups:
       minor-and-patch: { update-types: [minor, patch] }
+    ignore:
+      # Types follow the function runtime (firebase.json nodejs22); bump the major with the runtime (#285).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm # Cloud Functions runtime lockfile (must stay equal to the workspace versions; the build checks it)
     directory: /artifacts/api-server/functions-runtime
     schedule: { interval: weekly }
