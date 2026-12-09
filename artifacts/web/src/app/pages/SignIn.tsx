@@ -14,6 +14,20 @@ import { formatPhone, ltr, nationalDigits } from "../phone";
 // code; the API only ever trusts the verified token. No timeout on entering the code.
 
 const RESEND_AFTER_S = 30;
+// If reCAPTCHA or Identity Toolkit never answers (blocked script, flaky network),
+// stop waiting and say so instead of showing "Sending…" forever. Long enough for a
+// user to solve a reCAPTCHA challenge if one is shown.
+const SEND_TIMEOUT_MS = 60_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const id = setTimeout(() => reject(Object.assign(new Error("timeout"), { code: "auth/timeout" })), ms);
+    promise.then(
+      (value) => (clearTimeout(id), resolve(value)),
+      (err: unknown) => (clearTimeout(id), reject(err)),
+    );
+  });
+}
 const CODE_LENGTH = 6;
 
 const firebaseCode = (err: unknown) =>
@@ -71,7 +85,7 @@ export function SignInPage() {
     host.append(container);
     verifier.current = new RecaptchaVerifier(auth!, container, { size: "invisible" });
     auth!.languageCode = lang; // SMS and reCAPTCHA in the user's language
-    return signInWithPhoneNumber(auth!, `+216${digits}`, verifier.current);
+    return withTimeout(signInWithPhoneNumber(auth!, `+216${digits}`, verifier.current), SEND_TIMEOUT_MS);
   }
 
   async function onSubmitPhone(e: FormEvent) {
@@ -88,6 +102,9 @@ export function SignInPage() {
       setStep({ kind: "code", digits, confirmation });
       setResendIn(RESEND_AFTER_S);
     } catch (err) {
+      console.warn("sign-in: sending the code failed:", firebaseCode(err)); // the code only, never the number
+      verifier.current?.clear();
+      verifier.current = null;
       setError(errorMessageId(firebaseCode(err)));
     } finally {
       setBusy(false);
@@ -105,6 +122,9 @@ export function SignInPage() {
       setNotice("codeResent");
       setResendIn(RESEND_AFTER_S);
     } catch (err) {
+      console.warn("sign-in: sending the code failed:", firebaseCode(err)); // the code only, never the number
+      verifier.current?.clear();
+      verifier.current = null;
       setError(errorMessageId(firebaseCode(err)));
     } finally {
       setBusy(false);

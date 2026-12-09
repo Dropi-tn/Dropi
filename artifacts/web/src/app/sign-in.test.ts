@@ -27,6 +27,7 @@ describe("errorMessageId", () => {
     ["auth/too-many-requests", "tooManyRequests"],
     ["auth/invalid-verification-code", "codeInvalid"],
     ["auth/code-expired", "codeExpired"],
+    ["auth/timeout", "network"],
     ["auth/operation-not-allowed", "phoneNotSupported"],
     ["phone_country_not_supported", "phoneNotSupported"],
     ["app_check_required", "appCheck"],
