@@ -37,6 +37,26 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -110,9 +130,9 @@ export type HealthCheckQueryError = ErrorType<unknown>
 
 
 /**
+ * Returns server health status
  * @summary Health check
  */
-
 export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -188,9 +208,9 @@ export type ReadinessCheckQueryError = ErrorType<ApiError>
 
 
 /**
+ * Verifies the API can reach its database (PostgreSQL). Used by post-deploy smoke tests.
  * @summary Readiness check
  */
-
 export function useReadinessCheck<TData = Awaited<ReturnType<typeof readinessCheck>>, TError = ErrorType<ApiError>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof readinessCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -222,25 +242,11 @@ export const getCreateWaitlistSignupUrl = () => {
  */
 export const createWaitlistSignup = async (waitlistSignupInput: WaitlistSignupInput, options?: Parameters<typeof customFetch>[1]): Promise<WaitlistSignupResponse> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<WaitlistSignupResponse>(getCreateWaitlistSignupUrl(),
+  return customFetch<WaitlistSignupResponse>(getCreateWaitlistSignupUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(waitlistSignupInput)
   }
 );}
@@ -283,9 +289,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateWaitlistSignupMutationError = ErrorType<ApiError>
     export type CreateWaitlistSignupMutationVariables = {data: BodyType<WaitlistSignupInput>}
 
-    /**
- * @summary Add an email address to the Dropi waitlist
- */
+    /** @summary Add an email address to the Dropi waitlist */
 export const useCreateWaitlistSignup = <TError = ErrorType<ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWaitlistSignup>>, TError,CreateWaitlistSignupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -352,10 +356,7 @@ export type DownloadSellerGuideQueryResult = NonNullable<Awaited<ReturnType<type
 export type DownloadSellerGuideQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Download the anti-returns guide as a PDF
- */
-
+/** @summary Download the anti-returns guide as a PDF */
 export function useDownloadSellerGuide<TData = Awaited<ReturnType<typeof downloadSellerGuide>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
