@@ -1,0 +1,29 @@
+import path from "node:path";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
+
+// One Vite app with one HTML entry per surface (ADR 0013). Today: the customer
+// app at /app. The tracking (/t) and ops (/ops) entries are added the same way.
+// Builds into dist/; scripts/assemble-hosting.mjs merges it with the landing page.
+// No PORT/BASE_PATH needed (unlike the Replit template).
+const root = import.meta.dirname;
+
+export default defineConfig({
+  root,
+  base: "/",
+  plugins: [react(), tailwindcss()],
+  build: {
+    outDir: path.join(root, "dist"),
+    emptyOutDir: true,
+    // Hashed bundles live apart from the landing page's files, cached as immutable.
+    assetsDir: "web-assets",
+    rollupOptions: {
+      input: { app: path.join(root, "app/index.html") },
+    },
+  },
+  server: {
+    // Local development: proxy /api to the local API server (pnpm --filter @workspace/api-server run dev).
+    proxy: { "/api": process.env.API_ORIGIN ?? "http://127.0.0.1:8080" },
+  },
+});

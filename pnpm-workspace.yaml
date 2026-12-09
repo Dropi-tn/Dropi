@@ -53,6 +53,7 @@ catalog:
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
   drizzle-orm: ^0.45.2
+  firebase: ^13.4.0 # web SDK, artifacts/web only (ADR 0013)
   framer-motion: ^12.23.24
   lucide-react: ^0.545.0
   # Must be this exact version because expo requires it
@@ -82,6 +83,10 @@ overrides:
   "source-map-js@^1": "^1.2.2"
   "fast-uri@^3": "^3.1.8"
   "brace-expansion@^5": "^5.0.12"
+  # GHSA-m9gg-hp2v-232j: firebase (web SDK, artifacts/web) pins @grpc/grpc-js ~1.9 through
+  # @firebase/firestore, with no patched 1.9.x. grpc-js keeps its API within 1.x, and it is
+  # Node-only: the browser bundle never includes it (the web app does not use Firestore).
+  "@firebase/firestore>@grpc/grpc-js": "^1.13.7"
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"

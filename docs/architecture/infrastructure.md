@@ -3,7 +3,7 @@
 The operational runbook (setup, IAM table, variables and secrets, rollback, troubleshooting) is [docs/firebase-deployment.md](../firebase-deployment.md). This page summarises the design; don't duplicate the runbook here.
 
 ## Platform (ADR 0001, ADR 0003)
-- **Firebase project `dropi-tn`** (Blaze): Hosting serves `artifacts/dropi/dist/public`; `firebase.json` rewrites `/api/**` to function `api` in `europe-west1` and sets security headers.
+- **Firebase project `dropi-tn`** (Blaze): Hosting serves `dist/hosting` (landing page + `artifacts/web` entries, assembled by `scripts/assemble-hosting.mjs`); `firebase.json` rewrites `/api/**` to function `api` in `europe-west1` and sets security headers.
 - **Cloud Function `api`**: 2nd gen, Node 22, 256 MiB, `maxInstances: 5`, runs as `dropi-api-runtime@…`, reads secret `DATABASE_URL` (Secret Manager).
 - **Neon PostgreSQL** (eu-central-1): pooled URL for the function, direct URL for migrations.
 - **Firestore `(default)`** (eur3): only the email queue (`mail`, `mail_templates`; ADR 0011, #224). `firestore.rules` denies all client access (tested in the emulator; the validator rejects any rule other than `if false`); the runtime SA writes with `roles/datastore.user`; a TTL policy on `delivery.expireAt` (created by the bootstrap) deletes queued mail after 7 days.

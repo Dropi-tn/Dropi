@@ -45,6 +45,9 @@ jobs:
       GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
       APP_URL: ${{ vars.APP_URL }}
+      # Public reCAPTCHA Enterprise site key registered in App Check, built into the
+      # customer app (#131). Without it the app cannot call /api/v1 in production.
+      VITE_APP_CHECK_SITE_KEY: ${{ vars.APP_CHECK_SITE_KEY }}
     steps:
       - name: Validate environment configuration
         env:
@@ -76,6 +79,12 @@ jobs:
           fi
           if [[ -n "$APP_URL" && ! "$APP_URL" =~ ^https://[^/]+/?$ ]]; then
             echo "::error title=Invalid variable APP_URL::APP_URL must be an https origin like https://example.com"
+            errors=$((errors + 1))
+          fi
+          if [[ -z "$VITE_APP_CHECK_SITE_KEY" ]]; then
+            echo "::warning title=Missing variable APP_CHECK_SITE_KEY::The customer app is built without App Check, so sign-in (/api/v1) fails in production. Register the web app in App Check (reCAPTCHA Enterprise) and set APP_CHECK_SITE_KEY in Environment '$DEPLOY_ENVIRONMENT' (docs/firebase-deployment.md §3 D)."
+          elif [[ ! "$VITE_APP_CHECK_SITE_KEY" =~ ^[A-Za-z0-9_-]{20,64}$ ]]; then
+            echo "::error title=Invalid variable APP_CHECK_SITE_KEY::APP_CHECK_SITE_KEY must be a reCAPTCHA Enterprise site key."
             errors=$((errors + 1))
           fi
           if (( errors > 0 )); then

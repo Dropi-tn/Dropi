@@ -15,7 +15,7 @@ No Firebase CLI login, service-account key or local deployment step is needed.
 
 ```mermaid
 flowchart LR
-  user([Browser]) -->|https://dropi-tn.web.app| hosting[Firebase Hosting<br/>artifacts/dropi/dist/public]
+  user([Browser]) -->|https://dropi-tn.web.app| hosting[Firebase Hosting<br/>dist/hosting]
   hosting -->|"/api/** rewrite"| fn["Cloud Function (2nd gen) `api`<br/>europe-west1 · Express app"]
   hosting -->|"everything else"| index[index.html]
   fn -->|"DATABASE_URL (Secret Manager), pooled, TLS"| pg[(Neon PostgreSQL 18<br/>eu-central-1)]
@@ -27,7 +27,8 @@ flowchart LR
 
 | Piece | Source | Firebase / GCP service |
 |---|---|---|
-| Landing page (static, FR/AR) | `artifacts/dropi` (Vite build → `dist/public`) | Firebase Hosting |
+| Landing page (static, FR/AR) | `artifacts/dropi` (Vite build → `dist/public`) | Firebase Hosting (`/`) |
+| Customer app (React, `/app`) | `artifacts/web` (Vite build → `dist`) | Firebase Hosting (`/app`, `/web-assets`) |
 | API: `/api/healthz`, `/api/readyz`, `POST /api/waitlist`, `/api/seller-guide.pdf` | `artifacts/api-server` (Express 5). `src/function.ts` wraps it, `build.mjs --target=firebase` bundles it to `dist-firebase/` | Cloud Functions 2nd gen (`api`, `europe-west1`) |
 | Waitlist data | `lib/db` (Drizzle schema), `lib/db/migrations` (committed SQL) | Neon PostgreSQL (outside Google Cloud), table `waitlist_signups` |
 | Database credentials | `DATABASE_URL` | Google Secret Manager (function) + GitHub Environment secret (migrations) |
@@ -229,7 +230,7 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 - **App Check on the API**: every `/api/v1` request in the deployed function must carry a valid `X-Firebase-AppCheck` token, or it gets `401 app_check_required` / `app_check_failed`. It's off in tests and emulators; `APP_CHECK_ENFORCE=true|false` overrides. The post-deploy smoke test checks it.
 - **App Check registration**: a console step, to do when the web app ships (#131/#133):
   1. Go to **App Check → Apps**.
-  2. Register the web app with **reCAPTCHA Enterprise** (create the site key for `dropi-tn.web.app`). The Expo courier app uses Play Integrity (ADR 0014).
+  2. Register the web app with **reCAPTCHA Enterprise** (create the site key for `dropi-tn.web.app` and `dropi-tn.firebaseapp.com`). Put the site key in the GitHub Environment variable **`APP_CHECK_SITE_KEY`** and redeploy, so the customer app sends App Check tokens. The Expo courier app uses Play Integrity (ADR 0014).
   3. Watch the **Authentication** metrics until almost every request is verified.
   4. Then go to **App Check → APIs → Identity Toolkit → Enforce**, so Firebase refuses to send SMS to unverified clients.
   Don't enforce before the app sends App Check tokens: sign-in would stop working.
@@ -276,6 +277,7 @@ for debugging.
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Environment | yes | `projects/123456789/locations/global/workloadIdentityPools/github/providers/github-actions` | printed by `bootstrap.sh`, or `gcloud iam workload-identity-pools providers describe github-actions --workload-identity-pool=github --location=global --project dropi-tn --format='value(name)'` |
 | `GCP_DEPLOY_SERVICE_ACCOUNT` | Environment | yes | `github-deployer@dropi-tn.iam.gserviceaccount.com` | printed by `bootstrap.sh` |
 | `APP_URL` | Environment | no | `https://dropi.tn` | only if you attach a custom domain; defaults to `https://<GCP_PROJECT_ID>.web.app` (used for the environment link and smoke tests) |
+| `APP_CHECK_SITE_KEY` | Environment | for sign-in | `6Lc…` | public reCAPTCHA Enterprise site key of the web app registered in App Check (§3 D). Built into the customer app. Without it the deploy warns, and `/api/v1` calls from the app get 401 `app_check_required` |
 | `PROD_DEPLOYERS` | Repository | yes | `Bouchiba43,firas-ben-said` | GitHub logins allowed to run *Deploy — production* (#90) |
 
 **Secrets** (Settings → Environments → *env* → Secrets):

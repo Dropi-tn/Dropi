@@ -1,0 +1,82 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { Link, Route, Router, Switch } from "wouter";
+import { createQueryClient } from "../shared/api";
+import { AuthProvider } from "../shared/auth";
+import { LANGS, LangProvider, useLang, useT } from "../shared/i18n";
+import { messages } from "./messages";
+import { HomePage } from "./pages/Home";
+
+// Customer app, served at /app/* (Hosting rewrite /app/** -> /app/index.html).
+export function App() {
+  const [queryClient] = useState(createQueryClient);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <LangProvider>
+        <AuthProvider>
+          <Router base="/app">
+            <Shell>
+              <Switch>
+                <Route path="/" component={HomePage} />
+                <Route component={NotFound} />
+              </Switch>
+            </Shell>
+          </Router>
+        </AuthProvider>
+      </LangProvider>
+    </QueryClientProvider>
+  );
+}
+
+const LANG_NAMES = { fr: "FR", en: "EN", ar: "عربي" } as const;
+
+function Shell({ children }: { children: ReactNode }) {
+  const t = useT(messages);
+  const { lang, setLang } = useLang();
+  return (
+    <>
+      <a href="#main" className="absolute -top-16 start-3 z-50 bg-lime px-4 py-3 focus:top-3">
+        {t("skip")}
+      </a>
+      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-paper/95 px-5 backdrop-blur">
+        <a href="/" aria-label={t("home")} className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-tight no-underline">
+          <span aria-hidden="true" className="grid size-8 place-items-center rounded-[10px_10px_10px_3px] bg-green text-lime">
+            <svg viewBox="0 0 32 32" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="m7 12 9-5 9 5v9l-9 5-9-5z" />
+              <path d="m7 12 9 5 9-5m-9 5v9" strokeWidth="1.6" />
+            </svg>
+          </span>
+          Dropi
+        </a>
+        <div role="group" aria-label={t("langLabel")} className="flex gap-1 rounded-full border border-line p-1">
+          {LANGS.map((code) => (
+            <button
+              key={code}
+              type="button"
+              aria-pressed={lang === code}
+              onClick={() => setLang(code)}
+              className="cursor-pointer rounded-full px-2.5 py-1.5 text-xs font-bold text-muted aria-pressed:bg-green aria-pressed:text-paper"
+            >
+              {LANG_NAMES[code]}
+            </button>
+          ))}
+        </div>
+      </header>
+      <main id="main" className="mx-auto w-full max-w-md px-5 py-10">
+        {children}
+      </main>
+    </>
+  );
+}
+
+function NotFound() {
+  const t = useT(messages);
+  return (
+    <section className="space-y-4">
+      <p>{t("notFound")}</p>
+      <Link href="/" className="font-bold text-green underline">
+        {t("backHome")}
+      </Link>
+    </section>
+  );
+}

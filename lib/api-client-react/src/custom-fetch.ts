@@ -17,6 +17,7 @@ const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 
 let _baseUrl: string | null = null;
 let _authTokenGetter: AuthTokenGetter | null = null;
+let _appCheckTokenGetter: AuthTokenGetter | null = null;
 
 /**
  * Set a base URL that is prepended to every relative request URL
@@ -34,14 +35,20 @@ export function setBaseUrl(url: string | null): void {
  * the getter is invoked; when it returns a non-null string, an
  * `Authorization: Bearer <token>` header is attached to the request.
  *
- * Useful for Expo bundles making token-gated API calls.
- * Pass `null` to clear the getter.
- *
- * NOTE: This function should never be used in web applications where session
- * token cookies are automatically associated with API calls by the browser.
+ * Dropi's web and Expo apps use it to send the Firebase ID token (ADR 0007:
+ * bearer tokens, no cookies). Pass `null` to clear the getter.
  */
 export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
   _authTokenGetter = getter;
+}
+
+/**
+ * Register a getter that supplies a Firebase App Check token. When it returns a
+ * non-null string, it is sent as `X-Firebase-AppCheck` (required by `/api/v1`
+ * in production, #130). Pass `null` to clear the getter.
+ */
+export function setAppCheckTokenGetter(getter: AuthTokenGetter | null): void {
+  _appCheckTokenGetter = getter;
 }
 
 function isRequest(input: RequestInfo | URL): input is Request {
@@ -355,6 +362,13 @@ export async function customFetch<T = unknown>(
     const token = await _authTokenGetter();
     if (token) {
       headers.set("authorization", `Bearer ${token}`);
+    }
+  }
+
+  if (_appCheckTokenGetter && !headers.has("x-firebase-appcheck")) {
+    const token = await _appCheckTokenGetter();
+    if (token) {
+      headers.set("x-firebase-appcheck", token);
     }
   }
 

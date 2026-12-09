@@ -27,6 +27,7 @@ function readJson(rel) {
   }
 }
 
+const rewriteIndex = (h, source) => (h.rewrites ?? []).findIndex((r) => r.source === source);
 const config = readJson("firebase.json");
 if (!config) {
   console.error(errors.join("\n"));
@@ -41,10 +42,17 @@ if (!hosting || Array.isArray(hosting)) {
 } else {
   const publicDir = path.join(root, hosting.public ?? "");
   if (!existsSync(path.join(publicDir, "index.html"))) {
-    fail(`hosting.public (${hosting.public}) has no index.html — build the web app first (pnpm --filter @workspace/dropi run build)`);
+    fail(`hosting.public (${hosting.public}) has no index.html — build and assemble first (pnpm run build)`);
   } else {
     ok(`hosting.public contains index.html`);
   }
+  // Every rewrite to a file must point at a built file (e.g. /app/index.html from artifacts/web, #131).
+  for (const rewrite of hosting.rewrites ?? []) {
+    if (!rewrite.destination) continue;
+    if (existsSync(path.join(publicDir, rewrite.destination))) ok(`rewrite ${rewrite.source} -> ${rewrite.destination} exists`);
+    else fail(`rewrite ${rewrite.source} -> ${rewrite.destination}: no such file in ${hosting.public}`);
+  }
+  if (rewriteIndex(hosting, "**") !== (hosting.rewrites ?? []).length - 1) fail("the catch-all ** rewrite must be the last one");
 }
 
 // --- Functions -----------------------------------------------------------
