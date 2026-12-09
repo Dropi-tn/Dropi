@@ -34,6 +34,8 @@ const principal = (userId: string, roles: Principal["roles"], deletedAt: Date | 
   roles,
   createdAt: new Date(0),
   deletedAt,
+  tokensValidAfter: null,
+  bannedAt: null,
 });
 
 const PRINCIPALS: Record<string, Principal> = {

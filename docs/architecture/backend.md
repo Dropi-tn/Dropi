@@ -15,7 +15,8 @@ artifacts/api-server/
   src/routes/v1/            /api/v1 router: private by default (public / signed-in / user route groups)
   src/routes/v1/me.ts       GET/POST/PATCH /v1/me: lazy provisioning of the signed-in user (#129)
   src/lib/api-error.ts      ApiHttpError + unauthenticated() / forbidden() / notFound() (ADR 0006 bodies)
-  src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres
+  src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres;
+                            sessions.ts: revokeSessions, banUser/unbanUser, grantRole/removeRole (audited, #97)
   src/middlewares/auth.ts   authenticate, requireUser, requireRole(), assertOwns(), principalOf()
   src/lib/logger.ts         pino logger (JSON in production)
   src/lib/seller-guide-pdf.ts  PDF generated in code
@@ -40,6 +41,8 @@ artifacts/api-server/
   - use `principalOf(req)` for the user and roles, always from Postgres, never from token claims;
   - use `requireRole("ops", …)` for role-only routes (403);
   - use `assertOwns(principal, row?.ownerId, { staffRoles })` for objects. Someone else's object is a 404, the same as a missing one.
+
+  Change roles, bans and sessions only through `src/lib/auth/sessions.ts`, inside the transaction of the change, so every change is audited and a role removal ends the sessions. Never write `user_roles` directly.
 
   Throw `ApiHttpError` (`src/lib/api-error.ts`) for 4xx; the error handler writes `{ error, code, details?, requestId }`. `/v1` responses are `Cache-Control: private, no-store`.
 - **Domain logic** that outgrows a handler goes into `src/lib/<domain>/` as plain functions (no service/repository/controller layers, no DI container).

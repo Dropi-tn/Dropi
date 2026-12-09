@@ -12,6 +12,9 @@ export type Principal = {
   roles: RoleGrant[];
   createdAt: Date;
   deletedAt: Date | null;
+  /** Session revocation cutoff (#97); compared with the token's `auth_time`. */
+  tokensValidAfter: Date | null;
+  bannedAt: Date | null;
 };
 
 /** Load the user and roles for a verified Firebase uid, or null if not provisioned yet. */
@@ -31,6 +34,8 @@ export async function loadPrincipal(firebaseUid: string): Promise<Principal | nu
     roles,
     createdAt: user.createdAt,
     deletedAt: user.deletedAt,
+    tokensValidAfter: user.tokensValidAfter,
+    bannedAt: user.bannedAt,
   };
 }
 

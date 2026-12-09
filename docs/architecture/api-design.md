@@ -23,7 +23,7 @@
 ## `/api/v1` endpoints (implemented)
 | Endpoint | Auth | Notes |
 |---|---|---|
-| `POST /v1/me` | token (user may not exist) | Creates the user on first sign-in: phone from the verified token (never the body), role `customer`, optional `lang`. 201 created, 200 already existed (idempotent, also under concurrency), 403 `phone_required` without a phone identity, 409 when the number still belongs to another account. |
+| `POST /v1/me` | token (user may not exist) | For an existing user whose Firebase phone number changed, stores the new number and ends the older sessions (#97). Creates the user on first sign-in: phone from the verified token (never the body), role `customer`, optional `lang`. 201 created, 200 already existed (idempotent, also under concurrency), 403 `phone_required` without a phone identity, 409 when the number still belongs to another account. |
 | `GET /v1/me` | user | `{ id, phoneE164, lang, roles: [{ role, shopId }], createdAt }`; roles from Postgres. |
 | `PATCH /v1/me` | user | `{ lang }` (`fr`, `ar`, `en`). |
 
@@ -35,4 +35,4 @@ Clients call `POST /v1/me` right after every sign-in, then use the returned role
 - Retried side-effecting mutations accept `Idempotency-Key` (`#/components/parameters/IdempotencyKey`); required for money; storage in #145.
 - Lists: `limit` + `cursor` parameters (`#/components/parameters/Limit`, `Cursor`), response `{ items, nextCursor }`.
 - Money: integer minor units (`priceMillimes`; `amountMinor` + `currency` for Stripe), `type: integer` with `maximum: 9007199254740991`, never `format: int64`.
-- Auth ([ADR 0007](../adr/0007-authentication-and-roles.md)): `Authorization: Bearer <Firebase ID token>`. Every `/v1` route is private unless it is in the public allow-list of `src/routes/v1/index.ts`. 401 `unauthenticated` = no, invalid or expired token, or a deleted account. 403 `forbidden` = signed in but not allowed (wrong role, or not provisioned yet: `details.reason = "not_provisioned"`, call `POST /v1/me`). 404 = missing **or** someone else's object. In the spec, private operations declare `security: [{ bearerAuth: [] }]`.
+- Auth ([ADR 0007](../adr/0007-authentication-and-roles.md)): `Authorization: Bearer <Firebase ID token>`. Every `/v1` route is private unless it is in the public allow-list of `src/routes/v1/index.ts`. 401 `unauthenticated` = no, invalid or expired token, a deleted account, or a revoked session (`details.reason = "session_revoked"`: sign in again). 403 `forbidden` = signed in but not allowed (wrong role, suspended: `account_suspended`, or not provisioned yet: `details.reason = "not_provisioned"`, call `POST /v1/me`). 404 = missing **or** someone else's object. In the spec, private operations declare `security: [{ bearerAuth: [] }]`.

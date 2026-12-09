@@ -22,6 +22,7 @@ Phase 2 introduces private data (addresses, orders) and staff tools (ops console
 
 ### Revocation and account lifecycle
 - Banning a user, changing roles, changing the phone number or deleting the account calls `revokeRefreshTokens`; sensitive routes reject revoked tokens.
+- *Implementation note (#97, 2026-12-09):* revocation is enforced in Postgres, the option #97 allows. `users.tokens_valid_after` is compared with the ID token's `auth_time` on **every** `/v1` request, inside the auth middleware that already loads the user. A refresh keeps the original `auth_time`, so a revoked session can't come back through its Firebase refresh token; the user has to sign in again. This is immediate, needs no `firebaseauth` IAM role on the runtime service account and no Firebase call per request, so `revokeRefreshTokens` is not called. Roles are read per request, so a grant applies at once; a role **removal**, a ban, a phone change (older sessions only) and deletion revoke. Bans (`users.banned_at`) answer 403 even after a new sign-in. Helpers: `src/lib/auth/sessions.ts`, each audited in the caller's transaction.
 - Account deletion (#165) deletes the Firebase user and anonymises Postgres rows, keeping records that must be retained.
 - Granting the first ops/admin role happens only through the audited `workflow_dispatch` seed (#160), never through an HTTP endpoint.
 

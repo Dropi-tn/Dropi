@@ -27,6 +27,12 @@ export const usersTable = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     // Set by account deletion (#165); a deleted user can no longer call the API.
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    // Session revocation (#97): ID tokens whose sign-in time (`auth_time`) is not
+    // after this instant are refused. Set on ban, role removal, phone change and
+    // deletion; whole seconds, like `auth_time`.
+    tokensValidAfter: timestamp("tokens_valid_after", { withTimezone: true }),
+    // Banned by ops (#97): the user is refused (403) even with a fresh sign-in.
+    bannedAt: timestamp("banned_at", { withTimezone: true }),
   },
   (table) => [
     check("users_phone_e164_format", sql`${table.phoneE164} ~ '^\\+[1-9][0-9]{6,14}$'`),
