@@ -74,6 +74,12 @@ async function smsCode(number) {
 
 try {
   await send("Runtime.enable"); await send("Network.enable"); await send("Page.enable");
+  // CSP violations, Report-Only included (#79), kept in sessionStorage across navigations.
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener("securitypolicyviolation", (e) => {
+    const all = JSON.parse(sessionStorage.getItem("cspViolations") || "[]");
+    all.push(e.violatedDirective + " " + (e.blockedURI || "inline"));
+    sessionStorage.setItem("cspViolations", JSON.stringify(all));
+  });` });
 
   // 1. The landing page links to sign-in.
   await goto(`${base}/`);
@@ -201,6 +207,10 @@ try {
     check(`WhatsApp link in ${lang}`, await evalJs(`document.querySelector('footer a[href="https://wa.me/21671000000"]')?.rel === "noopener noreferrer"`));
   }
   await send("Fetch.disable");
+  // The emulators run on local origins the production policy rightly does not allow.
+  const csp = (await evalJs(`JSON.parse(sessionStorage.getItem("cspViolations") || "[]")`))
+    .filter((v) => !/\/\/(127\.0\.0\.1|localhost)[:/]/.test(v));
+  check("no CSP violations on /app (Report-Only policy)", csp.length === 0, JSON.stringify(csp));
 } catch (err) {
   check("flow completed", false, String(err.message ?? err));
 }
