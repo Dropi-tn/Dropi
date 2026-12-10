@@ -8,9 +8,11 @@
 
 export * from './apiError';
 export * from './apiErrorDetails';
+export * from './appVersionUnsupportedResponse';
 export * from './calculatorReport';
 export * from './calculatorReportMethod';
 export * from './clientConfig';
+export * from './clientVersions';
 export * from './cursorParameter';
 export * from './errorCode';
 export * from './forbiddenResponse';

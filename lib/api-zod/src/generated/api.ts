@@ -143,6 +143,10 @@ export const UpdateMeResponse = zod.object({
  * Public (no sign-in; App Check still applies in production). Only the keys marked client-visible in the server registry (ADR 0012). Flags are UI hints: the API checks them again on every guarded route. Values are at most 60 s old.
  * @summary Client-visible feature flags and settings
  */
+export const getConfigResponseMinVersionRegExpOne = new RegExp('^[0-9]+\\.[0-9]+\\.[0-9]+$');
+export const getConfigResponseLatestVersionRegExpOne = new RegExp('^[0-9]+\\.[0-9]+\\.[0-9]+$');
+
+
 export const GetConfigResponse = zod.object({
   "booking": zod.boolean().describe('Quotes and order creation are open.'),
   "onlinePayment": zod.boolean().describe('Card payment (Stripe) is offered.'),
@@ -150,7 +154,9 @@ export const GetConfigResponse = zod.object({
   "liveMap": zod.boolean().describe('Live courier position on the tracking page.'),
   "pilotCities": zod.array(zod.string()).describe('Zone or city codes open for booking.'),
   "supportPhone": zod.string().nullable().describe('Support contact in E.164 (+216…), or null when none is configured.'),
-  "supportWhatsapp": zod.boolean().describe('The support number also answers on WhatsApp.')
+  "supportWhatsapp": zod.boolean().describe('The support number also answers on WhatsApp.'),
+  "minVersion": zod.record(zod.string(), zod.string().regex(getConfigResponseMinVersionRegExpOne)).describe('Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.'),
+  "latestVersion": zod.record(zod.string(), zod.string().regex(getConfigResponseLatestVersionRegExpOne)).describe('Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.')
 })
 
 
