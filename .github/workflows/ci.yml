@@ -53,6 +53,11 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup-workspace
 
+      - name: Lint (ESLint) and formatting (Prettier) (#68)
+        run: |
+          pnpm run lint
+          pnpm run format:check
+
       - name: Dependency audit (high/critical; exceptions documented in pnpm-workspace.yaml)
         run: pnpm audit --prod --audit-level high
 
