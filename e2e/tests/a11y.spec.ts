@@ -1,0 +1,41 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page, TestInfo } from "@playwright/test";
+import { expect, test, type Lang } from "./fixtures";
+
+// Accessibility (#72): axe (WCAG 2.1 A/AA rules) on the public screens in each language.
+// Serious and critical violations fail, except known ones listed in BASELINE with their
+// tracking issue (empty at the start: there were none on 2026-12-10). Moderate and minor
+// findings are attached to the report, not failed.
+const BASELINE: Record<string, string> = {};
+
+async function expectNoSeriousViolations(page: Page, testInfo: TestInfo, label: string) {
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const summary = results.violations.map((v) => ({
+    id: v.id,
+    impact: v.impact,
+    nodes: v.nodes.length,
+    targets: v.nodes.slice(0, 3).map((n) => n.target.join(" ")),
+  }));
+  await testInfo.attach(`axe-${label}.json`, { body: JSON.stringify(summary, null, 2), contentType: "application/json" });
+  const blocking = summary.filter((v) => (v.impact === "serious" || v.impact === "critical") && !(v.id in BASELINE));
+  expect(blocking, `serious/critical axe violations on ${label} (see the attached axe-${label}.json)`).toEqual([]);
+}
+
+async function chooseLanguage(page: Page, lang: Lang) {
+  await page.goto("/");
+  await page.locator(`[data-lang="${lang}"]`).first().click();
+  await expect(page.locator("html")).toHaveAttribute("lang", lang);
+}
+
+test("landing page: no serious or critical axe violations", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  await chooseLanguage(page, lang);
+  await expectNoSeriousViolations(page, testInfo, `landing-${lang}`);
+});
+
+test("customer app sign-in: no serious or critical axe violations", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  await chooseLanguage(page, lang); // the app opens in the language chosen on the landing page
+  await page.goto("/app/sign-in");
+  await expect(page.locator("#phone")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", lang);
+  await expectNoSeriousViolations(page, testInfo, `app-sign-in-${lang}`);
+});

@@ -23,6 +23,7 @@
 | Firebase config validation (incl. CSP hashes of the built landing page, #79) | `node infra/validate-firebase-config.mjs` | yes |
 | Full stack (Hosting → function → Postgres) | `infra/emulator-test.sh` under `firebase emulators:exec` | yes |
 | Landing page with Playwright, in fr/ar/en and on a phone: no JS errors or CSP violations, waitlist form POSTs, stored-data copy, no inert control, no-JS markup (#71) | `e2e/tests/landing.spec.ts` (`@workspace/e2e`) | yes (Hosting/Functions emulators) |
+| Accessibility: axe (WCAG 2.1 A/AA) on the landing page and the app sign-in screen, fr/ar/en and a phone; serious or critical violations fail (#72) | `e2e/tests/a11y.spec.ts` | yes (Hosting/Functions emulators) |
 | Customer app sign-in (phone, email + one-time phone verification), end to end in headless Chrome (#133, #303) | `infra/app-browser-check.mjs` | yes (Auth/Hosting/Functions emulators) |
 | Customer app units: API headers, phone parsing, error messages, fr/ar/en completeness | `artifacts/web/src/**/*.test.ts` | yes |
 | Post-deploy smoke (read-only) | `infra/smoke-test.sh <url>` | in the deploy job |
@@ -58,6 +59,7 @@ pnpm run check:docs
 - The fixtures in `e2e/tests/fixtures.ts` fail a test on any uncaught page error. Each test gets its own `X-Forwarded-For` address, so the waitlist's per-IP limit doesn't couple tests together. `cspViolations(page)` returns the CSP violations seen so far.
 - Run it with `firebase emulators:exec --project demo-dropi --only auth,hosting,functions "pnpm --filter @workspace/e2e exec playwright test"` (after the build steps above). `E2E_BASE_URL` overrides `http://127.0.0.1:5000`.
 - On failure, CI uploads `playwright-report/` and `test-results/` (traces and screenshots) as the `playwright-report` artifact for 7 days.
+- Accessibility (#72): `a11y.spec.ts` runs axe on each public screen. Serious and critical violations fail unless they are listed in `BASELINE` with a tracking issue; the baseline was empty on 2026-12-10. Each report is attached to the test (`axe-<screen>-<lang>.json`).
 - `infra/app-browser-check.mjs` (customer-app sign-in) moves to Playwright later.
 
 ## Expectations for new work
