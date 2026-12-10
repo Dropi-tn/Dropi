@@ -1,5 +1,5 @@
 // End-to-end check of phone sign-in in the customer app (#133), in headless Chrome
-// over the DevTools Protocol (no extra dependencies, like landing-browser-check.mjs).
+// over the DevTools Protocol (no extra dependencies; the landing page moved to Playwright in e2e/, #71).
 // Runs under `firebase emulators:exec --only auth,hosting,functions` (offline
 // "demo-dropi" project): the app on localhost uses the Auth emulator, and the SMS
 // code is read from the emulator's REST API. Moves to Playwright with #71.

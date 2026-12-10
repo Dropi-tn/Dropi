@@ -1,0 +1,104 @@
+import { cspViolations, expect, test, type Lang } from "./fixtures";
+
+// The landing page (artifacts/dropi), ported from infra/landing-browser-check.mjs (#71).
+
+const SUCCESS: Record<Lang, string> = {
+  fr: "Votre adresse est ajoutée à la liste d’attente Dropi",
+  ar: "تمت إضافة بريدك إلى قائمة انتظار Dropi",
+  en: "Your email has been added to the Dropi waitlist",
+};
+// The waitlist copy says the signup is stored, never that nothing is saved (#87).
+const STORED: Record<Lang, string> = {
+  fr: "enregistrée dans la liste d’attente",
+  en: "saved to the Dropi waitlist",
+  ar: "سيُحفظ تسجيلك",
+};
+const FALSE_COPY = /ni enregistr|won’t be sent or saved|يتخزّن|ما يتبعت/;
+
+test.describe("with JavaScript", () => {
+  test.beforeEach(async ({ page, lang, pageErrors: _ }) => {
+    await page.goto("/");
+    await page.locator(`[data-lang="${lang}"]`).first().click();
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+  });
+
+  test("renders in the chosen language and direction", async ({
+    page,
+    lang,
+  }) => {
+    await expect(page.locator("html")).toHaveAttribute(
+      "dir",
+      lang === "ar" ? "rtl" : "ltr",
+    );
+    const copy = `${await page.locator('[data-i18n="waitCopy"]').textContent()} ${await page.locator("#form-note").textContent()}`;
+    expect(copy).toContain(STORED[lang]);
+    expect(copy).not.toMatch(FALSE_COPY);
+    expect(await cspViolations(page)).toEqual([]);
+  });
+
+  test("the waitlist form really POSTs and confirms", async ({
+    page,
+    lang,
+  }) => {
+    await page.locator("#email").fill(`e2e-${lang}-${Date.now()}@example.com`);
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().endsWith("/api/waitlist") && r.request().method() === "POST",
+      ),
+      page.locator('#waitlist-form button[type="submit"]').click(),
+    ]);
+    expect(response.status()).toBe(201);
+    await expect(page.locator("#form-message")).toContainText(SUCCESS[lang]);
+    expect(new URL(page.url()).search).toBe(""); // never the native GET fallback
+  });
+
+  test("an invalid email is refused in the page, without a request", async ({
+    page,
+  }) => {
+    let posted = false;
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/waitlist")) posted = true;
+    });
+    await page.locator("#email").fill("not-an-email");
+    await page.locator('#waitlist-form button[type="submit"]').click();
+    await expect(page.locator("#email")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(posted).toBe(false);
+  });
+
+  test("no visible control is inert (#196)", async ({ page }) => {
+    const issues = await page.evaluate(() => {
+      const visible = (el: Element | null) =>
+        !!el &&
+        el.getClientRects().length > 0 &&
+        getComputedStyle(el).visibility !== "hidden";
+      const found: string[] = [];
+      for (const a of document.querySelectorAll('a[href^="#"]')) {
+        const id = a.getAttribute("href")!.slice(1);
+        if (visible(a) && id && !visible(document.getElementById(id)))
+          found.push(`link to hidden or missing #${id}`);
+      }
+      for (const b of document.querySelectorAll("[data-open-calculator]"))
+        if (visible(b)) found.push("calculator button without a handler");
+      return found;
+    });
+    expect(issues).toEqual([]);
+  });
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test.skip(({ lang }) => lang !== "fr", "the static markup is French only");
+
+  test("the static French markup says the email is stored (#87)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const copy = `${await page.locator('[data-i18n="waitCopy"]').textContent()} ${await page.locator("#form-note").textContent()}`;
+    expect(copy).toContain(STORED.fr);
+    expect(copy).not.toMatch(FALSE_COPY);
+  });
+});
