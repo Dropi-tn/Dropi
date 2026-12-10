@@ -118,6 +118,8 @@ paths:
                 $ref: "#/components/schemas/Me"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
         "403":
           $ref: "#/components/responses/Forbidden"
     post:
@@ -153,6 +155,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
@@ -184,6 +188,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
         "403":
           $ref: "#/components/responses/Forbidden"
   /v1/config:
@@ -228,6 +234,8 @@ paths:
                 $ref: "#/components/schemas/ZoneList"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/slots:
     get:
       operationId: listSlots
@@ -269,6 +277,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
         "404":
           $ref: "#/components/responses/NotFound"
 components:
@@ -279,6 +289,16 @@ components:
       bearerFormat: JWT
       description: Firebase Authentication ID token (phone sign-in). Roles come from the database, never from token claims (ADR 0007).
   responses:
+    AppVersionUnsupported:
+      description: >-
+        The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version
+        below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not
+        sent for requests without that header, for GET /v1/config, or for replays carrying an
+        `Idempotency-Key`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
     Unauthenticated:
       description: Missing, invalid or expired ID token, or a deleted account
       content:
@@ -362,7 +382,7 @@ components:
     ClientConfig:
       type: object
       additionalProperties: false
-      required: [booking, onlinePayment, shopCod, liveMap, pilotCities, supportPhone, supportWhatsapp]
+      required: [booking, onlinePayment, shopCod, liveMap, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion]
       properties:
         booking:
           type: boolean
@@ -387,6 +407,19 @@ components:
         supportWhatsapp:
           type: boolean
           description: The support number also answers on WhatsApp.
+        minVersion:
+          $ref: "#/components/schemas/ClientVersions"
+        latestVersion:
+          $ref: "#/components/schemas/ClientVersions"
+    ClientVersions:
+      type: object
+      description: >-
+        Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`,
+        requests from an older version get 426 `app_version_unsupported`; in `latestVersion`,
+        the app may suggest an update. An app missing from the map has no constraint.
+      additionalProperties:
+        type: string
+        pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     Lang:
       type: string
       description: Interface language (`ar` is Tunisian Arabic, right-to-left).

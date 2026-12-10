@@ -21,6 +21,7 @@ import type {
 
 import type {
   ApiError,
+  AppVersionUnsupportedResponse,
   ClientConfig,
   ForbiddenResponse,
   HealthStatus,
@@ -419,7 +420,7 @@ export const getGetMeQueryKey = () => {
     }
 
 
-export const getGetMeQueryOptions = <TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetMeQueryOptions = <TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -438,11 +439,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>
-export type GetMeQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse>
+export type GetMeQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
 
 
 /** @summary The signed-in user, with roles from the database */
-export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse>>(
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -489,7 +490,7 @@ export const provisionMe = async (provisionMeInput?: ProvisionMeInput, options?:
 
 export const getProvisionMeMutationKey = () => ['provisionMe'] as const;
 
-export const getProvisionMeMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ApiError>,
+export const getProvisionMeMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ApiError | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof provisionMe>>, TError,ProvisionMeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof provisionMe>>, TError,ProvisionMeMutationVariables, TContext> => {
 
@@ -518,14 +519,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ProvisionMeMutationResult = NonNullable<Awaited<ReturnType<typeof provisionMe>>>
     export type ProvisionMeMutationBody = BodyType<ProvisionMeInput> | undefined
-    export type ProvisionMeMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ApiError>
+    export type ProvisionMeMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ApiError | AppVersionUnsupportedResponse>
     export type ProvisionMeMutationVariables = {data?: BodyType<ProvisionMeInput>}
 
     /**
  * Creates the Dropi user for the verified Firebase identity, with the phone number taken from the ID token and the `customer` role. Calling it again returns the existing user (200) and changes nothing.
  * @summary Create the user on first sign-in (idempotent)
  */
-export const useProvisionMe = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ApiError>,
+export const useProvisionMe = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ApiError | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof provisionMe>>, TError,ProvisionMeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof provisionMe>>,
@@ -564,7 +565,7 @@ export const updateMe = async (updateMeInput: UpdateMeInput, options?: Parameter
 
 export const getUpdateMeMutationKey = () => ['updateMe'] as const;
 
-export const getUpdateMeMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>,
+export const getUpdateMeMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,UpdateMeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,UpdateMeMutationVariables, TContext> => {
 
@@ -593,11 +594,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateMeMutationResult = NonNullable<Awaited<ReturnType<typeof updateMe>>>
     export type UpdateMeMutationBody = BodyType<UpdateMeInput>
-    export type UpdateMeMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>
+    export type UpdateMeMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
     export type UpdateMeMutationVariables = {data: BodyType<UpdateMeInput>}
 
     /** @summary Update the signed-in user's preferences */
-export const useUpdateMe = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>,
+export const useUpdateMe = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,UpdateMeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof updateMe>>,
@@ -720,7 +721,7 @@ export const getListZonesQueryKey = () => {
     }
 
 
-export const getListZonesQueryOptions = <TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListZonesQueryOptions = <TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse | AppVersionUnsupportedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -739,14 +740,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListZonesQueryResult = NonNullable<Awaited<ReturnType<typeof listZones>>>
-export type ListZonesQueryError = ErrorType<UnauthenticatedResponse>
+export type ListZonesQueryError = ErrorType<UnauthenticatedResponse | AppVersionUnsupportedResponse>
 
 
 /**
  * Public (no sign-in; App Check still applies in production). A small reference list, not paginated, sorted for display. Cacheable for 5 minutes.
  * @summary Active delivery zones
  */
-export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse>>(
+export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse | AppVersionUnsupportedResponse>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -805,7 +806,7 @@ export const getListSlotsQueryKey = (params?: ListSlotsParams,) => {
     }
 
 
-export const getListSlotsQueryOptions = <TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse>>(params: ListSlotsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListSlotsQueryOptions = <TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(params: ListSlotsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -824,14 +825,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListSlotsQueryResult = NonNullable<Awaited<ReturnType<typeof listSlots>>>
-export type ListSlotsQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse>
+export type ListSlotsQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse>
 
 
 /**
  * Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time) and later than now, sorted by start. Full slots are included with `remaining: 0`. Cacheable for 30 seconds; booking re-checks capacity.
  * @summary Upcoming pickup slots of a zone on a day, with remaining capacity
  */
-export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse>>(
+export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
  params: ListSlotsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ClientVersions } from './clientVersions';
 
 export interface ClientConfig {
   /** Quotes and order creation are open. */
@@ -24,4 +25,6 @@ export interface ClientConfig {
   supportPhone: string | null;
   /** The support number also answers on WhatsApp. */
   supportWhatsapp: boolean;
+  minVersion: ClientVersions;
+  latestVersion: ClientVersions;
 }

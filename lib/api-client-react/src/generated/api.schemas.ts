@@ -37,6 +37,11 @@ export interface SlotList {
   items: Slot[];
 }
 
+/**
+ * Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.
+ */
+export interface ClientVersions {[key: string]: string}
+
 export interface ClientConfig {
   /** Quotes and order creation are open. */
   booking: boolean;
@@ -55,6 +60,8 @@ export interface ClientConfig {
   supportPhone: string | null;
   /** The support number also answers on WhatsApp. */
   supportWhatsapp: boolean;
+  minVersion: ClientVersions;
+  latestVersion: ClientVersions;
 }
 
 /**
@@ -260,6 +267,11 @@ export interface ApiError {
   /** Correlates the response with server logs. */
   requestId?: string;
 }
+
+/**
+ * The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`.
+ */
+export type AppVersionUnsupportedResponse = ApiError;
 
 /**
  * Missing, invalid or expired ID token, or a deleted account

@@ -2,6 +2,7 @@ import { Router, type IRouter, type RequestHandler } from "express";
 import { notFound } from "../../lib/api-error";
 import { requireAppCheck } from "../../middlewares/app-check";
 import { authenticate, requireUser } from "../../middlewares/auth";
+import { clientVersionGate } from "../../middlewares/client-version";
 import catalogRouter from "./catalog";
 import configRouter from "./config";
 import meRouter from "./me";
@@ -42,6 +43,8 @@ export function createV1Router(routes: V1Routes = V1_ROUTES): IRouter {
   });
   // App Check first (#130): even public /v1 routes only serve our own apps.
   v1.use(requireAppCheck);
+  // Then the native-app minimum version (#181): 426 below it, before any route.
+  v1.use(clientVersionGate());
   for (const route of routes.publicRoutes) v1.use(route);
   v1.use(authenticate);
   for (const route of routes.signedInRoutes) v1.use(route);

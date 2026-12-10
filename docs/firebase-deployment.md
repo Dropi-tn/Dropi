@@ -412,10 +412,12 @@ The job connects as `dropi_app` (Environment secret `DATABASE_URL`). It writes t
 ### Turning a feature flag on or off (#75)
 
 Flags live in the `runtime_config` table (ADR 0012); a missing row means the default (every flag off, no pilot city). Use **Actions → Set a feature flag — production** (`set-config.yml`), run by a user in `PROD_DEPLOYERS`, typing `production`:
-- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `pilot_cities`, `support_phone` or `support_whatsapp`;
+- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `pilot_cities`, `support_phone`, `support_whatsapp`, `client_min_version` or `client_latest_version`;
 - **value**: JSON (`true`, `false`, `["tunis","ariana"]`, `"+21671000000"`), or `default` to delete the row.
 
 The support contact (#167) is `support_phone`, a Tunisian number in E.164 (JSON string, with the quotes). Set `support_whatsapp` to `true` if that number answers on WhatsApp. The customer app shows the contact in its footer and next to errors, and shows nothing while it is unset.
+
+**Native app versions (#181, ADR 0014 §9):** `client_min_version` and `client_latest_version` map an app name to a version, for example `{"courier":"1.4.0"}` (the whole map is replaced). Requests from an app below `client_min_version` get **426** and the app asks for an update; `client_latest_version` only suggests one. **Never raise the minimum during a shift (E3):** raise it between shifts, after the new version is on the couriers' phones. Queued actions (with `Idempotency-Key`) are still accepted, so nothing done offline is lost. **Rollback: lower the minimum** (or `default` to remove it).
 
 The value is checked against the registry before anything is written. The change and an `audit_events` row (`config.set`, from/to, your GitHub login) are written in one transaction, and re-running changes nothing. Every instance applies the change within **60 s**, so a flag set to `false` is the kill switch. Client-visible values are served by `GET /api/v1/config`.
 

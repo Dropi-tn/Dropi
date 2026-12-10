@@ -5,6 +5,13 @@ import { z } from "zod";
 // `clientVisible` keys are returned by the public GET /api/v1/config under
 // `apiName`; everything else stays server-side. Adding a key needs no migration.
 
+// App name -> "major.minor.patch" (the native version sent in X-Dropi-Client).
+export const CLIENT_APP_PATTERN = /^[a-z][a-z0-9-]{0,30}$/;
+export const SEMVER_PATTERN = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
+const clientVersions = z
+  .record(z.string().regex(CLIENT_APP_PATTERN), z.string().regex(SEMVER_PATTERN))
+  .refine((m) => Object.keys(m).length <= 10, "at most 10 apps");
+
 export const FLAG_REGISTRY = {
   booking: { schema: z.boolean(), default: false, clientVisible: true, apiName: "booking" },
   online_payment: { schema: z.boolean(), default: false, clientVisible: true, apiName: "onlinePayment" },
@@ -32,6 +39,22 @@ export const FLAG_REGISTRY = {
   },
   // The support number also answers on WhatsApp (adds a wa.me link).
   support_whatsapp: { schema: z.boolean(), default: false, clientVisible: true, apiName: "supportWhatsapp" },
+  // Native app versions per app (#181, ADR 0014 §9), e.g. {"courier": "1.4.0"}. Below
+  // `client_min_version` the API answers 426 (src/middlewares/client-version.ts);
+  // `client_latest_version` only drives the app's "update available" prompt. Lowering
+  // the minimum is the rollback; never raise it mid-shift (E3).
+  client_min_version: {
+    schema: clientVersions,
+    default: {} as Record<string, string>,
+    clientVisible: true,
+    apiName: "minVersion",
+  },
+  client_latest_version: {
+    schema: clientVersions,
+    default: {} as Record<string, string>,
+    clientVisible: true,
+    apiName: "latestVersion",
+  },
 } as const satisfies Record<
   string,
   { schema: z.ZodType; default: unknown; clientVisible: boolean; apiName: string }

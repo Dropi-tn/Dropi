@@ -15,6 +15,8 @@ describe("parseRuntimeConfig", () => {
       pilot_cities: [],
       support_phone: null,
       support_whatsapp: false,
+      client_min_version: {},
+      client_latest_version: {},
     });
   });
 
@@ -55,6 +57,8 @@ describe("parseRuntimeConfig", () => {
       pilotCities: ["tunis"],
       supportPhone: null,
       supportWhatsapp: false,
+      minVersion: {},
+      latestVersion: {},
     });
   });
 });
