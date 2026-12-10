@@ -146,6 +146,19 @@ Written by `consume()` in `artifacts/api-server/src/lib/rate-limit` with one `IN
 
 Index `addresses_user_id_live_idx` on `user_id` where `deleted_at is null` (the user's address list). Orders (#101) must **copy** the address into their own snapshot at booking, so a later edit or deletion never changes a past order.
 
+### `couriers` — `lib/db/src/schema/couriers.ts` (#157, epic #18)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `user_id` | uuid, nullable, unique, FK `users` | linked once the courier signs in; null during the ops-assisted pilot |
+| `name` | text, not null | 1–120 characters after trim |
+| `phone_e164` | text, not null, **unique** | E.164, same check as `users.phone_e164` |
+| `zone_id` | uuid, nullable, FK `zones` | home zone, used to suggest assignments; null = any |
+| `active` | boolean, default true | `false` takes the courier out of assignment; rows are never deleted, so past orders keep their courier |
+| `created_at`, `updated_at` | timestamptz | |
+
+The assignment endpoint (#158) must refuse inactive couriers.
+
 ## Conventions
 - One file per table; export the table, a `createInsertSchema` insert schema and inferred types.
 - Integer minor units for money (millimes), never floats; `timestamptz` for time.
