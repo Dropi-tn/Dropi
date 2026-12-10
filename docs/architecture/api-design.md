@@ -26,6 +26,9 @@
 | `POST /v1/me` | token (user may not exist) | For an existing user whose Firebase phone number changed, stores the new number and ends the older sessions (#97). Creates the user on first sign-in: phone from the verified token (never the body), role `customer`, optional `lang`. 201 created, 200 already existed (idempotent, also under concurrency), 403 `phone_required` without a phone identity, 403 `phone_country_not_supported` for a non-Tunisian number, 409 when the number still belongs to another account. |
 | `GET /v1/me` | user | `{ id, phoneE164, lang, roles: [{ role, shopId }], createdAt }`; roles from Postgres. |
 | `PATCH /v1/me` | user | `{ lang }` (`fr`, `ar`, `en`). |
+| `GET /v1/config` | public (App Check) | Client-visible flags and settings (ADR 0012, #75); values up to 60 s old. |
+| `GET /v1/zones` | public (App Check) | Active zones `{ items: [{ code, name: { fr, ar, en } }] }`, display order, not paginated (small reference list). `Cache-Control: public, max-age=300` (#139). |
+| `GET /v1/slots?zone=&date=` | public (App Check) | Upcoming slots of an active zone on a day in Africa/Tunis time (today to +60 days): `{ items: [{ id, startsAt, endsAt, remaining }] }`, full ones with `remaining: 0`. 400 bad zone/date, 404 unknown zone. `Cache-Control: public, max-age=30`; booking re-checks capacity (#139). |
 
 Clients call `POST /v1/me` right after every sign-in, then use the returned roles and language.
 

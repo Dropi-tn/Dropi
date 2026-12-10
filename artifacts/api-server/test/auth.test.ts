@@ -188,8 +188,9 @@ describe("private by default", () => {
   });
 
   it("has exactly the reviewed public /v1 routes (adding one is an explicit change)", async () => {
-    // Only GET /v1/config (ADR 0012 §6, #75). Anything else needs a reviewed reason here.
-    expect(V1_ROUTES.publicRoutes).toHaveLength(1);
+    // GET /v1/config (ADR 0012 §6, #75); GET /v1/zones and /v1/slots (#139).
+    // Anything else needs a reviewed reason here.
+    expect(V1_ROUTES.publicRoutes).toHaveLength(2);
     expect((await request(realApp).get("/api/v1/config")).status).toBe(200);
     expect((await request(realApp).post("/api/v1/config")).status).toBe(401);
   });

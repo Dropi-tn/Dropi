@@ -123,3 +123,46 @@ export const GetConfigResponse = zod.object({
 })
 
 
+/**
+ * Public (no sign-in; App Check still applies in production). A small reference list, not paginated, sorted for display. Cacheable for 5 minutes.
+ * @summary Active delivery zones
+ */
+export const ListZonesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "code": zod.string().describe('Stable zone code (also used by the `pilotCities` setting).'),
+  "name": zod.object({
+  "fr": zod.string(),
+  "ar": zod.string(),
+  "en": zod.string()
+})
+}))
+})
+
+
+/**
+ * Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time) and later than now, sorted by start. Full slots are included with `remaining: 0`. Cacheable for 30 seconds; booking re-checks capacity.
+ * @summary Upcoming pickup slots of a zone on a day, with remaining capacity
+ */
+export const listSlotsQueryZoneRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const listSlotsQueryDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const ListSlotsQueryParams = zod.object({
+  "zone": zod.coerce.string().regex(listSlotsQueryZoneRegExp).describe('Zone code (from GET /v1/zones).'),
+  "date": zod.coerce.string().regex(listSlotsQueryDateRegExp).describe('Day in Africa/Tunis time (YYYY-MM-DD), today up to 60 days ahead.')
+})
+
+export const listSlotsResponseItemsItemRemainingMin = 0;
+
+
+
+export const ListSlotsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().describe('Slot id (opaque).'),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "remaining": zod.int().min(listSlotsResponseItemsItemRemainingMin).describe('Places left; 0 when full.')
+}))
+})
+
+
