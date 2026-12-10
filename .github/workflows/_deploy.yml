@@ -38,6 +38,9 @@ jobs:
       url: ${{ steps.meta.outputs.url }}
     outputs:
       url: ${{ steps.meta.outputs.url }}
+      sha: ${{ steps.meta.outputs.sha }}
+      smoke: ${{ steps.smoke-result.outputs.outcome }}
+      failed-checks: ${{ steps.smoke-result.outputs.failed-checks }}
     env:
       DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
       SOURCE_BRANCH: ${{ inputs.source-branch }}
@@ -195,9 +198,26 @@ jobs:
             --force
 
       - name: Smoke test the live deployment
+        id: smoke
+        shell: bash # -eo pipefail: the tee must not hide a failure
         env:
           URL: ${{ steps.meta.outputs.url }}
-        run: bash infra/smoke-test.sh "$URL" 240
+        run: bash infra/smoke-test.sh "$URL" 240 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+
+      # For the smoke-failure-issue job (#70): outcome and the failing checks only
+      # (the smoke log holds URLs and statuses, never secrets).
+      - name: Record smoke test result
+        id: smoke-result
+        if: always() && steps.smoke.outcome != 'skipped'
+        env:
+          OUTCOME: ${{ steps.smoke.outcome }}
+        run: |
+          echo "outcome=$OUTCOME" >> "$GITHUB_OUTPUT"
+          {
+            echo "failed-checks<<SMOKE_EOF"
+            grep '::error::' "$RUNNER_TEMP/smoke.log" 2>/dev/null | sed 's/^.*::error:://' | head -n 30 || true
+            echo "SMOKE_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Deployment summary
         if: always()
@@ -222,3 +242,31 @@ jobs:
               echo "See *Troubleshooting* in \`docs/firebase-deployment.md\`."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # A failed smoke test leaves the release live (#70): open an issue so a person
+  # decides on the rollback. Separate job so that only it can write issues.
+  smoke-failure-issue:
+    name: Report the failed smoke test
+    needs: deploy
+    if: always() && needs.deploy.outputs.smoke == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # sparse checkout of the reporting script
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: infra/report-smoke-failure.sh
+          sparse-checkout-cone-mode: false
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          SHA: ${{ needs.deploy.outputs.sha }}
+          URL: ${{ needs.deploy.outputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED_CHECKS: ${{ needs.deploy.outputs.failed-checks }}
+        run: bash infra/report-smoke-failure.sh

@@ -43,6 +43,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      issues: write # only the smoke-failure-issue job of _deploy.yml uses it (#70)
     uses: ./.github/workflows/_deploy.yml
     secrets: inherit # the called job reads DATABASE_URL_DIRECT from its GitHub Environment
     with:

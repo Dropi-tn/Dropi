@@ -78,6 +78,7 @@ infra/
   bootstrap.sh                 one-time / idempotent GCP + WIF provisioning
   validate-firebase-config.mjs firebase.json ↔ built artifacts consistency checks (incl. CSP hashes)
   smoke-test.sh                read-only post-deploy checks
+  report-smoke-failure.sh      opens/updates the issue when the post-deploy smoke test fails (#70)
   emulator-test.sh             full-stack test: emulators (Hosting + function) -> Postgres
   firestore-rules-test/        Firestore rules test in the emulator (npm ci from its lockfile)
 lib/db/migrations/             committed SQL migrations (drizzle-kit)
@@ -362,6 +363,11 @@ API and data. See §10 to enable them safely with a dev project.
       `/api/readyz` (a real `SELECT 1` on Neon), validation of `POST /api/waitlist` (400),
       and the PDF endpoint
    9. job summary: environment, project, commit, URL, status, rollback hint
+   10. **if the smoke test failed** (#70): a separate job, the only one with `issues: write`,
+       opens an issue *"Smoke test failed after deploying production <sha>"* with the run URL,
+       commit, failing checks and the rollback command (`infra/report-smoke-failure.sh`). A rerun
+       of the same deployment comments on that open issue instead of opening another. Nothing is
+       rolled back automatically: migrations may already have run, so a person decides (§8).
 3. Only one production deploy runs at a time. A deploy in progress is never cancelled.
 4. The environment's URL appears on the PR and commit, and in **Code → Deployments**.
 
@@ -426,6 +432,7 @@ The value is checked against the registry before anything is written. The change
 | Symptom (in the Actions log) | Cause | Fix |
 |---|---|---|
 | `Variable GCP_… is not set in GitHub Environment 'production'` | Environment variables missing | §3B / §5 |
+| An issue *Smoke test failed after deploying production …* was opened | The release is live but a post-deploy check failed (#70) | Follow the issue: check the site, roll back with the last good SHA if users are affected (§8), then close it with a note |
 | `google-github-actions/auth` → `Permission 'iam.serviceAccounts.getAccessToken' denied` or `unauthorized_client` | WIF binding doesn't match: wrong Environment name, workflow not run from `main`, repo ID changed, or the bootstrap wasn't run | Re-run `bootstrap.sh` with `--environment production=main`. Check the run used *Use workflow from: main* |
 | `The given credential is rejected by the attribute condition` | Token came from another repository (fork, or a re-created repo with a new ID) | Re-run the bootstrap with the right `--github-repo-id` (`gh api repos/OWNER/NAME --jq .id`) |
 | `Cloud Functions deployment requires the pay-as-you-go (Blaze) billing plan` | Billing is disabled | Upgrade in Firebase console → Usage and billing |
