@@ -22,7 +22,7 @@
 | Migration safety lint (E4 label, `lock_timeout`) | `scripts/check-migrations.mjs`, unit tests in `scripts/test/` | yes (`migration-lint.yml`; unit tests in `pnpm run test`) |
 | Firebase config validation (incl. CSP hashes of the built landing page, #79) | `node infra/validate-firebase-config.mjs` | yes |
 | Full stack (Hosting → function → Postgres) | `infra/emulator-test.sh` under `firebase emulators:exec` | yes |
-| Landing page in headless Chrome (no JS errors, form POSTs, no CSP violations) | `infra/landing-browser-check.mjs` | yes |
+| Landing page with Playwright, in fr/ar/en and on a phone: no JS errors or CSP violations, waitlist form POSTs, stored-data copy, no inert control, no-JS markup (#71) | `e2e/tests/landing.spec.ts` (`@workspace/e2e`) | yes (Hosting/Functions emulators) |
 | Customer app sign-in (phone, email + one-time phone verification), end to end in headless Chrome (#133, #303) | `infra/app-browser-check.mjs` | yes (Auth/Hosting/Functions emulators) |
 | Customer app units: API headers, phone parsing, error messages, fr/ar/en completeness | `artifacts/web/src/**/*.test.ts` | yes |
 | Post-deploy smoke (read-only) | `infra/smoke-test.sh <url>` | in the deploy job |
@@ -47,10 +47,18 @@ npm install --omit=dev --prefix artifacts/api-server/dist-firebase
 node infra/validate-firebase-config.mjs
 printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/.secret.local
 firebase emulators:exec --project demo-dropi --only auth,hosting,functions \
-  "bash infra/emulator-test.sh && node infra/landing-browser-check.mjs http://127.0.0.1:5000/ && node infra/app-browser-check.mjs http://127.0.0.1:5000"
+  "bash infra/emulator-test.sh && pnpm --filter @workspace/e2e exec playwright test && node infra/app-browser-check.mjs http://127.0.0.1:5000"
 rm -f artifacts/api-server/dist-firebase/.secret.local
 pnpm run check:docs
 ```
+
+## End-to-end tests (Playwright, #71)
+`e2e/` (`@workspace/e2e`) holds the Playwright suite. It always runs against the emulators, never production, using the installed Google Chrome (`channel: "chrome"`), so no browser is downloaded.
+- Projects: `fr`, `ar`, `en` (desktop) and `mobile-fr` (Pixel 7). A test reads its language from the `lang` fixture.
+- The fixtures in `e2e/tests/fixtures.ts` fail a test on any uncaught page error. Each test gets its own `X-Forwarded-For` address, so the waitlist's per-IP limit doesn't couple tests together. `cspViolations(page)` returns the CSP violations seen so far.
+- Run it with `firebase emulators:exec --project demo-dropi --only auth,hosting,functions "pnpm --filter @workspace/e2e exec playwright test"` (after the build steps above). `E2E_BASE_URL` overrides `http://127.0.0.1:5000`.
+- On failure, CI uploads `playwright-report/` and `test-results/` (traces and screenshots) as the `playwright-report` artifact for 7 days.
+- `infra/app-browser-check.mjs` (customer-app sign-in) moves to Playwright later.
 
 ## Expectations for new work
 - Every route change: supertest tests for success and each error path.

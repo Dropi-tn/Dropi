@@ -79,7 +79,6 @@ infra/
   validate-firebase-config.mjs firebase.json ↔ built artifacts consistency checks (incl. CSP hashes)
   smoke-test.sh                read-only post-deploy checks
   emulator-test.sh             full-stack test: emulators (Hosting + function) -> Postgres
-  landing-browser-check.mjs    headless Chrome: no JS errors or CSP violations, waitlist form really POSTs
   firestore-rules-test/        Firestore rules test in the emulator (npm ci from its lockfile)
 lib/db/migrations/             committed SQL migrations (drizzle-kit)
 firebase.json
@@ -332,8 +331,10 @@ the same reusable job (`_deploy.yml`), so adding one doesn't duplicate logic.
    to an empty Postgres 18 (the second run must be a no-op); the vitest integration suite runs
    against that database
 7. **full stack under the Firebase emulators**: Hosting → rewrite → function → CI Postgres,
-   including the upsert, then the landing page in headless Chrome (no JS errors, the waitlist
-   form really POSTs). Offline (`demo-dropi`), no cloud credentials.
+   including the upsert, then the Playwright suite (`e2e/`, #71: the landing page in fr/ar/en and on
+   a phone; no JS errors or CSP violations, the waitlist form really POSTs) and customer-app
+   sign-in in headless Chrome. Offline (`demo-dropi`), no cloud credentials. On failure the
+   Playwright report and traces are uploaded as an artifact.
 8. **Firestore rules test** in the Firestore emulator (`infra/firestore-rules-test`):
    unauthenticated and signed-in clients, even ones claiming an admin role, can't read
    or write `mail`, `mail_templates` or any other path.
@@ -457,7 +458,7 @@ node infra/validate-firebase-config.mjs
 printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/.secret.local
 # Full stack + browser check (needs firebase-tools and Google Chrome; no login required):
 firebase emulators:exec --project demo-dropi --only hosting,functions \
-  "bash infra/emulator-test.sh && node infra/landing-browser-check.mjs http://127.0.0.1:5000/"
+  "bash infra/emulator-test.sh && pnpm --filter @workspace/e2e exec playwright test"
 # Auth emulator tests (no Java needed; DATABASE_URL = throwaway DB, as dropi_app like CI):
 firebase emulators:exec --project demo-dropi --only auth "pnpm --filter @workspace/api-server exec vitest run emulator.test"
 # Firestore rules (needs Java 21 for the emulator):
