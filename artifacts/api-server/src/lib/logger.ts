@@ -33,16 +33,43 @@ export const redactPaths = [
   "req.body.code",
 ];
 
-export const logger = pino({
-  level: process.env.LOG_LEVEL ?? "info",
+// Cloud Logging reads `severity` (alerts, #40) and `message` from JSON lines; pino
+// writes a numeric `level` and `msg` by default (#60). `level` is kept for pino tools.
+export const SEVERITY: Record<string, string> = {
+  trace: "DEBUG",
+  debug: "DEBUG",
+  info: "INFO",
+  warn: "WARNING",
+  error: "ERROR",
+  fatal: "CRITICAL",
+};
+
+export const formatters = {
+  level: (label: string, number: number) => ({ severity: SEVERITY[label] ?? "DEFAULT", level: number }),
+  // Error Reporting groups entries whose `stack_trace` holds a stack (#60). The
+  // serialized error already has no pg detail/parameters (serializeError).
+  log: (object: Record<string, unknown>) => {
+    const err = (object.err ?? object.error) as { stack?: unknown } | undefined;
+    return typeof err?.stack === "string" ? { ...object, stack_trace: err.stack } : object;
+  },
+};
+
+export const loggerOptions = {
+  messageKey: "message",
+  formatters,
   serializers: { err: serializeError, error: serializeError },
   redact: redactPaths,
+};
+
+export const logger = pino({
+  level: process.env.LOG_LEVEL ?? "info",
+  ...loggerOptions,
   ...(isProduction
     ? {}
     : {
         transport: {
           target: "pino-pretty",
-          options: { colorize: true },
+          options: { colorize: true, messageKey: "message" },
         },
       }),
 });

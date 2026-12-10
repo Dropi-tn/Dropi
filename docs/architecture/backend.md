@@ -60,12 +60,9 @@ artifacts/api-server/
   Throw `ApiHttpError` (`src/lib/api-error.ts`) for 4xx; the error handler writes `{ error, code, details?, requestId }`. `/v1` responses are `Cache-Control: private, no-store`.
 - **Domain logic** that outgrows a handler goes into `src/lib/<domain>/` as plain functions (no service/repository/controller layers, no DI container).
 - **Configuration and secrets**: read from `process.env` lazily; production secrets come from `defineSecret` in `src/function.ts` and `FUNCTION_SECRETS` in `infra/bootstrap.sh`.
-- **Logging**: use `req.log` inside requests and `logger` elsewhere; never log bodies or personal data.
+- **Logging**: use `req.log` inside requests and `logger` elsewhere; never log bodies or personal data. Lines are JSON with Cloud Logging's `severity` (DEBUG/INFO/WARNING/ERROR/CRITICAL, from the pino level) and `message`; a logged `err` also gets `stack_trace`, so Error Reporting groups it (#60). Every request has an id: a well-formed incoming `X-Request-Id` (8–128 of `A-Za-z0-9._:-`) or a new UUID. It is returned as `X-Request-Id` on every response, bound to every `req.log` line (`req.id`), and put in error bodies (`requestId`) and audit events. In Logs Explorer: `jsonPayload.req.id="<id>"`.
 - **Audit**: every sensitive action (role changes, reassignments, status changes on someone's behalf, personal-data reveals, cash) calls `recordAuditEvent(tx, …, req)` from `src/lib/audit` inside the same transaction as the change.
 - **HTTP config** (`src/lib/http-config.ts`): `trust proxy` trusts only link-local and Google proxy ranges (measured on production, so `req.ip` is the real client via Hosting and the direct URL); CORS allow-list = the project's Hosting origins + local dev (`CORS_ALLOWED_ORIGINS` overrides); JSON body limit 32 kB.
 
 ## Known gaps (tracked)
-| Gap | Issue |
-|---|---|
-| No rate limiting | #119, #120 |
-| No request IDs / Cloud Logging severity mapping | #60 |
+None open at the moment: rate limiting (#119, #120) and request ids / Cloud Logging severity (#60) are done.
