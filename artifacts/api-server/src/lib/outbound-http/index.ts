@@ -21,14 +21,32 @@ export class UnsafeDestinationError extends Error {
 
 const blocked = new BlockList();
 for (const [net, prefix] of [
-  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
-  ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16],
-  ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
 ] as const) {
   blocked.addSubnet(net, prefix, "ipv4");
 }
 for (const [net, prefix] of [
-  ["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8], ["2001:db8::", 32], ["100::", 64],
+  ["::", 128],
+  ["::1", 128],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["ff00::", 8],
+  ["2001:db8::", 32],
+  ["100::", 64],
 ] as const) {
   blocked.addSubnet(net, prefix, "ipv6");
 }
@@ -79,7 +97,10 @@ export type Resolver = (hostname: string) => Promise<Array<{ address: string; fa
 const defaultResolver: Resolver = (hostname) => dnsLookup(hostname, { all: true, verbatim: true });
 
 /** Resolve and return one validated public address; every answer must be public. */
-export async function resolvePublicAddress(url: URL, resolve: Resolver = defaultResolver): Promise<{ address: string; family: 4 | 6 }> {
+export async function resolvePublicAddress(
+  url: URL,
+  resolve: Resolver = defaultResolver,
+): Promise<{ address: string; family: 4 | 6 }> {
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (isIP(host)) return { address: host, family: isIP(host) as 4 | 6 };
   let answers: Array<{ address: string; family: number }>;
@@ -119,7 +140,9 @@ export async function safeDeliver(rawUrl: string, options: DeliveryOptions = {})
   // Pin the connection to the validated address; TLS still checks url.hostname.
   const pinnedLookup: LookupFunction = (_hostname, opts, callback) => {
     if (opts && (opts as { all?: boolean }).all) {
-      (callback as unknown as (e: null, a: Array<{ address: string; family: number }>) => void)(null, [{ address: pinned.address, family: pinned.family }]);
+      (callback as unknown as (e: null, a: Array<{ address: string; family: number }>) => void)(null, [
+        { address: pinned.address, family: pinned.family },
+      ]);
     } else {
       callback(null, pinned.address, pinned.family);
     }

@@ -42,7 +42,9 @@ describe.skipIf(!hasDb)("grant-role CLI (#160)", () => {
   });
 
   afterAll(async () => {
-    await dbModule.pool.query("delete from user_roles where user_id in (select id from users where firebase_uid like $1)", [`${prefix}%`]);
+    await dbModule.pool.query("delete from user_roles where user_id in (select id from users where firebase_uid like $1)", [
+      `${prefix}%`,
+    ]);
     await dbModule.pool.query("delete from users where firebase_uid like $1", [`${prefix}%`]);
     await dbModule.pool.end();
   });
@@ -54,7 +56,11 @@ describe.skipIf(!hasDb)("grant-role CLI (#160)", () => {
     expect([first.changed, again.changed]).toEqual([true, false]);
     expect(await roles(user.id)).toEqual(["ops"]);
     expect(await audits(user.id)).toEqual([
-      { action: "role.grant", actor_role: "system", summary: { role: "ops", shopId: null, via: "github-workflow", githubLogin: "Bouchiba43" } },
+      {
+        action: "role.grant",
+        actor_role: "system",
+        summary: { role: "ops", shopId: null, via: "github-workflow", githubLogin: "Bouchiba43" },
+      },
     ]);
   });
 
@@ -64,10 +70,14 @@ describe.skipIf(!hasDb)("grant-role CLI (#160)", () => {
     const removed = await cli.changeRole({ uid: user.uid, role: "courier", action: "remove", operator: "Bouchiba43" });
     expect(removed.changed).toBe(true);
     expect(await roles(user.id)).toEqual([]);
-    const { rows } = await dbModule.pool.query("select tokens_valid_after is not null as revoked from users where id = $1", [user.id]);
+    const { rows } = await dbModule.pool.query("select tokens_valid_after is not null as revoked from users where id = $1", [
+      user.id,
+    ]);
     expect(rows[0].revoked).toBe(true);
     expect((await audits(user.id)).map((a) => a.action)).toEqual(["role.grant", "role.remove", "session.revoke"]);
-    expect((await cli.changeRole({ uid: user.uid, role: "courier", action: "remove", operator: "Bouchiba43" })).changed).toBe(false);
+    expect((await cli.changeRole({ uid: user.uid, role: "courier", action: "remove", operator: "Bouchiba43" })).changed).toBe(
+      false,
+    );
   });
 
   it.each([
@@ -78,14 +88,16 @@ describe.skipIf(!hasDb)("grant-role CLI (#160)", () => {
     [{ operator: "" }, /ROLE_OPERATOR/],
   ])("rejects invalid input %j", async (override, message) => {
     const user = await newUser();
-    await expect(cli.changeRole({ uid: user.uid, role: "ops", action: "grant", operator: "Bouchiba43", ...override })).rejects.toThrow(message);
+    await expect(
+      cli.changeRole({ uid: user.uid, role: "ops", action: "grant", operator: "Bouchiba43", ...override }),
+    ).rejects.toThrow(message);
     expect(await roles(user.id)).toEqual([]);
   });
 
   it("refuses unknown and deleted users", async () => {
-    await expect(cli.changeRole({ uid: `${prefix}nobody`, role: "ops", action: "grant", operator: "Bouchiba43" })).rejects.toThrow(
-      /No active Dropi user/,
-    );
+    await expect(
+      cli.changeRole({ uid: `${prefix}nobody`, role: "ops", action: "grant", operator: "Bouchiba43" }),
+    ).rejects.toThrow(/No active Dropi user/);
     const deleted = await newUser(true);
     await expect(cli.changeRole({ uid: deleted.uid, role: "ops", action: "grant", operator: "Bouchiba43" })).rejects.toThrow(
       /No active Dropi user/,

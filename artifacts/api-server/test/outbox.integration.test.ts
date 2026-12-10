@@ -26,7 +26,11 @@ describe.skipIf(!hasDb)("outbox (generic, transactional)", () => {
 
   it("enqueues a pending row with sane defaults", async () => {
     const key = `${run}:defaults`;
-    const result = await outbox.enqueueOutbox(dbModule.db, { kind: "email", dedupeKey: key, payload: { template: "welcome", to: "x@example.test" } });
+    const result = await outbox.enqueueOutbox(dbModule.db, {
+      kind: "email",
+      dedupeKey: key,
+      payload: { template: "welcome", to: "x@example.test" },
+    });
     expect(result.enqueued).toBe(true);
     const { rows } = await dbModule.pool.query(
       "select kind, status, attempts, sent_at, last_error, payload, (next_attempt_at <= now()) due from outbox where dedupe_key = $1",
@@ -49,8 +53,16 @@ describe.skipIf(!hasDb)("outbox (generic, transactional)", () => {
       expect(r.enqueued).toBe(true);
     }
     const key = `${run}:later`;
-    await outbox.enqueueOutbox(dbModule.db, { kind: "sms", dedupeKey: key, payload: {}, nextAttemptAt: new Date(Date.now() + 3_600_000) });
-    const { rows } = await dbModule.pool.query("select (next_attempt_at > now() + interval '30 minutes') later from outbox where dedupe_key = $1", [key]);
+    await outbox.enqueueOutbox(dbModule.db, {
+      kind: "sms",
+      dedupeKey: key,
+      payload: {},
+      nextAttemptAt: new Date(Date.now() + 3_600_000),
+    });
+    const { rows } = await dbModule.pool.query(
+      "select (next_attempt_at > now() + interval '30 minutes') later from outbox where dedupe_key = $1",
+      [key],
+    );
     expect(rows[0].later).toBe(true);
   });
 

@@ -41,7 +41,10 @@ const principal = (userId: string, roles: Principal["roles"], deletedAt: Date | 
 const PRINCIPALS: Record<string, Principal> = {
   "uid-a": principal("user-a", [{ role: "customer", shopId: null }]),
   "uid-b": principal("user-b", [{ role: "customer", shopId: null }]),
-  "uid-courier": principal("user-courier", [{ role: "customer", shopId: null }, { role: "courier", shopId: null }]),
+  "uid-courier": principal("user-courier", [
+    { role: "customer", shopId: null },
+    { role: "courier", shopId: null },
+  ]),
   "uid-ops": principal("user-ops", [{ role: "ops", shopId: null }]),
   "uid-admin": principal("user-admin", [{ role: "admin", shopId: null }]),
   "uid-deleted": principal("user-deleted", [{ role: "customer", shopId: null }], new Date()),
@@ -91,10 +94,7 @@ const widgetsRouter = Router()
 
 const testApp = express();
 testApp.use(pinoHttp({ logger, autoLogging: false }));
-testApp.use(
-  "/api/v1",
-  createV1Router({ publicRoutes: [publicRouter], signedInRoutes: [], userRoutes: [widgetsRouter] }),
-);
+testApp.use("/api/v1", createV1Router({ publicRoutes: [publicRouter], signedInRoutes: [], userRoutes: [widgetsRouter] }));
 testApp.use(errorHandler);
 
 const ENDPOINTS = {
@@ -111,12 +111,66 @@ type Endpoint = keyof typeof ENDPOINTS;
 // Expected status per caller and endpoint. `own` is customer A's widget.
 const MATRIX: Record<string, { token?: string } & Record<Endpoint, number>> = {
   anonymous: { own: 401, foreign: 401, missing: 401, admin: 401, courier: 401, public: 200, unknown: 401 },
-  "malformed token": { token: "tok.bad", own: 401, foreign: 401, missing: 401, admin: 401, courier: 401, public: 200, unknown: 401 },
-  "expired token": { token: "tok.expired", own: 401, foreign: 401, missing: 401, admin: 401, courier: 401, public: 200, unknown: 401 },
-  "deleted account": { token: "tok.deleted", own: 401, foreign: 401, missing: 401, admin: 401, courier: 401, public: 200, unknown: 401 },
-  "not provisioned": { token: "tok.new", own: 403, foreign: 403, missing: 403, admin: 403, courier: 403, public: 200, unknown: 403 },
-  "customer A": { token: "tok.customer.a", own: 200, foreign: 404, missing: 404, admin: 403, courier: 403, public: 200, unknown: 404 },
-  "customer B": { token: "tok.customer.b", own: 404, foreign: 200, missing: 404, admin: 403, courier: 403, public: 200, unknown: 404 },
+  "malformed token": {
+    token: "tok.bad",
+    own: 401,
+    foreign: 401,
+    missing: 401,
+    admin: 401,
+    courier: 401,
+    public: 200,
+    unknown: 401,
+  },
+  "expired token": {
+    token: "tok.expired",
+    own: 401,
+    foreign: 401,
+    missing: 401,
+    admin: 401,
+    courier: 401,
+    public: 200,
+    unknown: 401,
+  },
+  "deleted account": {
+    token: "tok.deleted",
+    own: 401,
+    foreign: 401,
+    missing: 401,
+    admin: 401,
+    courier: 401,
+    public: 200,
+    unknown: 401,
+  },
+  "not provisioned": {
+    token: "tok.new",
+    own: 403,
+    foreign: 403,
+    missing: 403,
+    admin: 403,
+    courier: 403,
+    public: 200,
+    unknown: 403,
+  },
+  "customer A": {
+    token: "tok.customer.a",
+    own: 200,
+    foreign: 404,
+    missing: 404,
+    admin: 403,
+    courier: 403,
+    public: 200,
+    unknown: 404,
+  },
+  "customer B": {
+    token: "tok.customer.b",
+    own: 404,
+    foreign: 200,
+    missing: 404,
+    admin: 403,
+    courier: 403,
+    public: 200,
+    unknown: 404,
+  },
   courier: { token: "tok.courier", own: 404, foreign: 404, missing: 404, admin: 403, courier: 200, public: 200, unknown: 404 },
   ops: { token: "tok.ops", own: 200, foreign: 200, missing: 404, admin: 403, courier: 200, public: 200, unknown: 404 },
   admin: { token: "tok.admin", own: 200, foreign: 200, missing: 404, admin: 200, courier: 403, public: 200, unknown: 404 },

@@ -1,23 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": [
-    "vite.config.ts",
-    "src"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist"
-  ],
+  "include": ["vite.config.ts", "src"],
+  "exclude": ["node_modules", "dist"],
   "compilerOptions": {
     "noEmit": true,
     "moduleResolution": "bundler",
-    "types": [
-      "node"
-    ],
-    "lib": [
-      "es2022",
-      "dom",
-      "dom.iterable"
-    ]
+    "types": ["node"],
+    "lib": ["es2022", "dom", "dom.iterable"]
   }
 }

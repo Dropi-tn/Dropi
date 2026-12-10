@@ -46,10 +46,7 @@ function toWinAnsiHex(text: string): string {
     .map((character) => {
       const codePoint = character.codePointAt(0) ?? 0x3f;
       const value =
-        winAnsiOverrides[character] ??
-        (codePoint <= 0x7f || (codePoint >= 0xa0 && codePoint <= 0xff)
-          ? codePoint
-          : 0x3f);
+        winAnsiOverrides[character] ?? (codePoint <= 0x7f || (codePoint >= 0xa0 && codePoint <= 0xff) ? codePoint : 0x3f);
       return value.toString(16).padStart(2, "0");
     })
     .join("")
@@ -92,18 +89,14 @@ function createContentStream(): Buffer {
   const headingColor = "0.09 0.33 0.29";
 
   for (const section of sections) {
-    commands.push(
-      `${headingColor} rg BT /F2 12 Tf 48 ${y} Td <${toWinAnsiHex(section.title.toUpperCase())}> Tj ET`,
-    );
+    commands.push(`${headingColor} rg BT /F2 12 Tf 48 ${y} Td <${toWinAnsiHex(section.title.toUpperCase())}> Tj ET`);
     y -= 19;
 
     for (const tip of section.tips) {
       const lines = wrapText(`${number}. ${tip}`, 86);
       for (const [index, line] of lines.entries()) {
         const x = index === 0 ? 50 : 63;
-        commands.push(
-          `${bodyColor} rg BT /F1 9.5 Tf 1 0 0 1 ${x} ${y} Tm <${toWinAnsiHex(line)}> Tj ET`,
-        );
+        commands.push(`${bodyColor} rg BT /F1 9.5 Tf 1 0 0 1 ${x} ${y} Tm <${toWinAnsiHex(line)}> Tj ET`);
         y -= 13;
       }
       y -= 4;
@@ -116,13 +109,7 @@ function createContentStream(): Buffer {
   const closingLines = wrapText(closing, 86);
   const closingBoxHeight = closingLines.length * 14 + 26;
   const closingBoxY = y - closingBoxHeight + 2;
-  commands.push(
-    "q",
-    "0.85 0.92 0.48 rg",
-    `48 ${closingBoxY} 499 ${closingBoxHeight} re`,
-    "f",
-    "Q",
-  );
+  commands.push("q", "0.85 0.92 0.48 rg", `48 ${closingBoxY} 499 ${closingBoxHeight} re`, "f", "Q");
   closingLines.forEach((line, index) => {
     commands.push(
       `0.09 0.23 0.21 rg BT /F1 9.5 Tf 1 0 0 1 60 ${closingBoxY + closingBoxHeight - 19 - index * 14} Tm <${toWinAnsiHex(line)}> Tj ET`,
@@ -141,10 +128,7 @@ export function buildSellerGuidePdf(): Buffer {
       "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj\n",
       "ascii",
     ),
-    Buffer.from(
-      "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n",
-      "ascii",
-    ),
+    Buffer.from("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n", "ascii"),
     Buffer.from(
       "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n",
       "ascii",

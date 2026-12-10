@@ -300,9 +300,7 @@
         "outbox_dedupe_key_unique": {
           "name": "outbox_dedupe_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "dedupe_key"
-          ]
+          "columns": ["dedupe_key"]
         }
       },
       "policies": {},
@@ -378,16 +376,12 @@
         "users_firebase_uid_unique": {
           "name": "users_firebase_uid_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "firebase_uid"
-          ]
+          "columns": ["firebase_uid"]
         },
         "users_phone_e164_unique": {
           "name": "users_phone_e164_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "phone_e164"
-          ]
+          "columns": ["phone_e164"]
         }
       },
       "policies": {},
@@ -445,12 +439,8 @@
           "name": "user_roles_user_id_users_id_fk",
           "tableFrom": "user_roles",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -460,11 +450,7 @@
         "user_roles_user_role_shop_unique": {
           "name": "user_roles_user_role_shop_unique",
           "nullsNotDistinct": true,
-          "columns": [
-            "user_id",
-            "role",
-            "shop_id"
-          ]
+          "columns": ["user_id", "role", "shop_id"]
         }
       },
       "policies": {},

@@ -77,9 +77,18 @@ describe.skipIf(!hasDb)("addresses (#100)", () => {
   });
 
   it("accepts a pin only as both coordinates within range", async () => {
-    expect(await pgCode(insert({ ...valid(), lat: 36.8 }))).toMatchObject({ code: "23514", constraint: "addresses_pin_complete" });
-    expect(await pgCode(insert({ ...valid(), lat: 91, lng: 10 }))).toMatchObject({ code: "23514", constraint: "addresses_lat_range" });
-    expect(await pgCode(insert({ ...valid(), lat: 36, lng: 181 }))).toMatchObject({ code: "23514", constraint: "addresses_lng_range" });
+    expect(await pgCode(insert({ ...valid(), lat: 36.8 }))).toMatchObject({
+      code: "23514",
+      constraint: "addresses_pin_complete",
+    });
+    expect(await pgCode(insert({ ...valid(), lat: 91, lng: 10 }))).toMatchObject({
+      code: "23514",
+      constraint: "addresses_lat_range",
+    });
+    expect(await pgCode(insert({ ...valid(), lat: 36, lng: 181 }))).toMatchObject({
+      code: "23514",
+      constraint: "addresses_lng_range",
+    });
   });
 
   it("belongs to an existing user and an existing zone", async () => {

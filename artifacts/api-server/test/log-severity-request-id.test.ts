@@ -40,7 +40,14 @@ const parsed = () => lines.map((l) => JSON.parse(l) as Record<string, unknown>);
 
 describe("log formatter (#60)", () => {
   it("maps every pino level to a Cloud Logging severity and keeps the numeric level", () => {
-    expect(SEVERITY).toEqual({ trace: "DEBUG", debug: "DEBUG", info: "INFO", warn: "WARNING", error: "ERROR", fatal: "CRITICAL" });
+    expect(SEVERITY).toEqual({
+      trace: "DEBUG",
+      debug: "DEBUG",
+      info: "INFO",
+      warn: "WARNING",
+      error: "ERROR",
+      fatal: "CRITICAL",
+    });
     expect(formatters.level("warn", 40)).toEqual({ severity: "WARNING", level: 40 });
     expect(formatters.level("custom", 35)).toEqual({ severity: "DEFAULT", level: 35 });
   });
@@ -67,14 +74,18 @@ describe("request logs (#60)", () => {
   });
 
   it("reuses a well-formed incoming X-Request-Id and replaces a malformed one", async () => {
-    expect((await request(app).get("/api/healthz").set("X-Request-Id", "client-req-12345")).headers["x-request-id"]).toBe("client-req-12345");
+    expect((await request(app).get("/api/healthz").set("X-Request-Id", "client-req-12345")).headers["x-request-id"]).toBe(
+      "client-req-12345",
+    );
     const bad = await request(app).get("/api/healthz").set("X-Request-Id", "<script>");
     expect(bad.headers["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
     expect((await request(app).get("/api/nope")).headers["x-request-id"]).toBeDefined(); // 404s too
   });
 
   it("a 500 logs severity ERROR with a stack, the request id, and no email, body or query", async () => {
-    const res = await request(app).post("/api/waitlist?ref=rania@example.tn").send({ email: "rania@example.tn", tag: "waitlist" });
+    const res = await request(app)
+      .post("/api/waitlist?ref=rania@example.tn")
+      .send({ email: "rania@example.tn", tag: "waitlist" });
     expect(res.status).toBe(500);
     const error = parsed().find((l) => l.severity === "ERROR");
     expect(error).toBeDefined();

@@ -19,7 +19,10 @@ export const TRUSTED_PROXIES = ["loopback", "linklocal", "uniquelocal", "142.250
 export function allowedOrigins(env: NodeJS.ProcessEnv = process.env): string[] {
   const fromEnv = env["CORS_ALLOWED_ORIGINS"];
   if (fromEnv) {
-    return fromEnv.split(",").map((o) => o.trim()).filter(Boolean);
+    return fromEnv
+      .split(",")
+      .map((o) => o.trim())
+      .filter(Boolean);
   }
   const project = env["GCLOUD_PROJECT"];
   return [

@@ -10,8 +10,11 @@ const { default: app } = await import("../src/app");
 // which plays the role of the Google front end's link-local socket.
 const probe = express();
 probe.set("trust proxy", TRUSTED_PROXIES);
-probe.get("/ip", (req, res) => { res.json({ ip: req.ip }); });
-const ipFor = async (xff?: string) => (await (xff ? request(probe).get("/ip").set("X-Forwarded-For", xff) : request(probe).get("/ip"))).body.ip;
+probe.get("/ip", (req, res) => {
+  res.json({ ip: req.ip });
+});
+const ipFor = async (xff?: string) =>
+  (await (xff ? request(probe).get("/ip").set("X-Forwarded-For", xff) : request(probe).get("/ip"))).body.ip;
 
 describe("trust proxy (chains measured on production)", () => {
   it("Firebase Hosting chain: client before the Google proxy", async () => {
@@ -30,7 +33,10 @@ describe("trust proxy (chains measured on production)", () => {
 describe("CORS allow-list", () => {
   it("defaults to the project's Hosting origins plus local dev", () => {
     expect(allowedOrigins({ GCLOUD_PROJECT: "dropi-tn" })).toEqual([
-      "https://dropi-tn.web.app", "https://dropi-tn.firebaseapp.com", "http://localhost:5173", "http://127.0.0.1:5000",
+      "https://dropi-tn.web.app",
+      "https://dropi-tn.firebaseapp.com",
+      "http://localhost:5173",
+      "http://127.0.0.1:5000",
     ]);
     expect(allowedOrigins({ CORS_ALLOWED_ORIGINS: "https://a.tn, https://b.tn" })).toEqual(["https://a.tn", "https://b.tn"]);
   });
@@ -47,7 +53,9 @@ describe("CORS allow-list", () => {
 
 describe("body limit", () => {
   it("rejects a JSON body over 32 kB with 413", async () => {
-    const res = await request(app).post("/api/waitlist").set("Content-Type", "application/json")
+    const res = await request(app)
+      .post("/api/waitlist")
+      .set("Content-Type", "application/json")
       .send(JSON.stringify({ email: "a@exemple.tn", tag: "waitlist", pad: "x".repeat(40_000) }));
     expect(res.status).toBe(413);
   });

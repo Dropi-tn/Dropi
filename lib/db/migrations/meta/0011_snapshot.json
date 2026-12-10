@@ -324,9 +324,7 @@
         "outbox_dedupe_key_unique": {
           "name": "outbox_dedupe_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "dedupe_key"
-          ]
+          "columns": ["dedupe_key"]
         }
       },
       "policies": {},
@@ -402,16 +400,12 @@
         "users_firebase_uid_unique": {
           "name": "users_firebase_uid_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "firebase_uid"
-          ]
+          "columns": ["firebase_uid"]
         },
         "users_phone_e164_unique": {
           "name": "users_phone_e164_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "phone_e164"
-          ]
+          "columns": ["phone_e164"]
         }
       },
       "policies": {},
@@ -469,12 +463,8 @@
           "name": "user_roles_user_id_users_id_fk",
           "tableFrom": "user_roles",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -484,11 +474,7 @@
         "user_roles_user_role_shop_unique": {
           "name": "user_roles_user_role_shop_unique",
           "nullsNotDistinct": true,
-          "columns": [
-            "user_id",
-            "role",
-            "shop_id"
-          ]
+          "columns": ["user_id", "role", "shop_id"]
         }
       },
       "policies": {},
@@ -618,12 +604,8 @@
           "name": "idempotency_keys_user_id_users_id_fk",
           "tableFrom": "idempotency_keys",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -631,10 +613,7 @@
       "compositePrimaryKeys": {
         "idempotency_keys_pkey": {
           "name": "idempotency_keys_pkey",
-          "columns": [
-            "user_id",
-            "key"
-          ]
+          "columns": ["user_id", "key"]
         }
       },
       "uniqueConstraints": {},
@@ -715,9 +694,7 @@
         "zones_code_unique": {
           "name": "zones_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -844,12 +821,8 @@
           "name": "prices_price_table_id_price_tables_id_fk",
           "tableFrom": "prices",
           "tableTo": "price_tables",
-          "columnsFrom": [
-            "price_table_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["price_table_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -857,12 +830,8 @@
           "name": "prices_from_zone_id_zones_id_fk",
           "tableFrom": "prices",
           "tableTo": "zones",
-          "columnsFrom": [
-            "from_zone_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["from_zone_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -870,12 +839,8 @@
           "name": "prices_to_zone_id_zones_id_fk",
           "tableFrom": "prices",
           "tableTo": "zones",
-          "columnsFrom": [
-            "to_zone_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["to_zone_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -883,12 +848,7 @@
       "compositePrimaryKeys": {
         "prices_pkey": {
           "name": "prices_pkey",
-          "columns": [
-            "price_table_id",
-            "from_zone_id",
-            "to_zone_id",
-            "size"
-          ]
+          "columns": ["price_table_id", "from_zone_id", "to_zone_id", "size"]
         }
       },
       "uniqueConstraints": {},
@@ -976,12 +936,8 @@
           "name": "slots_zone_id_zones_id_fk",
           "tableFrom": "slots",
           "tableTo": "zones",
-          "columnsFrom": [
-            "zone_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["zone_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -991,10 +947,7 @@
         "slots_zone_start_unique": {
           "name": "slots_zone_start_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "zone_id",
-            "starts_at"
-          ]
+          "columns": ["zone_id", "starts_at"]
         }
       },
       "policies": {},
@@ -1064,10 +1017,7 @@
       "compositePrimaryKeys": {
         "rate_limits_pkey": {
           "name": "rate_limits_pkey",
-          "columns": [
-            "key",
-            "window_start"
-          ]
+          "columns": ["key", "window_start"]
         }
       },
       "uniqueConstraints": {},
@@ -1202,12 +1152,8 @@
           "name": "addresses_user_id_users_id_fk",
           "tableFrom": "addresses",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1215,12 +1161,8 @@
           "name": "addresses_zone_id_zones_id_fk",
           "tableFrom": "addresses",
           "tableTo": "zones",
-          "columnsFrom": [
-            "zone_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["zone_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
