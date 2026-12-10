@@ -38,7 +38,7 @@ export function compileCatalog(source: Record<string, string>, file = "catalog")
     try {
       compiled[id] = compileMessageOrThrow(message);
     } catch (err) {
-      throw new Error(`${file}: invalid ICU message "${id}": ${(err as Error).message}`);
+      throw new Error(`${file}: invalid ICU message "${id}": ${(err as Error).message}`, { cause: err });
     }
   }
   return compiled;
