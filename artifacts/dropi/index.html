@@ -16,6 +16,7 @@
   <style>
     :root{--paper:#f4f0e7;--paper-deep:#e9e2d3;--ink:#183b36;--muted:#52645c;--green:#1d554a;--green-dark:#143f38;--lime:#d9ed79;--coral:#a4442e;--line:rgba(24,59,54,.16);--serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
     *{box-sizing:border-box}
+    .hp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* honeypot (#120): out of sight, out of the tab order */
     [hidden]{display:none!important} /* beats component display rules (e.g. the calculator kept hidden until #125) */
     html{scroll-behavior:smooth;scroll-padding-top:90px}
     body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
@@ -401,6 +402,7 @@
         <h2 class="section-title" id="waitlist-title" data-i18n="waitTitle">Soyez là dès le premier envoi.</h2>
         <p class="waitlist-copy" data-i18n="waitCopy">Votre adresse e-mail sera ajoutée à la liste d’attente Dropi. Pas de carte bancaire requise.</p>
         <form id="waitlist-form" novalidate>
+          <div class="hp" aria-hidden="true"><label for="waitlist-website">Website</label><input id="waitlist-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
           <div class="form-row">
             <div class="field"><label for="email" data-i18n="emailLabel">Votre adresse e-mail</label><input id="email" name="email" type="email" autocomplete="email" placeholder="vous@exemple.tn" required aria-describedby="form-note form-message" data-i18n-placeholder="emailPlaceholder" dir="ltr"></div>
             <button class="button-primary" type="submit"><span data-i18n="formCta">Rejoindre la liste</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -501,6 +503,7 @@
       <section class="calculator-capture" aria-labelledby="calculator-capture-title">
         <h3 id="calculator-capture-title" data-i18n="calculatorWaitlistCopy">Rejoignez la liste d’attente et soyez parmi les premiers à essayer Dropi dans le Grand Tunis.</h3>
         <form class="calculator-signup-form" id="calculator-signup-form" novalidate>
+          <div class="hp" aria-hidden="true"><label for="calculator-website">Website</label><input id="calculator-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
           <div class="calculator-field">
             <label for="calculator-first-name" data-i18n="firstNameLabel">Prénom</label>
             <input id="calculator-first-name" name="firstName" type="text" autocomplete="given-name" maxlength="80" required aria-describedby="calculator-signup-message">
@@ -901,7 +904,7 @@
           const response=await fetch("/api/waitlist",{
             method:"POST",
             headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({email:input.value.trim(),tag:"waitlist"})
+            body:JSON.stringify({email:input.value.trim(),tag:"waitlist",website:this.elements.website?this.elements.website.value:""})
           });
           if(!response.ok)throw new Error("waitlist signup failed");
           message.classList.remove("error");
@@ -954,6 +957,7 @@
               firstName:guideFirstName.value.trim(),
               email:guideEmail.value.trim(),
               tag:"seller-guide",
+              website:guideForm.elements.website?guideForm.elements.website.value:"",
               ...(monthlyOrders ? {monthlyOrders:monthlyOrders} : {})
             })
           });

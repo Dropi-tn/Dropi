@@ -8,9 +8,11 @@ import request from "supertest";
 const onConflictDoUpdate = vi.fn();
 const values = vi.fn(() => ({ onConflictDoUpdate }));
 const insert = vi.fn(() => ({ values }));
+// Rate-limit counter (#119/#120): `{ rows: [{ count }] }` = allowed, `{ rows: [] }` = limited.
+const execute = vi.fn();
 
 vi.mock("@workspace/db", () => ({
-  db: { insert },
+  db: { insert, execute },
   waitlistSignupsTable: { email: "email", tag: "tag" },
 }));
 
@@ -21,6 +23,45 @@ beforeEach(() => {
   values.mockClear();
   onConflictDoUpdate.mockReset();
   onConflictDoUpdate.mockResolvedValue(undefined);
+  execute.mockReset();
+  execute.mockResolvedValue({ rows: [{ count: 1 }] });
+});
+
+describe("POST /api/waitlist abuse protection (#120)", () => {
+  it("accepts a honeypot submission with the normal 201 but stores nothing", async () => {
+    const res = await request(app)
+      .post("/api/waitlist")
+      .send({ email: "bot@exemple.tn", tag: "waitlist", website: "http://spam.example" });
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ success: true, message: "Signup saved." });
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("an empty honeypot is a normal signup", async () => {
+    const res = await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist", website: "" });
+    expect(res.status).toBe(201);
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("over the limit -> 429 rate_limited with Retry-After, nothing stored", async () => {
+    execute.mockResolvedValue({ rows: [] });
+    const res = await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist" });
+    expect(res.status).toBe(429);
+    expect(res.body).toMatchObject({ error: expect.any(String), code: "rate_limited" });
+    expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("checks one IP limit and one email limit per request", async () => {
+    await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist" });
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it("a counter failure does not block signups (fails open)", async () => {
+    execute.mockRejectedValue(new Error("db down"));
+    const res = await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist" });
+    expect(res.status).toBe(201);
+  });
 });
 
 describe("POST /api/waitlist", () => {

@@ -75,6 +75,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          description: >-
+            Too many signups (#120): more than 10 per hour from one IP address, or more than 5 per
+            day for one email. `code: rate_limited`, with a `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "500":
           description: Signup could not be saved
           content:
@@ -451,6 +459,12 @@ components:
         monthlyOrders:
           type: string
           enum: [under-20, 20-100, over-100]
+        website:
+          type: string
+          maxLength: 500
+          description: >-
+            Honeypot (#120), hidden from people in the forms: leave it empty. A filled value is
+            answered with the normal 201 response, but nothing is stored.
       required:
         - email
         - tag

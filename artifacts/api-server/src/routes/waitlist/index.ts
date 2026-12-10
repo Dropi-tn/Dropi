@@ -2,14 +2,41 @@ import { Router, type IRouter } from "express";
 import { CreateWaitlistSignupBody, CreateWaitlistSignupResponse } from "@workspace/api-zod";
 import { db, waitlistSignupsTable } from "@workspace/db";
 import { buildSellerGuidePdf } from "../../lib/seller-guide-pdf";
+import { rateLimit } from "../../middlewares/rate-limit";
 
 const router: IRouter = Router();
 
-router.post("/waitlist", async (req, res): Promise<void> => {
-  const body =
-    req.body && typeof req.body === "object" && !Array.isArray(req.body)
-      ? req.body
-      : {};
+const HOUR = 60 * 60 * 1000;
+const bodyOf = (body: unknown): Record<string, unknown> =>
+  body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+
+// Abuse protection (#120): per IP address and per email, shared across instances
+// (#119). `req.ip` is the client address (trust proxy, #78).
+export const WAITLIST_LIMITS = {
+  perIp: { limit: 10, windowMs: HOUR },
+  perEmail: { limit: 5, windowMs: 24 * HOUR },
+};
+const perIp = rateLimit({ name: "waitlist-ip", ...WAITLIST_LIMITS.perIp, key: (req) => req.ip });
+const perEmail = rateLimit({
+  name: "waitlist-email",
+  ...WAITLIST_LIMITS.perEmail,
+  key: (req) => {
+    const email = bodyOf(req.body).email;
+    return typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null;
+  },
+});
+
+const saved = () => CreateWaitlistSignupResponse.parse({ success: true, message: "Signup saved." });
+
+router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
+  const body = bodyOf(req.body);
+
+  // Honeypot: people never see this field. Answer like a success, store nothing.
+  if (typeof body.website === "string" && body.website.trim() !== "") {
+    req.log.info("waitlist: honeypot filled; not stored");
+    res.status(201).json(saved());
+    return;
+  }
   const parsed = CreateWaitlistSignupBody.safeParse({
     ...body,
     email: typeof body.email === "string" ? body.email.trim().toLowerCase() : body.email,
@@ -46,12 +73,7 @@ router.post("/waitlist", async (req, res): Promise<void> => {
         },
       });
 
-    res.status(201).json(
-      CreateWaitlistSignupResponse.parse({
-        success: true,
-        message: "Signup saved.",
-      }),
-    );
+    res.status(201).json(saved());
   } catch (error) {
     req.log.error({ err: error }, "Failed to save waitlist signup");
     res.status(500).json({ error: "Signup could not be saved." });

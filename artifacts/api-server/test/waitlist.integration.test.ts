@@ -17,6 +17,14 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
 
   beforeEach(async () => {
     await dbModule.pool.query("DELETE FROM waitlist_signups");
+    // Requests without X-Forwarded-For come from loopback: reset its counters and the
+    // fixture emails' (#120), so repeated runs on one database stay under the limits.
+    const { hashKey } = await import("../src/lib/rate-limit");
+    const keys = [
+      ...["127.0.0.1", "::ffff:127.0.0.1", "::1"].map((ip) => `waitlist-ip:${ip}`),
+      ...["sami@exemple.tn", "lina@exemple.tn"].map((email) => `waitlist-email:${email}`),
+    ].map(hashKey);
+    await dbModule.pool.query("DELETE FROM rate_limits WHERE key = ANY($1)", [keys]);
   });
 
   afterAll(async () => {
@@ -50,5 +58,41 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
       .expect(201);
 
     expect((await rows()).map((r) => r.tag)).toEqual(["waitlist", "seller-guide"]);
+  });
+
+  describe("abuse protection (#120)", () => {
+    // A fresh client address per test (loopback is a trusted proxy, so X-Forwarded-For is used).
+    // Documentation ranges (RFC 5737); a counter from a random start keeps them distinct within a run.
+    const nets = ["192.0.2", "198.51.100", "203.0.113"];
+    let next = Math.floor(Math.random() * 700);
+    const ip = () => {
+      const n = next++ % 762;
+      return `${nets[Math.floor(n / 254)]}.${(n % 254) + 1}`;
+    };
+    const signup = (from: string, email: string, extra: object = {}) =>
+      request(app).post("/api/waitlist").set("X-Forwarded-For", from).send({ email, tag: "waitlist", ...extra });
+
+    it("the 11th request from one IP within an hour -> 429", async () => {
+      const from = ip();
+      const run = Date.now();
+      for (let i = 1; i <= 10; i++) expect((await signup(from, `ip${i}-${run}@exemple.tn`)).status).toBe(201);
+      const res = await signup(from, `ip11-${run}@exemple.tn`);
+      expect(res.status).toBe(429);
+      expect(res.body.code).toBe("rate_limited");
+      expect((await signup(ip(), `other-${run}@exemple.tn`)).status).toBe(201); // other addresses unaffected
+    });
+
+    it("the 6th request for one email within a day -> 429", async () => {
+      const email = `repeat-${Date.now()}@exemple.tn`;
+      for (let i = 1; i <= 5; i++) expect((await signup(ip(), email.toUpperCase())).status).toBe(201);
+      expect((await signup(ip(), email)).status).toBe(429);
+    });
+
+    it("honeypot submissions get the normal 201 but are not stored", async () => {
+      const res = await signup(ip(), "bot@exemple.tn", { website: "spam" });
+      expect(res.status).toBe(201);
+      expect(res.body).toEqual({ success: true, message: "Signup saved." });
+      expect(await rows()).toEqual([]);
+    });
   });
 });

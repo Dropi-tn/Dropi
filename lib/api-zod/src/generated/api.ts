@@ -33,13 +33,16 @@ export const createWaitlistSignupBodyEmailMax = 254;
 
 export const createWaitlistSignupBodyFirstNameMax = 80;
 
+export const createWaitlistSignupBodyWebsiteMax = 500;
+
 
 
 export const CreateWaitlistSignupBody = zod.object({
   "email": zod.email().max(createWaitlistSignupBodyEmailMax),
   "firstName": zod.string().max(createWaitlistSignupBodyFirstNameMax).optional(),
   "tag": zod.enum(['waitlist', 'seller-guide']),
-  "monthlyOrders": zod.enum(['under-20', '20-100', 'over-100']).optional()
+  "monthlyOrders": zod.enum(['under-20', '20-100', 'over-100']).optional(),
+  "website": zod.string().max(createWaitlistSignupBodyWebsiteMax).optional().describe('Honeypot (#120), hidden from people in the forms: leave it empty. A filled value is answered with the normal 201 response, but nothing is stored.')
 })
 
 export const CreateWaitlistSignupResponse = zod.object({
