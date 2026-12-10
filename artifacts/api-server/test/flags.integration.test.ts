@@ -52,7 +52,9 @@ describe.skipIf(!hasDb)("runtime_config (#75)", () => {
       entity_id: "pilot_cities",
       summary: { key: "pilot_cities", from: null, to: ["tunis", "ariana"], githubLogin: "Bouchiba43" },
     });
-    expect((await cli.changeConfig({ key: "pilot_cities", value: '["tunis","ariana"]', operator: "Bouchiba43" })).changed).toBe(false);
+    expect((await cli.changeConfig({ key: "pilot_cities", value: '["tunis","ariana"]', operator: "Bouchiba43" })).changed).toBe(
+      false,
+    );
     const reset = await cli.changeConfig({ key: "pilot_cities", value: "default", operator: "Bouchiba43" });
     expect(reset).toMatchObject({ changed: true, to: null });
     expect((await dbModule.pool.query("select count(*)::int as n from runtime_config")).rows[0].n).toBe(0);
@@ -65,7 +67,9 @@ describe.skipIf(!hasDb)("runtime_config (#75)", () => {
     [{ key: "pilot_cities", value: '["Tunis"]' }, /not valid/],
     [{ operator: "" }, /CONFIG_OPERATOR/],
   ])("rejects %j and writes nothing", async (override, message) => {
-    await expect(cli.changeConfig({ key: "booking", value: "true", operator: "Bouchiba43", ...override })).rejects.toThrow(message);
+    await expect(cli.changeConfig({ key: "booking", value: "true", operator: "Bouchiba43", ...override })).rejects.toThrow(
+      message,
+    );
     expect((await dbModule.pool.query("select count(*)::int as n from runtime_config")).rows[0].n).toBe(0);
   });
 

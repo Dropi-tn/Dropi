@@ -31,7 +31,12 @@ const files = [
 ];
 
 const slug = (heading) =>
-  heading.trim().toLowerCase().replace(/[`*_~]/g, "").replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s+/g, "-");
+  heading
+    .trim()
+    .toLowerCase()
+    .replace(/[`*_~]/g, "")
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .replace(/\s+/g, "-");
 
 const headingsCache = new Map();
 function headings(file) {
@@ -51,20 +56,28 @@ function headings(file) {
 const linkRe = /\[[^\]]*\]\(([^)\s]+)\)/g;
 for (const file of files) {
   let inFence = false;
-  readFileSync(file, "utf8").split("\n").forEach((line, i) => {
-    if (line.trimStart().startsWith("```")) { inFence = !inFence; return; }
-    if (inFence) return;
-    for (const [, target] of line.matchAll(linkRe)) {
-      if (/^(https?:|mailto:|#$)/.test(target)) continue;
-      const [rel, anchor] = target.split("#");
-      const resolved = rel ? path.resolve(path.dirname(file), rel) : file;
-      const where = `${path.relative(root, file)}:${i + 1}`;
-      if (!existsSync(resolved)) { errors.push(`${where}: broken link → ${target}`); continue; }
-      if (anchor && resolved.endsWith(".md") && !headings(resolved).has(anchor)) {
-        errors.push(`${where}: missing anchor #${anchor} in ${path.relative(root, resolved)}`);
+  readFileSync(file, "utf8")
+    .split("\n")
+    .forEach((line, i) => {
+      if (line.trimStart().startsWith("```")) {
+        inFence = !inFence;
+        return;
       }
-    }
-  });
+      if (inFence) return;
+      for (const [, target] of line.matchAll(linkRe)) {
+        if (/^(https?:|mailto:|#$)/.test(target)) continue;
+        const [rel, anchor] = target.split("#");
+        const resolved = rel ? path.resolve(path.dirname(file), rel) : file;
+        const where = `${path.relative(root, file)}:${i + 1}`;
+        if (!existsSync(resolved)) {
+          errors.push(`${where}: broken link → ${target}`);
+          continue;
+        }
+        if (anchor && resolved.endsWith(".md") && !headings(resolved).has(anchor)) {
+          errors.push(`${where}: missing anchor #${anchor} in ${path.relative(root, resolved)}`);
+        }
+      }
+    });
 }
 
 // CLAUDE.md must reference every rule file, and every referenced rule file must exist.

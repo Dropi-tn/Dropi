@@ -58,7 +58,9 @@ describe.skipIf(!hasDb)("rate limits (#119)", () => {
     await rl.consume(`${run}:w`, 100, HOUR); // a current window
     await rl.cleanupExpired();
     expect((await dbModule.pool.query("select 1 from rate_limits where key = $1", [expired])).rowCount).toBe(0);
-    expect((await dbModule.pool.query("select 1 from rate_limits where key = $1", [rl.hashKey(`${run}:w`)])).rowCount).toBeGreaterThan(0);
+    expect(
+      (await dbModule.pool.query("select 1 from rate_limits where key = $1", [rl.hashKey(`${run}:w`)])).rowCount,
+    ).toBeGreaterThan(0);
   });
 
   it("middleware answers 429 rate_limited with Retry-After", async () => {
@@ -73,7 +75,8 @@ describe.skipIf(!hasDb)("rate limits (#119)", () => {
       },
     );
     app.use(errorHandler);
-    const hit = (client?: string) => (client ? request(app).get("/api/v1/ping").set("X-Client", client) : request(app).get("/api/v1/ping"));
+    const hit = (client?: string) =>
+      client ? request(app).get("/api/v1/ping").set("X-Client", client) : request(app).get("/api/v1/ping");
     expect((await hit("a")).status).toBe(200);
     expect((await hit("a")).headers["ratelimit-policy"]).toBe("2;w=3600");
     const limited = await hit("a");

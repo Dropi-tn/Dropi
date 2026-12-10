@@ -27,16 +27,12 @@ function SignedOut() {
     <section className="space-y-6">
       <PageTitle>{t("welcomeTitle")}</PageTitle>
       <p className="text-muted">{t("welcomeText")}</p>
-      <Link
-        href="/sign-in"
-        className={buttonClass("primary", "no-underline")}
-      >
+      <Link href="/sign-in" className={buttonClass("primary", "no-underline")}>
         {t("signInCta")}
       </Link>
     </section>
   );
 }
-
 
 function SignedIn() {
   const t = useT();
@@ -66,17 +62,9 @@ function SignedIn() {
     return (
       <section className="space-y-6">
         <PageTitle>{t("welcomeTitle")}</PageTitle>
-        {phone && (
-          <p>
-            {t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}
-          </p>
-        )}
+        {phone && <p>{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>}
         <Notice>{t("comingSoon")}</Notice>
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className={buttonClass("secondary")}
-        >
+        <button type="button" onClick={() => void signOut()} className={buttonClass("secondary")}>
           {t("signOut")}
         </button>
       </section>

@@ -71,7 +71,11 @@ function checkCsp(hostingConfig, html) {
     return;
   }
   const directives = new Map(
-    csp.value.split(";").map((d) => d.trim().split(/\s+/)).filter((d) => d[0]).map(([name, ...v]) => [name.toLowerCase(), v]),
+    csp.value
+      .split(";")
+      .map((d) => d.trim().split(/\s+/))
+      .filter((d) => d[0])
+      .map(([name, ...v]) => [name.toLowerCase(), v]),
   );
   const sha256 = (text) => `'sha256-${createHash("sha256").update(text, "utf8").digest("base64")}'`;
   const inline = (tag) =>
@@ -80,15 +84,21 @@ function checkCsp(hostingConfig, html) {
       .map(([, , body]) => body);
   // The landing script is a Vite module since #124: no inline script may come back.
   const inlineScripts = inline("script");
-  if (inlineScripts.length > 0) fail(`the built index.html has ${inlineScripts.length} inline <script>; put code in artifacts/dropi/src (#124)`);
+  if (inlineScripts.length > 0)
+    fail(`the built index.html has ${inlineScripts.length} inline <script>; put code in artifacts/dropi/src (#124)`);
   else ok("no inline <script> in the built index.html (#124)");
-  for (const [tag, directive] of [["script", "script-src"], ["style", "style-src"]]) {
+  for (const [tag, directive] of [
+    ["script", "script-src"],
+    ["style", "style-src"],
+  ]) {
     const allowed = directives.get(directive) ?? directives.get("default-src") ?? [];
     if (allowed.includes("'unsafe-inline'")) fail(`${csp.key}: ${directive} must not allow 'unsafe-inline' (use hashes)`);
     for (const body of inline(tag)) {
       const hash = sha256(body);
       if (!allowed.includes(hash)) {
-        fail(`${csp.key}: ${directive} does not allow the inline <${tag}> of the built index.html; replace its stale hash with ${hash}`);
+        fail(
+          `${csp.key}: ${directive} does not allow the inline <${tag}> of the built index.html; replace its stale hash with ${hash}`,
+        );
       }
     }
   }
@@ -96,11 +106,7 @@ function checkCsp(hostingConfig, html) {
 }
 
 // --- Functions -----------------------------------------------------------
-const functionsConfigs = Array.isArray(config.functions)
-  ? config.functions
-  : config.functions
-    ? [config.functions]
-    : [];
+const functionsConfigs = Array.isArray(config.functions) ? config.functions : config.functions ? [config.functions] : [];
 if (functionsConfigs.length === 0) fail("firebase.json: no `functions` config");
 
 const exportedEndpoints = new Map(); // functionId -> endpoint
@@ -115,7 +121,9 @@ for (const fn of functionsConfigs) {
   const ignore = fn.ignore ?? [];
   for (const pattern of ["*.local", ".env*"]) {
     if (!ignore.includes(pattern)) {
-      fail(`functions.ignore must contain "${pattern}" (a custom ignore list replaces the CLI defaults, so local secret files would be uploaded)`);
+      fail(
+        `functions.ignore must contain "${pattern}" (a custom ignore list replaces the CLI defaults, so local secret files would be uploaded)`,
+      );
     }
   }
   const runtimeMajor = String(fn.runtime ?? "").replace(/^nodejs/, "");
@@ -153,9 +161,7 @@ for (const [name, ep] of exportedEndpoints) {
 
 // --- Rewrites ↔ functions consistency -----------------------------------
 for (const rewrite of hosting?.rewrites ?? []) {
-  const target = typeof rewrite.function === "string"
-    ? { functionId: rewrite.function }
-    : rewrite.function;
+  const target = typeof rewrite.function === "string" ? { functionId: rewrite.function } : rewrite.function;
   if (!target) continue;
   const ep = exportedEndpoints.get(target.functionId);
   if (!ep) {
@@ -164,7 +170,9 @@ for (const rewrite of hosting?.rewrites ?? []) {
   }
   const region = target.region ?? "us-central1";
   if (!ep.region?.includes(region)) {
-    fail(`hosting rewrite ${rewrite.source} uses region ${region} but function ${target.functionId} deploys to ${ep.region?.join(", ")}`);
+    fail(
+      `hosting rewrite ${rewrite.source} uses region ${region} but function ${target.functionId} deploys to ${ep.region?.join(", ")}`,
+    );
   } else {
     ok(`rewrite ${rewrite.source} -> ${target.functionId} (${region}) matches the function`);
   }
@@ -181,7 +189,9 @@ if (!firestore || Array.isArray(firestore)) {
   fail("firebase.json: expected a single `firestore` object (rules for the email queue, #224)");
 } else {
   if (firestore.database !== "(default)") {
-    fail(`firestore.database must be "(default)" (the existing eur3 database used by the email queue), got ${firestore.database}`);
+    fail(
+      `firestore.database must be "(default)" (the existing eur3 database used by the email queue), got ${firestore.database}`,
+    );
   }
   const rulesFile = path.join(root, firestore.rules ?? "");
   if (!firestore.rules || !existsSync(rulesFile)) {
@@ -194,7 +204,9 @@ if (!firestore || Array.isArray(firestore)) {
     } else if (allows.length === 0) {
       fail(`${firestore.rules} has no allow statement (expected an explicit deny-all: allow read, write: if false;)`);
     } else if (allows.some((a) => !/:\s*if\s+false\s*;$/.test(a))) {
-      fail(`${firestore.rules} grants client access (${allows.filter((a) => !/:\s*if\s+false\s*;$/.test(a)).join(" | ")}); only "if false" is allowed (#224)`);
+      fail(
+        `${firestore.rules} grants client access (${allows.filter((a) => !/:\s*if\s+false\s*;$/.test(a)).join(" | ")}); only "if false" is allowed (#224)`,
+      );
     } else ok(`${firestore.rules} present, deny-all`);
   }
   const indexes = readJson(firestore.indexes ?? "firestore.indexes.json");

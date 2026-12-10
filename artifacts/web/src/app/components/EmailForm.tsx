@@ -115,12 +115,8 @@ export function EmailForm({ onStart, onSignedIn }: Props) {
           </p>
         )}
       </div>
-      {error && (
-        <Alert>{t(error)}</Alert>
-      )}
-      {notice && (
-        <Alert tone="status">{t(notice)}</Alert>
-      )}
+      {error && <Alert>{t(error)}</Alert>}
+      {notice && <Alert tone="status">{t(notice)}</Alert>}
       <button type="submit" disabled={busy} className={buttonClass("primary")}>
         {busy ? t("loading") : mode === "sign-up" ? t("emailSignUp") : t("emailSignIn")}
       </button>

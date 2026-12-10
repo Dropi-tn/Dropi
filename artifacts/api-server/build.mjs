@@ -14,9 +14,7 @@ const artifactDir = path.dirname(fileURLToPath(import.meta.url));
 //   node build.mjs                    -> dist/index.mjs (standalone HTTP server)
 //   node build.mjs --target=firebase  -> dist-firebase/ (Cloud Functions source,
 //                                        deployed by firebase.json "functions")
-const target =
-  process.argv.find((arg) => arg.startsWith("--target="))?.split("=")[1] ??
-  "server";
+const target = process.argv.find((arg) => arg.startsWith("--target="))?.split("=")[1] ?? "server";
 const TARGETS = {
   server: { entry: "src/index.ts", outdir: "dist" },
   firebase: { entry: "src/function.ts", outdir: "dist-firebase" },
@@ -34,14 +32,10 @@ const FIREBASE_RUNTIME_DEPS = ["firebase-admin", "firebase-functions"];
 async function installedVersion(pkg) {
   // Some packages do not export ./package.json, so resolve the entry point
   // and walk up to the package root.
-  let dir = path.dirname(
-    globalThis.require.resolve(pkg, { paths: [artifactDir] }),
-  );
+  let dir = path.dirname(globalThis.require.resolve(pkg, { paths: [artifactDir] }));
   while (dir !== path.dirname(dir)) {
     try {
-      const manifest = JSON.parse(
-        await readFile(path.join(dir, "package.json"), "utf8"),
-      );
+      const manifest = JSON.parse(await readFile(path.join(dir, "package.json"), "utf8"));
       if (manifest.name === pkg) return manifest.version;
     } catch {
       // no package.json at this level; keep walking up
@@ -171,12 +165,10 @@ async function buildAll() {
     sourcemap: "linked",
     // The Cloud Functions runtime doesn't guarantee NODE_ENV; bake it in so the
     // logger emits JSON (Cloud Logging severity) and Express hides stack traces.
-    ...(target === "firebase"
-      ? { define: { "process.env.NODE_ENV": JSON.stringify("production") } }
-      : {}),
+    ...(target === "firebase" ? { define: { "process.env.NODE_ENV": JSON.stringify("production") } } : {}),
     plugins: [
       // pino relies on workers to handle logging, instead of externalizing it we use a plugin to handle it
-      esbuildPluginPino({ transports: ["pino-pretty"] })
+      esbuildPluginPino({ transports: ["pino-pretty"] }),
     ],
     // Make sure packages that are cjs only (e.g. express) but are bundled continue to work in our esm output file
     banner: {

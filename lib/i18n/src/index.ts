@@ -33,7 +33,11 @@ export function formatMillimes(millimes: number, lang: Lang): string {
 }
 
 /** Dates and times in Tunisia's time zone, whatever the device says. */
-export function formatDateTime(date: Date, lang: Lang, options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }): string {
+export function formatDateTime(
+  date: Date,
+  lang: Lang,
+  options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" },
+): string {
   return new Intl.DateTimeFormat(intlLocale(lang), { timeZone: "Africa/Tunis", ...options }).format(date);
 }
 

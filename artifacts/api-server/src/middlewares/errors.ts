@@ -27,17 +27,29 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   // body-parser (express.json) sets `type` on the errors it throws.
   const type = typeof err === "object" && err !== null ? (err as { type?: unknown }).type : undefined;
   if (type === "entity.parse.failed") {
-    res.status(400).json(isV1(req) ? { error: "Invalid JSON body.", code: "invalid_json", requestId: String(req.id) } : { error: "Invalid JSON body." });
+    res
+      .status(400)
+      .json(
+        isV1(req)
+          ? { error: "Invalid JSON body.", code: "invalid_json", requestId: String(req.id) }
+          : { error: "Invalid JSON body." },
+      );
     return;
   }
   if (type === "entity.too.large") {
-    res.status(413).json(
-      isV1(req) ? { error: "Request body too large.", code: "payload_too_large", requestId: String(req.id) } : { error: "Request body too large." },
-    );
+    res
+      .status(413)
+      .json(
+        isV1(req)
+          ? { error: "Request body too large.", code: "payload_too_large", requestId: String(req.id) }
+          : { error: "Request body too large." },
+      );
     return;
   }
 
   // Unexpected: log with the stack, answer without it.
   req.log.error({ err }, "Unhandled error");
-  res.status(500).json({ error: "Internal server error.", ...(isV1(req) ? { code: "internal" } : {}), requestId: String(req.id) });
+  res
+    .status(500)
+    .json({ error: "Internal server error.", ...(isV1(req) ? { code: "internal" } : {}), requestId: String(req.id) });
 };

@@ -10,11 +10,14 @@ vi.mock("./firebase", () => ({
 const { apiReason, configureApi } = await import("./api");
 
 function mockFetch(status: number, body: unknown) {
-  const fetchMock = vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+  const fetchMock = vi.fn(
+    async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
+  );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
-const sentHeaders = (fetchMock: ReturnType<typeof mockFetch>) => (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Headers;
+const sentHeaders = (fetchMock: ReturnType<typeof mockFetch>) =>
+  (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Headers;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -27,7 +30,13 @@ describe("configureApi (#131)", () => {
     configureApi();
     tokens.id = "id-token";
     tokens.appCheck = "app-check-token";
-    const fetchMock = mockFetch(200, { id: "u1", phoneE164: "+21620000001", lang: null, roles: [], createdAt: "2026-12-09T00:00:00Z" });
+    const fetchMock = mockFetch(200, {
+      id: "u1",
+      phoneE164: "+21620000001",
+      lang: null,
+      roles: [],
+      createdAt: "2026-12-09T00:00:00Z",
+    });
     await getMe();
     const headers = sentHeaders(fetchMock);
     expect(headers.get("authorization")).toBe("Bearer id-token");

@@ -31,7 +31,8 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     zoneCodes.flatMap((from) => zoneCodes.map((to) => ({ from, to, size: "small", amountMillimes: amount })));
   const createDraft = async (body: object = { name: `${run} draft` }) =>
     request(app).post("/api/v1/ops/price-tables").set("Authorization", as("ops")).send(body);
-  const activeIds = async () => (await q<{ id: string }>("select id from price_tables where status = 'active'")).rows.map((r) => r.id);
+  const activeIds = async () =>
+    (await q<{ id: string }>("select id from price_tables where status = 'active'")).rows.map((r) => r.id);
 
   beforeAll(async () => {
     dbModule = await import("@workspace/db");
@@ -40,7 +41,8 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
       const { rows } = await q<{ id: string }>("insert into users (firebase_uid) values ($1) returning id", [`${run}-${role}`]);
       await q("insert into user_roles (user_id, role) values ($1, $2)", [rows[0].id, role]);
     }
-    for (const code of zoneCodes) await q("insert into zones (code, name_fr, name_ar, name_en) values ($1, 'Z', 'م', 'Z')", [code]);
+    for (const code of zoneCodes)
+      await q("insert into zones (code, name_fr, name_ar, name_en) values ($1, 'Z', 'م', 'Z')", [code]);
   });
 
   afterAll(async () => {
@@ -57,9 +59,13 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     for (const who of ["customer", "courier"] as const) {
       const auth = as(who);
       expect((await request(app).get("/api/v1/ops/price-tables").set("Authorization", auth)).status).toBe(403);
-      expect((await request(app).post("/api/v1/ops/price-tables").set("Authorization", auth).send({ name: "x" })).status).toBe(403);
+      expect((await request(app).post("/api/v1/ops/price-tables").set("Authorization", auth).send({ name: "x" })).status).toBe(
+        403,
+      );
       expect((await request(app).get(`/api/v1/ops/price-tables/${id}`).set("Authorization", auth)).status).toBe(403);
-      expect((await request(app).put(`/api/v1/ops/price-tables/${id}/prices`).set("Authorization", auth).send({ prices: [] })).status).toBe(403);
+      expect(
+        (await request(app).put(`/api/v1/ops/price-tables/${id}/prices`).set("Authorization", auth).send({ prices: [] })).status,
+      ).toBe(403);
       expect((await request(app).post(`/api/v1/ops/price-tables/${id}/activate`).set("Authorization", auth)).status).toBe(403);
     }
     expect((await request(app).get("/api/v1/ops/price-tables")).status).toBe(401);
@@ -71,7 +77,10 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     expect(created.body).toMatchObject({ status: "draft", cellCount: 0, prices: [], activatedAt: null });
     const id = created.body.id as string;
 
-    const put = await request(app).put(`/api/v1/ops/price-tables/${id}/prices`).set("Authorization", as("admin")).send({ prices: grid(7000) });
+    const put = await request(app)
+      .put(`/api/v1/ops/price-tables/${id}/prices`)
+      .set("Authorization", as("admin"))
+      .send({ prices: grid(7000) });
     expect(put.status).toBe(200);
     expect(put.body.cellCount).toBe(4);
     expect(put.body.prices).toContainEqual({ from: zoneCodes[0], to: zoneCodes[1], size: "small", amountMillimes: 7000 });
@@ -101,9 +110,17 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
 
   it("accepts a full pilot grid above the default 32 kB body limit", async () => {
     const id = (await createDraft()).body.id as string;
-    const big = Array.from({ length: 1200 }, (_, i) => ({ from: zoneCodes[i % 2], to: zoneCodes[(i >> 1) % 2], size: "small", amountMillimes: i }));
+    const big = Array.from({ length: 1200 }, (_, i) => ({
+      from: zoneCodes[i % 2],
+      to: zoneCodes[(i >> 1) % 2],
+      size: "small",
+      amountMillimes: i,
+    }));
     // Duplicates on purpose: the body is parsed (not 413) and then validated (400).
-    const res = await request(app).put(`/api/v1/ops/price-tables/${id}/prices`).set("Authorization", as("ops")).send({ prices: big });
+    const res = await request(app)
+      .put(`/api/v1/ops/price-tables/${id}/prices`)
+      .set("Authorization", as("ops"))
+      .send({ prices: big });
     expect(JSON.stringify({ prices: big }).length).toBeGreaterThan(32 * 1024);
     expect(res.status).toBe(400);
     expect(res.body.code).toBe("validation_failed");
@@ -113,11 +130,16 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     const drafts: string[] = [];
     for (let i = 0; i < 4; i++) {
       const id = (await createDraft({ name: `${run} concurrent ${i}` })).body.id as string;
-      await request(app).put(`/api/v1/ops/price-tables/${id}/prices`).set("Authorization", as("ops")).send({ prices: grid(1000 + i) });
+      await request(app)
+        .put(`/api/v1/ops/price-tables/${id}/prices`)
+        .set("Authorization", as("ops"))
+        .send({ prices: grid(1000 + i) });
       drafts.push(id);
     }
     // Make sure one table is active before the race, so readers can expect exactly one.
-    expect((await request(app).post(`/api/v1/ops/price-tables/${drafts[0]}/activate`).set("Authorization", as("ops"))).status).toBe(200);
+    expect(
+      (await request(app).post(`/api/v1/ops/price-tables/${drafts[0]}/activate`).set("Authorization", as("ops"))).status,
+    ).toBe(200);
 
     let polling = true;
     const seen: number[] = [];
@@ -142,12 +164,17 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
 
   it("activated and archived tables are read-only; empty drafts and archived tables cannot be activated", async () => {
     const active = (await activeIds())[0];
-    const put = await request(app).put(`/api/v1/ops/price-tables/${active}/prices`).set("Authorization", as("ops")).send({ prices: grid(1) });
+    const put = await request(app)
+      .put(`/api/v1/ops/price-tables/${active}/prices`)
+      .set("Authorization", as("ops"))
+      .send({ prices: grid(1) });
     expect(put.status).toBe(409);
     expect(put.body.code).toBe("conflict");
 
     // Re-activating the active table is a no-op.
-    expect((await request(app).post(`/api/v1/ops/price-tables/${active}/activate`).set("Authorization", as("ops"))).status).toBe(200);
+    expect((await request(app).post(`/api/v1/ops/price-tables/${active}/activate`).set("Authorization", as("ops"))).status).toBe(
+      200,
+    );
 
     const empty = (await createDraft()).body.id as string;
     const res = await request(app).post(`/api/v1/ops/price-tables/${empty}/activate`).set("Authorization", as("ops"));
@@ -155,8 +182,12 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     expect(res.body.details).toEqual({ reason: "empty" });
     expect(await activeIds()).toEqual([active]); // the failed activation changed nothing
 
-    const archived = (await q<{ id: string }>("select id from price_tables where status = 'archived' and name like $1 limit 1", [`${run}%`])).rows[0].id;
-    expect((await request(app).post(`/api/v1/ops/price-tables/${archived}/activate`).set("Authorization", as("ops"))).status).toBe(409);
+    const archived = (
+      await q<{ id: string }>("select id from price_tables where status = 'archived' and name like $1 limit 1", [`${run}%`])
+    ).rows[0].id;
+    expect(
+      (await request(app).post(`/api/v1/ops/price-tables/${archived}/activate`).set("Authorization", as("ops"))).status,
+    ).toBe(409);
   });
 
   it("copies the active table into a new draft", async () => {
@@ -172,7 +203,9 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     expect(page1.status).toBe(200);
     expect(page1.body.items).toHaveLength(2);
     expect(page1.body.nextCursor).toEqual(expect.any(String));
-    const page2 = await request(app).get(`/api/v1/ops/price-tables?limit=2&cursor=${page1.body.nextCursor}`).set("Authorization", as("ops"));
+    const page2 = await request(app)
+      .get(`/api/v1/ops/price-tables?limit=2&cursor=${page1.body.nextCursor}`)
+      .set("Authorization", as("ops"));
     const ids1 = page1.body.items.map((t: { id: string }) => t.id);
     const ids2 = page2.body.items.map((t: { id: string }) => t.id);
     expect(ids2.some((id: string) => ids1.includes(id))).toBe(false);

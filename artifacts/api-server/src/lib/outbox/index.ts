@@ -31,7 +31,11 @@ export async function enqueueOutbox(executor: Executor, input: EnqueueOutboxInpu
   if (input.dedupeKey.trim() === "") {
     throw new Error("enqueueOutbox: dedupeKey must not be blank");
   }
-  const rows = await executor.insert(outboxTable).values(input).onConflictDoNothing({ target: outboxTable.dedupeKey }).returning({ id: outboxTable.id });
+  const rows = await executor
+    .insert(outboxTable)
+    .values(input)
+    .onConflictDoNothing({ target: outboxTable.dedupeKey })
+    .returning({ id: outboxTable.id });
   const row = rows[0];
   return row ? { enqueued: true, id: row.id } : { enqueued: false };
 }

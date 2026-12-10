@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 // left/right. This test is the lint rule until ESLint exists (#68).
 const PHYSICAL_CLASS =
   /(?<![\w-])-?(?:ml|mr|pl|pr|left|right|border-l|border-r|rounded-l|rounded-r|rounded-tl|rounded-tr|rounded-bl|rounded-br|scroll-ml|scroll-mr|scroll-pl|scroll-pr)-[\w./[\]-]+|(?<![\w-])(?:text-left|text-right|float-left|float-right|clear-left|clear-right)(?![\w-])/g;
-const PHYSICAL_CSS = /\b(?:margin|padding|border)-(?:left|right)\b|(?<![\w-])(?:left|right)\s*:|text-align\s*:\s*(?:left|right)|float\s*:\s*(?:left|right)/g;
+const PHYSICAL_CSS =
+  /\b(?:margin|padding|border)-(?:left|right)\b|(?<![\w-])(?:left|right)\s*:|text-align\s*:\s*(?:left|right)|float\s*:\s*(?:left|right)/g;
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -20,7 +21,9 @@ describe("no physical CSS directions (RTL)", () => {
   const src = path.dirname(new URL(import.meta.url).pathname);
   it.each(files(src).map((f) => [path.relative(src, f), f]))("%s", (_, file) => {
     // Comments may talk about "left-to-right"; only code counts.
-    const text = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+    const text = readFileSync(file, "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|[^:])\/\/.*$/gm, "$1");
     const hits = [...(file.endsWith(".css") ? text.matchAll(PHYSICAL_CSS) : text.matchAll(PHYSICAL_CLASS))].map((m) => m[0]);
     expect(hits, "use ms-/me-/ps-/pe-/start-/end-/text-start/text-end instead").toEqual([]);
   });

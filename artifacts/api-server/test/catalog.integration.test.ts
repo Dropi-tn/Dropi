@@ -22,8 +22,12 @@ describe.skipIf(!hasDb)("public zones and slots (#139)", () => {
         [`${run}-ariana`],
       )
     ).rows[0].id;
-    await q.query("insert into zones (code, name_fr, name_ar, name_en, sort_order) values ($1, 'Tunis', 'تونس', 'Tunis', 1)", [`${run}-tunis`]);
-    await q.query("insert into zones (code, name_fr, name_ar, name_en, active) values ($1, 'Off', 'Off', 'Off', false)", [`${run}-off`]);
+    await q.query("insert into zones (code, name_fr, name_ar, name_en, sort_order) values ($1, 'Tunis', 'تونس', 'Tunis', 1)", [
+      `${run}-tunis`,
+    ]);
+    await q.query("insert into zones (code, name_fr, name_ar, name_en, active) values ($1, 'Off', 'Off', 'Off', false)", [
+      `${run}-off`,
+    ]);
     // Tomorrow in Tunis: 09:00 and 10:00 local (= 08:00/09:00 UTC), and 00:30 the day after (outside).
     const day = catalog.addDays(catalog.tunisToday(), 1)!;
     const next = catalog.addDays(day, 1)!;

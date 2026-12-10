@@ -41,7 +41,9 @@ export const addressesTable = pgTable(
   },
   (table) => [
     // The user's live addresses (the only listing query).
-    index("addresses_user_id_live_idx").on(table.userId).where(sql`${table.deletedAt} is null`),
+    index("addresses_user_id_live_idx")
+      .on(table.userId)
+      .where(sql`${table.deletedAt} is null`),
     check("addresses_landmark_not_blank", sql`length(btrim(${table.landmark})) between 1 and 200`),
     check("addresses_governorate_not_blank", sql`length(btrim(${table.governorate})) between 1 and 60`),
     check("addresses_recipient_name_not_blank", sql`length(btrim(${table.recipientName})) between 1 and 120`),

@@ -161,9 +161,7 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
     }
   }
 
-  const alert = shownError && (
-    <Alert>{t(shownError)}</Alert>
-  );
+  const alert = shownError && <Alert>{t(shownError)}</Alert>;
 
   return (
     <div className="space-y-4">
@@ -175,7 +173,10 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
           </label>
           {/* Phone numbers stay left-to-right, also in Arabic. */}
           <div dir="ltr" className="flex gap-2">
-            <span className="grid place-items-center rounded-xl border border-line bg-paper-deep px-3 text-lg font-bold" aria-hidden="true">
+            <span
+              className="grid place-items-center rounded-xl border border-line bg-paper-deep px-3 text-lg font-bold"
+              aria-hidden="true"
+            >
               +216
             </span>
             <input
@@ -234,9 +235,7 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
             className={cx(inputClass, "text-center text-2xl tracking-[0.5em]")}
           />
           {alert}
-          {notice && (
-            <Alert tone="status">{t(notice)}</Alert>
-          )}
+          {notice && <Alert tone="status">{t(notice)}</Alert>}
           <button type="submit" disabled={busy} className={buttonClass("primary")}>
             {busy ? t("verifying") : t("verify")}
           </button>

@@ -8,7 +8,13 @@ import { useLang } from "../shared/i18n";
 import { errorMessageId, firebaseCode, type MessageId } from "./messages";
 
 /** API reasons after which the Firebase session must end (#97). */
-export const END_SESSION = new Set(["session_revoked", "account_suspended", "unauthenticated", "app_check_required", "app_check_failed"]);
+export const END_SESSION = new Set([
+  "session_revoked",
+  "account_suspended",
+  "unauthenticated",
+  "app_check_required",
+  "app_check_failed",
+]);
 
 /**
  * After any Firebase sign-in (phone, Google, email): an account without a verified
