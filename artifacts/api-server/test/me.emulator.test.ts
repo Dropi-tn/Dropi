@@ -108,4 +108,30 @@ describe.skipIf(!enabled)("/api/v1/me", () => {
     expect(res.body.code).toBe("conflict");
     expect(await counts(s.uid)).toEqual({ users: 0, roles: 0 });
   });
+
+  it("answers 429 after 30 POSTs from one IP within an hour (#130)", async () => {
+    const { PROVISION_LIMITS } = await import("../src/routes/v1/me");
+    const { hashKey } = await import("../src/lib/rate-limit");
+    // A documentation address (RFC 5737) unique to this run; loopback is a trusted
+    // proxy, so X-Forwarded-For is the client address. The other tests use loopback.
+    const n = Math.floor(Math.random() * 254) + 1;
+    const from = `198.51.100.${n}`;
+    const other = `203.0.113.${n}`;
+    const s = await signIn();
+    const post = (ip: string) => request(app).post("/api/v1/me").set(bearer(s)).set("X-Forwarded-For", ip).send({});
+    try {
+      const { limit } = PROVISION_LIMITS.perIp;
+      for (let i = 1; i <= limit; i++) expect((await post(from)).status).toBeLessThan(300);
+      const limited = await post(from);
+      expect(limited.status).toBe(429);
+      expect(limited.body.code).toBe("rate_limited");
+      expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
+      expect((await post(other)).status).toBe(200); // other addresses unaffected
+      // GET and PATCH are not limited.
+      expect((await request(app).get("/api/v1/me").set(bearer(s)).set("X-Forwarded-For", from)).status).toBe(200);
+    } finally {
+      const keys = [from, other].map((ip) => hashKey(`me-provision-ip:${ip}`));
+      await dbModule.pool.query("delete from rate_limits where key = any($1)", [keys]);
+    }
+  });
 });

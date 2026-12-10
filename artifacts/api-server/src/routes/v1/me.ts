@@ -7,6 +7,7 @@ import { loadPrincipal, type Principal } from "../../lib/auth/principal";
 import { isAllowedPhone, isE164 } from "../../lib/auth/phone";
 import { revokeSessions } from "../../lib/auth/sessions";
 import { principalOf, requireUser } from "../../middlewares/auth";
+import { rateLimit } from "../../middlewares/rate-limit";
 
 // /api/v1/me (ADR 0007, #129). Mounted in the `signedInRoutes` group: the token is
 // verified, but POST must work before the user exists (lazy provisioning).
@@ -21,6 +22,16 @@ const toMe = (p: Principal) => ({
   createdAt: p.createdAt,
 });
 
+// Abuse protection for sign-in provisioning (#130, on the #119 limiter): per client
+// address, shared across instances. Identity Platform already limits the SMS codes
+// per number and per IP; this caps the API side. Generous on purpose: mobile
+// carriers put many phones behind one address (CGNAT), and every sign-in calls it.
+const HOUR = 60 * 60 * 1000;
+export const PROVISION_LIMITS = {
+  perIp: { limit: 30, windowMs: HOUR },
+};
+const provisionPerIp = rateLimit({ name: "me-provision-ip", ...PROVISION_LIMITS.perIp, key: (req) => req.ip });
+
 const validationFailed = () => new ApiHttpError(400, "validation_failed", "Please check the request.");
 
 const bodyOf = (req: Request) => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
@@ -34,7 +45,7 @@ function isUniqueViolation(err: unknown, constraint: string): boolean {
   return false;
 }
 
-router.post("/me", async (req, res) => {
+router.post("/me", provisionPerIp, async (req, res) => {
   const parsed = ProvisionMeBody.safeParse(bodyOf(req));
   if (!parsed.success) throw validationFailed();
 
