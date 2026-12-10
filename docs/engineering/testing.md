@@ -14,6 +14,7 @@
 | Zones, one active price table, prices, no overbooking (#99) | `artifacts/api-server/test/pricing.integration.test.ts` | yes (Postgres) |
 | Public zones and slots: validation, cache headers (#139) | `artifacts/api-server/test/catalog.test.ts` | no |
 | Zones and slots from Postgres: order, Tunis day boundaries, remaining (#139) | `artifacts/api-server/test/catalog.integration.test.ts` | yes (Postgres) |
+| Rate limits: 50 concurrent → exactly the limit, windows, hashing, clean-up, 429 (#119) | `artifacts/api-server/test/rate-limit.integration.test.ts` | yes (Postgres) |
 | App Check enforcement and Tunisia-only numbers (#130) | `artifacts/api-server/test/app-check.test.ts` | yes |
 | Auth: real ID tokens from the Auth emulator + Postgres (#96) | `artifacts/api-server/test/*.emulator.test.ts` under `firebase emulators:exec --only auth` | yes (CI step *Auth emulator tests*) |
 | Codegen drift | `pnpm --filter @workspace/api-spec run codegen` + `git diff --exit-code` | yes |

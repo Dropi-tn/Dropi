@@ -64,6 +64,13 @@
       "when": 1796860023891,
       "tag": "0008_zones_prices_slots",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796860943641,
+      "tag": "0009_rate_limits",
+      "breakpoints": true
     }
   ]
 }

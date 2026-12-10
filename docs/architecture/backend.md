@@ -26,6 +26,8 @@ artifacts/api-server/
   src/cli/set-config.ts     flag changes from the guarded set-config.yml workflow only (#75)
   src/middlewares/app-check.ts  requireAppCheck: X-Firebase-AppCheck on every /v1 request in production (#130)
   src/middlewares/idempotency.ts  idempotent({ required }): Idempotency-Key per user, stored 48 h in Postgres (#145)
+  src/lib/rate-limit/       consume(key, limit, windowMs): shared fixed-window counters in Postgres, one upsert (#119)
+  src/middlewares/rate-limit.ts  rateLimit({ name, limit, windowMs, key }): 429 rate_limited + Retry-After (#119)
   src/lib/auth/phone.ts     Tunisia-only phone numbers for accounts (#130)
   src/lib/logger.ts         pino logger (JSON in production)
   src/lib/seller-guide-pdf.ts  PDF generated in code

@@ -35,6 +35,7 @@ Clients call `POST /v1/me` right after every sign-in, then use the returned role
 ## Conventions for new endpoints ([ADR 0006](../adr/0006-api-conventions.md))
 - New business endpoints under `/api/v1/...`; legacy routes above stay frozen.
 - Errors: `ApiError` (`error`, `code` from `ErrorCode`, optional `details`, `requestId`); `/v1` always sends `code`. Status mapping in the ADR (404 also for other users' objects).
+- Rate limits (#119): stack `rateLimit({ name, limit, windowMs, key })` on a route. Counters are shared in Postgres across instances; over the limit → 429 `rate_limited` with `Retry-After` and `details.retryAfterSeconds`; `RateLimit-Policy` on every limited response. If the counter can't be read the request is allowed (logged).
 - Retried side-effecting mutations accept `Idempotency-Key` (`#/components/parameters/IdempotencyKey`, a UUID); required for money. Use the middleware after `requireUser`: `router.post("/orders", idempotent({ required: true }), handler)` (`src/middlewares/idempotency.ts`, #145):
   - keys are per user and kept 48 h; the first request claims the key, so of N concurrent identical requests exactly one runs the handler;
   - same key and body (any key order) → the stored response, with `Idempotent-Replayed: true`; different method, path or body → 422 `idempotency_mismatch`; still running → 409 `idempotency_in_progress` with `Retry-After: 1`;
