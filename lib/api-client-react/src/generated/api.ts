@@ -328,6 +328,8 @@ export const getDownloadSellerGuideUrl = () => {
 }
 
 /**
+ * Deprecated (#126): the landing page no longer links to it. Each download is logged (`event: deprecated_use`, `feature: seller_guide`) to measure remaining use before the endpoint is removed in a later, announced step (E1).
+ * @deprecated
  * @summary Download the anti-returns guide as a PDF
  */
 export const downloadSellerGuide = async ( options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
@@ -374,7 +376,11 @@ export type DownloadSellerGuideQueryResult = NonNullable<Awaited<ReturnType<type
 export type DownloadSellerGuideQueryError = ErrorType<unknown>
 
 
-/** @summary Download the anti-returns guide as a PDF */
+/**
+ * Deprecated (#126): the landing page no longer links to it. Each download is logged (`event: deprecated_use`, `feature: seller_guide`) to measure remaining use before the endpoint is removed in a later, announced step (E1).
+ * @deprecated
+ * @summary Download the anti-returns guide as a PDF
+ */
 export function useDownloadSellerGuide<TData = Awaited<ReturnType<typeof downloadSellerGuide>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 

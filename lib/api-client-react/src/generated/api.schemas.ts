@@ -121,6 +121,9 @@ export interface HealthStatus {
   status: string;
 }
 
+/**
+ * `seller-guide` is deprecated (#126): still accepted and logged as `deprecated_use` until its announced removal (E1). Use `waitlist` or `time-calculator`.
+ */
 export type WaitlistSignupInputTag = typeof WaitlistSignupInputTag[keyof typeof WaitlistSignupInputTag];
 
 
@@ -209,6 +212,7 @@ export interface WaitlistSignupInput {
   email: string;
   /** @maxLength 80 */
   firstName?: string;
+  /** `seller-guide` is deprecated (#126): still accepted and logged as `deprecated_use` until its announced removal (E1). Use `waitlist` or `time-calculator`. */
   tag: WaitlistSignupInputTag;
   monthlyOrders?: WaitlistSignupInputMonthlyOrders;
   /** Page language of the time calculator; the report email uses it. */

@@ -37,6 +37,12 @@ export function calculatorHours(r: CalculatorReportInput): number {
   return Math.round((minutes / 60) * 10) / 10;
 }
 
+// The seller guide is deprecated (#126, step 1 of its E1 removal in epic #7): count
+// what still uses it before removing anything. One structured line per use, no
+// personal data; in Cloud Logging: jsonPayload.event="deprecated_use" and
+// jsonPayload.feature="seller_guide" (group by jsonPayload.via: pdf | signup).
+export const DEPRECATED_SELLER_GUIDE = { event: "deprecated_use", feature: "seller_guide" } as const;
+
 const saved = () => CreateWaitlistSignupResponse.parse({ success: true, message: "Signup saved." });
 
 router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
@@ -104,6 +110,7 @@ router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
         },
       });
 
+    if (signup.tag === "seller-guide") req.log.info({ ...DEPRECATED_SELLER_GUIDE, via: "signup" }, "deprecated: seller-guide signup");
     res.status(201).json(saved());
   } catch (error) {
     req.log.error({ err: error }, "Failed to save waitlist signup");
@@ -111,7 +118,8 @@ router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
   }
 });
 
-router.get("/seller-guide.pdf", (_req, res): void => {
+router.get("/seller-guide.pdf", (req, res): void => {
+  req.log.info({ ...DEPRECATED_SELLER_GUIDE, via: "pdf" }, "deprecated: seller-guide PDF");
   const pdf = buildSellerGuidePdf();
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader(
