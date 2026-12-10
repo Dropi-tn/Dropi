@@ -138,6 +138,11 @@ export interface WaitlistSignupInput {
   firstName?: string;
   tag: WaitlistSignupInputTag;
   monthlyOrders?: WaitlistSignupInputMonthlyOrders;
+  /**
+     * Honeypot (#120), hidden from people in the forms: leave it empty. A filled value is answered with the normal 201 response, but nothing is stored.
+     * @maxLength 500
+     */
+  website?: string;
 }
 
 export interface WaitlistSignupResponse {
