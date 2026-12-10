@@ -128,6 +128,24 @@ Orders (#101) store a snapshot of their price, so archiving or editing a price t
 
 Written by `consume()` in `artifacts/api-server/src/lib/rate-limit` with one `INSERT … ON CONFLICT DO UPDATE … WHERE count < limit`, so the limit holds across all function instances.
 
+### `addresses` — `lib/db/src/schema/addresses.ts` (#100, epic #9)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `user_id` | uuid, not null, FK `users` | owner; no cascade (account deletion anonymises, it does not delete users) |
+| `label` | text, nullable | the user's own name for it ("Home", "Shop") |
+| `governorate` | text, not null | 1–60 characters after trim |
+| `delegation`, `area`, `street` | text, nullable | Tunisian addresses are often informal |
+| `landmark` | text, not null | **mandatory**, 1–200 characters after trim ("near the Total station") |
+| `lat`, `lng` | double precision, nullable | optional map pin: both or neither, within ±90 / ±180 |
+| `zone_id` | uuid, nullable, FK `zones` | served zone, set by the server; null = not served yet |
+| `recipient_name` | text, not null | 1–120 characters after trim |
+| `recipient_phone_e164` | text, not null | E.164 (`+216…`), same check as `users.phone_e164` |
+| `created_at`, `updated_at` | timestamptz | |
+| `deleted_at` | timestamptz, nullable | **soft delete**: hidden from the user, row kept |
+
+Index `addresses_user_id_live_idx` on `user_id` where `deleted_at is null` (the user's address list). Orders (#101) must **copy** the address into their own snapshot at booking, so a later edit or deletion never changes a past order.
+
 ## Conventions
 - One file per table; export the table, a `createInsertSchema` insert schema and inferred types.
 - Integer minor units for money (millimes), never floats; `timestamptz` for time.
@@ -135,7 +153,7 @@ Written by `consume()` in `artifacts/api-server/src/lib/rate-limit` with one `IN
 - Every personal-data column is listed in the [retention register](../privacy/retention.md).
 
 ## Planned (see the roadmap #53)
-Addresses (#100), orders and order events (#101), tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
+Orders and order events (#101), tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 
 ## Known inconsistencies
 - `lib/db` (drizzle-zod, `zod/v4` import) and the generated `lib/api-zod` (Orval `version: 4`) both use zod 4 (`catalog: zod ^4.6.7`). API payloads are validated with `lib/api-zod`; `lib/db` insert schemas are for database-level use.
