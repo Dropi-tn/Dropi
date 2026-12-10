@@ -8,7 +8,7 @@ paths:
 
 Details: [docs/architecture/frontend.md](../../docs/architecture/frontend.md).
 
-1. The landing page is the static `artifacts/dropi/index.html` (inline CSS/JS, FR/AR/EN `copy` dictionary, RTL via `dir`). Do **not** port it to React or add a framework or third-party scripts to it.
+1. The landing page is the static `artifacts/dropi/index.html` (inline CSS) with a framework-free module script: `src/landing.ts` and the FR/AR/EN `copy` dictionary in `src/copy.ts`; RTL via `dir`. No inline `<script>` (the validator fails on one). Do **not** port it to React or add a framework or third-party scripts to it.
 2. App structure, router, data, forms and i18n follow [ADR 0013](../../docs/adr/0013-frontend-architecture.md): the React apps live in `artifacts/web` (one HTML entry per surface), never in `artifacts/dropi`. The Firebase Web SDK is loaded only by entries that sign in. Don't add another router, state, form or i18n library.
 3. All UI text exists in French, Tunisian Arabic (right-to-left) and English. App strings go into `lib/i18n/catalogs/{fr,ar,en}.json` (never inline in components); use logical CSS directions only (`ms-`/`pe-`/`start-`/`text-end`, enforced by `artifacts/web/src/rtl.test.ts`). Phone numbers, emails and codes stay left-to-right (`dir="ltr"` or `ltr()`).
 4. Frontends call the API only through `@workspace/api-client-react` (generated hooks / `customFetch`), same-origin `/api/*`.

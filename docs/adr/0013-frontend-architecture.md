@@ -6,7 +6,7 @@ Issue: #82 (epic #4; scaffold #131; i18n #134; design tokens #132; courier platf
 
 ## Context
 Phase 2 needs a customer app (sign-in, addresses, booking, orders), a recipient tracking page and an ops console. Phase 3 adds a courier app. Today:
-- The deployed landing page is a **static** `artifacts/dropi/index.html` with inline CSS and script. Vite only copies and optimises it ([frontend](../architecture/frontend.md)). #124 moves its script into a Vite module without changing what users see.
+- The deployed landing page is a **static** `artifacts/dropi/index.html` with inline CSS. Its script became a framework-free Vite module in #124 (`src/landing.ts`, `src/copy.ts`), with no visible change ([frontend](../architecture/frontend.md)).
 - `artifacts/dropi/src` holds an **unused** React 19 + Tailwind 4 + wouter + shadcn/ui scaffold from the project template. `artifacts/mockup-sandbox` has a second copy of the same UI kit and is never deployed.
 - `lib/api-client-react` provides Orval-generated React Query hooks and `setAuthTokenGetter` (ADR 0004). `lib/api-zod` provides the request schemas.
 - One Firebase Hosting site (`artifacts/dropi/dist/public`). `/api/**` is rewritten to the `api` function, everything else to `/index.html` (ADR 0001).

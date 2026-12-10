@@ -58,9 +58,9 @@ if (!hosting || Array.isArray(hosting)) {
 }
 
 // --- Content-Security-Policy (#79) ---------------------------------------
-// The landing page has an inline <script> and <style>; the CSP allows them by
-// sha256 hash. Any edit to them changes the hash, so the built index.html is
-// checked here (CI and every deploy) instead of finding out in production.
+// The landing page has an inline <style> (its script is a module since #124); the
+// CSP allows it by sha256 hash. Any edit changes the hash, so the built index.html
+// is checked here (CI and every deploy) instead of finding out in production.
 function checkCsp(hostingConfig, html) {
   const csp = (hostingConfig.headers ?? [])
     .filter((h) => h.source === "**")
@@ -78,6 +78,10 @@ function checkCsp(hostingConfig, html) {
     [...html.matchAll(new RegExp(String.raw`<${tag}\b([^>]*)>([\s\S]*?)</${tag}>`, "gi"))]
       .filter(([, attrs]) => !/\bsrc\s*=/i.test(attrs))
       .map(([, , body]) => body);
+  // The landing script is a Vite module since #124: no inline script may come back.
+  const inlineScripts = inline("script");
+  if (inlineScripts.length > 0) fail(`the built index.html has ${inlineScripts.length} inline <script>; put code in artifacts/dropi/src (#124)`);
+  else ok("no inline <script> in the built index.html (#124)");
   for (const [tag, directive] of [["script", "script-src"], ["style", "style-src"]]) {
     const allowed = directives.get(directive) ?? directives.get("default-src") ?? [];
     if (allowed.includes("'unsafe-inline'")) fail(`${csp.key}: ${directive} must not allow 'unsafe-inline' (use hashes)`);

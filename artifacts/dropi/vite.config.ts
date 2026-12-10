@@ -1,8 +1,8 @@
 import path from 'path';
 import { defineConfig } from 'vite';
 
-// The landing page is static (index.html with inline CSS and script, ADR 0013):
-// Vite only copies and optimises it into dist/public. The React apps live in
+// The landing page is static (index.html with inline CSS, ADR 0013) and one
+// framework-free module, src/landing.ts (#124); Vite bundles it into dist/public. The React apps live in
 // artifacts/web. PORT and BASE_PATH are optional (Replit's dev server sets them).
 const port = Number(process.env.PORT ?? 5173);
 

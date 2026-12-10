@@ -1,7 +1,7 @@
 # Frontend
 
 ## Landing page (implemented) — `artifacts/dropi`
-- The deployed page is the self-contained `artifacts/dropi/index.html`: inline CSS and an inline script with a `copy` dictionary in French, Tunisian Arabic and English. `setLanguage()` switches `lang` and `dir` (right-to-left for Arabic).
+- The deployed page is `artifacts/dropi/index.html` with inline CSS. Its script is a framework-free Vite module (#124): `src/landing.ts` (language switch, waitlist form) and `src/copy.ts` (the `copy` dictionary in French, Tunisian Arabic and English). `setLanguage()` switches `lang` and `dir` (right-to-left for Arabic). The hashed bundle is served from `/assets/` (immutable). No inline script may come back: `infra/validate-firebase-config.mjs` fails on one.
 - Vite (`vite.config.ts`) only copies/optimises it into `dist/public`. `scripts/assemble-hosting.mjs` (end of `pnpm run build`) merges it with the `artifacts/web` output into `dist/hosting`, which Firebase Hosting serves.
 - The page posts the waitlist form to `/api/waitlist` with `fetch`. The calculator dialog exists in the markup but isn't wired yet (#125, #196).
 - The Playwright suite `e2e/tests/landing.spec.ts` (CI, fr/ar/en and a phone, #71) fails on any uncaught JS error or Content-Security-Policy violation (Report-Only included, #79) and requires the waitlist form to POST. The CSP allows the inline script and style by hash: after editing them, update the hash in `firebase.json` (see [infrastructure.md](infrastructure.md#security-headers-firebasejson-source-)).
