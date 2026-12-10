@@ -172,6 +172,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          description: >-
+            Too many sign-in provisioning calls (#130): more than 30 per hour from one IP address.
+            `code: rate_limited`, with a `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
     patch:
       operationId: updateMe
       tags: [me]
