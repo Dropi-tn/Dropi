@@ -60,6 +60,33 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
     expect((await rows()).map((r) => r.tag)).toEqual(["waitlist", "seller-guide"]);
   });
 
+  // #121 (expand-only): the time-calculator columns are nullable, so the current
+  // API (which does not know them yet) keeps working and leaves them NULL.
+  it("leaves the time-calculator columns NULL for existing payloads", async () => {
+    await request(app).post("/api/waitlist").send({ email: "nour@exemple.tn", tag: "waitlist" }).expect(201);
+
+    const { rows: stored } = await dbModule.pool.query(
+      "SELECT lang, send_report, report, report_sent_at FROM waitlist_signups",
+    );
+    expect(stored).toEqual([{ lang: null, send_report: null, report: null, report_sent_at: null }]);
+  });
+
+  it("stores a time-calculator report as jsonb", async () => {
+    const report = { parcelsPerMonth: 40, minutesPerParcel: 12, hoursSaved: 8 };
+    await dbModule.db.insert(dbModule.waitlistSignupsTable).values({
+      email: "yassine@exemple.tn",
+      tag: "time-calculator",
+      lang: "ar",
+      sendReport: true,
+      report,
+    });
+
+    const { rows: stored } = await dbModule.pool.query(
+      "SELECT lang, send_report, report, report_sent_at FROM waitlist_signups",
+    );
+    expect(stored).toEqual([{ lang: "ar", send_report: true, report, report_sent_at: null }]);
+  });
+
   describe("abuse protection (#120)", () => {
     // A fresh client address per test (loopback is a trusted proxy, so X-Forwarded-For is used).
     // Documentation ranges (RFC 5737); a counter from a random start keeps them distinct within a run.

@@ -71,6 +71,13 @@
       "when": 1796860943641,
       "tag": "0009_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796934042816,
+      "tag": "0010_waitlist_calculator",
+      "breakpoints": true
     }
   ]
 }
