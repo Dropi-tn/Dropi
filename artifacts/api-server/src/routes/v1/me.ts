@@ -23,8 +23,7 @@ const toMe = (p: Principal) => ({
 
 const validationFailed = () => new ApiHttpError(400, "validation_failed", "Please check the request.");
 
-const bodyOf = (req: Request) =>
-  req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+const bodyOf = (req: Request) => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
 
 // Drizzle wraps driver errors (DrizzleQueryError) and keeps the pg error in `cause`.
 function isUniqueViolation(err: unknown, constraint: string): boolean {
@@ -55,10 +54,16 @@ router.post("/me", async (req, res) => {
       try {
         await db.transaction(async (tx) => {
           await tx.update(usersTable).set({ phoneE164: phone, updatedAt: new Date() }).where(eq(usersTable.id, existing.userId));
-          await revokeSessions(tx, existing.userId, { userId: existing.userId, role: existing.roles[0]?.role ?? "customer" }, "phone_changed", {
-            before: new Date((auth.token.auth_time - 1) * 1000),
-            req,
-          });
+          await revokeSessions(
+            tx,
+            existing.userId,
+            { userId: existing.userId, role: existing.roles[0]?.role ?? "customer" },
+            "phone_changed",
+            {
+              before: new Date((auth.token.auth_time - 1) * 1000),
+              req,
+            },
+          );
         });
       } catch (err) {
         if (isUniqueViolation(err, "users_phone_e164_unique")) {

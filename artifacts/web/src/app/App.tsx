@@ -43,7 +43,11 @@ function Shell({ children }: { children: ReactNode }) {
         {t("skip")}
       </a>
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-paper/95 px-5 backdrop-blur">
-        <a href="/" aria-label={t("home")} className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-tight no-underline">
+        <a
+          href="/"
+          aria-label={t("home")}
+          className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-tight no-underline"
+        >
           <span aria-hidden="true" className="grid size-8 place-items-center rounded-[10px_10px_10px_3px] bg-green text-lime">
             <svg viewBox="0 0 32 32" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="m7 12 9-5 9 5v9l-9 5-9-5z" />

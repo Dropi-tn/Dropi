@@ -40,12 +40,14 @@ describe("parseRuntimeConfig", () => {
     expect(parseRuntimeConfig([{ key: "pilot_cities", value }]).flags.pilot_cities).toEqual([]);
   });
 
-  it.each([["+21671000000", "+21671000000"], ["+33612345678", null], ["71000000", null], [null, null]])(
-    "support_phone %j -> %j (Tunisian E.164 only)",
-    (value, expected) => {
-      expect(parseRuntimeConfig([{ key: "support_phone", value }]).flags.support_phone).toBe(expected);
-    },
-  );
+  it.each([
+    ["+21671000000", "+21671000000"],
+    ["+33612345678", null],
+    ["71000000", null],
+    [null, null],
+  ])("support_phone %j -> %j (Tunisian E.164 only)", (value, expected) => {
+    expect(parseRuntimeConfig([{ key: "support_phone", value }]).flags.support_phone).toBe(expected);
+  });
 
   it("clientConfig exposes only client-visible keys, under API names", () => {
     const flags = { ...defaultFlags(), booking: true, auto_dispatch: true, email: true, pilot_cities: ["tunis"] };

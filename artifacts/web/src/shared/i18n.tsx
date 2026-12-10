@@ -82,8 +82,5 @@ export function useLang(): LangContext {
 /** `t("signInTitle")`, `t("resendIn", { s: 30 })`: the customer app's messages (`app.*`). */
 export function useT() {
   const { i18n: active } = useLingui();
-  return useCallback(
-    (id: MessageId, values?: Record<string, string | number>) => active._(`app.${id}`, values),
-    [active],
-  );
+  return useCallback((id: MessageId, values?: Record<string, string | number>) => active._(`app.${id}`, values), [active]);
 }

@@ -30,10 +30,12 @@ describe.skipIf(!hasDb)("zones, price tables, prices and slots (#99)", () => {
     (await q<{ id: string }>("insert into price_tables (name, status) values ($1, $2) returning id", [run, status])).rows[0].id;
   const slot = async (capacity: number, hour: number) =>
     (
-      await q<{ id: string }>(
-        "insert into slots (zone_id, starts_at, ends_at, capacity) values ($1, $2, $3, $4) returning id",
-        [zoneA, `2030-01-01T${hour}:00:00Z`, `2030-01-01T${hour + 1}:00:00Z`, capacity],
-      )
+      await q<{ id: string }>("insert into slots (zone_id, starts_at, ends_at, capacity) values ($1, $2, $3, $4) returning id", [
+        zoneA,
+        `2030-01-01T${hour}:00:00Z`,
+        `2030-01-01T${hour + 1}:00:00Z`,
+        capacity,
+      ])
     ).rows[0].id;
 
   beforeAll(async () => {
@@ -112,7 +114,9 @@ describe.skipIf(!hasDb)("zones, price tables, prices and slots (#99)", () => {
     expect(await pgCode(slot(1, 10))).toMatchObject({ constraint: "slots_zone_start_unique" });
     expect(
       await pgCode(
-        q("insert into slots (zone_id, starts_at, ends_at, capacity) values ($1, '2030-01-02T10:00Z', '2030-01-02T09:00Z', 1)", [zoneA]),
+        q("insert into slots (zone_id, starts_at, ends_at, capacity) values ($1, '2030-01-02T10:00Z', '2030-01-02T09:00Z', 1)", [
+          zoneA,
+        ]),
       ),
     ).toMatchObject({ constraint: "slots_time_order" });
   });

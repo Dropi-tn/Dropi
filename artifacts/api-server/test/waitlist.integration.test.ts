@@ -32,11 +32,7 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
   });
 
   const rows = async () =>
-    (
-      await dbModule.pool.query(
-        "SELECT email, tag, first_name, monthly_orders FROM waitlist_signups ORDER BY id",
-      )
-    ).rows;
+    (await dbModule.pool.query("SELECT email, tag, first_name, monthly_orders FROM waitlist_signups ORDER BY id")).rows;
 
   it("stores one row per email and tag, updating it on repeat", async () => {
     await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist" }).expect(201);
@@ -45,9 +41,7 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
       .send({ email: "SAMI@exemple.tn", tag: "waitlist", monthlyOrders: "over-100" })
       .expect(201);
 
-    expect(await rows()).toEqual([
-      { email: "sami@exemple.tn", tag: "waitlist", first_name: null, monthly_orders: "over-100" },
-    ]);
+    expect(await rows()).toEqual([{ email: "sami@exemple.tn", tag: "waitlist", first_name: null, monthly_orders: "over-100" }]);
   });
 
   it("keeps separate rows for the same email under different tags", async () => {
@@ -65,9 +59,7 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
   it("leaves the time-calculator columns NULL for existing payloads", async () => {
     await request(app).post("/api/waitlist").send({ email: "nour@exemple.tn", tag: "waitlist" }).expect(201);
 
-    const { rows: stored } = await dbModule.pool.query(
-      "SELECT lang, send_report, report, report_sent_at FROM waitlist_signups",
-    );
+    const { rows: stored } = await dbModule.pool.query("SELECT lang, send_report, report, report_sent_at FROM waitlist_signups");
     expect(stored).toEqual([{ lang: null, send_report: null, report: null, report_sent_at: null }]);
   });
 
@@ -81,9 +73,7 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
       report,
     });
 
-    const { rows: stored } = await dbModule.pool.query(
-      "SELECT lang, send_report, report, report_sent_at FROM waitlist_signups",
-    );
+    const { rows: stored } = await dbModule.pool.query("SELECT lang, send_report, report, report_sent_at FROM waitlist_signups");
     expect(stored).toEqual([{ lang: "ar", send_report: true, report, report_sent_at: null }]);
   });
 
@@ -96,7 +86,14 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
         tag: "time-calculator",
         lang: "fr",
         sendReport: true,
-        report: { method: "louage", parcelsPerYear: 12, senderTripMinutes: 30, waitingMinutes: 15, recipientMoves: false, city: "Sfax" },
+        report: {
+          method: "louage",
+          parcelsPerYear: 12,
+          senderTripMinutes: 30,
+          waitingMinutes: 15,
+          recipientMoves: false,
+          city: "Sfax",
+        },
       })
       .expect(201);
     const { rows: stored } = await dbModule.pool.query("SELECT tag, lang, send_report, report FROM waitlist_signups");
@@ -105,7 +102,15 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
         tag: "time-calculator",
         lang: "fr",
         send_report: true,
-        report: { method: "louage", parcelsPerYear: 12, senderTripMinutes: 30, waitingMinutes: 15, recipientMoves: false, city: "Sfax", hoursPerYear: 9 },
+        report: {
+          method: "louage",
+          parcelsPerYear: 12,
+          senderTripMinutes: 30,
+          waitingMinutes: 15,
+          recipientMoves: false,
+          city: "Sfax",
+          hoursPerYear: 9,
+        },
       },
     ]);
   });
@@ -120,7 +125,10 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
       return `${nets[Math.floor(n / 254)]}.${(n % 254) + 1}`;
     };
     const signup = (from: string, email: string, extra: object = {}) =>
-      request(app).post("/api/waitlist").set("X-Forwarded-For", from).send({ email, tag: "waitlist", ...extra });
+      request(app)
+        .post("/api/waitlist")
+        .set("X-Forwarded-For", from)
+        .send({ email, tag: "waitlist", ...extra });
 
     it("the 11th request from one IP within an hour -> 429", async () => {
       const from = ip();

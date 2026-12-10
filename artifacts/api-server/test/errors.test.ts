@@ -12,10 +12,7 @@ const { default: app } = await import("../src/app");
 
 describe("JSON error responses", () => {
   it("answers malformed JSON with 400 JSON (no HTML, no stack)", async () => {
-    const res = await request(app)
-      .post("/api/waitlist")
-      .set("Content-Type", "application/json")
-      .send("{");
+    const res = await request(app).post("/api/waitlist").set("Content-Type", "application/json").send("{");
 
     expect(res.status).toBe(400);
     expect(res.headers["content-type"]).toContain("application/json");

@@ -19,7 +19,8 @@ describe.skipIf(!hasDb)("Idempotency-Key (#145)", () => {
     const { idempotent } = await import("../src/middlewares/idempotency");
     const { errorHandler } = await import("../src/middlewares/errors");
     const insert = async (n: string) =>
-      (await dbModule.pool.query<{ id: string }>("insert into users (firebase_uid) values ($1) returning id", [prefix + n])).rows[0].id;
+      (await dbModule.pool.query<{ id: string }>("insert into users (firebase_uid) values ($1) returning id", [prefix + n]))
+        .rows[0].id;
     userId = await insert("a");
     otherUserId = await insert("b");
 
@@ -57,8 +58,7 @@ describe.skipIf(!hasDb)("Idempotency-Key (#145)", () => {
     const r = request(app).post(`/api/v1${path}`).set("X-Test-User", user).send(body);
     return key ? r.set("Idempotency-Key", key) : r;
   };
-  const rows = async (key: string) =>
-    (await dbModule.pool.query("select * from idempotency_keys where key = $1", [key])).rows;
+  const rows = async (key: string) => (await dbModule.pool.query("select * from idempotency_keys where key = $1", [key])).rows;
 
   it("replays the identical response and keeps one row", async () => {
     const key = randomUUID();

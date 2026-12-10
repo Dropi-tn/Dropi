@@ -34,7 +34,8 @@ type CalculatorReportInput = NonNullable<typeof CreateWaitlistSignupBody._output
 
 /** Hours a year spent sending parcels today (sender trip + waiting + recipient trip), 1 decimal. */
 export function calculatorHours(r: CalculatorReportInput): number {
-  const minutes = r.parcelsPerYear * (r.senderTripMinutes + r.waitingMinutes + (r.recipientMoves ? (r.recipientTripMinutes ?? 0) : 0));
+  const minutes =
+    r.parcelsPerYear * (r.senderTripMinutes + r.waitingMinutes + (r.recipientMoves ? (r.recipientTripMinutes ?? 0) : 0));
   return Math.round((minutes / 60) * 10) / 10;
 }
 
@@ -111,7 +112,8 @@ router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
         },
       });
 
-    if (signup.tag === "seller-guide") req.log.info({ ...DEPRECATED_SELLER_GUIDE, via: "signup" }, "deprecated: seller-guide signup");
+    if (signup.tag === "seller-guide")
+      req.log.info({ ...DEPRECATED_SELLER_GUIDE, via: "signup" }, "deprecated: seller-guide signup");
     res.status(201).json(saved());
   } catch (error) {
     req.log.error({ err: error }, "Failed to save waitlist signup");
@@ -123,10 +125,7 @@ router.get("/seller-guide.pdf", (req, res): void => {
   req.log.info({ ...DEPRECATED_SELLER_GUIDE, via: "pdf" }, "deprecated: seller-guide PDF");
   const pdf = buildSellerGuidePdf();
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader(
-    "Content-Disposition",
-    'attachment; filename="guide-anti-retours.pdf"',
-  );
+  res.setHeader("Content-Disposition", 'attachment; filename="guide-anti-retours.pdf"');
   res.setHeader("Content-Length", pdf.length);
   res.send(pdf);
 });

@@ -15,6 +15,8 @@ const testIp = () => {
 };
 
 export const test = base.extend<{ lang: Lang; pageErrors: string[] }>({
+  // Playwright reads fixture dependencies from this destructuring: it must be `{}`.
+  // eslint-disable-next-line no-empty-pattern
   lang: async ({}, use, testInfo) => {
     await use((testInfo.project.metadata.lang as Lang | undefined) ?? "fr");
   },

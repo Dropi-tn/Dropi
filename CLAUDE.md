@@ -46,9 +46,10 @@ pnpm --filter @workspace/api-spec run codegen        # after changing openapi.ya
 pnpm --filter @workspace/db run generate             # after changing lib/db/src/schema; commit the migration
 pnpm --filter @workspace/db run migrate              # apply migrations (local/CI database)
 pnpm run check:docs                                  # documentation links
+pnpm run lint && pnpm run format:check               # ESLint + Prettier (CI); `pnpm run format` fixes formatting
 ```
 Full local CI recipe (emulators, browser check): [docs/engineering/testing.md](docs/engineering/testing.md).
-There is **no linter yet** (#68); match the surrounding style.
+Lint and formatting are enforced in CI (#68): ESLint (`eslint.config.mjs`, `no-floating-promises` in the API) and Prettier (`.prettierrc.json`, width 130; Markdown, HTML and YAML are not reformatted).
 
 ## Before you finish
 Run the relevant commands above, update the docs you made stale, record decisions, and end with a summary of files changed, decisions taken and known limitations. Full checklist: [docs/engineering/workflow.md](docs/engineering/workflow.md#definition-of-done).

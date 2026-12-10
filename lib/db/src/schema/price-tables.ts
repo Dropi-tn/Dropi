@@ -22,7 +22,9 @@ export const priceTablesTable = pgTable(
   },
   (table) => [
     check("price_tables_status_check", sql`${table.status} in ('draft', 'active', 'archived')`),
-    uniqueIndex("price_tables_one_active").on(table.status).where(sql`${table.status} = 'active'`),
+    uniqueIndex("price_tables_one_active")
+      .on(table.status)
+      .where(sql`${table.status} = 'active'`),
   ],
 );
 

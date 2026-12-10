@@ -1,0 +1,20 @@
+# Prettier (#68): `pnpm run format:check` in CI. Generated and vendored files are not formatted.
+**/node_modules
+**/dist
+**/dist-*
+**/generated
+**/*.tsbuildinfo
+pnpm-lock.yaml
+**/package-lock.json
+artifacts/mockup-sandbox/**
+e2e/test-results
+e2e/playwright-report
+e2e/tests/*-snapshots
+.local
+attached_assets
+# Markdown, HTML and YAML keep their hand-written layout (docs tables, the landing
+# page, workflows); only code, CSS and JSON are formatted.
+*.md
+*.html
+*.yml
+*.yaml

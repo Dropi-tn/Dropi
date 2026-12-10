@@ -20,7 +20,9 @@ describe.skipIf(!enabled)("auth against the Firebase Auth emulator", () => {
 
   afterAll(async () => {
     if (uids.length) {
-      await dbModule.pool.query("delete from user_roles where user_id in (select id from users where firebase_uid = any($1))", [uids]);
+      await dbModule.pool.query("delete from user_roles where user_id in (select id from users where firebase_uid = any($1))", [
+        uids,
+      ]);
       await dbModule.pool.query("delete from users where firebase_uid = any($1)", [uids]);
     }
     await dbModule?.pool.end();

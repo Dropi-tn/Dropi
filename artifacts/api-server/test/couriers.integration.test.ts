@@ -32,7 +32,8 @@ describe.skipIf(!hasDb)("couriers (#157)", () => {
 
   beforeAll(async () => {
     dbModule = await import("@workspace/db");
-    userId = (await q<{ id: string }>("insert into users (firebase_uid) values ($1) returning id", [`${run}-courier`])).rows[0].id;
+    userId = (await q<{ id: string }>("insert into users (firebase_uid) values ($1) returning id", [`${run}-courier`])).rows[0]
+      .id;
   });
 
   afterAll(async () => {
@@ -48,8 +49,14 @@ describe.skipIf(!hasDb)("couriers (#157)", () => {
 
   it("phone numbers are unique and E.164", async () => {
     await courier(`${run} Ali`, phone(2));
-    expect(await pgCode(courier(`${run} Ali bis`, phone(2)))).toMatchObject({ code: "23505", constraint: "couriers_phone_e164_unique" });
-    expect(await pgCode(courier(`${run} Bad`, "22123456"))).toMatchObject({ code: "23514", constraint: "couriers_phone_e164_format" });
+    expect(await pgCode(courier(`${run} Ali bis`, phone(2)))).toMatchObject({
+      code: "23505",
+      constraint: "couriers_phone_e164_unique",
+    });
+    expect(await pgCode(courier(`${run} Bad`, "22123456"))).toMatchObject({
+      code: "23514",
+      constraint: "couriers_phone_e164_format",
+    });
   });
 
   it("a user account is linked to at most one courier", async () => {

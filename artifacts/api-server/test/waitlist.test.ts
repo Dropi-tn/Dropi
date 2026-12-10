@@ -66,9 +66,7 @@ describe("POST /api/waitlist abuse protection (#120)", () => {
 
 describe("POST /api/waitlist", () => {
   it("saves a waitlist signup and answers 201", async () => {
-    const res = await request(app)
-      .post("/api/waitlist")
-      .send({ email: "sami@exemple.tn", tag: "waitlist" });
+    const res = await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist" });
 
     expect(res.status).toBe(201);
     expect(res.body).toEqual({ success: true, message: "Signup saved." });
@@ -81,17 +79,13 @@ describe("POST /api/waitlist", () => {
   });
 
   it("trims and lower-cases the email before saving", async () => {
-    await request(app)
-      .post("/api/waitlist")
-      .send({ email: "  Sami@Exemple.TN ", tag: "waitlist" });
+    await request(app).post("/api/waitlist").send({ email: "  Sami@Exemple.TN ", tag: "waitlist" });
 
     expect(values).toHaveBeenCalledWith(expect.objectContaining({ email: "sami@exemple.tn" }));
   });
 
   it("upserts on (email, tag) so a repeat signup updates the row", async () => {
-    await request(app)
-      .post("/api/waitlist")
-      .send({ email: "sami@exemple.tn", tag: "waitlist", monthlyOrders: "20-100" });
+    await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist", monthlyOrders: "20-100" });
 
     const [arg] = onConflictDoUpdate.mock.calls[0];
     expect(arg.target).toEqual(["email", "tag"]);
@@ -108,12 +102,14 @@ describe("POST /api/waitlist", () => {
   });
 
   it("refuses the seller-guide tag without a first name", async () => {
-    const res = await request(app)
-      .post("/api/waitlist")
-      .send({ email: "lina@exemple.tn", tag: "seller-guide" });
+    const res = await request(app).post("/api/waitlist").send({ email: "lina@exemple.tn", tag: "seller-guide" });
 
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Please enter your first name.", code: "validation_failed", requestId: expect.any(String) });
+    expect(res.body).toEqual({
+      error: "Please enter your first name.",
+      code: "validation_failed",
+      requestId: expect.any(String),
+    });
     expect(insert).not.toHaveBeenCalled();
   });
 
@@ -125,19 +121,23 @@ describe("POST /api/waitlist", () => {
     ["an unknown monthlyOrders value", { email: "sami@exemple.tn", tag: "waitlist", monthlyOrders: "lots" }],
     ["a body that is an array", [{ email: "sami@exemple.tn", tag: "waitlist" }]],
   ])("refuses %s with 400", async (_label, body) => {
-    const res = await request(app).post("/api/waitlist").send(body as object);
+    const res = await request(app)
+      .post("/api/waitlist")
+      .send(body as object);
 
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Please check your signup details.", code: "validation_failed", requestId: expect.any(String) });
+    expect(res.body).toEqual({
+      error: "Please check your signup details.",
+      code: "validation_failed",
+      requestId: expect.any(String),
+    });
     expect(insert).not.toHaveBeenCalled();
   });
 
   it("answers 500 when the database write fails", async () => {
     onConflictDoUpdate.mockRejectedValueOnce(new Error("connection lost"));
 
-    const res = await request(app)
-      .post("/api/waitlist")
-      .send({ email: "sami@exemple.tn", tag: "waitlist" });
+    const res = await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist" });
 
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: "Signup could not be saved.", code: "internal", requestId: expect.any(String) });
@@ -168,7 +168,15 @@ describe("POST /api/waitlist time calculator (#122)", () => {
   const calc = (extra: object = {}, r: object = report) =>
     request(app)
       .post("/api/waitlist")
-      .send({ email: "nour@exemple.tn", firstName: "Nour", tag: "time-calculator", lang: "ar", sendReport: true, report: r, ...extra });
+      .send({
+        email: "nour@exemple.tn",
+        firstName: "Nour",
+        tag: "time-calculator",
+        lang: "ar",
+        sendReport: true,
+        report: r,
+        ...extra,
+      });
 
   it("saves the signup with the report and server-computed hours, same 201 body", async () => {
     const res = await calc({}, { ...report, hoursPerYear: 999 });
@@ -211,20 +219,26 @@ describe("POST /api/waitlist time calculator (#122)", () => {
   ])("%s -> 400, nothing stored", async (_, extra, r) => {
     const res = await calc(extra, r);
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Please check your signup details.", code: "validation_failed", requestId: expect.any(String) });
+    expect(res.body).toEqual({
+      error: "Please check your signup details.",
+      code: "validation_failed",
+      requestId: expect.any(String),
+    });
     expect(insert).not.toHaveBeenCalled();
   });
 
   it("requires a first name like the seller guide", async () => {
     const res = await calc({ firstName: " " });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Please enter your first name.", code: "validation_failed", requestId: expect.any(String) });
+    expect(res.body).toEqual({
+      error: "Please enter your first name.",
+      code: "validation_failed",
+      requestId: expect.any(String),
+    });
   });
 
   it("other tags never store calculator fields", async () => {
-    await request(app)
-      .post("/api/waitlist")
-      .send({ email: "sami@exemple.tn", tag: "waitlist", lang: "fr", sendReport: true });
+    await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist", lang: "fr", sendReport: true });
     const stored = (values.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
     expect(stored).not.toHaveProperty("report");
     expect(stored).not.toHaveProperty("sendReport");

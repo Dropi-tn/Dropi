@@ -1,11 +1,7 @@
 {
   "hosting": {
     "public": "dist/hosting",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**"
-    ],
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "cleanUrls": true,
     "trailingSlash": false,
     "rewrites": [
@@ -119,14 +115,7 @@
       "codebase": "dropi-api",
       "source": "artifacts/api-server/dist-firebase",
       "runtime": "nodejs22",
-      "ignore": [
-        "node_modules",
-        "*.map",
-        ".git",
-        "firebase-debug.log",
-        "*.local",
-        ".env*"
-      ]
+      "ignore": ["node_modules", "*.map", ".git", "firebase-debug.log", "*.local", ".env*"]
     }
   ],
   "firestore": {
