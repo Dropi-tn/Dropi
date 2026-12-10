@@ -159,6 +159,22 @@ Index `addresses_user_id_live_idx` on `user_id` where `deleted_at is null` (the 
 
 The assignment endpoint (#158) must refuse inactive couriers.
 
+### `quotes` — `lib/db/src/schema/quotes.ts` (#146, epic #11)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | returned to the client, sent back at booking (#147) |
+| `user_id` | uuid, FK `users` **on delete cascade** | owner; only they can book it |
+| `price_table_id` | uuid, FK `price_tables` | the table the price came from |
+| `from_zone_id`, `to_zone_id` | uuid, FK `zones` | resolved from the addresses or zone codes |
+| `pickup_address_id`, `delivery_address_id` | uuid, nullable, FK `addresses` **on delete set null** | set when the client quoted from saved addresses; never blocks the address purge |
+| `slot_id` | bigint, nullable, FK `slots` | checked, not reserved |
+| `size` | text | `ParcelSize` |
+| `delivery_fee_millimes`, `total_millimes` | integer, ≥ 0 | computed server-side; today the total is the delivery fee |
+| `expires_at` | timestamptz | `created_at` + 30 minutes (check `expires_at > created_at`) |
+| `created_at` | timestamptz | |
+
+Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No personal data of its own.
+
 ## Conventions
 - One file per table; export the table, a `createInsertSchema` insert schema and inferred types.
 - Integer minor units for money (millimes), never floats; `timestamptz` for time.
