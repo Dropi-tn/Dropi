@@ -732,7 +732,7 @@ components:
         - message
     ApiError:
       type: object
-      description: Error body for every endpoint (ADR 0006). Legacy routes send `error` only; /v1 routes always send `code`.
+      description: Error body for every endpoint (ADR 0006). Every error sends `error`, `code` and `requestId` (#77); legacy routes keep their original `error` strings.
       properties:
         error:
           type: string

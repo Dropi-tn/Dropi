@@ -113,7 +113,7 @@ describe("POST /api/waitlist", () => {
       .send({ email: "lina@exemple.tn", tag: "seller-guide" });
 
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Please enter your first name." });
+    expect(res.body).toEqual({ error: "Please enter your first name.", code: "validation_failed", requestId: expect.any(String) });
     expect(insert).not.toHaveBeenCalled();
   });
 
@@ -128,7 +128,7 @@ describe("POST /api/waitlist", () => {
     const res = await request(app).post("/api/waitlist").send(body as object);
 
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Please check your signup details." });
+    expect(res.body).toEqual({ error: "Please check your signup details.", code: "validation_failed", requestId: expect.any(String) });
     expect(insert).not.toHaveBeenCalled();
   });
 
@@ -140,7 +140,7 @@ describe("POST /api/waitlist", () => {
       .send({ email: "sami@exemple.tn", tag: "waitlist" });
 
     expect(res.status).toBe(500);
-    expect(res.body).toEqual({ error: "Signup could not be saved." });
+    expect(res.body).toEqual({ error: "Signup could not be saved.", code: "internal", requestId: expect.any(String) });
   });
 });
 
@@ -211,14 +211,14 @@ describe("POST /api/waitlist time calculator (#122)", () => {
   ])("%s -> 400, nothing stored", async (_, extra, r) => {
     const res = await calc(extra, r);
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Please check your signup details." });
+    expect(res.body).toEqual({ error: "Please check your signup details.", code: "validation_failed", requestId: expect.any(String) });
     expect(insert).not.toHaveBeenCalled();
   });
 
   it("requires a first name like the seller guide", async () => {
     const res = await calc({ firstName: " " });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Please enter your first name." });
+    expect(res.body).toEqual({ error: "Please enter your first name.", code: "validation_failed", requestId: expect.any(String) });
   });
 
   it("other tags never store calculator fields", async () => {
