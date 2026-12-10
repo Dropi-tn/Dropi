@@ -30,5 +30,7 @@ Write an ADR for decisions that are expensive to reverse or that every contribut
 | [0014](0014-courier-app-platform.md) | Courier app as a native Android app built with Expo (React Native) | Accepted |
 | [0015](0015-map-provider.md) | Map provider: Leaflet with OSM-based raster tiles from a keyed provider, loaded on demand | Accepted |
 | [0016](0016-google-and-email-sign-in.md) | Google and email/password sign-in, with a phone number verified once | Accepted |
+| [0017](0017-sms-provider-and-sender-id.md) | SMS: Twilio, automatic in the pilot, sender ID registered via Twilio's Tunisia process | Accepted |
+| [0018](0018-email-provider-and-sender-domain.md) | Email: Brevo SMTP relay (SES as scale-up path); sending domain to be bought later | Accepted |
 
 Pending ADRs are tracked as issues: see [../architecture/README.md](../architecture/README.md#pending-decisions).

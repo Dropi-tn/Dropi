@@ -34,6 +34,8 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0013](../adr/0013-frontend-architecture.md) | Frontend: static landing; one multi-entry Vite React app `artifacts/web` (`/app`, `/t`, `/ops` on one Hosting site); wouter, generated hooks, react-hook-form + api-zod, Lingui |
 | [0014](../adr/0014-courier-app-platform.md) | Courier app: native Android app with Expo (React Native) in `artifacts/courier`; React pin follows the Expo SDK |
 | [0015](../adr/0015-map-provider.md) | Maps: Leaflet loaded on demand with OSM-based raster tiles from a referrer-keyed provider; no geocoding |
+| [0017](../adr/0017-sms-provider-and-sender-id.md) | SMS: Twilio behind an adapter, automatic in the pilot; sender ID via Twilio's Tunisia process |
+| [0018](../adr/0018-email-provider-and-sender-domain.md) | Email: Brevo SMTP relay (SES as scale-up path); domain bought later, SPF/DKIM/DMARC waits for #199 |
 
 ## Pending decisions
 These areas are **not decided yet**. Agents must follow the linked issue and must not introduce their own solution meanwhile.
