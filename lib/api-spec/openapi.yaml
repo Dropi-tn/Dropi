@@ -96,6 +96,11 @@ paths:
       operationId: downloadSellerGuide
       tags: [waitlist]
       summary: Download the anti-returns guide as a PDF
+      deprecated: true
+      description: >-
+        Deprecated (#126): the landing page no longer links to it. Each download is logged
+        (`event: deprecated_use`, `feature: seller_guide`) to measure remaining use before the
+        endpoint is removed in a later, announced step (E1).
       responses:
         "200":
           description: Printable French seller guide
@@ -652,6 +657,9 @@ components:
         tag:
           type: string
           enum: [waitlist, seller-guide, time-calculator]
+          description: >-
+            `seller-guide` is deprecated (#126): still accepted and logged as `deprecated_use`
+            until its announced removal (E1). Use `waitlist` or `time-calculator`.
         monthlyOrders:
           type: string
           enum: [under-20, 20-100, over-100]

@@ -56,7 +56,7 @@ export const createWaitlistSignupBodyWebsiteMax = 500;
 export const CreateWaitlistSignupBody = zod.object({
   "email": zod.email().max(createWaitlistSignupBodyEmailMax),
   "firstName": zod.string().max(createWaitlistSignupBodyFirstNameMax).optional(),
-  "tag": zod.enum(['waitlist', 'seller-guide', 'time-calculator']),
+  "tag": zod.enum(['waitlist', 'seller-guide', 'time-calculator']).describe('`seller-guide` is deprecated (#126): still accepted and logged as `deprecated_use` until its announced removal (E1). Use `waitlist` or `time-calculator`.'),
   "monthlyOrders": zod.enum(['under-20', '20-100', 'over-100']).optional(),
   "lang": zod.enum(['fr', 'ar', 'en']).optional().describe('Page language of the time calculator; the report email uses it.'),
   "sendReport": zod.boolean().optional().describe('The visitor asked to receive the calculator result by email (time calculator).'),
@@ -80,6 +80,8 @@ export const CreateWaitlistSignupResponse = zod.object({
 
 
 /**
+ * Deprecated (#126): the landing page no longer links to it. Each download is logged (`event: deprecated_use`, `feature: seller_guide`) to measure remaining use before the endpoint is removed in a later, announced step (E1).
+ * @deprecated
  * @summary Download the anti-returns guide as a PDF
  */
 export const DownloadSellerGuideResponse = zod.unknown()

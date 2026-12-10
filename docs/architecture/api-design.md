@@ -13,7 +13,9 @@
 | GET | `/api/healthz` | liveness (never touches the DB) | 200 `{status:"ok"}` |
 | GET | `/api/readyz` | readiness (`SELECT 1`) | 200 `{status:"ok"}`, 503 `{error}` |
 | POST | `/api/waitlist` | waitlist / seller-guide / time-calculator signup (upsert on email+tag). `time-calculator` (#122) requires `firstName` and a `report` with exactly the `CalculatorReport` fields (unknown keys or out-of-range values → 400), plus optional `lang` and `sendReport`. The server recomputes `report.hoursPerYear` from the answers. Limits (#120): 10/hour per IP, 5/day per email. Honeypot field `website`: if it is filled, the server answers 201 but stores nothing | 201 `{success,message}`, 400/500 `{error}`, 429 `{error, code: rate_limited}` + `Retry-After` |
-| GET | `/api/seller-guide.pdf` | PDF download (deprecation planned, #126) | 200 `application/pdf` |
+| GET | `/api/seller-guide.pdf` | PDF download. **Deprecated** (#126, `deprecated: true` in the spec, as is the `seller-guide` signup tag); still served | 200 `application/pdf` |
+
+**Measuring remaining use of the seller guide (#126).** Each PDF download and each `seller-guide` signup logs one line without personal data. Count them in Cloud Logging (Logs Explorer, project `dropi-tn`) with `jsonPayload.event="deprecated_use" AND jsonPayload.feature="seller_guide"`, grouped by `jsonPayload.via` (`pdf` or `signup`). Removing the endpoint and the tag is a later E1 step, once the count stays at zero.
 
 ## Conventions in force
 - JSON bodies; validation errors → `400 {error}` with a generic, user-safe message; unexpected → `500 {error}`; dependencies down → `503 {error}`.

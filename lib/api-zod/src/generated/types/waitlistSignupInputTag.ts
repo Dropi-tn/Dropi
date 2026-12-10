@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * `seller-guide` is deprecated (#126): still accepted and logged as `deprecated_use` until its announced removal (E1). Use `waitlist` or `time-calculator`.
+ */
 export type WaitlistSignupInputTag = typeof WaitlistSignupInputTag[keyof typeof WaitlistSignupInputTag];
 
 
