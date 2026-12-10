@@ -33,6 +33,22 @@ export const createWaitlistSignupBodyEmailMax = 254;
 
 export const createWaitlistSignupBodyFirstNameMax = 80;
 
+export const createWaitlistSignupBodyReportParcelsPerYearMin = 0;
+export const createWaitlistSignupBodyReportParcelsPerYearMax = 200;
+
+export const createWaitlistSignupBodyReportSenderTripMinutesMin = 0;
+export const createWaitlistSignupBodyReportSenderTripMinutesMax = 300;
+
+export const createWaitlistSignupBodyReportWaitingMinutesMin = 0;
+export const createWaitlistSignupBodyReportWaitingMinutesMax = 300;
+
+export const createWaitlistSignupBodyReportRecipientTripMinutesMin = 0;
+export const createWaitlistSignupBodyReportRecipientTripMinutesMax = 300;
+
+export const createWaitlistSignupBodyReportHoursPerYearMin = 0;
+
+export const createWaitlistSignupBodyReportCityMax = 80;
+
 export const createWaitlistSignupBodyWebsiteMax = 500;
 
 
@@ -40,8 +56,20 @@ export const createWaitlistSignupBodyWebsiteMax = 500;
 export const CreateWaitlistSignupBody = zod.object({
   "email": zod.email().max(createWaitlistSignupBodyEmailMax),
   "firstName": zod.string().max(createWaitlistSignupBodyFirstNameMax).optional(),
-  "tag": zod.enum(['waitlist', 'seller-guide']),
+  "tag": zod.enum(['waitlist', 'seller-guide', 'time-calculator']),
   "monthlyOrders": zod.enum(['under-20', '20-100', 'over-100']).optional(),
+  "lang": zod.enum(['fr', 'ar', 'en']).optional().describe('Page language of the time calculator; the report email uses it.'),
+  "sendReport": zod.boolean().optional().describe('The visitor asked to receive the calculator result by email (time calculator).'),
+  "report": zod.object({
+  "method": zod.enum(['post', 'louage', 'friend', 'other']).describe('How the visitor sends parcels today.'),
+  "parcelsPerYear": zod.int().min(createWaitlistSignupBodyReportParcelsPerYearMin).max(createWaitlistSignupBodyReportParcelsPerYearMax),
+  "senderTripMinutes": zod.int().min(createWaitlistSignupBodyReportSenderTripMinutesMin).max(createWaitlistSignupBodyReportSenderTripMinutesMax),
+  "waitingMinutes": zod.int().min(createWaitlistSignupBodyReportWaitingMinutesMin).max(createWaitlistSignupBodyReportWaitingMinutesMax),
+  "recipientMoves": zod.boolean().describe('The recipient travels to collect the parcel.'),
+  "recipientTripMinutes": zod.int().min(createWaitlistSignupBodyReportRecipientTripMinutesMin).max(createWaitlistSignupBodyReportRecipientTripMinutesMax).optional(),
+  "hoursPerYear": zod.number().min(createWaitlistSignupBodyReportHoursPerYearMin).optional().describe('Ignored on input; the stored value is computed by the server.'),
+  "city": zod.string().max(createWaitlistSignupBodyReportCityMax).optional().describe('The sender\'s city, as typed.')
+}).optional().describe('Time-calculator answers (#122), required with tag `time-calculator`. Bounded: explicit properties only. `hoursPerYear` is recomputed by the server from the answers.'),
   "website": zod.string().max(createWaitlistSignupBodyWebsiteMax).optional().describe('Honeypot (#120), hidden from people in the forms: leave it empty. A filled value is answered with the normal 201 response, but nothing is stored.')
 })
 

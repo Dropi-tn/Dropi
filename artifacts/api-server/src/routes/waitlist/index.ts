@@ -26,6 +26,17 @@ const perEmail = rateLimit({
   },
 });
 
+// Time calculator (#122): the report must have exactly the documented shape
+// (unknown keys -> 400), and the hours are computed here, never taken from the client.
+const CalculatorReport = CreateWaitlistSignupBody.shape.report.unwrap().strict();
+type CalculatorReportInput = NonNullable<typeof CreateWaitlistSignupBody._output.report>;
+
+/** Hours a year spent sending parcels today (sender trip + waiting + recipient trip), 1 decimal. */
+export function calculatorHours(r: CalculatorReportInput): number {
+  const minutes = r.parcelsPerYear * (r.senderTripMinutes + r.waitingMinutes + (r.recipientMoves ? (r.recipientTripMinutes ?? 0) : 0));
+  return Math.round((minutes / 60) * 10) / 10;
+}
+
 const saved = () => CreateWaitlistSignupResponse.parse({ success: true, message: "Signup saved." });
 
 router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
@@ -50,7 +61,25 @@ router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
 
   const signup = parsed.data;
   const firstName = signup.firstName?.trim() || null;
-  if (signup.tag === "seller-guide" && !firstName) {
+  // Calculator fields are stored only for calculator signups; other forms keep them NULL.
+  // The report is checked before the first name, so a calculator body without a report
+  // keeps the generic message pinned by the contract tests.
+  let calculator: { lang: string | null; sendReport: boolean; report: Record<string, unknown> } | null = null;
+  if (signup.tag === "time-calculator") {
+    const report = CalculatorReport.safeParse(body.report);
+    if (!report.success) {
+      res.status(400).json({ error: "Please check your signup details." });
+      return;
+    }
+    const { hoursPerYear: _ignored, city, ...answers } = report.data;
+    calculator = {
+      lang: signup.lang ?? null,
+      sendReport: signup.sendReport ?? false,
+      report: { ...answers, ...(city?.trim() ? { city: city.trim() } : {}), hoursPerYear: calculatorHours(report.data) },
+    };
+  }
+
+  if ((signup.tag === "seller-guide" || signup.tag === "time-calculator") && !firstName) {
     res.status(400).json({ error: "Please enter your first name." });
     return;
   }
@@ -63,12 +92,14 @@ router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
         firstName,
         tag: signup.tag,
         monthlyOrders: signup.monthlyOrders ?? null,
+        ...(calculator ?? {}),
       })
       .onConflictDoUpdate({
         target: [waitlistSignupsTable.email, waitlistSignupsTable.tag],
         set: {
           firstName,
           monthlyOrders: signup.monthlyOrders ?? null,
+          ...(calculator ?? {}),
           updatedAt: new Date(),
         },
       });

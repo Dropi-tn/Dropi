@@ -87,6 +87,29 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
     expect(stored).toEqual([{ lang: "ar", send_report: true, report, report_sent_at: null }]);
   });
 
+  it("stores a time-calculator signup from the API with the computed hours (#122)", async () => {
+    await request(app)
+      .post("/api/waitlist")
+      .send({
+        email: "amel@exemple.tn",
+        firstName: "Amel",
+        tag: "time-calculator",
+        lang: "fr",
+        sendReport: true,
+        report: { method: "louage", parcelsPerYear: 12, senderTripMinutes: 30, waitingMinutes: 15, recipientMoves: false, city: "Sfax" },
+      })
+      .expect(201);
+    const { rows: stored } = await dbModule.pool.query("SELECT tag, lang, send_report, report FROM waitlist_signups");
+    expect(stored).toEqual([
+      {
+        tag: "time-calculator",
+        lang: "fr",
+        send_report: true,
+        report: { method: "louage", parcelsPerYear: 12, senderTripMinutes: 30, waitingMinutes: 15, recipientMoves: false, city: "Sfax", hoursPerYear: 9 },
+      },
+    ]);
+  });
+
   describe("abuse protection (#120)", () => {
     // A fresh client address per test (loopback is a trusted proxy, so X-Forwarded-For is used).
     // Documentation ranges (RFC 5737); a counter from a random start keeps them distinct within a run.

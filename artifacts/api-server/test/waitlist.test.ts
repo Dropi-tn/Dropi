@@ -154,3 +154,79 @@ describe("GET /api/seller-guide.pdf", () => {
     expect(Buffer.from(res.body).subarray(0, 5).toString()).toBe("%PDF-");
   });
 });
+
+describe("POST /api/waitlist time calculator (#122)", () => {
+  const report = {
+    method: "post",
+    parcelsPerYear: 6,
+    senderTripMinutes: 40,
+    waitingMinutes: 20,
+    recipientMoves: true,
+    recipientTripMinutes: 40,
+    city: " Tunis ",
+  };
+  const calc = (extra: object = {}, r: object = report) =>
+    request(app)
+      .post("/api/waitlist")
+      .send({ email: "nour@exemple.tn", firstName: "Nour", tag: "time-calculator", lang: "ar", sendReport: true, report: r, ...extra });
+
+  it("saves the signup with the report and server-computed hours, same 201 body", async () => {
+    const res = await calc({}, { ...report, hoursPerYear: 999 });
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ success: true, message: "Signup saved." });
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tag: "time-calculator",
+        lang: "ar",
+        sendReport: true,
+        report: {
+          method: "post",
+          parcelsPerYear: 6,
+          senderTripMinutes: 40,
+          waitingMinutes: 20,
+          recipientMoves: true,
+          recipientTripMinutes: 40,
+          city: "Tunis",
+          hoursPerYear: 10,
+        },
+      }),
+    );
+  });
+
+  it("the recipient trip counts only when the recipient travels", async () => {
+    await calc({}, { ...report, recipientMoves: false });
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({ report: expect.objectContaining({ hoursPerYear: 6 }) }));
+  });
+
+  it.each([
+    ["no report", { report: undefined }, report],
+    ["unknown key", {}, { ...report, extra: "x" }],
+    ["unknown method", {}, { ...report, method: "La Poste" }],
+    ["too many parcels", {}, { ...report, parcelsPerYear: 201 }],
+    ["minutes out of range", {}, { ...report, waitingMinutes: 301 }],
+    ["decimal parcels", {}, { ...report, parcelsPerYear: 1.5 }],
+    ["city too long", {}, { ...report, city: "x".repeat(81) }],
+    ["oversized report", {}, { ...report, city: "x".repeat(20_000) }],
+    ["bad lang", { lang: "de" }, report],
+  ])("%s -> 400, nothing stored", async (_, extra, r) => {
+    const res = await calc(extra, r);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Please check your signup details." });
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("requires a first name like the seller guide", async () => {
+    const res = await calc({ firstName: " " });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Please enter your first name." });
+  });
+
+  it("other tags never store calculator fields", async () => {
+    await request(app)
+      .post("/api/waitlist")
+      .send({ email: "sami@exemple.tn", tag: "waitlist", lang: "fr", sendReport: true });
+    const stored = (values.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+    expect(stored).not.toHaveProperty("report");
+    expect(stored).not.toHaveProperty("sendReport");
+  });
+});

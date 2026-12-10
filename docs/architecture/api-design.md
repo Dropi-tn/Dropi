@@ -12,7 +12,7 @@
 |---|---|---|---|
 | GET | `/api/healthz` | liveness (never touches the DB) | 200 `{status:"ok"}` |
 | GET | `/api/readyz` | readiness (`SELECT 1`) | 200 `{status:"ok"}`, 503 `{error}` |
-| POST | `/api/waitlist` | waitlist / seller-guide signup (upsert on email+tag). Limits (#120): 10/hour per IP, 5/day per email. Honeypot field `website`: if it is filled, the server answers 201 but stores nothing | 201 `{success,message}`, 400/500 `{error}`, 429 `{error, code: rate_limited}` + `Retry-After` |
+| POST | `/api/waitlist` | waitlist / seller-guide / time-calculator signup (upsert on email+tag). `time-calculator` (#122) requires `firstName` and a `report` with exactly the `CalculatorReport` fields (unknown keys or out-of-range values → 400), plus optional `lang` and `sendReport`. The server recomputes `report.hoursPerYear` from the answers. Limits (#120): 10/hour per IP, 5/day per email. Honeypot field `website`: if it is filled, the server answers 201 but stores nothing | 201 `{success,message}`, 400/500 `{error}`, 429 `{error, code: rate_limited}` + `Retry-After` |
 | GET | `/api/seller-guide.pdf` | PDF download (deprecation planned, #126) | 200 `application/pdf` |
 
 ## Conventions in force
