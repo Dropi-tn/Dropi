@@ -5,6 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CalculatorReport } from './calculatorReport';
+import type { WaitlistSignupInputLang } from './waitlistSignupInputLang';
 import type { WaitlistSignupInputMonthlyOrders } from './waitlistSignupInputMonthlyOrders';
 import type { WaitlistSignupInputTag } from './waitlistSignupInputTag';
 
@@ -15,6 +17,11 @@ export interface WaitlistSignupInput {
   firstName?: string;
   tag: WaitlistSignupInputTag;
   monthlyOrders?: WaitlistSignupInputMonthlyOrders;
+  /** Page language of the time calculator; the report email uses it. */
+  lang?: WaitlistSignupInputLang;
+  /** The visitor asked to receive the calculator result by email (time calculator). */
+  sendReport?: boolean;
+  report?: CalculatorReport;
   /**
      * Honeypot (#120), hidden from people in the forms: leave it empty. A filled value is answered with the normal 201 response, but nothing is stored.
      * @maxLength 500

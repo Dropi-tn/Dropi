@@ -455,10 +455,19 @@ components:
           maxLength: 80
         tag:
           type: string
-          enum: [waitlist, seller-guide]
+          enum: [waitlist, seller-guide, time-calculator]
         monthlyOrders:
           type: string
           enum: [under-20, 20-100, over-100]
+        lang:
+          type: string
+          enum: [fr, ar, en]
+          description: Page language of the time calculator; the report email uses it.
+        sendReport:
+          type: boolean
+          description: The visitor asked to receive the calculator result by email (time calculator).
+        report:
+          $ref: "#/components/schemas/CalculatorReport"
         website:
           type: string
           maxLength: 500
@@ -468,6 +477,45 @@ components:
       required:
         - email
         - tag
+    CalculatorReport:
+      type: object
+      additionalProperties: false
+      description: >-
+        Time-calculator answers (#122), required with tag `time-calculator`. Bounded: explicit
+        properties only. `hoursPerYear` is recomputed by the server from the answers.
+      required: [method, parcelsPerYear, senderTripMinutes, waitingMinutes, recipientMoves]
+      properties:
+        method:
+          type: string
+          enum: [post, louage, friend, other]
+          description: How the visitor sends parcels today.
+        parcelsPerYear:
+          type: integer
+          minimum: 0
+          maximum: 200
+        senderTripMinutes:
+          type: integer
+          minimum: 0
+          maximum: 300
+        waitingMinutes:
+          type: integer
+          minimum: 0
+          maximum: 300
+        recipientMoves:
+          type: boolean
+          description: The recipient travels to collect the parcel.
+        recipientTripMinutes:
+          type: integer
+          minimum: 0
+          maximum: 300
+        hoursPerYear:
+          type: number
+          minimum: 0
+          description: Ignored on input; the stored value is computed by the server.
+        city:
+          type: string
+          maxLength: 80
+          description: The sender's city, as typed.
     WaitlistSignupResponse:
       type: object
       properties:

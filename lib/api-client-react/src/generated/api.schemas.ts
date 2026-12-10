@@ -120,6 +120,7 @@ export type WaitlistSignupInputTag = typeof WaitlistSignupInputTag[keyof typeof 
 export const WaitlistSignupInputTag = {
   waitlist: 'waitlist',
   'seller-guide': 'seller-guide',
+  'time-calculator': 'time-calculator',
 } as const;
 
 export type WaitlistSignupInputMonthlyOrders = typeof WaitlistSignupInputMonthlyOrders[keyof typeof WaitlistSignupInputMonthlyOrders];
@@ -131,6 +132,71 @@ export const WaitlistSignupInputMonthlyOrders = {
   'over-100': 'over-100',
 } as const;
 
+/**
+ * Page language of the time calculator; the report email uses it.
+ */
+export type WaitlistSignupInputLang = typeof WaitlistSignupInputLang[keyof typeof WaitlistSignupInputLang];
+
+
+export const WaitlistSignupInputLang = {
+  fr: 'fr',
+  ar: 'ar',
+  en: 'en',
+} as const;
+
+/**
+ * How the visitor sends parcels today.
+ */
+export type CalculatorReportMethod = typeof CalculatorReportMethod[keyof typeof CalculatorReportMethod];
+
+
+export const CalculatorReportMethod = {
+  post: 'post',
+  louage: 'louage',
+  friend: 'friend',
+  other: 'other',
+} as const;
+
+/**
+ * Time-calculator answers (#122), required with tag `time-calculator`. Bounded: explicit properties only. `hoursPerYear` is recomputed by the server from the answers.
+ */
+export interface CalculatorReport {
+  /** How the visitor sends parcels today. */
+  method: CalculatorReportMethod;
+  /**
+     * @minimum 0
+     * @maximum 200
+     */
+  parcelsPerYear: number;
+  /**
+     * @minimum 0
+     * @maximum 300
+     */
+  senderTripMinutes: number;
+  /**
+     * @minimum 0
+     * @maximum 300
+     */
+  waitingMinutes: number;
+  /** The recipient travels to collect the parcel. */
+  recipientMoves: boolean;
+  /**
+     * @minimum 0
+     * @maximum 300
+     */
+  recipientTripMinutes?: number;
+  /**
+     * Ignored on input; the stored value is computed by the server.
+     * @minimum 0
+     */
+  hoursPerYear?: number;
+  /**
+     * The sender's city, as typed.
+     * @maxLength 80
+     */
+  city?: string;
+}
+
 export interface WaitlistSignupInput {
   /** @maxLength 254 */
   email: string;
@@ -138,6 +204,11 @@ export interface WaitlistSignupInput {
   firstName?: string;
   tag: WaitlistSignupInputTag;
   monthlyOrders?: WaitlistSignupInputMonthlyOrders;
+  /** Page language of the time calculator; the report email uses it. */
+  lang?: WaitlistSignupInputLang;
+  /** The visitor asked to receive the calculator result by email (time calculator). */
+  sendReport?: boolean;
+  report?: CalculatorReport;
   /**
      * Honeypot (#120), hidden from people in the forms: leave it empty. A filled value is answered with the normal 201 response, but nothing is stored.
      * @maxLength 500

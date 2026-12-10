@@ -23,7 +23,7 @@
 | `monthly_orders` | text, nullable | `under-20`, `20-100`, `over-100` |
 | `lang` | text, nullable | time-calculator signups: page language `fr`, `ar` or `en` (validated by the API, #122) |
 | `send_report` | boolean, nullable | time-calculator signups: whether the visitor asked to receive the report by email |
-| `report` | jsonb, nullable | time-calculator inputs and results; bounded shape validated by the API (#122). No personal data beyond the row's email |
+| `report` | jsonb, nullable | time-calculator answers `{ method, parcelsPerYear, senderTripMinutes, waitingMinutes, recipientMoves, recipientTripMinutes?, city?, hoursPerYear }`; the shape is validated by the API, which also computes `hoursPerYear` (#122). No personal data beyond the row's email, except the free-text `city` |
 | `report_sent_at` | timestamptz, nullable | set when the report email has been delivered |
 | `created_at`, `updated_at` | timestamptz | `updated_at` set on upsert |
 
