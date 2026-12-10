@@ -28,3 +28,4 @@ export * from "./zones";
 export * from "./price-tables";
 export * from "./prices";
 export * from "./slots";
+export * from "./rate-limits";

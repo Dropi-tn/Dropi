@@ -113,6 +113,15 @@ Reference data, no personal data. The tables ship empty; the reviewed pilot zone
 
 Orders (#101) store a snapshot of their price, so archiving or editing a price table never changes an existing order.
 
+### `rate_limits` — `lib/db/src/schema/rate-limits.ts` (#119)
+| Column | Type | Notes |
+|---|---|---|
+| `key`, `window_start` | text, timestamptz | primary key; `key` is a SHA-256 of `<limit name>:<value>`, so no IP or email is stored |
+| `count` | integer | requests counted in the window, never above the limit |
+| `expires_at` | timestamptz | end of the window; indexed for the clean-up |
+
+Written by `consume()` in `artifacts/api-server/src/lib/rate-limit` with one `INSERT … ON CONFLICT DO UPDATE … WHERE count < limit`, so the limit holds across all function instances.
+
 ## Conventions
 - One file per table; export the table, a `createInsertSchema` insert schema and inferred types.
 - Integer minor units for money (millimes), never floats; `timestamptz` for time.
