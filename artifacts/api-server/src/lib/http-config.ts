@@ -31,3 +31,10 @@ export function allowedOrigins(env: NodeJS.ProcessEnv = process.env): string[] {
 
 /** Maximum JSON body size accepted by the Express parser. */
 export const JSON_BODY_LIMIT = "32kb";
+
+/**
+ * Larger limit for the one endpoint that takes a whole price grid (#140, up to 5000
+ * cells). Only this path; the route itself requires the ops or admin role.
+ */
+export const PRICE_GRID_PATH = /^\/api\/v1\/ops\/price-tables\/[^/]+\/prices$/;
+export const PRICE_GRID_BODY_LIMIT = "512kb";

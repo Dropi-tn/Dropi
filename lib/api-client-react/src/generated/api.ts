@@ -23,12 +23,18 @@ import type {
   ApiError,
   AppVersionUnsupportedResponse,
   ClientConfig,
+  ConflictResponse,
+  CreatePriceTableInput,
   ForbiddenResponse,
   HealthStatus,
+  ListPriceTablesParams,
   ListSlotsParams,
   Me,
   NotFoundResponse,
+  PriceTable,
+  PriceTableList,
   ProvisionMeInput,
+  ReplacePricesInput,
   SlotList,
   UnauthenticatedResponse,
   UpdateMeInput,
@@ -849,4 +855,388 @@ export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TErr
 
 
 
+
+export const getListPriceTablesUrl = (params?: ListPriceTablesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/price-tables?${stringifiedParams}` : `/api/v1/ops/price-tables`
+}
+
+/**
+ * @summary Price tables, newest first (#140)
+ */
+export const listPriceTables = async (params?: ListPriceTablesParams, options?: Parameters<typeof customFetch>[1]): Promise<PriceTableList> => {
+
+  return customFetch<PriceTableList>(getListPriceTablesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPriceTablesQueryKey = (params?: ListPriceTablesParams,) => {
+    return [
+    `/api/v1/ops/price-tables`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPriceTablesQueryOptions = <TData = Awaited<ReturnType<typeof listPriceTables>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListPriceTablesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPriceTablesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPriceTables>>> = ({ signal }) => listPriceTables(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPriceTablesQueryResult = NonNullable<Awaited<ReturnType<typeof listPriceTables>>>
+export type ListPriceTablesQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/** @summary Price tables, newest first (#140) */
+export function useListPriceTables<TData = Awaited<ReturnType<typeof listPriceTables>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListPriceTablesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPriceTablesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreatePriceTableUrl = () => {
+
+
+
+
+  return `/api/v1/ops/price-tables`
+}
+
+/**
+ * Audited (`price_table.create`). With `copyFrom`, the cells of that table are copied, so the usual flow is: copy the active table, edit the draft, activate it.
+ * @summary Create a draft price table, empty or copied from another table (#140)
+ */
+export const createPriceTable = async (createPriceTableInput: CreatePriceTableInput, options?: Parameters<typeof customFetch>[1]): Promise<PriceTable> => {
+
+  return customFetch<PriceTable>(getCreatePriceTableUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createPriceTableInput)
+  }
+);}
+
+
+
+
+
+export const getCreatePriceTableMutationKey = () => ['createPriceTable'] as const;
+
+export const getCreatePriceTableMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPriceTable>>, TError,CreatePriceTableMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPriceTable>>, TError,CreatePriceTableMutationVariables, TContext> => {
+
+const mutationKey = getCreatePriceTableMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPriceTable>>, CreatePriceTableMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPriceTable(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePriceTableMutationResult = NonNullable<Awaited<ReturnType<typeof createPriceTable>>>
+    export type CreatePriceTableMutationBody = BodyType<CreatePriceTableInput>
+    export type CreatePriceTableMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+    export type CreatePriceTableMutationVariables = {data: BodyType<CreatePriceTableInput>}
+
+    /**
+ * Audited (`price_table.create`). With `copyFrom`, the cells of that table are copied, so the usual flow is: copy the active table, edit the draft, activate it.
+ * @summary Create a draft price table, empty or copied from another table (#140)
+ */
+export const useCreatePriceTable = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPriceTable>>, TError,CreatePriceTableMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPriceTable>>,
+        TError,
+        CreatePriceTableMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePriceTableMutationOptions(options));
+    }
+
+export const getGetPriceTableUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/price-tables/${id}`
+}
+
+/**
+ * @summary A price table with all its cells (#140)
+ */
+export const getPriceTable = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<PriceTable> => {
+
+  return customFetch<PriceTable>(getGetPriceTableUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPriceTableQueryKey = (id: string,) => {
+    return [
+    `/api/v1/ops/price-tables/${id}`
+    ] as const;
+    }
+
+
+export const getGetPriceTableQueryOptions = <TData = Awaited<ReturnType<typeof getPriceTable>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPriceTableQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPriceTable>>> = ({ signal }) => getPriceTable(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPriceTableQueryResult = NonNullable<Awaited<ReturnType<typeof getPriceTable>>>
+export type GetPriceTableQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/** @summary A price table with all its cells (#140) */
+export function useGetPriceTable<TData = Awaited<ReturnType<typeof getPriceTable>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPriceTableQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReplacePriceTablePricesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/price-tables/${id}/prices`
+}
+
+/**
+ * Replaces the whole grid in one transaction (naturally idempotent). Only drafts can be edited: an active or archived table answers 409 `conflict`, so orders priced from it keep matching it. Zones are given by code; an unknown zone or a duplicate cell answers 400 with `details.invalid`. Audited (`price_table.update`, cell counts only).
+ * @summary Replace all cells of a draft price table (#140)
+ */
+export const replacePriceTablePrices = async (id: string,
+    replacePricesInput: ReplacePricesInput, options?: Parameters<typeof customFetch>[1]): Promise<PriceTable> => {
+
+  return customFetch<PriceTable>(getReplacePriceTablePricesUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(replacePricesInput)
+  }
+);}
+
+
+
+
+
+export const getReplacePriceTablePricesMutationKey = () => ['replacePriceTablePrices'] as const;
+
+export const getReplacePriceTablePricesMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replacePriceTablePrices>>, TError,ReplacePriceTablePricesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replacePriceTablePrices>>, TError,ReplacePriceTablePricesMutationVariables, TContext> => {
+
+const mutationKey = getReplacePriceTablePricesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replacePriceTablePrices>>, ReplacePriceTablePricesMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  replacePriceTablePrices(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplacePriceTablePricesMutationResult = NonNullable<Awaited<ReturnType<typeof replacePriceTablePrices>>>
+    export type ReplacePriceTablePricesMutationBody = BodyType<ReplacePricesInput>
+    export type ReplacePriceTablePricesMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type ReplacePriceTablePricesMutationVariables = {id: string;data: BodyType<ReplacePricesInput>}
+
+    /**
+ * Replaces the whole grid in one transaction (naturally idempotent). Only drafts can be edited: an active or archived table answers 409 `conflict`, so orders priced from it keep matching it. Zones are given by code; an unknown zone or a duplicate cell answers 400 with `details.invalid`. Audited (`price_table.update`, cell counts only).
+ * @summary Replace all cells of a draft price table (#140)
+ */
+export const useReplacePriceTablePrices = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replacePriceTablePrices>>, TError,ReplacePriceTablePricesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof replacePriceTablePrices>>,
+        TError,
+        ReplacePriceTablePricesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplacePriceTablePricesMutationOptions(options));
+    }
+
+export const getActivatePriceTableUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/price-tables/${id}/activate`
+}
+
+/**
+ * In one transaction, the current active table becomes `archived` and this draft becomes `active`; new quotes use it at once, existing orders keep their price snapshot. Activating the table that is already active is a no-op (200). An archived table or an empty draft answers 409 `conflict`. Audited (`price_table.activate`, with the previous table id).
+ * @summary Make a draft the active price table, atomically (#140)
+ */
+export const activatePriceTable = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<PriceTable> => {
+
+  return customFetch<PriceTable>(getActivatePriceTableUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getActivatePriceTableMutationKey = () => ['activatePriceTable'] as const;
+
+export const getActivatePriceTableMutationOptions = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activatePriceTable>>, TError,ActivatePriceTableMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof activatePriceTable>>, TError,ActivatePriceTableMutationVariables, TContext> => {
+
+const mutationKey = getActivatePriceTableMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof activatePriceTable>>, ActivatePriceTableMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  activatePriceTable(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActivatePriceTableMutationResult = NonNullable<Awaited<ReturnType<typeof activatePriceTable>>>
+
+    export type ActivatePriceTableMutationError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type ActivatePriceTableMutationVariables = {id: string}
+
+    /**
+ * In one transaction, the current active table becomes `archived` and this draft becomes `active`; new quotes use it at once, existing orders keep their price snapshot. Activating the table that is already active is a no-op (200). An archived table or an empty draft answers 409 `conflict`. Audited (`price_table.activate`, with the previous table id).
+ * @summary Make a draft the active price table, atomically (#140)
+ */
+export const useActivatePriceTable = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activatePriceTable>>, TError,ActivatePriceTableMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof activatePriceTable>>,
+        TError,
+        ActivatePriceTableMutationVariables,
+        TContext
+      > => {
+      return useMutation(getActivatePriceTableMutationOptions(options));
+    }
 

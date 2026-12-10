@@ -6,6 +6,7 @@ import { clientVersionGate } from "../../middlewares/client-version";
 import catalogRouter from "./catalog";
 import configRouter from "./config";
 import meRouter from "./me";
+import opsPriceTablesRouter from "./ops-price-tables";
 
 // /api/v1 (ADR 0006). Private by default (ADR 0007, #96): every route is mounted
 // in one of three groups, and only the first is reachable without a token.
@@ -31,7 +32,8 @@ export const V1_ROUTES: V1Routes = {
   publicRoutes: [configRouter, catalogRouter],
   // /me: POST provisions the user, so it must run before requireUser (#129).
   signedInRoutes: [meRouter],
-  userRoutes: [],
+  // Ops: price tables (#140), roles checked inside with requireRole().
+  userRoutes: [opsPriceTablesRouter],
 };
 
 export function createV1Router(routes: V1Routes = V1_ROUTES): IRouter {

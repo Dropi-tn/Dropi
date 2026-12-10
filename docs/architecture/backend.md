@@ -16,6 +16,8 @@ artifacts/api-server/
   src/routes/v1/me.ts       GET/POST/PATCH /v1/me: lazy provisioning of the signed-in user (#129)
   src/routes/v1/config.ts   GET /v1/config: client-visible flags, public (#75)
   src/routes/v1/catalog.ts  GET /v1/zones, GET /v1/slots: public reference data, CDN-cacheable (#139)
+  src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
+  src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)
   src/lib/api-error.ts      ApiHttpError + unauthenticated() / forbidden() / notFound() (ADR 0006 bodies)
   src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres;
                             sessions.ts: revokeSessions, banUser/unbanUser, grantRole/removeRole (audited, #97)

@@ -18,6 +18,8 @@ tags:
     description: Client-visible feature flags and settings (ADR 0012)
   - name: catalog
     description: Public reference data for booking (zones and pickup slots, #139)
+  - name: ops
+    description: Operations staff only (roles ops or admin)
 paths:
   /healthz:
     get:
@@ -281,6 +283,161 @@ paths:
           $ref: "#/components/responses/AppVersionUnsupported"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/ops/price-tables:
+    get:
+      operationId: listPriceTables
+      tags: [ops]
+      summary: Price tables, newest first (#140)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of price tables
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceTableList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+    post:
+      operationId: createPriceTable
+      tags: [ops]
+      summary: Create a draft price table, empty or copied from another table (#140)
+      description: >-
+        Audited (`price_table.create`). With `copyFrom`, the cells of that table are copied, so
+        the usual flow is: copy the active table, edit the draft, activate it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePriceTableInput"
+      responses:
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceTable"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/price-tables/{id}:
+    parameters:
+      - $ref: "#/components/parameters/PriceTableId"
+    get:
+      operationId: getPriceTable
+      tags: [ops]
+      summary: A price table with all its cells (#140)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The price table
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceTable"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/price-tables/{id}/prices:
+    parameters:
+      - $ref: "#/components/parameters/PriceTableId"
+    put:
+      operationId: replacePriceTablePrices
+      tags: [ops]
+      summary: Replace all cells of a draft price table (#140)
+      description: >-
+        Replaces the whole grid in one transaction (naturally idempotent). Only drafts can be
+        edited: an active or archived table answers 409 `conflict`, so orders priced from it
+        keep matching it. Zones are given by code; an unknown zone or a duplicate cell answers
+        400 with `details.invalid`. Audited (`price_table.update`, cell counts only).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplacePricesInput"
+      responses:
+        "200":
+          description: The updated draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceTable"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/price-tables/{id}/activate:
+    parameters:
+      - $ref: "#/components/parameters/PriceTableId"
+    post:
+      operationId: activatePriceTable
+      tags: [ops]
+      summary: Make a draft the active price table, atomically (#140)
+      description: >-
+        In one transaction, the current active table becomes `archived` and this draft becomes
+        `active`; new quotes use it at once, existing orders keep their price snapshot. Activating
+        the table that is already active is a no-op (200). An archived table or an empty draft
+        answers 409 `conflict`. Audited (`price_table.activate`, with the previous table id).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The table, now active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceTable"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
 components:
   securitySchemes:
     bearerAuth:
@@ -313,6 +470,12 @@ components:
             $ref: "#/components/schemas/ApiError"
     ValidationFailed:
       description: Invalid request body
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Conflict:
+      description: The object's current state does not allow this (`code` = `conflict`)
       content:
         application/json:
           schema:
@@ -577,6 +740,96 @@ components:
           description: Correlates the response with server logs.
       required:
         - error
+    ParcelSize:
+      type: string
+      enum: [small, medium, large]
+    PriceCell:
+      type: object
+      additionalProperties: false
+      required: [from, to, size, amountMillimes]
+      properties:
+        from:
+          type: string
+          description: Pickup zone code.
+          pattern: "^[a-z0-9-]{1,40}$"
+        to:
+          type: string
+          description: Delivery zone code.
+          pattern: "^[a-z0-9-]{1,40}$"
+        size:
+          $ref: "#/components/schemas/ParcelSize"
+        amountMillimes:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+          description: Price in millimes (1 TND = 1000), integer.
+    PriceTableStatus:
+      type: string
+      enum: [draft, active, archived]
+    PriceTableSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, status, activatedAt, createdAt, cellCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          $ref: "#/components/schemas/PriceTableStatus"
+        activatedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        cellCount:
+          type: integer
+    PriceTable:
+      allOf:
+        - $ref: "#/components/schemas/PriceTableSummary"
+        - type: object
+          required: [prices]
+          properties:
+            prices:
+              type: array
+              items:
+                $ref: "#/components/schemas/PriceCell"
+    PriceTableList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceTableSummary"
+        nextCursor:
+          type: [string, "null"]
+    CreatePriceTableInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        copyFrom:
+          type: string
+          format: uuid
+          description: Copy the cells of this price table (usually the active one).
+    ReplacePricesInput:
+      type: object
+      additionalProperties: false
+      required: [prices]
+      properties:
+        prices:
+          type: array
+          maxItems: 5000
+          items:
+            $ref: "#/components/schemas/PriceCell"
     ErrorCode:
       type: string
       description: Stable machine-readable error codes (ADR 0006).
@@ -612,6 +865,13 @@ components:
       description: Opaque cursor from a previous page's `nextCursor`.
       schema:
         type: string
+    PriceTableId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     IdempotencyKey:
       name: Idempotency-Key
       in: header
