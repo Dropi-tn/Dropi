@@ -105,11 +105,16 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
       expect(res.status, JSON.stringify(overrides)).toBe(400);
       expect(res.body.code).toBe("validation_failed");
       expect(res.body.requestId).toEqual(expect.any(String));
-      expect((res.body.details.invalid as string[]).some((p) => p.startsWith(field)), JSON.stringify(res.body)).toBe(true);
+      expect(
+        (res.body.details.invalid as string[]).some((p) => p.startsWith(field)),
+        JSON.stringify(res.body),
+      ).toBe(true);
     }
     const missing = await request(app).post("/api/v1/addresses").set("Authorization", as("alice")).send({});
     expect(missing.status).toBe(400);
-    expect(missing.body.details.invalid).toEqual(expect.arrayContaining(["governorate", "landmark", "recipientName", "recipientPhone"]));
+    expect(missing.body.details.invalid).toEqual(
+      expect.arrayContaining(["governorate", "landmark", "recipientName", "recipientPhone"]),
+    );
   });
 
   it("authorization matrix: another user's address is a 404 on every endpoint, and stays unchanged", async () => {
@@ -128,7 +133,9 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
       expect(list.status).toBe(200);
       expect(list.body.items.map((a: { id: string }) => a.id)).not.toContain(mine);
     }
-    const row = await q<{ label: string; deleted_at: Date | null }>("select label, deleted_at from addresses where id = $1", [mine]);
+    const row = await q<{ label: string; deleted_at: Date | null }>("select label, deleted_at from addresses where id = $1", [
+      mine,
+    ]);
     expect(row.rows[0]).toEqual({ label: "Alice", deleted_at: null });
   });
 
@@ -173,7 +180,9 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
     expect((await request(app).delete(`/api/v1/addresses/${id}`).set("Authorization", auth)).status).toBe(204);
     expect((await request(app).delete(`/api/v1/addresses/${id}`).set("Authorization", auth)).status).toBe(404);
     expect((await request(app).get(`/api/v1/addresses/${id}`).set("Authorization", auth)).status).toBe(404);
-    expect((await request(app).patch(`/api/v1/addresses/${id}`).set("Authorization", auth).send({ label: "x" })).status).toBe(404);
+    expect((await request(app).patch(`/api/v1/addresses/${id}`).set("Authorization", auth).send({ label: "x" })).status).toBe(
+      404,
+    );
     const list = await request(app).get("/api/v1/addresses?limit=100").set("Authorization", auth);
     expect(list.body.items.map((a: { id: string }) => a.id)).not.toContain(id);
     const row = await q<{ deleted_at: Date | null }>("select deleted_at from addresses where id = $1", [id]);
@@ -204,7 +213,8 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
 
   it("replays a create with the same Idempotency-Key instead of saving a second address", async () => {
     const key = randomUUID();
-    const send = () => request(app).post("/api/v1/addresses").set("Authorization", as("fresh")).set("Idempotency-Key", key).send(body());
+    const send = () =>
+      request(app).post("/api/v1/addresses").set("Authorization", as("fresh")).set("Idempotency-Key", key).send(body());
     const first = await send();
     const second = await send();
     expect(first.status).toBe(201);
@@ -221,7 +231,10 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
   it("caps live addresses per user at 50, counting deleted ones out", async () => {
     const { MAX_ADDRESSES_PER_USER } = await import("../src/lib/addresses");
     const userId = (await q<{ id: string }>("select id from users where firebase_uid = $1", [`${run}-ops`])).rows[0].id;
-    const live = Number((await q<{ n: string }>("select count(*) as n from addresses where user_id = $1 and deleted_at is null", [userId])).rows[0].n);
+    const live = Number(
+      (await q<{ n: string }>("select count(*) as n from addresses where user_id = $1 and deleted_at is null", [userId])).rows[0]
+        .n,
+    );
     for (let i = live; i < MAX_ADDRESSES_PER_USER; i++) {
       await q(
         "insert into addresses (user_id, governorate, landmark, recipient_name, recipient_phone_e164) values ($1, 'Tunis', 'L', 'R', '+21620123456')",

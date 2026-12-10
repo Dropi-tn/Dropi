@@ -28,7 +28,8 @@ export function normalizeTunisianPhone(input: string): string | null {
   if (compact.startsWith("+216")) digits = compact.slice(4);
   else if (compact.startsWith("00216")) digits = compact.slice(5);
   else if (compact.startsWith("216") && compact.length === 11) digits = compact.slice(3);
-  else if (compact.startsWith("+")) return null; // another country
+  else if (compact.startsWith("+"))
+    return null; // another country
   else digits = compact;
   const e164 = `+216${digits}`;
   return isAllowedPhone(e164) ? e164 : null;

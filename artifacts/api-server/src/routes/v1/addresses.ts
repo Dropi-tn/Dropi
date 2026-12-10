@@ -27,8 +27,7 @@ const idOf = (req: Request) => {
   if (!parsed.success) throw notFound(); // a malformed id cannot exist
   return parsed.data.id;
 };
-const bodyOf = (req: Request) =>
-  req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+const bodyOf = (req: Request) => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
 
 router.get("/addresses", async (req, res) => {
   const parsed = ListAddressesQueryParams.safeParse(req.query);

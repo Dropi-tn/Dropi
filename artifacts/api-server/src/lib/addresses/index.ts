@@ -58,7 +58,11 @@ function toAddress<T extends Row>({ lat, lng, ...rest }: T) {
 }
 
 const owned = (userId: string, id?: string) =>
-  and(eq(addressesTable.userId, userId), isNull(addressesTable.deletedAt), id === undefined ? undefined : eq(addressesTable.id, id));
+  and(
+    eq(addressesTable.userId, userId),
+    isNull(addressesTable.deletedAt),
+    id === undefined ? undefined : eq(addressesTable.id, id),
+  );
 
 /**
  * Turns the API fields into column values: trims text (blank optional text becomes
