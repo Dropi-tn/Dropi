@@ -4,6 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db, priceTablesTable, pricesTable, zonesTable, type ParcelSize, type PriceTableStatus } from "@workspace/db";
 import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
+import { decodeCursor, encodeCursor } from "../pagination";
 
 // Price tables for ops (#140, epic #10). Ops create a draft (usually a copy of the
 // active table), replace its cells, then activate it: in one transaction the active
@@ -44,15 +45,6 @@ export async function getPriceTable(id: string, executor: Tx | typeof db = db) {
     .where(eq(pricesTable.priceTableId, id))
     .orderBy(fromZone.code, toZone.code, pricesTable.size);
   return { ...table, prices };
-}
-
-// Cursor = base64url("<created_at ISO>|<id>") of the last item (newest first).
-const encodeCursor = (createdAt: Date, id: string) => Buffer.from(`${createdAt.toISOString()}|${id}`).toString("base64url");
-function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
-  const [iso, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
-  const createdAt = new Date(iso ?? "");
-  if (Number.isNaN(createdAt.getTime()) || !/^[0-9a-f-]{36}$/i.test(id ?? "")) return null;
-  return { createdAt, id };
 }
 
 // Postgres keeps microseconds, a JS Date milliseconds: page on the truncated value.

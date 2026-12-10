@@ -391,3 +391,258 @@ export const ActivatePriceTableResponse = zod.object({
 }))
 
 
+/**
+ * @summary The signed-in user's addresses, newest first (#136)
+ */
+export const listAddressesQueryLimitDefault = 20;
+export const listAddressesQueryLimitMin = 1;
+export const listAddressesQueryLimitMax = 100;
+
+
+
+export const ListAddressesQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(listAddressesQueryLimitMin).max(listAddressesQueryLimitMax).default(listAddressesQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
+  "cursor": zod.coerce.string().optional().describe('Opaque cursor from a previous page\'s `nextCursor`.')
+})
+
+export const listAddressesResponseItemsItemPinOneLatMin = -90;
+export const listAddressesResponseItemsItemPinOneLatMax = 90;
+
+export const listAddressesResponseItemsItemPinOneLngMin = -180;
+export const listAddressesResponseItemsItemPinOneLngMax = 180;
+
+
+
+export const ListAddressesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string().nullable().describe('Free label chosen by the user ("Home", "Shop").'),
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string().describe('Mandatory landmark ("near the Total station").'),
+  "street": zod.string().nullable(),
+  "pin": zod.union([zod.object({
+  "lat": zod.number().min(listAddressesResponseItemsItemPinOneLatMin).max(listAddressesResponseItemsItemPinOneLatMax),
+  "lng": zod.number().min(listAddressesResponseItemsItemPinOneLngMin).max(listAddressesResponseItemsItemPinOneLngMax)
+}).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
+  "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string().describe('Recipient phone in E.164 (Tunisian number).'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+
+/**
+ * The recipient phone is normalised to E.164 and must be a Tunisian number. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
+ * @summary Save a new address (#136)
+ */
+export const CreateAddressHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const createAddressBodyLabelMax = 60;
+
+export const createAddressBodyGovernorateMin = 1;
+export const createAddressBodyGovernorateMax = 60;
+
+export const createAddressBodyDelegationMax = 100;
+
+export const createAddressBodyAreaMax = 100;
+
+export const createAddressBodyLandmarkMin = 1;
+export const createAddressBodyLandmarkMax = 200;
+
+export const createAddressBodyStreetMax = 200;
+
+export const createAddressBodyPinOneLatMin = -90;
+export const createAddressBodyPinOneLatMax = 90;
+
+export const createAddressBodyPinOneLngMin = -180;
+export const createAddressBodyPinOneLngMax = 180;
+
+export const createAddressBodyZoneCodeMax = 40;
+
+export const createAddressBodyRecipientNameMin = 1;
+export const createAddressBodyRecipientNameMax = 120;
+
+export const createAddressBodyRecipientPhoneMin = 8;
+export const createAddressBodyRecipientPhoneMax = 30;
+
+
+
+export const CreateAddressBody = zod.object({
+  "label": zod.string().max(createAddressBodyLabelMax).nullish(),
+  "governorate": zod.string().min(createAddressBodyGovernorateMin).max(createAddressBodyGovernorateMax),
+  "delegation": zod.string().max(createAddressBodyDelegationMax).nullish(),
+  "area": zod.string().max(createAddressBodyAreaMax).nullish(),
+  "landmark": zod.string().min(createAddressBodyLandmarkMin).max(createAddressBodyLandmarkMax),
+  "street": zod.string().max(createAddressBodyStreetMax).nullish(),
+  "pin": zod.union([zod.object({
+  "lat": zod.number().min(createAddressBodyPinOneLatMin).max(createAddressBodyPinOneLatMax),
+  "lng": zod.number().min(createAddressBodyPinOneLngMin).max(createAddressBodyPinOneLngMax)
+}).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]).optional(),
+  "zoneCode": zod.string().max(createAddressBodyZoneCodeMax).nullish().describe('An active zone code from GET /v1/zones.'),
+  "recipientName": zod.string().min(createAddressBodyRecipientNameMin).max(createAddressBodyRecipientNameMax),
+  "recipientPhone": zod.string().min(createAddressBodyRecipientPhoneMin).max(createAddressBodyRecipientPhoneMax).describe('Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.')
+})
+
+export const createAddressResponsePinOneLatMin = -90;
+export const createAddressResponsePinOneLatMax = 90;
+
+export const createAddressResponsePinOneLngMin = -180;
+export const createAddressResponsePinOneLngMax = 180;
+
+
+
+export const CreateAddressResponse = zod.object({
+  "id": zod.uuid(),
+  "label": zod.string().nullable().describe('Free label chosen by the user ("Home", "Shop").'),
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string().describe('Mandatory landmark ("near the Total station").'),
+  "street": zod.string().nullable(),
+  "pin": zod.union([zod.object({
+  "lat": zod.number().min(createAddressResponsePinOneLatMin).max(createAddressResponsePinOneLatMax),
+  "lng": zod.number().min(createAddressResponsePinOneLngMin).max(createAddressResponsePinOneLngMax)
+}).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
+  "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string().describe('Recipient phone in E.164 (Tunisian number).'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary One of the signed-in user's addresses (#136)
+ */
+export const GetAddressParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const getAddressResponsePinOneLatMin = -90;
+export const getAddressResponsePinOneLatMax = 90;
+
+export const getAddressResponsePinOneLngMin = -180;
+export const getAddressResponsePinOneLngMax = 180;
+
+
+
+export const GetAddressResponse = zod.object({
+  "id": zod.uuid(),
+  "label": zod.string().nullable().describe('Free label chosen by the user ("Home", "Shop").'),
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string().describe('Mandatory landmark ("near the Total station").'),
+  "street": zod.string().nullable(),
+  "pin": zod.union([zod.object({
+  "lat": zod.number().min(getAddressResponsePinOneLatMin).max(getAddressResponsePinOneLatMax),
+  "lng": zod.number().min(getAddressResponsePinOneLngMin).max(getAddressResponsePinOneLngMax)
+}).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
+  "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string().describe('Recipient phone in E.164 (Tunisian number).'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Only the fields sent change. `null` clears an optional field; required fields cannot be cleared. Orders keep their own copy of the address, so editing never changes a past order.
+ * @summary Change some fields of an address (#136)
+ */
+export const UpdateAddressParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const updateAddressBodyLabelMax = 60;
+
+export const updateAddressBodyGovernorateMin = 1;
+export const updateAddressBodyGovernorateMax = 60;
+
+export const updateAddressBodyDelegationMax = 100;
+
+export const updateAddressBodyAreaMax = 100;
+
+export const updateAddressBodyLandmarkMin = 1;
+export const updateAddressBodyLandmarkMax = 200;
+
+export const updateAddressBodyStreetMax = 200;
+
+export const updateAddressBodyPinOneLatMin = -90;
+export const updateAddressBodyPinOneLatMax = 90;
+
+export const updateAddressBodyPinOneLngMin = -180;
+export const updateAddressBodyPinOneLngMax = 180;
+
+export const updateAddressBodyZoneCodeMax = 40;
+
+export const updateAddressBodyRecipientNameMin = 1;
+export const updateAddressBodyRecipientNameMax = 120;
+
+export const updateAddressBodyRecipientPhoneMin = 8;
+export const updateAddressBodyRecipientPhoneMax = 30;
+
+
+
+export const UpdateAddressBody = zod.object({
+  "label": zod.string().max(updateAddressBodyLabelMax).nullish(),
+  "governorate": zod.string().min(updateAddressBodyGovernorateMin).max(updateAddressBodyGovernorateMax).optional(),
+  "delegation": zod.string().max(updateAddressBodyDelegationMax).nullish(),
+  "area": zod.string().max(updateAddressBodyAreaMax).nullish(),
+  "landmark": zod.string().min(updateAddressBodyLandmarkMin).max(updateAddressBodyLandmarkMax).optional(),
+  "street": zod.string().max(updateAddressBodyStreetMax).nullish(),
+  "pin": zod.union([zod.object({
+  "lat": zod.number().min(updateAddressBodyPinOneLatMin).max(updateAddressBodyPinOneLatMax),
+  "lng": zod.number().min(updateAddressBodyPinOneLngMin).max(updateAddressBodyPinOneLngMax)
+}).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]).optional(),
+  "zoneCode": zod.string().max(updateAddressBodyZoneCodeMax).nullish(),
+  "recipientName": zod.string().min(updateAddressBodyRecipientNameMin).max(updateAddressBodyRecipientNameMax).optional(),
+  "recipientPhone": zod.string().min(updateAddressBodyRecipientPhoneMin).max(updateAddressBodyRecipientPhoneMax).optional()
+})
+
+export const updateAddressResponsePinOneLatMin = -90;
+export const updateAddressResponsePinOneLatMax = 90;
+
+export const updateAddressResponsePinOneLngMin = -180;
+export const updateAddressResponsePinOneLngMax = 180;
+
+
+
+export const UpdateAddressResponse = zod.object({
+  "id": zod.uuid(),
+  "label": zod.string().nullable().describe('Free label chosen by the user ("Home", "Shop").'),
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string().describe('Mandatory landmark ("near the Total station").'),
+  "street": zod.string().nullable(),
+  "pin": zod.union([zod.object({
+  "lat": zod.number().min(updateAddressResponsePinOneLatMin).max(updateAddressResponsePinOneLatMax),
+  "lng": zod.number().min(updateAddressResponsePinOneLngMin).max(updateAddressResponsePinOneLngMax)
+}).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
+  "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string().describe('Recipient phone in E.164 (Tunisian number).'),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Hides the address from the user (soft delete). Deleting it again, or deleting another user's address, is a 404.
+ * @summary Delete an address (#136)
+ */
+export const DeleteAddressParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const DeleteAddressResponse = zod.void()
+
+

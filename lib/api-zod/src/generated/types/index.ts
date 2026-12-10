@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './address';
+export * from './addressList';
+export * from './addressPin';
 export * from './apiError';
 export * from './apiErrorDetails';
 export * from './appVersionUnsupportedResponse';
@@ -14,6 +17,7 @@ export * from './calculatorReportMethod';
 export * from './clientConfig';
 export * from './clientVersions';
 export * from './conflictResponse';
+export * from './createAddressInput';
 export * from './createPriceTableInput';
 export * from './cursorParameter';
 export * from './errorCode';
@@ -22,6 +26,7 @@ export * from './healthStatus';
 export * from './idempotencyKeyParameter';
 export * from './lang';
 export * from './limitParameter';
+export * from './listAddressesParams';
 export * from './listPriceTablesParams';
 export * from './listSlotsParams';
 export * from './me';
@@ -39,6 +44,7 @@ export * from './roleGrant';
 export * from './slot';
 export * from './slotList';
 export * from './unauthenticatedResponse';
+export * from './updateAddressInput';
 export * from './updateMeInput';
 export * from './validationFailedResponse';
 export * from './waitlistSignupInput';
