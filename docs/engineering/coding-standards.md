@@ -29,4 +29,4 @@ These describe the conventions already used in the code. When in doubt, copy the
 - Never edit generated code (`lib/*/src/generated/**`).
 
 ## Formatting
-No linter or formatter is enforced yet (#68). Keep the surrounding style (2-space indent, double quotes in the API, existing semicolon usage) and don't reformat files you aren't otherwise changing.
+Enforced in CI (#68): `pnpm run lint` (ESLint flat config `eslint.config.mjs`: `@eslint/js` and `typescript-eslint` recommended, React hooks rules in the apps, type-aware `no-floating-promises` / `no-misused-promises` in `artifacts/api-server`) and `pnpm run format:check` (Prettier, `.prettierrc.json`: width 130, defaults otherwise). Run `pnpm run format` before committing. Generated code, `dist*`, `artifacts/mockup-sandbox` and Markdown/HTML/YAML are excluded (`.prettierignore`, ESLint `ignores`). Disable a rule only on one line, with a comment saying why (`// eslint-disable-next-line <rule>`). The one-off formatting of the repository is a separate commit in #68: add it to `.git-blame-ignore-revs` locally if `git blame` lands on it.
