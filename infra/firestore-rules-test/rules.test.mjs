@@ -8,25 +8,10 @@
 //     "npm test --prefix infra/firestore-rules-test"
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, test } from "node:test";
-import {
-  assertFails,
-  initializeTestEnvironment,
-} from "@firebase/rules-unit-testing";
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  updateDoc,
-} from "firebase/firestore";
+import { assertFails, initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
 
-const rules = readFileSync(
-  new URL("../../firestore.rules", import.meta.url),
-  "utf8",
-);
+const rules = readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8");
 
 let env;
 
@@ -60,8 +45,7 @@ beforeEach(async () => {
 const clients = {
   unauthenticated: () => env.unauthenticatedContext(),
   "signed-in user": () => env.authenticatedContext("user-1"),
-  "user claiming an admin role": () =>
-    env.authenticatedContext("user-2", { role: "admin", admin: true }),
+  "user claiming an admin role": () => env.authenticatedContext("user-2", { role: "admin", admin: true }),
 };
 
 for (const [name, context] of Object.entries(clients)) {

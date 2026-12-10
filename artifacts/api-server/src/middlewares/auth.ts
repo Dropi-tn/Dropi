@@ -21,6 +21,8 @@ export type AuthContext = {
 };
 
 declare global {
+  // Express's own typings are a global namespace; augmenting it is the only way.
+  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       auth?: AuthContext;

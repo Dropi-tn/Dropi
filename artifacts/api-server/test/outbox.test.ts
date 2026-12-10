@@ -12,7 +12,10 @@ function fakeExecutor(returned: Array<{ id: number }>) {
 describe("enqueueOutbox (unit)", () => {
   it("returns the new id when a row is inserted", async () => {
     const { executor, values } = fakeExecutor([{ id: 7 }]);
-    await expect(enqueueOutbox(executor, { kind: "sms", dedupeKey: "k1", payload: { a: 1 } })).resolves.toEqual({ enqueued: true, id: 7 });
+    await expect(enqueueOutbox(executor, { kind: "sms", dedupeKey: "k1", payload: { a: 1 } })).resolves.toEqual({
+      enqueued: true,
+      id: 7,
+    });
     expect(values).toHaveBeenCalledWith({ kind: "sms", dedupeKey: "k1", payload: { a: 1 } });
   });
 

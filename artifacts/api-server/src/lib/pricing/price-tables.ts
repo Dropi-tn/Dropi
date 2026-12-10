@@ -26,9 +26,8 @@ const summaryColumns = () => ({
   status: priceTablesTable.status,
   activatedAt: priceTablesTable.activatedAt,
   createdAt: priceTablesTable.createdAt,
-  cellCount: sql<number>`(select count(*) from ${pricesTable} where ${pricesTable.priceTableId} = ${priceTablesTable.id})`.mapWith(
-    Number,
-  ),
+  cellCount:
+    sql<number>`(select count(*) from ${pricesTable} where ${pricesTable.priceTableId} = ${priceTablesTable.id})`.mapWith(Number),
 });
 
 /** One table with its cells (zone codes), or null. */
@@ -74,7 +73,10 @@ export async function listPriceTables(limit: number, cursor?: string) {
 export async function createPriceTable(input: { name: string; copyFrom?: string }, actor: Actor, req?: Pick<Request, "id">) {
   return db.transaction(async (tx) => {
     if (input.copyFrom) {
-      const [source] = await tx.select({ id: priceTablesTable.id }).from(priceTablesTable).where(eq(priceTablesTable.id, input.copyFrom));
+      const [source] = await tx
+        .select({ id: priceTablesTable.id })
+        .from(priceTablesTable)
+        .where(eq(priceTablesTable.id, input.copyFrom));
       if (!source) throw notFound("Unknown price table to copy.");
     }
     const [created] = await tx

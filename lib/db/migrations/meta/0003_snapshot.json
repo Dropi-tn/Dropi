@@ -300,9 +300,7 @@
         "outbox_dedupe_key_unique": {
           "name": "outbox_dedupe_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "dedupe_key"
-          ]
+          "columns": ["dedupe_key"]
         }
       },
       "policies": {},

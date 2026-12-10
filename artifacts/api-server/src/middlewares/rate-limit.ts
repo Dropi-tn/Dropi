@@ -40,7 +40,11 @@ export function rateLimit({ name, limit, windowMs, key }: RateLimitOptions): Req
     res.setHeader("RateLimit-Policy", `${limit};w=${Math.round(windowMs / 1000)}`);
     if (!result.allowed) {
       res.setHeader("Retry-After", String(result.retryAfterSeconds));
-      next(new ApiHttpError(429, "rate_limited", "Too many requests. Please try again later.", { retryAfterSeconds: result.retryAfterSeconds }));
+      next(
+        new ApiHttpError(429, "rate_limited", "Too many requests. Please try again later.", {
+          retryAfterSeconds: result.retryAfterSeconds,
+        }),
+      );
       return;
     }
     next();

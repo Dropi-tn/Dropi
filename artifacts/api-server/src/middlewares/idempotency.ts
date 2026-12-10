@@ -95,16 +95,14 @@ export function idempotent({ required = false }: { required?: boolean } = {}): R
           // Delete only if still expired/abandoned in the database's own clock (another
           // retry may have taken it over meanwhile), then claim again.
           if (row)
-            await db
-              .delete(idempotencyKeysTable)
-              .where(
-                and(
-                  mine,
-                  sql`(${idempotencyKeysTable.createdAt} < now() - ${`${IDEMPOTENCY_TTL_MS} milliseconds`}::interval
+            await db.delete(idempotencyKeysTable).where(
+              and(
+                mine,
+                sql`(${idempotencyKeysTable.createdAt} < now() - ${`${IDEMPOTENCY_TTL_MS} milliseconds`}::interval
                     or (${idempotencyKeysTable.status} = 'in_progress'
                         and ${idempotencyKeysTable.createdAt} < now() - ${`${IN_PROGRESS_STALE_MS} milliseconds`}::interval))`,
-                ),
-              );
+              ),
+            );
           claimed = await claim(userId, key, hash);
           if (!claimed) throw inProgress();
         } else if (row.requestHash !== hash) {

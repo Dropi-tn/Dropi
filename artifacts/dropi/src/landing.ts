@@ -53,7 +53,11 @@ function setLanguage(language: string | undefined) {
     .querySelector(".lang-switch")
     ?.setAttribute("aria-label", lang === "ar" ? "اختيار اللغة" : lang === "en" ? "Choose language" : "Choisir la langue");
   document.title =
-    lang === "ar" ? "Dropi — ابعث طردك من دارك" : lang === "en" ? "Dropi — Ship without leaving home" : "Dropi — Envoyez, sans bouger";
+    lang === "ar"
+      ? "Dropi — ابعث طردك من دارك"
+      : lang === "en"
+        ? "Dropi — Ship without leaving home"
+        : "Dropi — Envoyez, sans bouger";
   clearMessage(message);
   clearMessage(guideFormMessage);
 }

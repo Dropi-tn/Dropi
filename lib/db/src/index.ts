@@ -15,9 +15,7 @@ export function getPool(): pg.Pool {
   if (!poolInstance) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) {
-      throw new Error(
-        "DATABASE_URL must be set. Did you forget to provision a database?",
-      );
+      throw new Error("DATABASE_URL must be set. Did you forget to provision a database?");
     }
     poolInstance = new Pool({
       connectionString,

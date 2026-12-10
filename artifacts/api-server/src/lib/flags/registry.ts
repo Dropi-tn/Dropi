@@ -32,7 +32,10 @@ export const FLAG_REGISTRY = {
   // Human contact for pilot users (#167): a Tunisian number in E.164, shown with
   // errors and on tracking. Unset = no contact shown.
   support_phone: {
-    schema: z.string().regex(/^\+216[2-9]\d{7}$/).nullable(),
+    schema: z
+      .string()
+      .regex(/^\+216[2-9]\d{7}$/)
+      .nullable(),
     default: null as string | null,
     clientVisible: true,
     apiName: "supportPhone",
@@ -55,10 +58,7 @@ export const FLAG_REGISTRY = {
     clientVisible: true,
     apiName: "latestVersion",
   },
-} as const satisfies Record<
-  string,
-  { schema: z.ZodType; default: unknown; clientVisible: boolean; apiName: string }
->;
+} as const satisfies Record<string, { schema: z.ZodType; default: unknown; clientVisible: boolean; apiName: string }>;
 
 export type FlagKey = keyof typeof FLAG_REGISTRY;
 export type Flags = { [K in FlagKey]: z.output<(typeof FLAG_REGISTRY)[K]["schema"]> };

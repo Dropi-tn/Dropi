@@ -47,10 +47,13 @@ describe("clientVersionGate on /api/v1", () => {
     expect(res.headers["cache-control"]).toBe("private, no-store");
   });
 
-  it.each(["courier/1.4.0", "courier/1.10.0", "customer/0.0.1"])("at or above the minimum, or another app (%s): allowed", async (h) => {
-    withMinimum({ courier: "1.4.0" });
-    expect((await request(app).get(GATED).set("X-Dropi-Client", h)).status).toBe(400);
-  });
+  it.each(["courier/1.4.0", "courier/1.10.0", "customer/0.0.1"])(
+    "at or above the minimum, or another app (%s): allowed",
+    async (h) => {
+      withMinimum({ courier: "1.4.0" });
+      expect((await request(app).get(GATED).set("X-Dropi-Client", h)).status).toBe(400);
+    },
+  );
 
   it("missing or unparseable header: allowed (web clients)", async () => {
     withMinimum({ courier: "1.4.0" });

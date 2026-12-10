@@ -54,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     }),
     // `version` is listed on purpose: see above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [auth, user, error, queryClient, version],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

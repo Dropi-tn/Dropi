@@ -20,14 +20,27 @@ describe.skipIf(!hasDb)("audit log (append-only)", () => {
     await dbModule.db.transaction(async (tx) => {
       await audit.recordAuditEvent(
         tx,
-        { actorId: "user-1", actorRole: "ops", action: "order.reassign", entityType: "order", entityId: "o-42", summary: { from: "c-1", to: "c-2" } },
+        {
+          actorId: "user-1",
+          actorRole: "ops",
+          action: "order.reassign",
+          entityType: "order",
+          entityId: "o-42",
+          summary: { from: "c-1", to: "c-2" },
+        },
         { id: "req-123" },
       );
     });
     const { rows } = await dbModule.pool.query(
       "select actor_role, action, entity_id, request_id, summary from audit_events where entity_id = 'o-42' order by id desc limit 1",
     );
-    expect(rows[0]).toEqual({ actor_role: "ops", action: "order.reassign", entity_id: "o-42", request_id: "req-123", summary: { from: "c-1", to: "c-2" } });
+    expect(rows[0]).toEqual({
+      actor_role: "ops",
+      action: "order.reassign",
+      entity_id: "o-42",
+      request_id: "req-123",
+      summary: { from: "c-1", to: "c-2" },
+    });
   });
 
   it("is not written when the surrounding transaction rolls back", async () => {

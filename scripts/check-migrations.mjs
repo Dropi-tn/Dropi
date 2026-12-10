@@ -150,7 +150,10 @@ function main(argv) {
     const i = argv.indexOf(name);
     return i >= 0 ? argv[i + 1] : undefined;
   };
-  const labels = (arg("--labels") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const labels = (arg("--labels") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const paths = arg("--files") ? argv.slice(argv.indexOf("--files") + 1).filter((a) => !a.startsWith("--")) : null;
   const base = arg("--base");
   if (!paths && !base) {
