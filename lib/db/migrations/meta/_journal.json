@@ -78,6 +78,13 @@
       "when": 1796934042816,
       "tag": "0010_waitlist_calculator",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796941173761,
+      "tag": "0011_addresses",
+      "breakpoints": true
     }
   ]
 }
