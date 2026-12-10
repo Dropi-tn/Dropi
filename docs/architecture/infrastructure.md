@@ -16,6 +16,24 @@ The operational runbook (setup, IAM table, variables and secrets, rollback, trou
 
 Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-firebase-cli`.
 
+## Security headers (`firebase.json`, source `**`)
+| Header | Value / purpose |
+|---|---|
+| `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Strict-Transport-Security` | baseline |
+| `Content-Security-Policy-Report-Only` (#79) | `default-src 'self'`; the landing page's single inline `<script>` and `<style>` are allowed **by sha256 hash** (no `'unsafe-inline'`); `img-src 'self' data:` (inline favicon); `connect-src 'self'` (same-origin `/api`); `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'` |
+| `Permissions-Policy` | camera, microphone, geolocation, payment, USB and motion sensors disabled |
+| `Cross-Origin-Opener-Policy: same-origin` | isolates the browsing context from cross-origin popups/openers |
+
+**The CSP hashes must match the built `index.html`.** Any edit to the inline script or style changes its hash: `infra/validate-firebase-config.mjs` (CI and every deploy) fails and prints the new `'sha256-…'` value to put in `firebase.json`, and the landing browser check fails on any CSP violation (Report-Only included). Hashes are computed on the LF checkout used by CI; a Windows checkout with `core.autocrlf` yields different hashes, so take the value from CI. The policy is **Report-Only** for now; switching to the enforcing `Content-Security-Policy` header is a follow-up once the landing script moves to a module (#7). The `t` and `ops` apps (ADR 0013) will need their own reviewed policy and may need to relax `Permissions-Policy` (for example `geolocation`).
+
+**Customer app `/app{,/**}`** has its own policy. It is a later header source than `**`, and the later source wins for the same header name; this was checked in the Hosting emulator.
+- `Content-Security-Policy-Report-Only` allows no inline code (the Vite build has none) and only the origins that sign-in and App Check use:
+  - `script-src`: reCAPTCHA (`www.google.com/recaptcha/`, `www.gstatic.com/recaptcha/`) and `apis.google.com` (Google popup);
+  - `connect-src`: `identitytoolkit`, `securetoken` and `content-firebaseappcheck.googleapis.com`;
+  - `frame-src`: reCAPTCHA and `dropi-tn.firebaseapp.com` (auth handler).
+- `Cross-Origin-Opener-Policy: same-origin-allow-popups`, so the Google sign-in popup (ADR 0016) can report back to the page.
+- `infra/app-browser-check.mjs` fails on any CSP violation during the whole sign-in flow, except for the emulators' local origins.
+
 ## Supply chain
 - pnpm workspace: `--frozen-lockfile`, `minimumReleaseAge` (1 day), `onlyBuiltDependencies`, security `overrides` in `pnpm-workspace.yaml`.
 - CI gate: `pnpm audit --prod --audit-level high`; exceptions only in `auditConfig.ignoreGhsas` with reason + issue (none at the moment).
