@@ -268,6 +268,79 @@ export interface ApiError {
   requestId?: string;
 }
 
+export type ParcelSize = typeof ParcelSize[keyof typeof ParcelSize];
+
+
+export const ParcelSize = {
+  small: 'small',
+  medium: 'medium',
+  large: 'large',
+} as const;
+
+export interface PriceCell {
+  /**
+     * Pickup zone code.
+     * @pattern ^[a-z0-9-]{1,40}$
+     */
+  from: string;
+  /**
+     * Delivery zone code.
+     * @pattern ^[a-z0-9-]{1,40}$
+     */
+  to: string;
+  size: ParcelSize;
+  /**
+     * Price in millimes (1 TND = 1000), integer.
+     * @minimum 0
+     * @maximum 10000000
+     */
+  amountMillimes: number;
+}
+
+export type PriceTableStatus = typeof PriceTableStatus[keyof typeof PriceTableStatus];
+
+
+export const PriceTableStatus = {
+  draft: 'draft',
+  active: 'active',
+  archived: 'archived',
+} as const;
+
+export interface PriceTableSummary {
+  id: string;
+  name: string;
+  status: PriceTableStatus;
+  /** @nullable */
+  activatedAt: string | null;
+  createdAt: string;
+  cellCount: number;
+}
+
+export type PriceTable = PriceTableSummary & {
+  prices: PriceCell[];
+};
+
+export interface PriceTableList {
+  items: PriceTableSummary[];
+  /** @nullable */
+  nextCursor: string | null;
+}
+
+export interface CreatePriceTableInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /** Copy the cells of this price table (usually the active one). */
+  copyFrom?: string;
+}
+
+export interface ReplacePricesInput {
+  /** @maxItems 5000 */
+  prices: PriceCell[];
+}
+
 /**
  * The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`.
  */
@@ -287,6 +360,11 @@ export type ForbiddenResponse = ApiError;
  * Invalid request body
  */
 export type ValidationFailedResponse = ApiError;
+
+/**
+ * The object's current state does not allow this (`code` = `conflict`)
+ */
+export type ConflictResponse = ApiError;
 
 /**
  * Not found (also for objects that belong to someone else)
@@ -319,5 +397,16 @@ export type ListSlotsParams = {
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */
   date: string;
+};
+
+export type ListPriceTablesParams = {
+  /**
+   * Page size for cursor pagination (ADR 0006).
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /** Opaque cursor from a previous page's `nextCursor`. */
+  cursor?: CursorParameter;
 };
 

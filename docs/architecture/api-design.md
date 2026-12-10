@@ -29,6 +29,11 @@
 | `GET /v1/config` | public (App Check) | Client-visible flags and settings (ADR 0012, #75); values up to 60 s old. |
 | `GET /v1/zones` | public (App Check) | Active zones `{ items: [{ code, name: { fr, ar, en } }] }`, display order, not paginated (small reference list). `Cache-Control: public, max-age=300` (#139). |
 | `GET /v1/slots?zone=&date=` | public (App Check) | Upcoming slots of an active zone on a day in Africa/Tunis time (today to +60 days): `{ items: [{ id, startsAt, endsAt, remaining }] }`, full ones with `remaining: 0`. 400 bad zone/date, 404 unknown zone. `Cache-Control: public, max-age=30`; booking re-checks capacity (#139). |
+| `GET /v1/ops/price-tables` | ops, admin | Price tables newest first, `{ items, nextCursor }` (`limit`, `cursor`); each with `status`, `activatedAt`, `cellCount` (#140). |
+| `POST /v1/ops/price-tables` | ops, admin | `{ name, copyFrom? }` → 201 draft (cells copied from `copyFrom`). `Idempotency-Key` optional. |
+| `GET /v1/ops/price-tables/{id}` | ops, admin | The table and its cells `{ from, to, size, amountMillimes }` (zone codes). |
+| `PUT /v1/ops/price-tables/{id}/prices` | ops, admin | Replaces all cells of a **draft** (≤ 5000; body limit 512 kB on this path only). Active/archived → 409 `conflict`; unknown zone or duplicate cell → 400 `details.invalid`. |
+| `POST /v1/ops/price-tables/{id}/activate` | ops, admin | One transaction, serialized by an advisory lock: the active table → `archived`, this draft → `active`. Already active → 200 no-op; archived or empty → 409. Every change above is audited (`price_table.create` / `update` / `activate`, counts and ids only). |
 
 Clients call `POST /v1/me` right after every sign-in, then use the returned roles and language.
 

@@ -203,3 +203,189 @@ export const ListSlotsResponse = zod.object({
 })
 
 
+/**
+ * @summary Price tables, newest first (#140)
+ */
+export const listPriceTablesQueryLimitDefault = 20;
+export const listPriceTablesQueryLimitMin = 1;
+export const listPriceTablesQueryLimitMax = 100;
+
+
+
+export const ListPriceTablesQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(listPriceTablesQueryLimitMin).max(listPriceTablesQueryLimitMax).default(listPriceTablesQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
+  "cursor": zod.coerce.string().optional().describe('Opaque cursor from a previous page\'s `nextCursor`.')
+})
+
+export const ListPriceTablesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'archived']),
+  "activatedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "cellCount": zod.int()
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+
+/**
+ * Audited (`price_table.create`). With `copyFrom`, the cells of that table are copied, so the usual flow is: copy the active table, edit the draft, activate it.
+ * @summary Create a draft price table, empty or copied from another table (#140)
+ */
+export const CreatePriceTableHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const createPriceTableBodyNameMin = 1;
+export const createPriceTableBodyNameMax = 80;
+
+
+
+export const CreatePriceTableBody = zod.object({
+  "name": zod.string().min(createPriceTableBodyNameMin).max(createPriceTableBodyNameMax),
+  "copyFrom": zod.uuid().optional().describe('Copy the cells of this price table (usually the active one).')
+})
+
+export const createPriceTableResponseTwoPricesItemFromRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const createPriceTableResponseTwoPricesItemToRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const createPriceTableResponseTwoPricesItemAmountMillimesMin = 0;
+export const createPriceTableResponseTwoPricesItemAmountMillimesMax = 10000000;
+
+
+
+export const CreatePriceTableResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'archived']),
+  "activatedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "cellCount": zod.int()
+}).and(zod.object({
+  "prices": zod.array(zod.object({
+  "from": zod.string().regex(createPriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
+  "to": zod.string().regex(createPriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "amountMillimes": zod.int().min(createPriceTableResponseTwoPricesItemAmountMillimesMin).max(createPriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
+}))
+}))
+
+
+/**
+ * @summary A price table with all its cells (#140)
+ */
+export const GetPriceTableParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const getPriceTableResponseTwoPricesItemFromRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const getPriceTableResponseTwoPricesItemToRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const getPriceTableResponseTwoPricesItemAmountMillimesMin = 0;
+export const getPriceTableResponseTwoPricesItemAmountMillimesMax = 10000000;
+
+
+
+export const GetPriceTableResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'archived']),
+  "activatedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "cellCount": zod.int()
+}).and(zod.object({
+  "prices": zod.array(zod.object({
+  "from": zod.string().regex(getPriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
+  "to": zod.string().regex(getPriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "amountMillimes": zod.int().min(getPriceTableResponseTwoPricesItemAmountMillimesMin).max(getPriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
+}))
+}))
+
+
+/**
+ * Replaces the whole grid in one transaction (naturally idempotent). Only drafts can be edited: an active or archived table answers 409 `conflict`, so orders priced from it keep matching it. Zones are given by code; an unknown zone or a duplicate cell answers 400 with `details.invalid`. Audited (`price_table.update`, cell counts only).
+ * @summary Replace all cells of a draft price table (#140)
+ */
+export const ReplacePriceTablePricesParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const replacePriceTablePricesBodyPricesItemFromRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const replacePriceTablePricesBodyPricesItemToRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const replacePriceTablePricesBodyPricesItemAmountMillimesMin = 0;
+export const replacePriceTablePricesBodyPricesItemAmountMillimesMax = 10000000;
+
+export const replacePriceTablePricesBodyPricesMax = 5000;
+
+
+
+export const ReplacePriceTablePricesBody = zod.object({
+  "prices": zod.array(zod.object({
+  "from": zod.string().regex(replacePriceTablePricesBodyPricesItemFromRegExp).describe('Pickup zone code.'),
+  "to": zod.string().regex(replacePriceTablePricesBodyPricesItemToRegExp).describe('Delivery zone code.'),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "amountMillimes": zod.int().min(replacePriceTablePricesBodyPricesItemAmountMillimesMin).max(replacePriceTablePricesBodyPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
+})).max(replacePriceTablePricesBodyPricesMax)
+})
+
+export const replacePriceTablePricesResponseTwoPricesItemFromRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const replacePriceTablePricesResponseTwoPricesItemToRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const replacePriceTablePricesResponseTwoPricesItemAmountMillimesMin = 0;
+export const replacePriceTablePricesResponseTwoPricesItemAmountMillimesMax = 10000000;
+
+
+
+export const ReplacePriceTablePricesResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'archived']),
+  "activatedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "cellCount": zod.int()
+}).and(zod.object({
+  "prices": zod.array(zod.object({
+  "from": zod.string().regex(replacePriceTablePricesResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
+  "to": zod.string().regex(replacePriceTablePricesResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "amountMillimes": zod.int().min(replacePriceTablePricesResponseTwoPricesItemAmountMillimesMin).max(replacePriceTablePricesResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
+}))
+}))
+
+
+/**
+ * In one transaction, the current active table becomes `archived` and this draft becomes `active`; new quotes use it at once, existing orders keep their price snapshot. Activating the table that is already active is a no-op (200). An archived table or an empty draft answers 409 `conflict`. Audited (`price_table.activate`, with the previous table id).
+ * @summary Make a draft the active price table, atomically (#140)
+ */
+export const ActivatePriceTableParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ActivatePriceTableHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const activatePriceTableResponseTwoPricesItemFromRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const activatePriceTableResponseTwoPricesItemToRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const activatePriceTableResponseTwoPricesItemAmountMillimesMin = 0;
+export const activatePriceTableResponseTwoPricesItemAmountMillimesMax = 10000000;
+
+
+
+export const ActivatePriceTableResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "status": zod.enum(['draft', 'active', 'archived']),
+  "activatedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "cellCount": zod.int()
+}).and(zod.object({
+  "prices": zod.array(zod.object({
+  "from": zod.string().regex(activatePriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
+  "to": zod.string().regex(activatePriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "amountMillimes": zod.int().min(activatePriceTableResponseTwoPricesItemAmountMillimesMin).max(activatePriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
+}))
+}))
+
+
