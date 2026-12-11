@@ -22,6 +22,7 @@ import type {
 import type {
   Address,
   AddressList,
+  AnomalyReport,
   ApiError,
   AppVersionUnsupportedResponse,
   CashCollectionInput,
@@ -36,6 +37,7 @@ import type {
   CreateQuoteInput,
   ExportShopStatementParams,
   ForbiddenResponse,
+  GetAnomalyReportParams,
   GetCashReportParams,
   GetShopStatementParams,
   HealthStatus,
@@ -2379,6 +2381,91 @@ export const useRecordShopPayout = <TError = ErrorType<ValidationFailedResponse 
       > => {
       return useMutation(getRecordShopPayoutMutationOptions(options));
     }
+
+export const getGetAnomalyReportUrl = (params: GetAnomalyReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/anomalies?${stringifiedParams}` : `/api/v1/ops/anomalies`
+}
+
+/**
+ * Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+ * @summary Courier and cash anomalies of a period, for fraud review (#108)
+ */
+export const getAnomalyReport = async (params: GetAnomalyReportParams, options?: Parameters<typeof customFetch>[1]): Promise<AnomalyReport> => {
+
+  return customFetch<AnomalyReport>(getGetAnomalyReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAnomalyReportQueryKey = (params?: GetAnomalyReportParams,) => {
+    return [
+    `/api/v1/ops/anomalies`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnomalyReportQueryOptions = <TData = Awaited<ReturnType<typeof getAnomalyReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params: GetAnomalyReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnomalyReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnomalyReport>>> = ({ signal }) => getAnomalyReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAnomalyReportQueryResult = NonNullable<Awaited<ReturnType<typeof getAnomalyReport>>>
+export type GetAnomalyReportQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+ * @summary Courier and cash anomalies of a period, for fraud review (#108)
+ */
+export function useGetAnomalyReport<TData = Awaited<ReturnType<typeof getAnomalyReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params: GetAnomalyReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAnomalyReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetCashReportUrl = (params: GetCashReportParams,) => {
   const normalizedParams = new URLSearchParams();

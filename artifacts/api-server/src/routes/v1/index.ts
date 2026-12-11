@@ -7,6 +7,7 @@ import addressesRouter from "./addresses";
 import catalogRouter from "./catalog";
 import configRouter from "./config";
 import meRouter from "./me";
+import opsAnomaliesRouter from "./ops-anomalies";
 import opsCashRouter from "./ops-cash";
 import opsShopPayoutsRouter from "./ops-shop-payouts";
 import opsContactRevealRouter from "./ops-contact-reveal";
@@ -43,7 +44,7 @@ export const V1_ROUTES: V1Routes = {
   // /me: POST provisions the user, so it must run before requireUser (#129).
   signedInRoutes: [meRouter],
   // Own addresses (#136), quotes (#146) and orders (#147), ownership in every query.
-  // Ops: price tables (#140), audited contact reveal (#104), pilot cash (#169), shop statements and payouts (#192); roles checked inside with requireRole().
+  // Ops: price tables (#140), audited contact reveal (#104), pilot cash (#169), shop statements and payouts (#192), anomaly report (#108); roles checked inside with requireRole().
   // Shop API keys (#193): shop members of that shop and admins.
   userRoutes: [
     addressesRouter,
@@ -53,6 +54,7 @@ export const V1_ROUTES: V1Routes = {
     opsContactRevealRouter,
     opsCashRouter,
     opsShopPayoutsRouter,
+    opsAnomaliesRouter,
     shopApiKeysRouter,
   ],
 };

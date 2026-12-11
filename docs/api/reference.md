@@ -560,6 +560,27 @@ Request body (`application/json`, required): [ShopPayoutInput](#shoppayoutinput)
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 503 | Payouts are not open (`unavailable`, `details.reason = payouts_disabled`) | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/anomalies`
+
+Courier and cash anomalies of a period, for fraud review (#108).
+
+Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+
+- Operation: `getAnomalyReport` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `from` | query | string | yes | First day (Tunis), YYYY-MM-DD.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `to` | query | string | yes | Last day (Tunis), YYYY-MM-DD; at most 31 days after `from`.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The anomalies, most serious kinds first | [AnomalyReport](#anomalyreport) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/ops/cash-report`
 
 Daily cash report per courier and per sender (#169).
@@ -923,6 +944,41 @@ An address as it was when the order was booked.
 | `lng` | number \| null | yes |  |
 | `recipientName` | string | yes |  |
 | `recipientPhoneE164` | string | yes |  |
+
+### Anomaly
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `type` | [AnomalyType](#anomalytype) | yes |  |
+| `courierId` | string (uuid) \| null (uuid) | yes |  |
+| `courierName` | string \| null | yes |  |
+| `orderId` | string (uuid) \| null (uuid) | yes |  |
+| `orderCode` | string \| null | yes |  |
+| `count` | integer \| null | yes | Failed attempts (of the order, or of the courier in the period). |
+| `amountMillimes` | integer \| null | yes | Missing cash (shortfall, or the whole amount not collected). |
+| `at` | string (date-time) | yes | When it was last seen (the latest event or the collection). |
+
+### AnomalyReport
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from` | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `to` | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `thresholds` | [AnomalyThresholds](#anomalythresholds) | yes |  |
+| `items` | [Anomaly](#anomaly)[] | yes |  |
+
+### AnomalyThresholds
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `orderFailedAttempts` | integer | yes |  |
+| `courierFailedAttempts` | integer | yes |  |
+| `courierFailurePercent` | integer | yes |  |
+| `uncollectedAfterHours` | integer | yes |  |
+
+### AnomalyType
+
+Type: `cash_shortfall`, `cash_not_collected`, `courier_failure_rate`, `repeated_failed_attempts`.
 
 ### ApiError
 

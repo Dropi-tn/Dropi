@@ -98,6 +98,7 @@ const MATRIX: Record<string, Rule> = {
   "GET /v1/ops/shop-statement": PRICE_EDITORS,
   "GET /v1/ops/shop-statement/export": PRICE_EDITORS,
   "POST /v1/ops/shops/{shopId}/payouts": PRICE_EDITORS,
+  "GET /v1/ops/anomalies": PRICE_EDITORS,
 };
 
 type Operation = { method: string; path: string; key: string };
