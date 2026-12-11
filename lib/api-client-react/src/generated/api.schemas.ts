@@ -985,6 +985,59 @@ export interface OrderList {
   nextCursor: string | null;
 }
 
+export interface ShopStatementLine {
+  journalId: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  businessDate: string;
+  /** Ledger journal kind, e.g. `cod_collected`, `shop_payout`, `reversal`. */
+  kind: string;
+  /** @nullable */
+  orderId: string | null;
+  /** @nullable */
+  orderCode: string | null;
+  /** Change of what is owed to the shop (positive = owed more, negative = paid). */
+  amountMillimes: number;
+}
+
+export interface ShopStatement {
+  shopId: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  from: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  to: string;
+  /** Owed to the shop at the start of `from`. */
+  openingMillimes: number;
+  lines: ShopStatementLine[];
+  /** Sum of the positive lines. */
+  creditedMillimes: number;
+  /** Sum of the negative lines, as a positive number. */
+  paidMillimes: number;
+  /** Owed to the shop at the end of `to` (opening + credited - paid). */
+  closingMillimes: number;
+}
+
+export interface ShopPayoutInput {
+  /**
+     * @minimum 1
+     * @maximum 1000000000
+     */
+  amountMillimes: number;
+  /**
+     * Bank transfer or receipt reference (letters, digits, `-`, `_`, `/`, `.`; no personal data).
+     * @pattern ^[A-Za-z0-9._/-]{1,64}$
+     */
+  reference: string;
+}
+
+export interface ShopPayout {
+  journalId: string;
+  shopId: string;
+  amountMillimes: number;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  businessDate: string;
+  owedAfterMillimes: number;
+}
+
 export interface OrderEvent {
   seq: number;
   fromStatus: OrderStatus | null;
@@ -1128,6 +1181,34 @@ export type ListPriceTablesParams = {
   limit?: LimitParameter;
   /** Opaque cursor from a previous page's `nextCursor`. */
   cursor?: CursorParameter;
+};
+
+export type GetShopStatementParams = {
+  shopId: string;
+  /**
+   * First business day (Tunis), YYYY-MM-DD.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  from: string;
+  /**
+   * Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  to: string;
+};
+
+export type ExportShopStatementParams = {
+  shopId: string;
+  /**
+   * First business day (Tunis), YYYY-MM-DD.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  from: string;
+  /**
+   * Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  to: string;
 };
 
 export type GetCashReportParams = {
