@@ -69,6 +69,12 @@ export interface ClientConfig {
      */
   maxCodMillimes: number;
   /**
+     * Customers can cancel or reschedule an order until this many minutes before its pickup slot starts (#153; 120 by default).
+     * @minimum 0
+     * @maximum 2880
+     */
+  changeCutoffMinutes: number;
+  /**
      * Current terms of service version (text at /terms). The booking flow shows the terms and sends this value as `termsVersion` in POST /v1/orders (#150).
      * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
      */
@@ -990,6 +996,32 @@ export interface OrderList {
   items: Order[];
   /** @nullable */
   nextCursor: string | null;
+}
+
+export interface CancelOrderInput {
+  /**
+     * The order version you read.
+     * @minimum 0
+     */
+  version: number;
+  /**
+     * Optional code, e.g. `changed_mind` (`customer_cancelled` if omitted).
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason?: string;
+}
+
+export interface RescheduleOrderInput {
+  /**
+     * The order version you read.
+     * @minimum 0
+     */
+  version: number;
+  /**
+     * The new pickup slot, in the pickup zone (from `GET /v1/slots`).
+     * @pattern ^[0-9]{1,15}$
+     */
+  slotId: string;
 }
 
 /**

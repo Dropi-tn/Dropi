@@ -881,6 +881,56 @@ Another user's order answers 404, like a missing one.
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/orders/{id}/cancel`
+
+Cancel one's own order before pickup (#153).
+
+Allowed while the order is `booked` or `assigned` and until `changeCutoffMinutes` (from `/v1/config`) before its pickup slot starts. The slot place is released in the same transaction. Send the `version` you read. 409 `conflict` with `details.reason`: `cutoff_passed`, `transition_not_allowed` (picked up or final), `stale_version`.
+
+- Operation: `cancelOrder` · Tag: orders · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [CancelOrderInput](#cancelorderinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The cancelled order | [Order](#order) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/orders/{id}/reschedule`
+
+Move one's own order to another pickup slot (#153).
+
+Allowed while the order is `booked` (not yet given to a courier) and until `changeCutoffMinutes` before its current slot starts. The new slot must be in the pickup zone and start after the cutoff too (400 `validation_failed`, `details.invalid = ["slotId"]`; `details.reason = slot_too_soon` when it starts within `changeCutoffMinutes`). The place moves from the old slot to the new one in one transaction. 409 `conflict` with `details.reason`: `cutoff_passed`, `not_reschedulable` (assigned or later), `slot_full`, `stale_version`.
+
+- Operation: `rescheduleOrder` · Tag: orders · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [RescheduleOrderInput](#rescheduleorderinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The order with its new slot | [Order](#order) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/orders/{id}/events`
 
 The status history of one of the signed-in user's orders, oldest first (#148).
@@ -1036,6 +1086,13 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 | `hoursPerYear` | number | no | Ignored on input; the stored value is computed by the server.; min `0` |
 | `city` | string | no | The sender's city, as typed.; max length `80` |
 
+### CancelOrderInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `version` | integer | yes | The order version you read.; min `0` |
+| `reason` | string | no | Optional code, e.g. `changed_mind` (`customer_cancelled` if omitted).; pattern `^[a-z0-9_]{1,40}$` |
+
 ### CashCollectionInput
 
 | Field | Type | Required | Notes |
@@ -1072,6 +1129,7 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 | `minVersion` | [ClientVersions](#clientversions) | yes |  |
 | `latestVersion` | [ClientVersions](#clientversions) | yes |  |
 | `maxCodMillimes` | integer | yes | Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).; min `0`, max `10000000` |
+| `changeCutoffMinutes` | integer | yes | Customers can cancel or reschedule an order until this many minutes before its pickup slot starts (#153; 120 by default).; min `0`, max `2880` |
 | `termsVersion` | string | yes | Current terms of service version (text at /terms). The booking flow shows the terms and sends this value as `termsVersion` in POST /v1/orders (#150).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
 
 ### ClientErrorReport
@@ -1366,6 +1424,13 @@ Type: `draft`, `active`, `archived`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `prices` | [PriceCell](#pricecell)[] | yes | max items `5000` |
+
+### RescheduleOrderInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `version` | integer | yes | The order version you read.; min `0` |
+| `slotId` | string | yes | The new pickup slot, in the pickup zone (from `GET /v1/slots`).; pattern `^[0-9]{1,15}$` |
 
 ### RevealContactInput
 
