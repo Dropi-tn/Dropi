@@ -66,6 +66,9 @@ jobs:
           pnpm --filter @workspace/api-spec run codegen
           git diff --exit-code -- lib/api-client-react lib/api-zod
 
+      - name: API reference is up to date (#195)
+        run: node scripts/api-reference.mjs --check
+
       - name: Migrations are consistent with the schema
         working-directory: lib/db
         run: |
