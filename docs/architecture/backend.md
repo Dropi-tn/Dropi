@@ -38,6 +38,11 @@ artifacts/api-server/
   src/lib/ledger/           double-entry cash ledger (#107, E2): postJournal (idempotent per key, accounts created on
                             first use), reverseJournal, accountBalance(s), closeDay, tunisBusinessDate; the rules
                             themselves are enforced by Postgres (migration 0023). Posting cash, fees, payouts: #180/#192/#210
+  src/lib/payments/stripe-webhook.ts Stripe webhook events (#111, ADR 0009), for the route of #207: verifyStripeEvent()
+                            (Stripe-Signature v1 HMAC over the raw body, constant-time, 5-minute tolerance, several
+                            secrets during a rotation); ingestStripeEvent() stores the event once in payment_events
+                            (allow-listed, non-personal fields only) and runs the effect in the same transaction:
+                            replays are no-ops, an amount/currency mismatch is audited and never applied
   src/lib/sms/               SMS sender (#164, ADR 0017): smsOutbox() = one outbox row per message (dedupe
                             order:<id>:<event>:<audience>); runSmsBatch() claims due rows (SKIP LOCKED, claim committed
                             before the provider call), never resends an unknown outcome, retries refusals with backoff,

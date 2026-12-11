@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, setBookingFlag, test } from "./fixtures";
 import { catalogs, signIn } from "./session";
 
 // Address book (#138): sign in with a phone number (Auth emulator), then create,
@@ -8,12 +8,7 @@ import { catalogs, signIn } from "./session";
 // form works without one (the pin waits for the tile provider, ADR 0015).
 
 /** The address book is behind the `booking` flag (default off): turn it on for this page only. */
-async function enableBooking(page: Page) {
-  await page.route("**/api/v1/config", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), booking: true } });
-  });
-}
+const enableBooking = (page: Page) => setBookingFlag(page, true);
 
 test("address book: create, validate, edit and delete", async ({ page, lang, pageErrors: _ }, testInfo) => {
   const m = (id: string) => catalogs[lang][`app.${id}`];
@@ -75,6 +70,7 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
 });
 
 test("address book: hidden while the booking flag is off", async ({ page, lang, pageErrors: _ }) => {
+  await setBookingFlag(page, false);
   await signIn(page, lang);
   await expect(page.locator('a[href="/app/addresses"]')).toHaveCount(0);
   await page.goto("/app/addresses/new");

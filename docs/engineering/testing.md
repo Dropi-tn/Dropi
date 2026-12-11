@@ -67,6 +67,7 @@ pnpm run check:docs
 - On failure, CI uploads `playwright-report/` and `test-results/` (traces and screenshots) as the `playwright-report` artifact for 7 days.
 - Accessibility (#72): `a11y.spec.ts` runs axe on each public screen. Serious and critical violations fail unless they are listed in `BASELINE` with a tracking issue; the baseline was empty on 2026-12-10. Each report is attached to the test (`axe-<screen>-<lang>.json`).
 - Visual baselines (#73): `visual.spec.ts` compares full-page screenshots with the committed PNGs (at most 0.2 % of pixels may differ). They are rendered by the CI runner, so the test is skipped elsewhere unless `E2E_VISUAL=1`. **An intentional visual change updates them in the same PR:** run CI, download the `playwright-report` artifact, and copy each `test-results/**/*-actual.png` over `visual.spec.ts-snapshots/landing-<width>-<lang>-linux.png`.
+- Booking journey (#155): `booking-journey.spec.ts` books a real order with nothing stubbed (sign-in, two addresses, quote, slot, cash on delivery, terms, my orders). It needs `DATABASE_URL` (skipped otherwise). `seedBooking()` in `e2e/tests/staff.ts` turns `booking` on **for the whole run** (throwaway database), opens the E2E zones and adds a small-parcel price and pickup slots; the test then waits 60 s, the API's settings cache. Tests about the "booking off" state stub it with `setBookingFlag(page, false)` (`fixtures.ts`) instead of relying on the default.
 - `infra/app-browser-check.mjs` (customer-app sign-in) moves to Playwright later.
 
 ## Expectations for new work
