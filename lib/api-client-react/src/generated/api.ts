@@ -28,6 +28,7 @@ import type {
   CashRemittanceInput,
   CashReport,
   ClientConfig,
+  ClientErrorReport,
   ConflictResponse,
   CreateAddressInput,
   CreateOrderInput,
@@ -338,6 +339,82 @@ export const useCreateWaitlistSignup = <TError = ErrorType<ApiError>,
         TContext
       > => {
       return useMutation(getCreateWaitlistSignupMutationOptions(options));
+    }
+
+export const getReportClientErrorUrl = () => {
+
+
+
+
+  return `/api/client-errors`
+}
+
+/**
+ * Sent by the landing page, `/app` and `/ops` on `error` and `unhandledrejection` (#197). Outside `/v1` on purpose: the landing page has no App Check, and App Check stays complete on `/v1` (decision of 2026-12-11 in #197). Log-only: nothing is stored. The server drops reports whose `source` is not one of our own scripts (browser extensions, opaque "Script error."), removes emails, long numbers and token-like strings from `message`, and logs the rest at ERROR so the error alert fires (#61). Always 204, also for a dropped report.
+ * @summary Report an uncaught JavaScript error from one of our pages
+ */
+export const reportClientError = async (clientErrorReport: ClientErrorReport, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getReportClientErrorUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(clientErrorReport)
+  }
+);}
+
+
+
+
+
+export const getReportClientErrorMutationKey = () => ['reportClientError'] as const;
+
+export const getReportClientErrorMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportClientError>>, TError,ReportClientErrorMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportClientError>>, TError,ReportClientErrorMutationVariables, TContext> => {
+
+const mutationKey = getReportClientErrorMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportClientError>>, ReportClientErrorMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  reportClientError(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportClientErrorMutationResult = NonNullable<Awaited<ReturnType<typeof reportClientError>>>
+    export type ReportClientErrorMutationBody = BodyType<ClientErrorReport>
+    export type ReportClientErrorMutationError = ErrorType<ApiError>
+    export type ReportClientErrorMutationVariables = {data: BodyType<ClientErrorReport>}
+
+    /**
+ * Sent by the landing page, `/app` and `/ops` on `error` and `unhandledrejection` (#197). Outside `/v1` on purpose: the landing page has no App Check, and App Check stays complete on `/v1` (decision of 2026-12-11 in #197). Log-only: nothing is stored. The server drops reports whose `source` is not one of our own scripts (browser extensions, opaque "Script error."), removes emails, long numbers and token-like strings from `message`, and logs the rest at ERROR so the error alert fires (#61). Always 204, also for a dropped report.
+ * @summary Report an uncaught JavaScript error from one of our pages
+ */
+export const useReportClientError = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportClientError>>, TError,ReportClientErrorMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reportClientError>>,
+        TError,
+        ReportClientErrorMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReportClientErrorMutationOptions(options));
     }
 
 export const getDownloadSellerGuideUrl = () => {

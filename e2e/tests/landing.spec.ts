@@ -96,3 +96,24 @@ test("the terms of service page is published in each language", async ({ page, l
   expect(await page.locator("script").count()).toBe(0);
   expect(await cspViolations(page)).toEqual([]);
 });
+
+// #197: an uncaught error on the landing page reaches the API, with nothing the visitor typed.
+// No `pageErrors` fixture here: this test throws on purpose.
+test("an uncaught error is reported to /api/client-errors without form values", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#email").fill("typed-secret@example.com");
+  const [request, response] = await Promise.all([
+    page.waitForRequest((r) => r.url().endsWith("/api/client-errors") && r.method() === "POST"),
+    page.waitForResponse((r) => r.url().endsWith("/api/client-errors")),
+    page.evaluate(() => {
+      setTimeout(() => {
+        throw new Error("e2e deliberate error");
+      });
+    }),
+  ]);
+  const body = request.postDataJSON() as Record<string, unknown>;
+  expect(body).toMatchObject({ kind: "error", surface: "landing" });
+  expect(String(body.message)).toContain("e2e deliberate error");
+  expect(JSON.stringify(body)).not.toContain("typed-secret");
+  expect(response.status()).toBe(204);
+});

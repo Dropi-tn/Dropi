@@ -47,6 +47,8 @@ const MATRIX: Record<string, Rule> = {
   "GET /readyz": PUBLIC,
   "POST /waitlist": PUBLIC,
   "GET /seller-guide.pdf": PUBLIC,
+  // Browser error reports (#197): outside /v1 by decision (no App Check on the landing page); log-only.
+  "POST /client-errors": PUBLIC,
   // Reviewed public /v1 routes (routes/v1/index.ts `publicRoutes`).
   "GET /v1/config": PUBLIC,
   "GET /v1/zones": PUBLIC,

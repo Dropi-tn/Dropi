@@ -80,6 +80,36 @@ export const CreateWaitlistSignupResponse = zod.object({
 
 
 /**
+ * Sent by the landing page, `/app` and `/ops` on `error` and `unhandledrejection` (#197). Outside `/v1` on purpose: the landing page has no App Check, and App Check stays complete on `/v1` (decision of 2026-12-11 in #197). Log-only: nothing is stored. The server drops reports whose `source` is not one of our own scripts (browser extensions, opaque "Script error."), removes emails, long numbers and token-like strings from `message`, and logs the rest at ERROR so the error alert fires (#61). Always 204, also for a dropped report.
+ * @summary Report an uncaught JavaScript error from one of our pages
+ */
+export const reportClientErrorBodyMessageMin = 1;
+export const reportClientErrorBodyMessageMax = 500;
+
+export const reportClientErrorBodySourceMax = 300;
+
+export const reportClientErrorBodyLineMin = 0;
+export const reportClientErrorBodyLineMax = 10000000;
+
+export const reportClientErrorBodyColumnMin = 0;
+export const reportClientErrorBodyColumnMax = 10000000;
+
+
+
+export const ReportClientErrorBody = zod.object({
+  "kind": zod.enum(['error', 'unhandledrejection']),
+  "message": zod.string().min(reportClientErrorBodyMessageMin).max(reportClientErrorBodyMessageMax),
+  "source": zod.string().max(reportClientErrorBodySourceMax).optional().describe('Path of the script that threw (e.g. `/assets/index-abc.js`), without origin or query.'),
+  "line": zod.int().min(reportClientErrorBodyLineMin).max(reportClientErrorBodyLineMax).optional(),
+  "column": zod.int().min(reportClientErrorBodyColumnMin).max(reportClientErrorBodyColumnMax).optional(),
+  "surface": zod.enum(['landing', 'app', 'ops']),
+  "lang": zod.enum(['fr', 'ar', 'en']).optional()
+}).describe('One uncaught error. No form values, no URLs with query strings, no user data: only the error text, where it was thrown and which page and language.')
+
+export const ReportClientErrorResponse = zod.void()
+
+
+/**
  * Deprecated (#126): the landing page no longer links to it. Each download is logged (`event: deprecated_use`, `feature: seller_guide`) to measure remaining use before the endpoint is removed in a later, announced step (E1).
  * @deprecated
  * @summary Download the anti-returns guide as a PDF

@@ -4,6 +4,7 @@
 // as a module (deferred: it runs once the document is parsed). No framework.
 // Optional elements are looked up with guards: removing markup must never break the
 // waitlist form (frontend rule 5).
+import "./error-reporter"; // first: catches errors in the rest of the page (#197)
 import copy from "./copy";
 
 type Lang = "fr" | "ar" | "en";
