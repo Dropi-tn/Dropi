@@ -1,6 +1,6 @@
 # ADR 0021: Shop webhooks: Standard Webhooks signatures, derived secrets, outbox relay
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-11
 Issue: #194
 
