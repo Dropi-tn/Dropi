@@ -256,7 +256,17 @@ describe.skipIf(!hasDb)("shop webhooks (#194)", () => {
     expect(headers["webhook-id"]).toBe(event.id);
     expect(headers["content-type"]).toBe("application/json");
     expect(verify(secret, headers, body)).toBe(true);
-    expect(body).not.toMatch(/Tunis|poste|\+216|7000/); // no address, phone or amount
+    // Exactly these fields: no name, phone, address or amount can slip in.
+    expect(Object.keys(event).sort()).toEqual(["apiVersion", "createdAt", "data", "id", "type"]);
+    expect(Object.keys(event.data).sort()).toEqual([
+      "externalRef",
+      "occurredAt",
+      "orderId",
+      "previousStatus",
+      "publicCode",
+      "status",
+    ]);
+    expect(body).not.toMatch(/Tunis|poste|\+216/);
     expect((await outboxFor(subscription.id))[0].status).toBe("sent");
 
     const log = await api("get", `/webhooks/${subscription.id}/deliveries`, keys.b);
