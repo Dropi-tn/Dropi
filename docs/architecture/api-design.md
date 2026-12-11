@@ -19,6 +19,7 @@
 
 ## Conventions in force
 - JSON bodies; validation errors → `400 {error}` with a generic, user-safe message; unexpected → `500 {error}`; dependencies down → `503 {error}`.
+- **Reference and changelog (#195):** [docs/api/reference.md](../api/reference.md) is generated from the spec (`pnpm run docs:api`; CI fails when it is stale). Every contract change adds a line to [docs/api/CHANGELOG.md](../api/CHANGELOG.md), which also holds the deprecation policy.
 - Contract tests in `artifacts/api-server/test/waitlist.test.ts` pin paths, codes and bodies. **Breaking changes (E1)** — removing/renaming fields or paths, changing status codes or required fields — need the `E1-breaking-api` label and approval; prefer additive changes.
 - Enums in the spec are closed: adding a value is additive, removing one is breaking.
 
