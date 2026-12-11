@@ -308,8 +308,19 @@ Enforced by Postgres (migration 0023), for every role:
 - no journal on a closed day;
 - a correction is a **reversal**: `reversal_of` points to the original, the entries must be its exact mirror, each journal is reversed at most once, and a reversal is never reversed (post a new journal instead).
 
+### Online payments — `lib/db/src/schema/payments.ts` (#110, ADR 0009)
+Stripe ids, amounts and statuses only: card data never reaches Dropi (Payment Element, PCI SAQ A). Writing to these tables (checkout #207, webhooks and reconciliation #208, retries #209, ledger postings #210) is done by those issues.
+
+| Table | Columns | Notes |
+|---|---|---|
+| `payments` | `id` uuid, `order_id` FK, `attempt` (≥ 1, unique per order), `provider` (`stripe`), `provider_ref` (PaymentIntent id, unique per provider, null until created), `amount_millimes` (the TND price), `amount_minor` + `currency` (ISO 4217, what the card is charged), `status` (`pending`, `processing`, `succeeded`, `failed`, `canceled`), `failure_code` (Stripe's code, never a message), `created_at`, `updated_at` | one row per payment attempt; a retry is a new attempt (#209) |
+| `payment_events` | `id` bigserial, `provider`, `provider_event_id` (unique per provider), `type` (e.g. `payment_intent.succeeded`), `payment_id` (nullable FK), `payload` jsonb, `received_at`, `processed_at` | webhook events stored once (idempotent ingest, replay); the payload is never logged |
+| `payment_customers` | `user_id` FK (cascade on purge) + `provider` (PK), `provider_customer_id` (unique per provider), `created_at` | a user's Stripe customer |
+
+Enforced by Postgres (migration 0024): **at most one attempt in flight** (`pending`/`processing`) and **at most one `succeeded` payment per order** (partial unique indexes); rows of `payments` and `payment_events` are **never deleted**: DELETE and TRUNCATE are rejected by triggers for every role (a refund is a compensating Stripe refund plus ledger entries, #212, #210).
+
 ## Planned (see the roadmap #53)
-Payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
+The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 
 ## Known inconsistencies
 - `lib/db` (drizzle-zod, `zod/v4` import) and the generated `lib/api-zod` (Orval `version: 4`) both use zod 4 (`catalog: zod ^4.6.7`). API payloads are validated with `lib/api-zod`; `lib/db` insert schemas are for database-level use.
