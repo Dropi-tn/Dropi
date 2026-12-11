@@ -1,6 +1,6 @@
 # ADR 0020: Shop API keys on a separate machine-to-machine router
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-11
 Issue: #193
 
