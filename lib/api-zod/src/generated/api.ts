@@ -646,3 +646,47 @@ export const DeleteAddressParams = zod.object({
 export const DeleteAddressResponse = zod.void()
 
 
+/**
+ * Computes the price server-side from the active price table and stores it as a quote that expires after 30 minutes; booking (#147) accepts only an unexpired quote of the same user. Each side is one of the user's addresses (`pickupAddressId`) or a zone code (`pickupZoneCode`, from GET /v1/zones), not both. Nothing is reserved: `slotId` is only checked (pickup zone, in the future, not full). Requires the `booking` flag. A zone that is not open (`pilotCities`), an address without a zone, or a route without a price answers 400 `out_of_area` with `details.side` = `pickup`, `delivery` or `route`. At most 60 quotes per user in 10 minutes.
+ * @summary Price a delivery before booking (#146)
+ */
+export const createQuoteBodyPickupZoneCodeRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const createQuoteBodyDeliveryZoneCodeRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const createQuoteBodySlotIdRegExp = new RegExp('^[0-9]{1,15}$');
+
+
+export const CreateQuoteBody = zod.object({
+  "pickupAddressId": zod.uuid().optional().describe('One of the user\'s addresses. Give this or `pickupZoneCode`.'),
+  "pickupZoneCode": zod.string().regex(createQuoteBodyPickupZoneCodeRegExp).optional(),
+  "deliveryAddressId": zod.uuid().optional().describe('One of the user\'s addresses. Give this or `deliveryZoneCode`.'),
+  "deliveryZoneCode": zod.string().regex(createQuoteBodyDeliveryZoneCodeRegExp).optional(),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "slotId": zod.string().regex(createQuoteBodySlotIdRegExp).optional().describe('A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.')
+})
+
+export const createQuoteResponseLinesItemAmountMillimesMin = 0;
+export const createQuoteResponseLinesItemAmountMillimesMax = 9007199254740991;
+
+export const createQuoteResponseTotalMillimesMin = 0;
+export const createQuoteResponseTotalMillimesMax = 9007199254740991;
+
+
+
+export const CreateQuoteResponse = zod.object({
+  "id": zod.uuid(),
+  "pickupZoneCode": zod.string(),
+  "deliveryZoneCode": zod.string(),
+  "pickupAddressId": zod.uuid().nullable(),
+  "deliveryAddressId": zod.uuid().nullable(),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "slotId": zod.string().nullable(),
+  "lines": zod.array(zod.object({
+  "kind": zod.string().describe('What the line is for: `delivery_fee` (more kinds may be added).'),
+  "amountMillimes": zod.int().min(createQuoteResponseLinesItemAmountMillimesMin).max(createQuoteResponseLinesItemAmountMillimesMax)
+})).describe('Price breakdown; the lines add up to `totalMillimes`.'),
+  "totalMillimes": zod.int().min(createQuoteResponseTotalMillimesMin).max(createQuoteResponseTotalMillimesMax).describe('Total in millimes (1 TND = 1000).'),
+  "expiresAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+})
+
+

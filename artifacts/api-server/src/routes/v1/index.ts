@@ -8,6 +8,7 @@ import catalogRouter from "./catalog";
 import configRouter from "./config";
 import meRouter from "./me";
 import opsPriceTablesRouter from "./ops-price-tables";
+import quotesRouter from "./quotes";
 
 // /api/v1 (ADR 0006). Private by default (ADR 0007, #96): every route is mounted
 // in one of three groups, and only the first is reachable without a token.
@@ -33,9 +34,9 @@ export const V1_ROUTES: V1Routes = {
   publicRoutes: [configRouter, catalogRouter],
   // /me: POST provisions the user, so it must run before requireUser (#129).
   signedInRoutes: [meRouter],
-  // Own addresses (#136), ownership in every query. Ops: price tables (#140),
-  // roles checked inside with requireRole().
-  userRoutes: [addressesRouter, opsPriceTablesRouter],
+  // Own addresses (#136) and quotes (#146), ownership in every query. Ops: price
+  // tables (#140), roles checked inside with requireRole().
+  userRoutes: [addressesRouter, quotesRouter, opsPriceTablesRouter],
 };
 
 export function createV1Router(routes: V1Routes = V1_ROUTES): IRouter {

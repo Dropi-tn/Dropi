@@ -31,3 +31,4 @@ export * from "./slots";
 export * from "./rate-limits";
 export * from "./addresses";
 export * from "./couriers";
+export * from "./quotes";

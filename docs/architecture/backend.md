@@ -18,6 +18,8 @@ artifacts/api-server/
   src/routes/v1/catalog.ts  GET /v1/zones, GET /v1/slots: public reference data, CDN-cacheable (#139)
   src/routes/v1/addresses.ts /v1/addresses: the user's own addresses, CRUD (#136)
   src/lib/addresses/        owner-scoped queries, phone normalisation, zone resolution, soft delete (#136)
+  src/routes/v1/quotes.ts   POST /v1/quotes: price a delivery before booking (#146)
+  src/lib/quotes/           server-side pricing from the active table, pilot/flag checks, getValidQuote for booking (#146)
   src/lib/pagination.ts     encodeCursor / decodeCursor for newest-first cursor pages (ADR 0006 §6)
   src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
   src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)

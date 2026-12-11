@@ -255,6 +255,7 @@ export const ErrorCode = {
   rate_limited: 'rate_limited',
   payload_too_large: 'payload_too_large',
   app_version_unsupported: 'app_version_unsupported',
+  out_of_area: 'out_of_area',
   internal: 'internal',
   unavailable: 'unavailable',
 } as const;
@@ -494,6 +495,56 @@ export interface UpdateAddressInput {
      * @maxLength 30
      */
   recipientPhone?: string;
+}
+
+export interface CreateQuoteInput {
+  /** One of the user's addresses. Give this or `pickupZoneCode`. */
+  pickupAddressId?: string;
+  /** @pattern ^[a-z0-9-]{1,40}$ */
+  pickupZoneCode?: string;
+  /** One of the user's addresses. Give this or `deliveryZoneCode`. */
+  deliveryAddressId?: string;
+  /** @pattern ^[a-z0-9-]{1,40}$ */
+  deliveryZoneCode?: string;
+  size: ParcelSize;
+  /**
+     * A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.
+     * @pattern ^[0-9]{1,15}$
+     */
+  slotId?: string;
+}
+
+export interface QuoteLine {
+  /** What the line is for: `delivery_fee` (more kinds may be added). */
+  kind: string;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  amountMillimes: number;
+}
+
+export interface Quote {
+  id: string;
+  pickupZoneCode: string;
+  deliveryZoneCode: string;
+  /** @nullable */
+  pickupAddressId: string | null;
+  /** @nullable */
+  deliveryAddressId: string | null;
+  size: ParcelSize;
+  /** @nullable */
+  slotId: string | null;
+  /** Price breakdown; the lines add up to `totalMillimes`. */
+  lines: QuoteLine[];
+  /**
+     * Total in millimes (1 TND = 1000).
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  totalMillimes: number;
+  expiresAt: string;
+  createdAt: string;
 }
 
 /**

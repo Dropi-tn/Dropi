@@ -28,6 +28,7 @@ import type {
   ConflictResponse,
   CreateAddressInput,
   CreatePriceTableInput,
+  CreateQuoteInput,
   ForbiddenResponse,
   HealthStatus,
   ListAddressesParams,
@@ -38,6 +39,7 @@ import type {
   PriceTable,
   PriceTableList,
   ProvisionMeInput,
+  Quote,
   ReplacePricesInput,
   SlotList,
   UnauthenticatedResponse,
@@ -1633,5 +1635,81 @@ export const useDeleteAddress = <TError = ErrorType<UnauthenticatedResponse | Fo
         TContext
       > => {
       return useMutation(getDeleteAddressMutationOptions(options));
+    }
+
+export const getCreateQuoteUrl = () => {
+
+
+
+
+  return `/api/v1/quotes`
+}
+
+/**
+ * Computes the price server-side from the active price table and stores it as a quote that expires after 30 minutes; booking (#147) accepts only an unexpired quote of the same user. Each side is one of the user's addresses (`pickupAddressId`) or a zone code (`pickupZoneCode`, from GET /v1/zones), not both. Nothing is reserved: `slotId` is only checked (pickup zone, in the future, not full). Requires the `booking` flag. A zone that is not open (`pilotCities`), an address without a zone, or a route without a price answers 400 `out_of_area` with `details.side` = `pickup`, `delivery` or `route`. At most 60 quotes per user in 10 minutes.
+ * @summary Price a delivery before booking (#146)
+ */
+export const createQuote = async (createQuoteInput: CreateQuoteInput, options?: Parameters<typeof customFetch>[1]): Promise<Quote> => {
+
+  return customFetch<Quote>(getCreateQuoteUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createQuoteInput)
+  }
+);}
+
+
+
+
+
+export const getCreateQuoteMutationKey = () => ['createQuote'] as const;
+
+export const getCreateQuoteMutationOptions = <TError = ErrorType<ApiError | UnauthenticatedResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createQuote>>, TError,CreateQuoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createQuote>>, TError,CreateQuoteMutationVariables, TContext> => {
+
+const mutationKey = getCreateQuoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createQuote>>, CreateQuoteMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createQuote(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateQuoteMutationResult = NonNullable<Awaited<ReturnType<typeof createQuote>>>
+    export type CreateQuoteMutationBody = BodyType<CreateQuoteInput>
+    export type CreateQuoteMutationError = ErrorType<ApiError | UnauthenticatedResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type CreateQuoteMutationVariables = {data: BodyType<CreateQuoteInput>}
+
+    /**
+ * Computes the price server-side from the active price table and stores it as a quote that expires after 30 minutes; booking (#147) accepts only an unexpired quote of the same user. Each side is one of the user's addresses (`pickupAddressId`) or a zone code (`pickupZoneCode`, from GET /v1/zones), not both. Nothing is reserved: `slotId` is only checked (pickup zone, in the future, not full). Requires the `booking` flag. A zone that is not open (`pilotCities`), an address without a zone, or a route without a price answers 400 `out_of_area` with `details.side` = `pickup`, `delivery` or `route`. At most 60 quotes per user in 10 minutes.
+ * @summary Price a delivery before booking (#146)
+ */
+export const useCreateQuote = <TError = ErrorType<ApiError | UnauthenticatedResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createQuote>>, TError,CreateQuoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createQuote>>,
+        TError,
+        CreateQuoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateQuoteMutationOptions(options));
     }
 
