@@ -20,6 +20,7 @@
 | Codegen drift | `pnpm --filter @workspace/api-spec run codegen` + `git diff --exit-code` | yes |
 | Migration drift + double apply | `lib/db`: `check`, `generate --name ci-drift-check`, `migrate` ×2 | yes |
 | Migration safety lint (E4 label, `lock_timeout`) | `scripts/check-migrations.mjs`, unit tests in `scripts/test/` | yes (`migration-lint.yml`; unit tests in `pnpm run test`) |
+| Rollback compatibility: this PR's migrations applied to an empty database, then the **base commit's** API tests (contract + Postgres integration, as `dropi_app`) run against it, proving that redeploying the previous SHA still works (#43) | `migration-lint.yml` job `rollback-compat` | yes (PRs changing `lib/db/migrations/**`) |
 | Firebase config validation (incl. CSP hashes of the built landing page, #79) | `node infra/validate-firebase-config.mjs` | yes |
 | Full stack (Hosting → function → Postgres) | `infra/emulator-test.sh` under `firebase emulators:exec` | yes |
 | Landing page with Playwright, in fr/ar/en and on a phone: no JS errors or CSP violations, waitlist form POSTs, stored-data copy, no inert control, no-JS markup (#71) | `e2e/tests/landing.spec.ts` (`@workspace/e2e`) | yes (Hosting/Functions emulators) |

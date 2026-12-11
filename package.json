@@ -11,7 +11,8 @@
     "check:docs": "node scripts/check-docs.mjs",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "docs:api": "node scripts/api-reference.mjs"
   },
   "private": true,
   "dependencies": {
