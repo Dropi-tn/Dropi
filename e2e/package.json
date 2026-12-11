@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "e2e": "playwright test",
-    "lighthouse": "lhci collect --config=lighthouserc.cjs && lhci assert --config=lighthouserc.cjs && lhci upload --config=lighthouserc.cjs",
+    "lighthouse": "lhci collect --config=lighthouserc.cjs && { lhci assert --config=lighthouserc.cjs; s=$?; lhci upload --config=lighthouserc.cjs; exit $s; }",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
