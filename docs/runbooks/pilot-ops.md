@@ -61,6 +61,7 @@ Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; D
 2. **The total collected must equal the cash counted in the box.** If not, stop and reconcile before paying anyone.
 3. **Paying senders (proposed):** once a week per sender, by bank transfer, for the orders collected and not yet paid. Record each paid order with the transfer reference: `POST /api/v1/ops/orders/{id}/cash-remittance`. A paid order cannot be changed any more.
 4. A **negative** amount due (the fee is more than the cash, e.g. after a partial payment) is netted against the sender's next payment.
+5. **Weekly fraud review (#108):** `GET /api/v1/ops/anomalies?from=YYYY-MM-DD&to=YYYY-MM-DD` (up to 31 Tunis days) lists cash recorded below the amount to collect, delivered cash-on-delivery orders with no cash recorded after 24 h, couriers with at least 3 failed attempts making up at least 30 % of their attempts, and orders with 2 or more failed attempts. These are **signals to check with the courier and the recipient, never a sanction by themselves**; note the outcome in the escalation log (§8). The thresholds are proposals for the pilot, to tune with real data.
 
 ## 7. Courier vetting checklist (decision #52 item 16)
 Before a courier's first shift:
