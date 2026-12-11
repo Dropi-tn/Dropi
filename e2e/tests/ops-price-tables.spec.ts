@@ -55,6 +55,10 @@ test("ops console: edit and activate a price table", async ({ page, lang, pageEr
   await expect(page.getByRole("status")).toHaveText(m("saved"));
   await expect(cell(north, south)).toHaveValue("7,5"); // what the user typed stays; the server has 7500 millimes
 
+  // The page itself never scrolls sideways on a phone; only the grid does (inside its box).
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, "page wider than the viewport").toBeLessThanOrEqual(0);
+
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id);
   await testInfo.attach(`axe-ops-editor-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });

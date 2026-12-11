@@ -56,7 +56,8 @@ function Shell({ children }: { children: ReactNode }) {
         {t("skip")}
       </a>
       <header className="sticky top-0 z-20 border-b border-line bg-paper/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
+        {/* Wraps on narrow phones (brand, then language and sign-out) instead of widening the page. */}
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2">
           {/* No aria-label: the visible "dropi ops" is the link's name (WCAG 2.5.3). */}
           <Link href="/" className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-tight no-underline">
             <span aria-hidden="true" className="grid size-8 place-items-center rounded-[10px_10px_10px_3px] bg-green text-lime">
@@ -70,7 +71,7 @@ function Shell({ children }: { children: ReactNode }) {
               {t("badge")}
             </span>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div role="group" aria-label={t("langLabel")} className="flex gap-1 rounded-full border border-line p-1">
               {LANGS.map((code) => (
                 <button
@@ -85,7 +86,7 @@ function Shell({ children }: { children: ReactNode }) {
               ))}
             </div>
             {user && (
-              <button type="button" onClick={() => void signOut()} className={buttonClass("link", "text-sm")}>
+              <button type="button" onClick={() => void signOut()} className={buttonClass("link", "text-sm whitespace-nowrap")}>
                 {t("signOut")}
               </button>
             )}
