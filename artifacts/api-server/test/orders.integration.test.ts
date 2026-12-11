@@ -131,6 +131,8 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     await q("update price_tables set status = 'archived' where id = $1", [tableId]);
     if (previouslyActive.length) await q("update price_tables set status = 'active' where id = any($1)", [previouslyActive]);
     await q("delete from runtime_config where key in ('booking', 'pilot_cities')");
+    // Orders stay (append-only history); their zones must not stay active for other tests.
+    await q("update zones set active = false where code like $1", [`${run}-%`]);
     flagsModule.flags.reset();
     await dbModule.pool.end();
   });
