@@ -214,7 +214,7 @@ describe.skipIf(!hasDb)("POST /api/v1/quotes (#146)", () => {
     const ok = await quote("alice", { ...zones, slotId: slot.open });
     expect(ok.status).toBe(201);
     expect(ok.body.slotId).toBe(slot.open);
-    for (const id of [slot.past, slot.otherZone, "999999999999"]) {
+    for (const id of [slot.past, slot.otherZone, "999999999999", "1234567890123456"]) {
       const res = await quote("alice", { ...zones, slotId: id });
       expect(res.status).toBe(400);
       expect(res.body).toMatchObject({ code: "validation_failed", details: { invalid: ["slotId"] } });

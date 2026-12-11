@@ -652,7 +652,7 @@ export const DeleteAddressResponse = zod.void()
  */
 export const createQuoteBodyPickupZoneCodeRegExp = new RegExp('^[a-z0-9-]{1,40}$');
 export const createQuoteBodyDeliveryZoneCodeRegExp = new RegExp('^[a-z0-9-]{1,40}$');
-export const createQuoteBodySlotIdRegExp = new RegExp('^[0-9]{1,18}$');
+export const createQuoteBodySlotIdRegExp = new RegExp('^[0-9]{1,15}$');
 
 
 export const CreateQuoteBody = zod.object({
@@ -661,7 +661,7 @@ export const CreateQuoteBody = zod.object({
   "deliveryAddressId": zod.uuid().optional().describe('One of the user\'s addresses. Give this or `deliveryZoneCode`.'),
   "deliveryZoneCode": zod.string().regex(createQuoteBodyDeliveryZoneCodeRegExp).optional(),
   "size": zod.enum(['small', 'medium', 'large']),
-  "slotId": zod.string().regex(createQuoteBodySlotIdRegExp).optional().describe('A pickup slot of the pickup zone (GET /v1/slots).')
+  "slotId": zod.string().regex(createQuoteBodySlotIdRegExp).optional().describe('A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.')
 })
 
 export const createQuoteResponseLinesItemAmountMillimesMin = 0;

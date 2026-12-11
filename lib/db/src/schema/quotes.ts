@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, check, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
 import { addressesTable } from "./addresses";
 import { priceTablesTable } from "./price-tables";
 import type { ParcelSize } from "./prices";
@@ -50,4 +52,6 @@ export const quotesTable = pgTable(
   ],
 );
 
+export const insertQuoteSchema = createInsertSchema(quotesTable).omit({ id: true, createdAt: true });
+export type InsertQuote = z.infer<typeof insertQuoteSchema>;
 export type Quote = typeof quotesTable.$inferSelect;

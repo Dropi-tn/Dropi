@@ -508,8 +508,8 @@ export interface CreateQuoteInput {
   deliveryZoneCode?: string;
   size: ParcelSize;
   /**
-     * A pickup slot of the pickup zone (GET /v1/slots).
-     * @pattern ^[0-9]{1,18}$
+     * A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.
+     * @pattern ^[0-9]{1,15}$
      */
   slotId?: string;
 }
