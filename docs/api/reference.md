@@ -364,6 +364,28 @@ Hides the address from the user (soft delete). Deleting it again, or deleting an
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/quotes`
+
+Price a delivery before booking (#146).
+
+Computes the price server-side from the active price table and stores it as a quote that expires after 30 minutes; booking (#147) accepts only an unexpired quote of the same user. Each side is one of the user's addresses (`pickupAddressId`) or a zone code (`pickupZoneCode`, from GET /v1/zones), not both. Nothing is reserved: `slotId` is only checked (pickup zone, in the future, not full). Requires the `booking` flag. A zone that is not open (`pilotCities`), an address without a zone, or a route without a price answers 400 `out_of_area` with `details.side` = `pickup`, `delivery` or `route`. At most 60 quotes per user in 10 minutes.
+
+- Operation: `createQuote` · Tag: quotes · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+Request body (`application/json`, required): [CreateQuoteInput](#createquoteinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | The quote | [Quote](#quote) (`application/json`) |
+| 400 | Invalid request (`validation_failed`) or not served (`out_of_area`) | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Not allowed, or booking is not open yet (`details.reason = booking_disabled`) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many quotes (`rate_limited`, with `Retry-After`) | [ApiError](#apierror) (`application/json`) |
+| 503 | No active price table (`unavailable`) | [ApiError](#apierror) (`application/json`) |
+
 ## Schemas
 
 ### Address
@@ -468,11 +490,22 @@ Type: map of string.
 | `name` | string | yes | min length `1`, max length `80` |
 | `copyFrom` | string (uuid) | no | Copy the cells of this price table (usually the active one). |
 
+### CreateQuoteInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `pickupAddressId` | string (uuid) | no | One of the user's addresses. Give this or `pickupZoneCode`. |
+| `pickupZoneCode` | string | no | pattern `^[a-z0-9-]{1,40}$` |
+| `deliveryAddressId` | string (uuid) | no | One of the user's addresses. Give this or `deliveryZoneCode`. |
+| `deliveryZoneCode` | string | no | pattern `^[a-z0-9-]{1,40}$` |
+| `size` | [ParcelSize](#parcelsize) | yes |  |
+| `slotId` | string | no | A pickup slot of the pickup zone (GET /v1/slots).; pattern `^[0-9]{1,18}$` |
+
 ### ErrorCode
 
 Stable machine-readable error codes (ADR 0006).
 
-Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_found`, `conflict`, `idempotency_mismatch`, `idempotency_in_progress`, `rate_limited`, `payload_too_large`, `app_version_unsupported`, `internal`, `unavailable`.
+Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_found`, `conflict`, `idempotency_mismatch`, `idempotency_in_progress`, `rate_limited`, `payload_too_large`, `app_version_unsupported`, `out_of_area`, `internal`, `unavailable`.
 
 ### HealthStatus
 
@@ -544,6 +577,29 @@ Type: `draft`, `active`, `archived`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `lang` | [Lang](#lang) | no |  |
+
+### Quote
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `pickupZoneCode` | string | yes |  |
+| `deliveryZoneCode` | string | yes |  |
+| `pickupAddressId` | string (uuid) \| null (uuid) | yes |  |
+| `deliveryAddressId` | string (uuid) \| null (uuid) | yes |  |
+| `size` | [ParcelSize](#parcelsize) | yes |  |
+| `slotId` | string \| null | yes |  |
+| `lines` | [QuoteLine](#quoteline)[] | yes | Price breakdown; the lines add up to `totalMillimes`. |
+| `totalMillimes` | integer | yes | Total in millimes (1 TND = 1000).; min `0`, max `9007199254740991` |
+| `expiresAt` | string (date-time) | yes |  |
+| `createdAt` | string (date-time) | yes |  |
+
+### QuoteLine
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `kind` | string | yes | What the line is for: `delivery_fee` (more kinds may be added). |
+| `amountMillimes` | integer | yes | min `0`, max `9007199254740991` |
 
 ### ReplacePricesInput
 
