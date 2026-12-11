@@ -81,3 +81,6 @@ Do not add another router, data, form or i18n library without a new ADR.
 - Three languages for every string; RTL-safe layout; LTR for phone numbers, emails and codes. Arabic register (Derja for UI/SMS, MSA for legal and money texts), canonical terms and the native review process: [i18n-glossary.md](../i18n-glossary.md).
 - Target low-end Android phones on mobile data: no heavy frameworks on the landing page, no third-party scripts without review.
 - Accessibility: keep landmarks, labels, `aria-live` messages and focus management that the landing page already has.
+
+## UX specs
+- [Booking flow](../ux/booking-flow.md) (#149): steps, states and errors, copy, moderated test plan. Prototype in `artifacts/mockup-sandbox`.
