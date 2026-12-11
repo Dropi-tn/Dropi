@@ -257,6 +257,22 @@ Personal data: applications (`name`, `phone_e164`) and the documents. Statuses a
 
 **Membership is not a separate table:** a shop's members are `user_roles` rows with `role = shop_member` and its `shop_id` (ADR 0007), read by the API on each request. The FK from `user_roles.shop_id` to `shops` comes later as a contract migration (E4), because it tightens an existing column.
 
+### `shop_api_keys` — `lib/db/src/schema/shop-api-keys.ts` (#193, ADR 0020)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `shop_id` | uuid, FK `shops` | the only shop the key can act for |
+| `name` | text | 1–60 characters, the shop's own label |
+| `key_prefix` | text | `dsk_live_` + 12 characters, for display; not secret |
+| `key_hash` | text, unique | SHA-256 (hex) of the whole key; the key itself is never stored |
+| `scopes` | text[] | non-empty subset of `orders:read`, `orders:write` (CHECK) |
+| `created_by` | uuid, FK `users` | |
+| `created_at` | timestamptz | |
+| `last_used_at` | timestamptz, nullable | updated at most once a minute |
+| `revoked_at`, `revoked_by` | timestamptz / uuid FK `users`, nullable | both or neither (CHECK); rows are never deleted |
+
+At most 5 active (unrevoked) keys per shop, enforced by the API under a lock on the shop row. Partial index on `shop_id` for active keys.
+
 ## Planned (see the roadmap #53)
 Ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 

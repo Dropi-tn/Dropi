@@ -14,6 +14,13 @@ tags:
     description: Dropi waitlist signups and seller guide
   - name: monitoring
     description: Browser error reports from the landing page and the web apps (#197)
+  - name: shops
+    description: Shop settings for shop members, such as API keys (#193)
+  - name: shop-api
+    description: >-
+      Machine-to-machine API for shops (ADR 0020), under /api/shop-api/v1. Authenticated only
+      with a shop API key (`Authorization: Bearer dsk_live_…`), never with a Firebase token;
+      no App Check.
   - name: me
     description: The signed-in user (ADR 0007)
   - name: config
@@ -155,6 +162,35 @@ paths:
               schema:
                 type: string
                 format: binary
+  /shop-api/v1/shop:
+    get:
+      operationId: getShopApiCaller
+      tags: [shop-api]
+      summary: The shop and scopes of the calling API key (#193)
+      description: >-
+        Proves a key works. 401 `unauthenticated` (one generic message) for a missing,
+        malformed, unknown or revoked key, or an inactive shop. 120 requests a minute per key.
+      security:
+        - shopApiKey: []
+      responses:
+        "200":
+          description: The key's shop and scopes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopApiCaller"
+        "401":
+          description: Missing, malformed, unknown or revoked key, or an inactive shop
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Too many requests for this key, or too many failed keys from one IP address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/me:
     get:
       operationId: getMe
@@ -813,6 +849,116 @@ paths:
           $ref: "#/components/responses/NotFound"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/shops/{shopId}/api-keys:
+    get:
+      operationId: listShopApiKeys
+      tags: [shops]
+      summary: List a shop's API keys, newest first (#193)
+      description: >-
+        For members of the shop (`shop_member` of that shop) and admins; anyone else gets 404.
+        Includes revoked keys. The key itself is never returned, only its `prefix`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The shop's keys
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopApiKeyList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+    post:
+      operationId: createShopApiKey
+      tags: [shops]
+      summary: Create an API key for the shop and show it once (#193)
+      description: >-
+        For members of the shop and admins (others: 404). Returns the key in `secret` exactly
+        once: only its SHA-256 is stored, so it can't be shown again. At most 5 active keys per
+        shop (409 `conflict`, `details.reason = "key_limit"`); an inactive shop answers 409
+        (`details.reason = "shop_inactive"`). Rotate by creating a new key, switching over,
+        then revoking the old one. Audited.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShopApiKeyInput"
+      responses:
+        "201":
+          description: Key created; `secret` is shown only in this response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopApiKeyCreated"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/shops/{shopId}/api-keys/{keyId}:
+    delete:
+      operationId: revokeShopApiKey
+      tags: [shops]
+      summary: Revoke a shop API key at once (#193)
+      description: >-
+        For members of the shop and admins (others: 404). The key stops working immediately
+        (401 on the shop API). Revoking an already revoked key is a no-op (204). Audited.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: keyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Revoked
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/quotes:
     post:
       operationId: createQuote
@@ -1057,6 +1203,13 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Firebase Authentication ID token (phone sign-in). Roles come from the database, never from token claims (ADR 0007).
+    shopApiKey:
+      type: http
+      scheme: bearer
+      bearerFormat: dsk_live_
+      description: >-
+        Shop API key (ADR 0020): `dsk_live_` followed by 43 base64url characters. Only accepted
+        on /api/shop-api/v1; never on /api/v1.
   responses:
     AppVersionUnsupported:
       description: >-
@@ -1382,6 +1535,82 @@ components:
         lang:
           type: string
           enum: [fr, ar, en]
+    ShopApiScope:
+      type: string
+      enum: [orders:read, orders:write]
+    ShopApiKeyInput:
+      type: object
+      additionalProperties: false
+      required: [name, scopes]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: A label for the shop's own use, e.g. "WooCommerce".
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ShopApiScope"
+    ShopApiKey:
+      type: object
+      required: [id, name, prefix, scopes, createdAt, lastUsedAt, revokedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        prefix:
+          type: string
+          description: First characters of the key (`dsk_live_` + 12), safe to display.
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopApiScope"
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: [string, "null"]
+          format: date-time
+          description: Last successful use, updated at most once a minute.
+        revokedAt:
+          type: [string, "null"]
+          format: date-time
+    ShopApiKeyList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopApiKey"
+    ShopApiKeyCreated:
+      type: object
+      required: [key, secret]
+      properties:
+        key:
+          $ref: "#/components/schemas/ShopApiKey"
+        secret:
+          type: string
+          description: The API key. Shown only in this response; store it in the shop's server.
+    ShopApiCaller:
+      type: object
+      required: [shopId, shopName, scopes]
+      properties:
+        shopId:
+          type: string
+          format: uuid
+        shopName:
+          type: string
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopApiScope"
     WaitlistSignupResponse:
       type: object
       properties:

@@ -307,6 +307,60 @@ export interface ClientErrorReport {
   lang?: ClientErrorReportLang;
 }
 
+export type ShopApiScope = typeof ShopApiScope[keyof typeof ShopApiScope];
+
+
+export const ShopApiScope = {
+  'orders:read': 'orders:read',
+  'orders:write': 'orders:write',
+} as const;
+
+export interface ShopApiKeyInput {
+  /**
+     * A label for the shop's own use, e.g. "WooCommerce".
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /**
+     * @minItems 1
+     * @maxItems 2
+     */
+  scopes: ShopApiScope[];
+}
+
+export interface ShopApiKey {
+  id: string;
+  name: string;
+  /** First characters of the key (`dsk_live_` + 12), safe to display. */
+  prefix: string;
+  scopes: ShopApiScope[];
+  createdAt: string;
+  /**
+     * Last successful use, updated at most once a minute.
+     * @nullable
+     */
+  lastUsedAt: string | null;
+  /** @nullable */
+  revokedAt: string | null;
+}
+
+export interface ShopApiKeyList {
+  items: ShopApiKey[];
+}
+
+export interface ShopApiKeyCreated {
+  key: ShopApiKey;
+  /** The API key. Shown only in this response; store it in the shop's server. */
+  secret: string;
+}
+
+export interface ShopApiCaller {
+  shopId: string;
+  shopName: string;
+  scopes: ShopApiScope[];
+}
+
 export interface WaitlistSignupResponse {
   success: boolean;
   message: string;

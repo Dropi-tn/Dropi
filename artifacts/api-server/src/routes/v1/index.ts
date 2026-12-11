@@ -12,6 +12,7 @@ import opsContactRevealRouter from "./ops-contact-reveal";
 import opsPriceTablesRouter from "./ops-price-tables";
 import ordersRouter from "./orders";
 import quotesRouter from "./quotes";
+import shopApiKeysRouter from "./shop-api-keys";
 import trackingRouter from "./tracking";
 
 // /api/v1 (ADR 0006). Private by default (ADR 0007, #96): every route is mounted
@@ -42,7 +43,16 @@ export const V1_ROUTES: V1Routes = {
   signedInRoutes: [meRouter],
   // Own addresses (#136), quotes (#146) and orders (#147), ownership in every query.
   // Ops: price tables (#140), audited contact reveal (#104), pilot cash (#169); roles checked inside with requireRole().
-  userRoutes: [addressesRouter, quotesRouter, ordersRouter, opsPriceTablesRouter, opsContactRevealRouter, opsCashRouter],
+  // Shop API keys (#193): shop members of that shop and admins.
+  userRoutes: [
+    addressesRouter,
+    quotesRouter,
+    ordersRouter,
+    opsPriceTablesRouter,
+    opsContactRevealRouter,
+    opsCashRouter,
+    shopApiKeysRouter,
+  ],
 };
 
 export function createV1Router(routes: V1Routes = V1_ROUTES): IRouter {
