@@ -13,6 +13,10 @@ on:
       confirm:
         description: Type "production" to confirm a manual production deployment.
         required: true
+      delete_functions:
+        description: Only if this deploy must delete deployed functions (e.g. a rollback to before a worker existed) - their exact names, comma-separated. Otherwise leave empty; the deploy stops if any function would be deleted.
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -50,3 +54,4 @@ jobs:
       environment: production
       source-branch: main
       ref: ${{ inputs.ref }}
+      delete-functions: ${{ inputs.delete_functions }}
