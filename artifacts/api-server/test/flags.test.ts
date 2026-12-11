@@ -12,6 +12,8 @@ describe("parseRuntimeConfig", () => {
       auto_dispatch: false,
       live_map: false,
       email: false,
+      sms: false,
+      sms_daily_cap: 200,
       pilot_cities: [],
       support_phone: null,
       support_whatsapp: false,

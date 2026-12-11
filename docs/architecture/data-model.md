@@ -57,10 +57,10 @@ Generic transactional outbox for emails, SMS and outbound webhooks: the side eff
 | `next_attempt_at` | timestamptz | earliest time a worker may (re)try; default `now()`; push forward to back off |
 | `sent_at` | timestamptz, nullable | set when delivered |
 | `last_error` | text, nullable | provider error code/message, no personal data |
-| `dedupe_key` | text, **unique** | identifies the logical message (e.g. `order:<id>:booked`); enqueueing an existing key is a no-op |
+| `dedupe_key` | text, **unique** | identifies the logical message (e.g. `order:<id>:booked:customer`, #164); enqueueing an existing key is a no-op |
 | `created_at` | timestamptz | |
 
-Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE status = 'pending' AND next_attempt_at <= now() ... FOR UPDATE SKIP LOCKED`). Enqueue with `enqueueOutbox(tx, { kind, dedupeKey, payload })` (`artifacts/api-server/src/lib/outbox/`) inside the business transaction; a duplicate key returns `{ enqueued: false }` without aborting the transaction. Workers, retry policy and purge of sent rows belong to the consuming issues (#164 SMS, #194 webhooks, email relay #226) and to the retention job (#115).
+Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE status = 'pending' AND next_attempt_at <= now() ... FOR UPDATE SKIP LOCKED`). Enqueue with `enqueueOutbox(tx, { kind, dedupeKey, payload })` (`artifacts/api-server/src/lib/outbox/`) inside the business transaction; a duplicate key returns `{ enqueued: false }` without aborting the transaction. Workers, retry policy and purge of sent rows belong to the consuming issues (#164 SMS, #194 webhooks, email relay #226) and to the retention job (#115). SMS rows (#164): payload `{orderId, event, audience}` (no phone or text), plus `providerMessageId` once sent; `processing` rows older than 15 minutes end `failed` (`unknown_outcome`), never resent.
 
 ### `users` — `lib/db/src/schema/users.ts` (#95, ADR 0007)
 | Column | Type | Notes |
