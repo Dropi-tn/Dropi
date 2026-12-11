@@ -32,6 +32,7 @@ Columns: **Data** (where it lives) · **Personal fields** · **Purpose** · **Re
 | `outbox` (Postgres) | `payload` (recipient email or phone, message data) | deliver emails, SMS and webhooks once | `sent` and `failed` rows: **30 days** after `created_at` (proposed, aligned with logs) | rows deleted by #115 | Proposed: confirm in review |
 | Server logs (Cloud Logging, `_Default` bucket) | request method, path, status, request id; **no** bodies, emails, phones or tokens by rule (#91) | operations and debugging | 30 days | Cloud Logging bucket retention (30 days) | Decided |
 | Cloud Run request logs of the API function | client IP address, user agent | operations, abuse detection | 30 days | Cloud Logging bucket retention | Decided |
+| Nightly database dumps (Cloud Storage `gs://dropi-tn-db-backups`, #57) | a full copy of the Postgres data above | recovery from a bad migration, a data error or a provider problem | **30 days** per dump (bucket lifecycle rule); data deleted from Postgres disappears from the backups within 30 days | deleted automatically by the lifecycle rule; readable only by project Owners ([runbook](../runbooks/backup.md)) | Proposed (#57) |
 
 ### Planned (with the issue that introduces the data)
 | Data | Personal fields | Purpose | Retention | Removal | Status |
@@ -63,7 +64,7 @@ Columns: **Data** (where it lives) · **Personal fields** · **Purpose** · **Re
 | Where | Provider and region |
 |---|---|
 | Application database | Neon PostgreSQL, eu-central-1 (Frankfurt) |
-| API, Hosting, logs, Firestore mail queue, Cloud Storage | Google Cloud / Firebase, europe-west1 (Belgium) |
+| API, Hosting, logs, Firestore mail queue, Cloud Storage (database backups included, #57) | Google Cloud / Firebase, europe-west1 (Belgium) |
 | Email, SMS and payment processors | Brevo, Twilio, Stripe (regions per each provider's terms) |
 
 ## Changing this register

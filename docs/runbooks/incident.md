@@ -46,7 +46,7 @@ Contact details (phone numbers) are kept **outside the repository**, in the team
 | GitHub account or workflow compromised | Remove the person from `PROD_DEPLOYERS` and the org, revoke their tokens, check recent workflow runs and Environment secret changes |
 | Google Cloud account compromised | The Owner removes the account's IAM bindings, checks the IAM report (`iam-report.yml`) and Cloud Audit Logs for changes since the start |
 | Neon account compromised | Reset the account password and both role passwords ([secret-rotation.md](secret-rotation.md)) |
-| Data was changed or deleted | Don't restore over production. Create a Neon branch at a time before the incident, compare, then decide ([§8](../firebase-deployment.md#8-manual-deployments-and-rollback), *Data isn't rolled back*) |
+| Data was changed or deleted | Don't restore over production. Create a Neon branch at a time before the incident (or restore a nightly dump into one, [backup.md](backup.md)), compare, then decide ([§8](../firebase-deployment.md#8-manual-deployments-and-rollback), *Data isn't rolled back*) |
 
 After containment, confirm it worked: smoke test green, `/api/readyz` ok, the leaked credential refused, the account blocked.
 

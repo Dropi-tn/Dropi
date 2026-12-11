@@ -23,6 +23,13 @@ POOL_ID="github"
 PROVIDER_ID="github-actions"
 DEPLOYER_SA_ID="github-deployer"
 RUNTIME_SA_ID="dropi-api-runtime"  # must match serviceAccount in src/function.ts
+# Nightly logical backup of Postgres (#57): its own GitHub Environment, service
+# account and bucket, so neither the deployer nor the backup job can use the other.
+BACKUP_SA_ID="dropi-db-backup"
+BACKUP_ENVIRONMENT="backup"        # GitHub Environment of .github/workflows/backup.yml
+BACKUP_BRANCH="main"
+BACKUP_LOCATION="europe-west1"
+BACKUP_RETENTION_DAYS=30
 ENVIRONMENTS=()   # entries: <github-environment>=<branch>
 PROJECT_ID=""
 GITHUB_REPO=""
@@ -372,6 +379,30 @@ if [[ -n "$BUDGET_AMOUNT" ]]; then
   fi
 fi
 
+# --- 4f. Nightly database backup bucket (#57) ----------------------------------
+# Dumps hold personal data: EU location, uniform access, public access prevented,
+# deleted after BACKUP_RETENTION_DAYS. The backup SA may only create objects in this
+# bucket: it can't read, list, overwrite or delete them, so a leaked backup
+# credential can neither read old dumps nor destroy them.
+BACKUP_SA="$BACKUP_SA_ID@$PROJECT_ID.iam.gserviceaccount.com"
+BACKUP_BUCKET="gs://$PROJECT_ID-db-backups"
+log "Ensuring the database backup bucket $BACKUP_BUCKET"
+ensure_sa "$BACKUP_SA_ID" "Nightly database backup (GitHub Actions)"
+if ! "${GC[@]}" storage buckets describe "$BACKUP_BUCKET" >/dev/null 2>&1; then
+  "${GC[@]}" storage buckets create "$BACKUP_BUCKET" --location="$BACKUP_LOCATION" \
+    --uniform-bucket-level-access --public-access-prevention >/dev/null
+  ok "created $BACKUP_BUCKET in $BACKUP_LOCATION"
+fi
+lifecycle_file="$(mktemp)"
+printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":%d}}]}\n' "$BACKUP_RETENTION_DAYS" >"$lifecycle_file"
+"${GC[@]}" storage buckets update "$BACKUP_BUCKET" --uniform-bucket-level-access \
+  --public-access-prevention --lifecycle-file="$lifecycle_file" >/dev/null
+rm -f "$lifecycle_file"
+ok "uniform access, public access prevented, objects deleted after $BACKUP_RETENTION_DAYS days"
+"${GC[@]}" storage buckets add-iam-policy-binding "$BACKUP_BUCKET" \
+  --member="serviceAccount:$BACKUP_SA" --role=roles/storage.objectCreator >/dev/null
+ok "roles/storage.objectCreator on $BACKUP_BUCKET only -> $BACKUP_SA"
+
 # --- 5. Workload Identity Federation -----------------------------------------
 log "Ensuring Workload Identity Pool '$POOL_ID'"
 if ! "${GC[@]}" iam workload-identity-pools describe "$POOL_ID" --location=global >/dev/null 2>&1; then
@@ -415,6 +446,12 @@ for entry in "${ENVIRONMENTS[@]}"; do
   ok "environment '$env' on branch '$branch' -> $DEPLOYER_SA"
 done
 
+log "Allowing the '$BACKUP_ENVIRONMENT' GitHub Environment to impersonate the backup SA (#57)"
+"${GC[@]}" iam service-accounts add-iam-policy-binding "$BACKUP_SA" \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/$POOL_RESOURCE/attribute.deploy_target/$BACKUP_ENVIRONMENT:refs/heads/$BACKUP_BRANCH" >/dev/null
+ok "environment '$BACKUP_ENVIRONMENT' on branch '$BACKUP_BRANCH' -> $BACKUP_SA"
+
 # --- 6. Output ----------------------------------------------------------------
 WIF_PROVIDER="$POOL_RESOURCE/providers/$PROVIDER_ID"
 log "Done. Configure these GitHub Environment variables (not secrets; none are sensitive):"
@@ -434,4 +471,21 @@ for entry in "${ENVIRONMENTS[@]}"; do
     gh variable set GCP_DEPLOY_SERVICE_ACCOUNT     -R $GITHUB_REPO --env $env --body '$DEPLOYER_SA'
 EOF
 done
+cat <<EOF
+
+  Environment: $BACKUP_ENVIRONMENT (nightly database backup, #57; see docs/runbooks/backup.md)
+    GCP_PROJECT_ID                  = $PROJECT_ID
+    GCP_WORKLOAD_IDENTITY_PROVIDER  = $WIF_PROVIDER
+    GCP_BACKUP_SERVICE_ACCOUNT      = $BACKUP_SA
+    BACKUP_BUCKET                   = ${BACKUP_BUCKET#gs://}
+    secret DATABASE_URL_BACKUP      = direct (non-pooled) URL of the dropi_backup role
+
+  Or, as a repository admin, with the GitHub CLI:
+    gh api -X PUT repos/$GITHUB_REPO/environments/$BACKUP_ENVIRONMENT >/dev/null
+    gh variable set GCP_PROJECT_ID                 -R $GITHUB_REPO --env $BACKUP_ENVIRONMENT --body '$PROJECT_ID'
+    gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER -R $GITHUB_REPO --env $BACKUP_ENVIRONMENT --body '$WIF_PROVIDER'
+    gh variable set GCP_BACKUP_SERVICE_ACCOUNT     -R $GITHUB_REPO --env $BACKUP_ENVIRONMENT --body '$BACKUP_SA'
+    gh variable set BACKUP_BUCKET                  -R $GITHUB_REPO --env $BACKUP_ENVIRONMENT --body '${BACKUP_BUCKET#gs://}'
+    gh secret set DATABASE_URL_BACKUP              -R $GITHUB_REPO --env $BACKUP_ENVIRONMENT   # paste the URL when prompted
+EOF
 echo

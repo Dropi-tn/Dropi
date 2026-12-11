@@ -11,6 +11,7 @@
 |---|---|---|
 | owner (`neondb_owner` on Neon, `postgres` in CI) | migrations in the deploy job (`DATABASE_URL_DIRECT`) | owns the schema |
 | `dropi_app` | the Cloud Function at runtime (`DATABASE_URL`) | `SELECT, INSERT, UPDATE, DELETE` on tables, `USAGE, SELECT` on sequences — no `CREATE`, `DROP`, `TRUNCATE`, no access to `__drizzle_migrations`. Created `NOLOGIN` by migration `0001_app_role.sql`; login/password set per environment out of band. Default privileges cover tables created by later migrations. |
+| `dropi_backup` | the nightly backup job (`backup.yml`, `DATABASE_URL_BACKUP`, #57) | `SELECT` on every table (including `__drizzle_migrations`, needed to restore) and sequence — nothing else. Created `NOLOGIN` by migration `0013_backup_role.sql`; login set out of band ([runbooks/backup.md](../runbooks/backup.md)). Default privileges cover later tables. |
 
 ## Tables (implemented)
 ### `waitlist_signups` — `lib/db/src/schema/waitlist-signups.ts`
