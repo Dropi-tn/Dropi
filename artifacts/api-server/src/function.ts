@@ -2,8 +2,10 @@
 // to this function (see firebase.json), so the Express app keeps its `/api`
 // prefix and the frontend keeps calling same-origin `/api/...` URLs.
 import { setGlobalOptions } from "firebase-functions/v2";
-import { defineSecret } from "firebase-functions/params";
+import { defineSecret, defineString } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import { runRetention } from "./lib/retention";
 import app from "./app";
 
 // Neon connection string (pooled URL), stored in Google Secret Manager and
@@ -32,3 +34,17 @@ setGlobalOptions({
 });
 
 export const api = onRequest({ invoker: "public", secrets: [databaseUrl] }, app);
+
+// Retention job (#115). Dry run unless RETENTION_APPLY is "true": the first production
+// runs only log what WOULD be deleted. Enabling deletion is a decision for the owner
+// after reading those reports (see docs/privacy/retention.md and docs/runbooks/retention.md).
+const retentionApply = defineString("RETENTION_APPLY", { default: "false" });
+
+export const retentionPurge = onSchedule(
+  { schedule: "every day 03:30", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0, timeoutSeconds: 300 },
+  async () => {
+    const report = await runRetention({ apply: retentionApply.value() === "true" });
+    // A failed rule must turn the run red so the error alert (#61) fires.
+    if (report.failed.length > 0) throw new Error(`retention rules failed: ${report.failed.join(", ")}`);
+  },
+);
