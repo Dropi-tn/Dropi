@@ -12,6 +12,8 @@ import { VerifyPhonePage } from "./pages/VerifyPhone";
 
 // Address book (#138): its own chunk, loaded on first visit.
 const AddressRoutes = lazy(() => import("./addresses"));
+// My orders (#152): its own chunk too.
+const OrderRoutes = lazy(() => import("./orders"));
 
 // Customer app, served at /app/* (Hosting rewrite /app/** -> /app/index.html).
 export function App() {
@@ -31,6 +33,12 @@ export function App() {
                 </Route>
                 <Route path="/addresses/*">
                   <LazyAddresses />
+                </Route>
+                <Route path="/orders">
+                  <LazyOrders />
+                </Route>
+                <Route path="/orders/*">
+                  <LazyOrders />
                 </Route>
                 <Route component={NotFound} />
               </Switch>
@@ -96,6 +104,15 @@ function LazyAddresses() {
   return (
     <Suspense fallback={<Loading>{t("loading")}</Loading>}>
       <AddressRoutes />
+    </Suspense>
+  );
+}
+
+function LazyOrders() {
+  const t = useT();
+  return (
+    <Suspense fallback={<Loading>{t("loading")}</Loading>}>
+      <OrderRoutes />
     </Suspense>
   );
 }
