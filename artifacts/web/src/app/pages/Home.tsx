@@ -68,6 +68,9 @@ function SignedIn() {
         {phone && <p>{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>}
         {config?.booking && (
           <>
+            <Link href="/book" className={buttonClass("primary", "no-underline")}>
+              {t("book.cta")}
+            </Link>
             <Link href="/orders" className={buttonClass("secondary", "no-underline")}>
               {t("orders")}
             </Link>

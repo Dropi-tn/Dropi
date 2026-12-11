@@ -14,6 +14,8 @@ import { VerifyPhonePage } from "./pages/VerifyPhone";
 const AddressRoutes = lazy(() => import("./addresses"));
 // My orders (#152): its own chunk too.
 const OrderRoutes = lazy(() => import("./orders"));
+// Booking flow (#151).
+const BookRoutes = lazy(() => import("./book"));
 
 // Customer app, served at /app/* (Hosting rewrite /app/** -> /app/index.html).
 export function App() {
@@ -33,6 +35,11 @@ export function App() {
                 </Route>
                 <Route path="/addresses/*">
                   <LazyAddresses />
+                </Route>
+                <Route path="/book">
+                  <Lazy>
+                    <BookRoutes />
+                  </Lazy>
                 </Route>
                 <Route path="/orders">
                   <LazyOrders />
@@ -106,6 +113,11 @@ function LazyAddresses() {
       <AddressRoutes />
     </Suspense>
   );
+}
+
+function Lazy({ children }: { children: ReactNode }) {
+  const t = useT();
+  return <Suspense fallback={<Loading>{t("loading")}</Loading>}>{children}</Suspense>;
 }
 
 function LazyOrders() {
