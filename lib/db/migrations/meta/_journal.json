@@ -120,6 +120,13 @@
       "when": 1796956602436,
       "tag": "0016_tracking_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796967959306,
+      "tag": "0017_courier_onboarding",
+      "breakpoints": true
     }
   ]
 }
