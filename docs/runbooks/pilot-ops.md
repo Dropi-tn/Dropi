@@ -1,0 +1,95 @@
+# Runbook: pilot operations (ops-assisted)
+
+The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so ops run every step by phone and in the ops console (`/ops`) on the courier's behalf. This runbook is the daily procedure. For outages use [firebase-deployment.md §8](../firebase-deployment.md#8-manual-deployments-and-rollback); for anything touching security or personal data use [incident.md](incident.md).
+
+> **Status (2026-12-11).** The order lifecycle, cash recording (#169) and tracking are in the API. The ops console screens for orders, assignment and status changes (#158 API, #159 UI) are **not merged yet**: the pilot cannot start before they are (go-live gate #172). Do not work around a missing screen by editing the database by hand: it skips the audit trail (E2).
+>
+> Items marked **(proposed)** are policy choices this runbook suggests; the team confirms them in #198 before go-live.
+
+## Principles
+- **Every action goes through the console or the API, never through SQL.** Status changes, assignments, contact reveals and cash are audited (`audit_events`).
+- **Personal data stays masked.** Reveal a contact only when you are about to call, with the right reason (`call_recipient`, `call_sender`, `failed_attempt`, `customer_support`, `dispute`); each reveal is audited and limited to 60 per hour.
+- **Never share personal data in chat groups** (WhatsApp, Slack). Use the order's public code (`DRP-…`) to talk about an order.
+- **Write down anything unusual** in the daily log (below), with the time and the order code.
+
+## 1. Daily routine
+
+| When | Who | What |
+|---|---|---|
+| Before the first pickup window | ops lead | Check `/api/healthz` and the console load. Check the couriers on shift today (§3) and their phones. Open the orders in `booked` for today's slots. |
+| Through the day, every 15 min | ops | Assign new `booked` orders (§2). Follow `assigned`, `picked_up` and `in_transit` orders by phone; update the status as the courier reports it. |
+| Each courier call | ops | Record the step **at the time it happens** (pickup, in transit, delivered, failed attempt). A late status misleads the tracking page and the SMS. |
+| End of day | ops lead + each courier | Cash handover and counting (§5), then the daily cash report (§6). |
+| End of day | ops lead | Daily log: orders delivered / failed / returned, incidents, cash differences. Hand open orders over to tomorrow. |
+
+## 2. Assignment rules
+1. Assign by **zone first**: a courier works one or two neighbouring zones per window. Avoid crossing the city for one parcel.
+2. Then by **pickup window**: orders sharing a pickup address and window go to the same courier.
+3. **Load cap (proposed):** at most 12 parcels per courier per half day, and at most **1 000 TND of cash on delivery** in a courier's hands at once (cap per order: 500 TND, setting `max_cod_millimes`).
+4. Call the courier before assigning; assign only once they confirm. Reassign (`assigned` → `booked` → `assigned`) if they cannot make the window, and tell the sender if the window moves.
+5. A courier must have a **vetted, active profile** (§7) and an open shift.
+
+## 3. Courier shifts
+- The courier calls ops when starting and ending the shift; ops open and close the shift (`shifts`, #175; the console action comes with #159).
+- A courier who has not checked in 30 minutes before their first window is replaced.
+
+## 4. Failed attempts and returns
+
+Lifecycle: `in_transit` → `failed_attempt` → `in_transit` (retry) or `returned` (final).
+
+1. **The courier calls ops from the door** before leaving. Ops reveal the recipient's phone (reason `call_recipient`) and call once more.
+2. If still no answer, refused or wrong address: record **`failed_attempt`** and write the reason the courier gives in the daily log.
+3. Call the sender the same day to agree on a second attempt (new slot) or a return.
+4. **Attempts (proposed):** at most **2 attempts**; after the second failure, the parcel is returned.
+5. Return: the courier brings the parcel back to the sender (or to the hub, if one exists) and ops record **`returned`**. The sender signs or confirms by phone; note who received it.
+6. **Fee on a return (proposed, to decide):** no cash was collected, so the delivery fee cannot be deducted from it. Either the sender pays the fee on the next remittance, or Dropi waives it for the pilot. Until decided, ops note the case in the daily log and do not record any cash for the order.
+7. A parcel refused because it is damaged: photograph it, record `failed_attempt` (daily log: damaged), call the sender, and follow the sender's decision.
+
+## 5. Cash on delivery: collection, handover and counting
+Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; Dropi keeps the **delivery fee** from it and pays the rest to the sender.
+
+1. **At the door:** the courier collects **exactly** the amount shown when ops confirm the delivery by phone. No partial payment, no change of amount without calling ops first.
+2. **Delivery confirmation:** ops ask the courier for the recipient's **delivery code** (sent to the recipient by SMS) before recording `delivered`. Five wrong codes lock the order: escalate to the ops lead.
+3. **End-of-day handover:** each courier hands over all the cash to the ops lead, **counted together**, order by order, against the courier's list of delivered orders.
+4. **Recording:** for each order, record the amount actually handed over: `POST /api/v1/ops/orders/{id}/cash-collection` (setting `pilot_cash` must be on).
+5. **Differences:** if the cash does not match `codMillimes`, record what was actually handed over, note the difference in the daily log and ask the courier for an explanation. A later fix is a **correction** with a reason code (`courier_miscounted`, `recipient_paid_less`, …); it is audited with the previous amount.
+6. **Safekeeping:** cash is kept in the locked box at the end of the day and banked the next working day; two people count it when it leaves the box.
+7. Repeated shortfalls from the same courier go to the ops lead; the courier is paused until it is explained.
+
+## 6. Daily report and paying senders
+1. `GET /api/v1/ops/cash-report?date=YYYY-MM-DD` (Tunis day): totals, per courier (compare with the handover count of §5) and per sender (collected, fees, due, already paid).
+2. **The total collected must equal the cash counted in the box.** If not, stop and reconcile before paying anyone.
+3. **Paying senders (proposed):** once a week per sender, by bank transfer, for the orders collected and not yet paid. Record each paid order with the transfer reference: `POST /api/v1/ops/orders/{id}/cash-remittance`. A paid order cannot be changed any more.
+4. A **negative** amount due (the fee is more than the cash, e.g. after a partial payment) is netted against the sender's next payment.
+
+## 7. Courier vetting checklist (decision #52 item 16)
+Before a courier's first shift:
+- [ ] National ID card (CIN) checked against the person, copy stored through the courier application (#175, #176); not sent by WhatsApp.
+- [ ] Driving licence valid for the vehicle used.
+- [ ] Phone number checked by a test call; it is the number in the courier profile.
+- [ ] Briefed on this runbook: delivery code, cash rules (§5), no sharing of customer data, no photos of recipients.
+- [ ] Profile activated in the console by an ops lead (two people: one checks, the other activates).
+
+Removing a courier: deactivate the profile the same day; reassign their open orders; collect any cash they hold.
+
+## 8. Escalation
+| Situation | First | Then |
+|---|---|---|
+| Courier unreachable for 30 min with parcels or cash | ops lead | the team; if theft is suspected, the police and the senders concerned |
+| Accident, assault, threat | emergency services (197 police, 198 civil protection) | ops lead, then the team |
+| Customer complaint | ops on duty | ops lead the same day |
+| The console or API down | ops lead | a production operator: [firebase-deployment.md §8](../firebase-deployment.md#8-manual-deployments-and-rollback) |
+| Personal data exposed, account misused | ops lead | [incident.md](incident.md) |
+| Stop taking new orders now | a production operator | set `booking` to `false` (set-config workflow); orders already booked are still delivered |
+
+Phone numbers of the ops lead, the team and the production operators are kept **outside the repository**, in the team's private contact list. The number customers see is the `support_phone` setting.
+
+## 9. Walkthrough before go-live (acceptance of #198)
+On dev, with a test order for each path, recorded in #198 with the order codes:
+- [ ] delivered, with cash collected, a correction and a remittance; the daily report matches;
+- [ ] failed attempt then delivered on the second attempt;
+- [ ] failed twice then returned;
+- [ ] cancelled before pickup by the customer, and by ops;
+- [ ] reassigned to another courier;
+- [ ] contact reveal (check the audit row);
+- [ ] booking switched off and on again.
