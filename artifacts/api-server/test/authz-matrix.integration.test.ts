@@ -1,0 +1,151 @@
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { parse } from "yaml";
+
+// Authorization matrix (#171): every operation of the API contract, called by every
+// kind of caller, against the real app and a migrated throwaway Postgres (never
+// production). Only Firebase token verification is faked; users and roles are rows.
+//
+// The expectation table below is the reviewed decision for each operation. A new
+// operation in openapi.yaml without an entry fails this test, so adding an endpoint
+// forces an explicit authorization decision (ADR 0007: private by default).
+const hasDb = Boolean(process.env.DATABASE_URL);
+const run = `az${Date.now()}`;
+
+vi.mock("../src/lib/auth/firebase", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../src/lib/auth/firebase")>();
+  return {
+    ...original,
+    verifyIdToken: vi.fn(async (token: string) => {
+      if (!token.startsWith("tok-")) throw Object.assign(new Error("bad"), { code: "auth/argument-error" });
+      return {
+        uid: token.slice(4),
+        auth_time: Math.floor(Date.now() / 1000),
+        phone_number: "+21620000000",
+        firebase: { sign_in_provider: "phone" },
+      };
+    }),
+  };
+});
+
+const CALLERS = ["anonymous", "customer", "courier", "support", "ops", "admin"] as const;
+type Caller = (typeof CALLERS)[number];
+const SIGNED_IN: Caller[] = ["customer", "courier", "support", "ops", "admin"];
+
+/** Who may reach the handler (anything but 401/403). Everyone else: 401 anonymous, 403 signed in. */
+type Rule = { public: true } | { allowed: Caller[] };
+const PUBLIC: Rule = { public: true };
+const ANY_USER: Rule = { allowed: SIGNED_IN }; // ownership is checked inside (404 for others' objects)
+const PRICE_EDITORS: Rule = { allowed: ["ops", "admin"] };
+const STAFF: Rule = { allowed: ["support", "ops", "admin"] };
+
+const MATRIX: Record<string, Rule> = {
+  // Legacy, outside /v1 (ADR 0006): public by design.
+  "GET /healthz": PUBLIC,
+  "GET /readyz": PUBLIC,
+  "POST /waitlist": PUBLIC,
+  "GET /seller-guide.pdf": PUBLIC,
+  // Reviewed public /v1 routes (routes/v1/index.ts `publicRoutes`).
+  "GET /v1/config": PUBLIC,
+  "GET /v1/zones": PUBLIC,
+  "GET /v1/slots": PUBLIC,
+  "POST /v1/tracking": PUBLIC,
+  // Signed in.
+  "GET /v1/me": ANY_USER,
+  "POST /v1/me": ANY_USER,
+  "PATCH /v1/me": ANY_USER,
+  "GET /v1/addresses": ANY_USER,
+  "POST /v1/addresses": ANY_USER,
+  "GET /v1/addresses/{id}": ANY_USER,
+  "PATCH /v1/addresses/{id}": ANY_USER,
+  "DELETE /v1/addresses/{id}": ANY_USER,
+  "POST /v1/quotes": ANY_USER,
+  "GET /v1/orders": ANY_USER,
+  "POST /v1/orders": ANY_USER,
+  "GET /v1/orders/{id}": ANY_USER,
+  "GET /v1/orders/{id}/events": ANY_USER,
+  // Staff.
+  "GET /v1/ops/price-tables": PRICE_EDITORS,
+  "POST /v1/ops/price-tables": PRICE_EDITORS,
+  "GET /v1/ops/price-tables/{id}": PRICE_EDITORS,
+  "PUT /v1/ops/price-tables/{id}/prices": PRICE_EDITORS,
+  "POST /v1/ops/price-tables/{id}/activate": PRICE_EDITORS,
+  "POST /v1/ops/orders/{id}/contact-reveal": STAFF,
+};
+
+type Operation = { method: string; path: string; key: string };
+const METHODS = ["get", "post", "put", "patch", "delete"] as const;
+
+function specOperations(): Operation[] {
+  const spec = parse(readFileSync(new URL("../../../lib/api-spec/openapi.yaml", import.meta.url), "utf8")) as {
+    paths: Record<string, Record<string, unknown>>;
+  };
+  return Object.entries(spec.paths).flatMap(([path, item]) =>
+    METHODS.filter((m) => item[m]).map((m) => ({ method: m, path, key: `${m.toUpperCase()} ${path}` })),
+  );
+}
+
+describe.skipIf(!hasDb)("authorization matrix (#171)", () => {
+  let dbModule: typeof import("@workspace/db");
+  let app: import("express").Express;
+  const operations = specOperations();
+
+  beforeAll(async () => {
+    dbModule = await import("@workspace/db");
+    app = (await import("../src/app")).default;
+    for (const caller of SIGNED_IN) {
+      const { rows } = await dbModule.pool.query<{ id: string }>(
+        "insert into users (firebase_uid, phone_e164) values ($1, $2) returning id",
+        [`${run}-${caller}`, `+2162${String(Date.now()).slice(-6)}${SIGNED_IN.indexOf(caller)}`],
+      );
+      if (caller !== "customer") {
+        await dbModule.pool.query("insert into user_roles (user_id, role) values ($1, $2)", [rows[0].id, caller]);
+      }
+    }
+  });
+
+  afterAll(async () => {
+    const users = "select id from users where firebase_uid like $1";
+    await dbModule.pool.query(`delete from user_roles where user_id in (${users})`, [`${run}-%`]);
+    await dbModule.pool.query(`delete from idempotency_keys where user_id in (${users})`, [`${run}-%`]);
+    await dbModule?.pool.end();
+  });
+
+  it("has a reviewed rule for every operation of the contract, and none left over", () => {
+    const keys = operations.map((o) => o.key);
+    expect(
+      keys.filter((k) => !(k in MATRIX)),
+      "operations without an authorization rule",
+    ).toEqual([]);
+    expect(
+      Object.keys(MATRIX).filter((k) => !keys.includes(k)),
+      "rules for operations not in the contract",
+    ).toEqual([]);
+  });
+
+  it("lets only the allowed callers through, for every operation", async () => {
+    const failures: string[] = [];
+    for (const op of operations) {
+      const rule = MATRIX[op.key]!;
+      const url = `/api${op.path.replace(/\{[^}]+\}/g, randomUUID())}`;
+      for (const caller of CALLERS) {
+        let req = request(app)[op.method as (typeof METHODS)[number]](url);
+        if (caller !== "anonymous") req = req.set("Authorization", `Bearer tok-${run}-${caller}`);
+        // Empty bodies: allowed callers get a validation or not-found error, never a side effect.
+        const { status } = op.method === "get" || op.method === "delete" ? await req : await req.send({});
+        const allowed = "public" in rule || rule.allowed.includes(caller);
+        const expected = allowed ? "not 401/403" : caller === "anonymous" ? "401" : "403";
+        const ok = allowed ? status !== 401 && status !== 403 : status === Number(expected);
+        if (!ok) failures.push(`${op.key} as ${caller}: got ${status}, expected ${expected}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it("answers unknown /v1 paths with 401 anonymous and 404 signed in (nothing public by accident)", async () => {
+    expect((await request(app).get("/api/v1/not-a-route")).status).toBe(401);
+    expect((await request(app).get("/api/v1/not-a-route").set("Authorization", `Bearer tok-${run}-admin`)).status).toBe(404);
+  });
+});
