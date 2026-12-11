@@ -1218,11 +1218,13 @@ paths:
               $ref: "#/components/schemas/CourierStatusInput"
       responses:
         "200":
-          description: The job after the change
+          description: >-
+            The job's new status and version, without contact details (the answer is kept with
+            the Idempotency-Key for 48 hours); refetch `GET /v1/courier/jobs` for the details.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CourierJob"
+                $ref: "#/components/schemas/CourierJobChange"
         "400":
           $ref: "#/components/responses/ValidationFailed"
         "404":
@@ -2956,6 +2958,18 @@ components:
         needsDeliveryCode:
           type: boolean
           description: Delivering needs the recipient's code.
+    CourierJobChange:
+      type: object
+      additionalProperties: false
+      required: [id, status, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        version:
+          type: integer
     CourierJobList:
       type: object
       additionalProperties: false

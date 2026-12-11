@@ -163,8 +163,16 @@ describe.skipIf(!hasDb)("courier shifts, jobs and status changes (#177)", () => 
     });
     expect(wrong.status).toBe(409);
     expect(wrong.body.details).toMatchObject({ reason: "wrong_delivery_code", attemptsLeft: 4 });
-    const done = await status("courier", job.id, { to: "delivered", version: 3, deliveryCode: job.code });
-    expect(done.body).toMatchObject({ status: "delivered", version: 4 });
+    const doneKey = randomUUID();
+    const done = await status("courier", job.id, { to: "delivered", version: 3, deliveryCode: job.code }, doneKey);
+    expect(done.body).toEqual({ id: job.id, status: "delivered", version: 4 });
+    // The answer kept with the Idempotency-Key (replayed for 48 h) holds no contact data.
+    const stored = await q<{ response_body: unknown }>(
+      "select response_body from idempotency_keys where user_id = $1 and key = $2",
+      [userId.courier, doneKey],
+    );
+    expect(stored.rows).toHaveLength(1);
+    expect(JSON.stringify(stored.rows[0].response_body)).not.toMatch(/Leila|Sami|98765432|Rue 7|Pharmacie|recipient/i);
     expect((await jobs("courier")).body.items.map((j: { id: string }) => j.id)).not.toContain(job.id);
     const events = await q<{ to_status: string; actor_role: string }>(
       "select to_status, actor_role from order_events where order_id = $1 and seq > 2 order by seq",

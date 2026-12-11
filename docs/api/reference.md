@@ -676,7 +676,7 @@ Request body (`application/json`, required): [CourierStatusInput](#courierstatus
 
 | Status | Meaning | Body |
 |---|---|---|
-| 200 | The job after the change | [CourierJob](#courierjob) (`application/json`) |
+| 200 | The job's new status and version, without contact details (the answer is kept with the Idempotency-Key for 48 hours); refetch `GET /v1/courier/jobs` for the details. | [CourierJobChange](#courierjobchange) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
@@ -1161,6 +1161,14 @@ Type: map of string.
 | `size` | [ParcelSize](#parcelsize) | yes |  |
 | `codMillimes` | integer | yes | Cash to collect from the recipient (0 = none). |
 | `needsDeliveryCode` | boolean | yes | Delivering needs the recipient's code. |
+
+### CourierJobChange
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `status` | [OrderStatus](#orderstatus) | yes |  |
+| `version` | integer | yes |  |
 
 ### CourierJobList
 

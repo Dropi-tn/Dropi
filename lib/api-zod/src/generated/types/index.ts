@@ -33,6 +33,7 @@ export * from './clientErrorReportSurface';
 export * from './clientVersions';
 export * from './conflictResponse';
 export * from './courierJob';
+export * from './courierJobChange';
 export * from './courierJobList';
 export * from './courierShift';
 export * from './courierStatusInput';

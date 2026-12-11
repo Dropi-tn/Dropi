@@ -120,13 +120,15 @@ export async function setJobStatus(userId: string, courierId: string, input: Cou
       throw conflict("wrong_delivery_code", "This code is not right.", { attemptsLeft: check.attemptsLeft });
     }
   }
-  await applyTransition({
+  const updated = await applyTransition({
     orderId: input.orderId,
     expectedVersion: input.expectedVersion,
     to: input.to,
     reason: input.reason,
     actor: { role: "courier", userId },
   });
-  const [row] = await selectJobs().where(eq(ordersTable.id, input.orderId));
-  return toJob(row!);
+  // No contact data: this answer is stored with the Idempotency-Key for 48 h and
+  // replayed, also after the job is finished (review on #396). The app refetches
+  // GET /v1/courier/jobs for the details.
+  return { id: updated.id, status: updated.status, version: updated.version };
 }

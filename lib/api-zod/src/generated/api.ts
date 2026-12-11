@@ -937,39 +937,8 @@ export const SetCourierJobStatusBody = zod.object({
 
 export const SetCourierJobStatusResponse = zod.object({
   "id": zod.uuid(),
-  "publicCode": zod.string(),
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
-  "version": zod.int(),
-  "pickup": zod.object({
-  "governorate": zod.string(),
-  "delegation": zod.string().nullable(),
-  "area": zod.string().nullable(),
-  "landmark": zod.string(),
-  "street": zod.string().nullable(),
-  "lat": zod.number().nullable(),
-  "lng": zod.number().nullable(),
-  "recipientName": zod.string(),
-  "recipientPhoneE164": zod.string()
-}).describe('An address as it was when the order was booked.'),
-  "delivery": zod.object({
-  "governorate": zod.string(),
-  "delegation": zod.string().nullable(),
-  "area": zod.string().nullable(),
-  "landmark": zod.string(),
-  "street": zod.string().nullable(),
-  "lat": zod.number().nullable(),
-  "lng": zod.number().nullable(),
-  "recipientName": zod.string(),
-  "recipientPhoneE164": zod.string()
-}).describe('An address as it was when the order was booked.'),
-  "slot": zod.union([zod.object({
-  "id": zod.string(),
-  "startsAt": zod.coerce.date(),
-  "endsAt": zod.coerce.date()
-}),zod.null()]),
-  "size": zod.enum(['small', 'medium', 'large']),
-  "codMillimes": zod.int().describe('Cash to collect from the recipient (0 = none).'),
-  "needsDeliveryCode": zod.boolean().describe('Delivering needs the recipient\'s code.')
+  "version": zod.int()
 })
 
 

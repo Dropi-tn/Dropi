@@ -1007,6 +1007,12 @@ export interface CourierJob {
   needsDeliveryCode: boolean;
 }
 
+export interface CourierJobChange {
+  id: string;
+  status: OrderStatus;
+  version: number;
+}
+
 export interface CourierJobList {
   shift: CourierShift | null;
   items: CourierJob[];

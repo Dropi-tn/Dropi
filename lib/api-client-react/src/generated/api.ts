@@ -31,7 +31,7 @@ import type {
   ClientConfig,
   ClientErrorReport,
   ConflictResponse,
-  CourierJob,
+  CourierJobChange,
   CourierJobList,
   CourierShift,
   CourierStatusInput,
@@ -2799,9 +2799,9 @@ export const getSetCourierJobStatusUrl = (id: string,) => {
  * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
  */
 export const setCourierJobStatus = async (id: string,
-    courierStatusInput: CourierStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<CourierJob> => {
+    courierStatusInput: CourierStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<CourierJobChange> => {
 
-  return customFetch<CourierJob>(getSetCourierJobStatusUrl(id),
+  return customFetch<CourierJobChange>(getSetCourierJobStatusUrl(id),
   {
     ...options,
     method: 'POST',
