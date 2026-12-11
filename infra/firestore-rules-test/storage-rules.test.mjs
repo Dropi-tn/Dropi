@@ -49,9 +49,7 @@ for (const [name, context] of Object.entries(clients)) {
         await assertFails(getBytes(ref(context().storage(), path)));
       });
       test(`write ${path}`, async () => {
-        await assertFails(
-          uploadBytes(ref(context().storage(), path), new Uint8Array([1, 2, 3]), { contentType: "image/jpeg" }),
-        );
+        await assertFails(uploadBytes(ref(context().storage(), path), new Uint8Array([1, 2, 3]), { contentType: "image/jpeg" }));
       });
       test(`delete ${path}`, async () => {
         await assertFails(deleteObject(ref(context().storage(), path)));
