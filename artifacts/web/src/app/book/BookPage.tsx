@@ -68,6 +68,7 @@ export function BookPage() {
   const keyFor = useRef(createKeyRing()).current;
   // A double tap lands before React re-renders with isPending: this ref blocks the second one.
   const inFlight = useRef(false);
+  const retried = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), [step]);
@@ -140,10 +141,18 @@ export function BookPage() {
         go("slot", "book.slot.justFull");
       } else if (reason === "quote_expired" || reason === "quote_used" || reason === "quote_mismatch") {
         const old = quote?.totalMillimes;
-        const fresh = await requote(size!);
-        // Never book at a new price without asking (spec "States").
+        let fresh: Quote;
+        try {
+          fresh = await requote(size!);
+        } catch {
+          return; // the error stays on screen with "retry"
+        }
+        // Never book at a new price without asking (spec "States"); rebook by itself once only.
         if (old !== undefined && fresh.totalMillimes !== old) setPriceChange({ old, now: fresh.totalMillimes });
-        else submit(fresh);
+        else if (!retried.current) {
+          retried.current = true;
+          submit(fresh);
+        }
       } else if (reason === "terms_outdated") {
         setTerms(false);
         await queryClient.invalidateQueries({ queryKey: getGetConfigQueryKey() });
@@ -220,7 +229,7 @@ export function BookPage() {
           </li>
         ))}
       </ol>
-      {notice && <Alert>{t(notice)}</Alert>}
+      {notice && <Alert>{t(notice, { max: money(config.maxCodMillimes) })}</Alert>}
 
       {step === "addresses" && (
         <div className="space-y-4">

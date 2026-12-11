@@ -217,6 +217,69 @@ test("booking: a full slot sends back to the slots", async ({ page, lang, pageEr
   expect(posted).toHaveLength(0);
 });
 
+test("booking: an expired quote at a new price asks before booking", async ({ page, lang, pageErrors: _ }) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  const posted = await stubBooking(page);
+  // The first booking finds the quote expired; the new quote for the medium size costs more.
+  let quotes = 0;
+  await page.route("**/api/v1/quotes", async (route) => {
+    const body = route.request().postDataJSON() as { size: string };
+    if (body.size !== "medium" || ++quotes < 2) return route.fallback();
+    return route.fulfill({
+      status: 201,
+      json: {
+        id: "q-medium-2",
+        pickupZoneCode: "e2e-nord",
+        deliveryZoneCode: "e2e-sud",
+        pickupAddressId: HOME.id,
+        deliveryAddressId: SHOP.id,
+        size: "medium",
+        slotId: null,
+        lines: [{ kind: "base", amountMillimes: 9500 }],
+        totalMillimes: 9500,
+        expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+        createdAt: new Date().toISOString(),
+      },
+    });
+  });
+  let refused = false;
+  await page.route(/\/api\/v1\/orders$/, (route) => {
+    if (route.request().method() !== "POST" || refused) return route.fallback();
+    refused = true;
+    return route.fulfill({ status: 409, json: { code: "conflict", message: "Expired.", details: { reason: "quote_expired" } } });
+  });
+  await signIn(page, lang);
+  await page.goto("/app/book");
+  const next = page.getByRole("button", { name: t("book.next") });
+  await pick(
+    page
+      .getByRole("radiogroup", { name: t("book.from") })
+      .getByRole("radio")
+      .nth(0),
+  );
+  await pick(
+    page
+      .getByRole("radiogroup", { name: t("book.to") })
+      .getByRole("radio")
+      .nth(1),
+  );
+  await next.click();
+  await pick(page.getByRole("radio").nth(1));
+  await next.click();
+  await pick(page.getByRole("radio").nth(0));
+  await next.click();
+  await next.click();
+  await next.click();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: t("book.confirm") }).click();
+  await expect(page.getByRole("alert")).toContainText(/9[.,]500/);
+  expect(posted).toHaveLength(0); // nothing booked at the new price yet
+  await page.getByRole("button", { name: t("book.confirmNewPrice") }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/orders/${ORDER_ID}\\?booked=1$`));
+  expect(posted).toHaveLength(1);
+  expect(posted[0].body).toMatchObject({ quoteId: "q-medium-2" });
+});
+
 test("booking: hidden while the booking flag is off", async ({ page, lang, pageErrors: _ }) => {
   await signIn(page, lang);
   await expect(page.getByRole("link", { name: catalogs[lang]["app.book.cta"] })).toHaveCount(0);
