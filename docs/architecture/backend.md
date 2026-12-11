@@ -30,6 +30,9 @@ artifacts/api-server/
                             pilot cash on delivery, ops/admin, `pilot_cash` setting (#169)
   src/lib/cash/             recordCashCollection (corrections need a reason, frozen once remitted), recordRemittance,
                             dailyCashReport (Tunis day, per courier and per sender; fee deducted from the cash); audited
+  src/routes/v1/ops-shop-payouts.ts GET /v1/ops/shop-statement (+ /export CSV), POST /v1/ops/shops/{shopId}/payouts:
+                            ops/admin (#192); lib/payouts: statements from `payable:shop:<id>`, payouts as ledger journals
+                            (never above what is owed, advisory lock per shop, audited), `shop_payouts` setting
   src/lib/ledger/           double-entry cash ledger (#107, E2): postJournal (idempotent per key, accounts created on
                             first use), reverseJournal, accountBalance(s), closeDay, tunisBusinessDate; the rules
                             themselves are enforced by Postgres (migration 0023). Posting cash, fees, payouts: #180/#192/#210

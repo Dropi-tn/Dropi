@@ -665,6 +665,96 @@ export const RecordCashRemittanceResponse = zod.object({
 
 
 /**
+ * What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
+ * @summary A shop's cash-on-delivery statement for a period, from the ledger (#192)
+ */
+export const getShopStatementQueryFromRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const getShopStatementQueryToRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const GetShopStatementQueryParams = zod.object({
+  "shopId": zod.uuid(),
+  "from": zod.coerce.string().regex(getShopStatementQueryFromRegExp).describe('First business day (Tunis), YYYY-MM-DD.'),
+  "to": zod.coerce.string().regex(getShopStatementQueryToRegExp).describe('Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.')
+})
+
+export const getShopStatementResponseFromRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const getShopStatementResponseToRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const getShopStatementResponseLinesItemBusinessDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const GetShopStatementResponse = zod.object({
+  "shopId": zod.uuid(),
+  "from": zod.string().regex(getShopStatementResponseFromRegExp),
+  "to": zod.string().regex(getShopStatementResponseToRegExp),
+  "openingMillimes": zod.int().describe('Owed to the shop at the start of `from`.'),
+  "lines": zod.array(zod.object({
+  "journalId": zod.string(),
+  "businessDate": zod.string().regex(getShopStatementResponseLinesItemBusinessDateRegExp),
+  "kind": zod.string().describe('Ledger journal kind, e.g. `cod_collected`, `shop_payout`, `reversal`.'),
+  "orderId": zod.uuid().nullable(),
+  "orderCode": zod.string().nullable(),
+  "amountMillimes": zod.int().describe('Change of what is owed to the shop (positive = owed more, negative = paid).')
+})),
+  "creditedMillimes": zod.int().describe('Sum of the positive lines.'),
+  "paidMillimes": zod.int().describe('Sum of the negative lines, as a positive number.'),
+  "closingMillimes": zod.int().describe('Owed to the shop at the end of `to` (opening + credited - paid).')
+})
+
+
+/**
+ * CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement: `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts in dinars with 3 decimals. Roles `ops`, `admin`.
+ * @summary The same statement as CSV (#192)
+ */
+export const exportShopStatementQueryFromRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const exportShopStatementQueryToRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const ExportShopStatementQueryParams = zod.object({
+  "shopId": zod.uuid(),
+  "from": zod.coerce.string().regex(exportShopStatementQueryFromRegExp).describe('First business day (Tunis), YYYY-MM-DD.'),
+  "to": zod.coerce.string().regex(exportShopStatementQueryToRegExp).describe('Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.')
+})
+
+export const ExportShopStatementResponse = zod.unknown()
+
+
+/**
+ * Records money paid to the shop outside the app (bank transfer or cash) as a ledger journal (`shop_payout`: debit `payable:shop:<shopId>`, credit `cash:dropi`) on today's business day in Tunis, audited. Never more than what is owed now (409 `amount_above_balance`, with `details.owedMillimes`), and not on a closed day (409 `day_closed`). Requires an `Idempotency-Key`. 503 `unavailable` (`details.reason = payouts_disabled`) while the `shop_payouts` setting is off. Roles `ops`, `admin`.
+ * @summary Record a payout made to a shop (#192)
+ */
+export const RecordShopPayoutParams = zod.object({
+  "shopId": zod.uuid()
+})
+
+export const RecordShopPayoutHeader = zod.object({
+  "Idempotency-Key": zod.string().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const recordShopPayoutBodyAmountMillimesMin = 1;
+export const recordShopPayoutBodyAmountMillimesMax = 1000000000;
+
+export const recordShopPayoutBodyReferenceRegExp = new RegExp('^[A-Za-z0-9._/-]{1,64}$');
+
+
+export const RecordShopPayoutBody = zod.object({
+  "amountMillimes": zod.int().min(recordShopPayoutBodyAmountMillimesMin).max(recordShopPayoutBodyAmountMillimesMax),
+  "reference": zod.string().regex(recordShopPayoutBodyReferenceRegExp).describe('Bank transfer or receipt reference (letters, digits, `-`, `_`, `/`, `.`; no personal data).')
+})
+
+export const recordShopPayoutResponseBusinessDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const RecordShopPayoutResponse = zod.object({
+  "journalId": zod.string(),
+  "shopId": zod.uuid(),
+  "amountMillimes": zod.int(),
+  "businessDate": zod.string().regex(recordShopPayoutResponseBusinessDateRegExp),
+  "owedAfterMillimes": zod.int()
+})
+
+
+/**
  * Collections recorded on one day in Tunis time, grouped per courier and per sender, with the delivery fees kept, the amounts due to senders and what was already remitted. The totals are the sums of the recorded collections. Roles `ops`, `admin`.
  * @summary Daily cash report per courier and per sender (#169)
  */
