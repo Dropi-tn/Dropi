@@ -69,4 +69,13 @@ Never restore over the production database. Restore into a **new Neon branch** (
 
 A single table can be restored with `pg_restore --table=<name> --data-only` into a scratch database, then copied with `INSERT … SELECT`.
 
-Restore automation is out of scope for #57 (next issue). Practise a restore at least once before the pilot, and after any major Postgres upgrade.
+Practise a restore into a Neon branch at least once before the pilot, and after any major Postgres upgrade; the weekly check below only proves the dump is restorable.
+
+## Weekly restore check
+`.github/workflows/restore-check.yml` (#62), Sundays 03:47 UTC and on demand: downloads the newest dump, fails if it is more than 48 hours old (the nightly backup stopped), and restores it into a **throwaway Postgres 18 in the runner** with `infra/restore-check.sh`. The check fails on an empty or unreadable file, any `pg_restore` error, a table missing after the restore, or a migration count outside 1 to the repository's count. The run summary shows the row count per table and the **restore time (RTO for the data)**; add the time to download the dump and create a Neon branch for an incident. A failure opens or updates the issue *Weekly backup restore check failed*.
+
+One-time setup (Owner, then a repository admin): re-run the bootstrap; it creates `dropi-db-restore-check` (`roles/storage.objectViewer` on the bucket only) and prints the `restore-check` Environment variables (no secrets); create that Environment restricted to `main`. Then run the workflow once and record the restore time here.
+
+| Date | Dump size | Restore time |
+|---|---|---|
+| *first run* | | |
