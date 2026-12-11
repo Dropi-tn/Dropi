@@ -832,6 +832,66 @@ export const GetCashReportResponse = zod.object({
 
 
 /**
+ * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
+ * @summary All orders for the ops console, filtered, with masked contacts (#156)
+ */
+export const listOpsOrdersQueryZoneRegExp = new RegExp('^[A-Za-z0-9_-]{1,40}$');
+export const listOpsOrdersQueryDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const listOpsOrdersQueryLimitDefault = 20;
+export const listOpsOrdersQueryLimitMin = 1;
+export const listOpsOrdersQueryLimitMax = 100;
+
+
+
+export const ListOpsOrdersQueryParams = zod.object({
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']).optional(),
+  "zone": zod.coerce.string().regex(listOpsOrdersQueryZoneRegExp).optional().describe('A zone code; matches orders picked up or delivered in that zone.'),
+  "date": zod.coerce.string().regex(listOpsOrdersQueryDateRegExp).optional().describe('A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).'),
+  "updatedSince": zod.date().optional().describe('Only orders changed at or after this time (the `asOf` of a previous list).'),
+  "limit": zod.coerce.number().int().min(listOpsOrdersQueryLimitMin).max(listOpsOrdersQueryLimitMax).default(listOpsOrdersQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
+  "cursor": zod.coerce.string().optional().describe('Opaque cursor from a previous page\'s `nextCursor`.')
+})
+
+export const ListOpsOrdersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "publicCode": zod.string(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int(),
+  "courierId": zod.uuid().nullable().describe('The assigned courier, if any.'),
+  "pickupZoneCode": zod.string(),
+  "deliveryZoneCode": zod.string(),
+  "pickup": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "recipientName": zod.string().describe('Initials only, e.g. `L. B. A.`'),
+  "recipientPhone": zod.string().describe('Country code and the last 3 digits, e.g. `+216 •• ••• 432`.')
+}).describe('What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.'),
+  "delivery": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "recipientName": zod.string().describe('Initials only, e.g. `L. B. A.`'),
+  "recipientPhone": zod.string().describe('Country code and the last 3 digits, e.g. `+216 •• ••• 432`.')
+}).describe('What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.'),
+  "slot": zod.union([zod.object({
+  "id": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date()
+}),zod.null()]),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "priceMillimes": zod.int(),
+  "codMillimes": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "nextCursor": zod.string().nullable(),
+  "asOf": zod.coerce.date().describe('Send as `updatedSince` on the next poll (already includes a safety overlap).')
+})
+
+
+/**
  * @summary The signed-in user's addresses, newest first (#136)
  */
 export const listAddressesQueryLimitDefault = 20;

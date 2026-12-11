@@ -42,11 +42,13 @@ import type {
   GetShopStatementParams,
   HealthStatus,
   ListAddressesParams,
+  ListOpsOrdersParams,
   ListOrdersParams,
   ListPriceTablesParams,
   ListSlotsParams,
   Me,
   NotFoundResponse,
+  OpsOrderList,
   Order,
   OrderCash,
   OrderEventList,
@@ -2540,6 +2542,91 @@ export function useGetCashReport<TData = Awaited<ReturnType<typeof getCashReport
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetCashReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListOpsOrdersUrl = (params?: ListOpsOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/orders?${stringifiedParams}` : `/api/v1/ops/orders`
+}
+
+/**
+ * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
+ * @summary All orders for the ops console, filtered, with masked contacts (#156)
+ */
+export const listOpsOrders = async (params?: ListOpsOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<OpsOrderList> => {
+
+  return customFetch<OpsOrderList>(getListOpsOrdersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOpsOrdersQueryKey = (params?: ListOpsOrdersParams,) => {
+    return [
+    `/api/v1/ops/orders`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOpsOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listOpsOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListOpsOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpsOrdersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpsOrders>>> = ({ signal }) => listOpsOrders(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOpsOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listOpsOrders>>>
+export type ListOpsOrdersQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
+ * @summary All orders for the ops console, filtered, with masked contacts (#156)
+ */
+export function useListOpsOrders<TData = Awaited<ReturnType<typeof listOpsOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOpsOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOpsOrdersQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
