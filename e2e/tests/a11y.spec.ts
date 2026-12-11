@@ -32,6 +32,17 @@ test("landing page: no serious or critical axe violations", async ({ page, lang,
   await expectNoSeriousViolations(page, testInfo, `landing-${lang}`);
 });
 
+// WCAG 2.2 target size (SC 2.5.8, #392): every control at least 24×24 px, or spaced so.
+// Lighthouse checks it too (#45); this catches it on the narrowest phones we support.
+for (const width of [320, 360]) {
+  test(`landing page: tap targets of at least 24 px at ${width} px (#392)`, async ({ page, lang, pageErrors: _ }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await chooseLanguage(page, lang);
+    const results = await new AxeBuilder({ page }).withRules(["target-size"]).analyze();
+    expect(results.violations.flatMap((v) => v.nodes.map((n) => n.target.join(" ")))).toEqual([]);
+  });
+}
+
 test("terms of service page: no serious or critical axe violations (#150)", async ({ page, lang, pageErrors: _ }, testInfo) => {
   await page.goto(`/terms#${lang}`);
   await expect(page.locator(`section#${lang} h2`)).toBeVisible();

@@ -169,6 +169,13 @@
       "when": 1797004732871,
       "tag": "0023_cash_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797008556011,
+      "tag": "0024_payments",
+      "breakpoints": true
     }
   ]
 }

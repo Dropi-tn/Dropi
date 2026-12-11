@@ -22,6 +22,7 @@ import type {
 import type {
   Address,
   AddressList,
+  AnomalyReport,
   ApiError,
   AppVersionUnsupportedResponse,
   CashCollectionInput,
@@ -34,8 +35,11 @@ import type {
   CreateOrderInput,
   CreatePriceTableInput,
   CreateQuoteInput,
+  ExportShopStatementParams,
   ForbiddenResponse,
+  GetAnomalyReportParams,
   GetCashReportParams,
+  GetShopStatementParams,
   HealthStatus,
   ListAddressesParams,
   ListOpsOrdersParams,
@@ -64,6 +68,9 @@ import type {
   ShopApiNotFoundResponse,
   ShopApiRateLimitedResponse,
   ShopApiUnauthenticatedResponse,
+  ShopPayout,
+  ShopPayoutInput,
+  ShopStatement,
   SlotList,
   TrackedParcel,
   TrackingLookupInput,
@@ -2129,6 +2136,338 @@ export const useRecordCashRemittance = <TError = ErrorType<ValidationFailedRespo
       > => {
       return useMutation(getRecordCashRemittanceMutationOptions(options));
     }
+
+export const getGetShopStatementUrl = (params: GetShopStatementParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/shop-statement?${stringifiedParams}` : `/api/v1/ops/shop-statement`
+}
+
+/**
+ * What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
+ * @summary A shop's cash-on-delivery statement for a period, from the ledger (#192)
+ */
+export const getShopStatement = async (params: GetShopStatementParams, options?: Parameters<typeof customFetch>[1]): Promise<ShopStatement> => {
+
+  return customFetch<ShopStatement>(getGetShopStatementUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopStatementQueryKey = (params?: GetShopStatementParams,) => {
+    return [
+    `/api/v1/ops/shop-statement`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetShopStatementQueryOptions = <TData = Awaited<ReturnType<typeof getShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(params: GetShopStatementParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopStatement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopStatementQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopStatement>>> = ({ signal }) => getShopStatement(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopStatement>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShopStatementQueryResult = NonNullable<Awaited<ReturnType<typeof getShopStatement>>>
+export type GetShopStatementQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
+ * @summary A shop's cash-on-delivery statement for a period, from the ledger (#192)
+ */
+export function useGetShopStatement<TData = Awaited<ReturnType<typeof getShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: GetShopStatementParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopStatement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShopStatementQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getExportShopStatementUrl = (params: ExportShopStatementParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/shop-statement/export?${stringifiedParams}` : `/api/v1/ops/shop-statement/export`
+}
+
+/**
+ * CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement: `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts in dinars with 3 decimals. Roles `ops`, `admin`.
+ * @summary The same statement as CSV (#192)
+ */
+export const exportShopStatement = async (params: ExportShopStatementParams, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+  return customFetch<string>(getExportShopStatementUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportShopStatementQueryKey = (params?: ExportShopStatementParams,) => {
+    return [
+    `/api/v1/ops/shop-statement/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportShopStatementQueryOptions = <TData = Awaited<ReturnType<typeof exportShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(params: ExportShopStatementParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportShopStatement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportShopStatementQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportShopStatement>>> = ({ signal }) => exportShopStatement(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportShopStatement>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportShopStatementQueryResult = NonNullable<Awaited<ReturnType<typeof exportShopStatement>>>
+export type ExportShopStatementQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement: `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts in dinars with 3 decimals. Roles `ops`, `admin`.
+ * @summary The same statement as CSV (#192)
+ */
+export function useExportShopStatement<TData = Awaited<ReturnType<typeof exportShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: ExportShopStatementParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportShopStatement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportShopStatementQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRecordShopPayoutUrl = (shopId: string,) => {
+
+
+
+
+  return `/api/v1/ops/shops/${shopId}/payouts`
+}
+
+/**
+ * Records money paid to the shop outside the app (bank transfer or cash) as a ledger journal (`shop_payout`: debit `payable:shop:<shopId>`, credit `cash:dropi`) on today's business day in Tunis, audited. Never more than what is owed now (409 `amount_above_balance`, with `details.owedMillimes`), and not on a closed day (409 `day_closed`). Requires an `Idempotency-Key`. 503 `unavailable` (`details.reason = payouts_disabled`) while the `shop_payouts` setting is off. Roles `ops`, `admin`.
+ * @summary Record a payout made to a shop (#192)
+ */
+export const recordShopPayout = async (shopId: string,
+    shopPayoutInput: ShopPayoutInput, options?: Parameters<typeof customFetch>[1]): Promise<ShopPayout> => {
+
+  return customFetch<ShopPayout>(getRecordShopPayoutUrl(shopId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shopPayoutInput)
+  }
+);}
+
+
+
+
+
+export const getRecordShopPayoutMutationKey = () => ['recordShopPayout'] as const;
+
+export const getRecordShopPayoutMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordShopPayout>>, TError,RecordShopPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordShopPayout>>, TError,RecordShopPayoutMutationVariables, TContext> => {
+
+const mutationKey = getRecordShopPayoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordShopPayout>>, RecordShopPayoutMutationVariables> = (props) => {
+          const {shopId,data} = props ?? {};
+
+          return  recordShopPayout(shopId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordShopPayoutMutationResult = NonNullable<Awaited<ReturnType<typeof recordShopPayout>>>
+    export type RecordShopPayoutMutationBody = BodyType<ShopPayoutInput>
+    export type RecordShopPayoutMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type RecordShopPayoutMutationVariables = {shopId: string;data: BodyType<ShopPayoutInput>}
+
+    /**
+ * Records money paid to the shop outside the app (bank transfer or cash) as a ledger journal (`shop_payout`: debit `payable:shop:<shopId>`, credit `cash:dropi`) on today's business day in Tunis, audited. Never more than what is owed now (409 `amount_above_balance`, with `details.owedMillimes`), and not on a closed day (409 `day_closed`). Requires an `Idempotency-Key`. 503 `unavailable` (`details.reason = payouts_disabled`) while the `shop_payouts` setting is off. Roles `ops`, `admin`.
+ * @summary Record a payout made to a shop (#192)
+ */
+export const useRecordShopPayout = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordShopPayout>>, TError,RecordShopPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recordShopPayout>>,
+        TError,
+        RecordShopPayoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordShopPayoutMutationOptions(options));
+    }
+
+export const getGetAnomalyReportUrl = (params: GetAnomalyReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/anomalies?${stringifiedParams}` : `/api/v1/ops/anomalies`
+}
+
+/**
+ * Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+ * @summary Courier and cash anomalies of a period, for fraud review (#108)
+ */
+export const getAnomalyReport = async (params: GetAnomalyReportParams, options?: Parameters<typeof customFetch>[1]): Promise<AnomalyReport> => {
+
+  return customFetch<AnomalyReport>(getGetAnomalyReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAnomalyReportQueryKey = (params?: GetAnomalyReportParams,) => {
+    return [
+    `/api/v1/ops/anomalies`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnomalyReportQueryOptions = <TData = Awaited<ReturnType<typeof getAnomalyReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params: GetAnomalyReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnomalyReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnomalyReport>>> = ({ signal }) => getAnomalyReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAnomalyReportQueryResult = NonNullable<Awaited<ReturnType<typeof getAnomalyReport>>>
+export type GetAnomalyReportQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+ * @summary Courier and cash anomalies of a period, for fraud review (#108)
+ */
+export function useGetAnomalyReport<TData = Awaited<ReturnType<typeof getAnomalyReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params: GetAnomalyReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAnomalyReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetCashReportUrl = (params: GetCashReportParams,) => {
   const normalizedParams = new URLSearchParams();
