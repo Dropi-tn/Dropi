@@ -31,7 +31,7 @@
     .brand-mark svg{width:20px;height:20px}
     .top-actions{display:flex;align-items:center;gap:clamp(8px,1.6vw,20px)}
     .lang-switch{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px}
-    .lang-switch button{border:0;background:transparent;color:var(--muted);padding:7px 10px;border-radius:999px;font-size:12px;font-weight:750;cursor:pointer}
+    .lang-switch button{border:0;background:transparent;color:var(--muted);padding:7px 10px;border-radius:999px;font-size:12px;font-weight:750;cursor:pointer;min-width:24px;min-height:24px}
     .lang-switch button[aria-pressed="true"]{background:var(--green);color:#f7f5ec}
     .nav-cta,.button-primary{display:inline-flex;align-items:center;justify-content:center;gap:12px;border:0;border-radius:999px;background:var(--green);color:#f8f5e9;font-size:14px;font-weight:750;text-decoration:none;padding:13px 21px;transition:background .2s ease,transform .2s ease;cursor:pointer}
     .nav-cta:hover,.button-primary:hover{background:var(--green-dark);transform:translateY(-2px)}
@@ -257,7 +257,7 @@
       .brand{grid-column:1;grid-row:1;align-self:center}
       .top-actions{display:contents}
       .lang-switch{gap:1px;padding:3px}
-      .lang-switch button{padding:6px 5px;font-size:10px}
+      .lang-switch button{padding:6px 5px;font-size:10px;min-width:26px}
       .lang-switch{grid-column:2;grid-row:1;justify-self:end}
       .nav-free-calculator{grid-column:1;grid-row:2;align-self:center;justify-self:start;font-size:10px}
       .nav-login{grid-column:1;grid-row:2;align-self:center;justify-self:end;font-size:10px}

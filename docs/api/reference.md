@@ -488,6 +488,99 @@ Request body (`application/json`, required): [CashRemittanceInput](#cashremittan
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 503 | The `pilot_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/shop-statement`
+
+A shop's cash-on-delivery statement for a period, from the ledger (#192).
+
+What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
+
+- Operation: `getShopStatement` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `shopId` | query | string (uuid) | yes |  |
+| `from` | query | string | yes | First business day (Tunis), YYYY-MM-DD.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `to` | query | string | yes | Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The statement | [ShopStatement](#shopstatement) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/ops/shop-statement/export`
+
+The same statement as CSV (#192).
+
+CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement: `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts in dinars with 3 decimals. Roles `ops`, `admin`.
+
+- Operation: `exportShopStatement` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `shopId` | query | string (uuid) | yes |  |
+| `from` | query | string | yes | First business day (Tunis), YYYY-MM-DD.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `to` | query | string | yes | Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The statement as CSV | string (`text/csv`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/shops/{shopId}/payouts`
+
+Record a payout made to a shop (#192).
+
+Records money paid to the shop outside the app (bank transfer or cash) as a ledger journal (`shop_payout`: debit `payable:shop:<shopId>`, credit `cash:dropi`) on today's business day in Tunis, audited. Never more than what is owed now (409 `amount_above_balance`, with `details.owedMillimes`), and not on a closed day (409 `day_closed`). Requires an `Idempotency-Key`. 503 `unavailable` (`details.reason = payouts_disabled`) while the `shop_payouts` setting is off. Roles `ops`, `admin`.
+
+- Operation: `recordShopPayout` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `shopId` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string | yes | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [ShopPayoutInput](#shoppayoutinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | The recorded payout | [ShopPayout](#shoppayout) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | Payouts are not open (`unavailable`, `details.reason = payouts_disabled`) | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/ops/anomalies`
+
+Courier and cash anomalies of a period, for fraud review (#108).
+
+Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+
+- Operation: `getAnomalyReport` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `from` | query | string | yes | First day (Tunis), YYYY-MM-DD.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `to` | query | string | yes | Last day (Tunis), YYYY-MM-DD; at most 31 days after `from`.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The anomalies, most serious kinds first | [AnomalyReport](#anomalyreport) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/ops/cash-report`
 
 Daily cash report per courier and per sender (#169).
@@ -856,6 +949,41 @@ An address as it was when the order was booked.
 | `lng` | number \| null | yes |  |
 | `recipientName` | string | yes |  |
 | `recipientPhoneE164` | string | yes |  |
+
+### Anomaly
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `type` | [AnomalyType](#anomalytype) | yes |  |
+| `courierId` | string (uuid) \| null (uuid) | yes |  |
+| `courierName` | string \| null | yes |  |
+| `orderId` | string (uuid) \| null (uuid) | yes |  |
+| `orderCode` | string \| null | yes |  |
+| `count` | integer \| null | yes | Failed attempts (of the order, or of the courier in the period). |
+| `amountMillimes` | integer \| null | yes | Missing cash (shortfall, or the whole amount not collected). |
+| `at` | string (date-time) | yes | When it was last seen (the latest event or the collection). |
+
+### AnomalyReport
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `from` | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `to` | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `thresholds` | [AnomalyThresholds](#anomalythresholds) | yes |  |
+| `items` | [Anomaly](#anomaly)[] | yes |  |
+
+### AnomalyThresholds
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `orderFailedAttempts` | integer | yes |  |
+| `courierFailedAttempts` | integer | yes |  |
+| `courierFailurePercent` | integer | yes |  |
+| `uncollectedAfterHours` | integer | yes |  |
+
+### AnomalyType
+
+Type: `cash_shortfall`, `cash_not_collected`, `courier_failure_rate`, `repeated_failed_attempts`.
 
 ### ApiError
 
@@ -1241,6 +1369,47 @@ Type: `customer`, `courier`, `ops`, `support`, `admin`, `shop_member`.
 ### ShopApiScope
 
 Type: `orders:read`, `orders:write`, `webhooks:manage`.
+
+### ShopPayout
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `journalId` | string | yes |  |
+| `shopId` | string (uuid) | yes |  |
+| `amountMillimes` | integer | yes |  |
+| `businessDate` | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `owedAfterMillimes` | integer | yes |  |
+
+### ShopPayoutInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `amountMillimes` | integer | yes | min `1`, max `1000000000` |
+| `reference` | string | yes | Bank transfer or receipt reference (letters, digits, `-`, `_`, `/`, `.`; no personal data).; pattern `^[A-Za-z0-9._/-]{1,64}$` |
+
+### ShopStatement
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `shopId` | string (uuid) | yes |  |
+| `from` | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `to` | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `openingMillimes` | integer | yes | Owed to the shop at the start of `from`. |
+| `lines` | [ShopStatementLine](#shopstatementline)[] | yes |  |
+| `creditedMillimes` | integer | yes | Sum of the positive lines. |
+| `paidMillimes` | integer | yes | Sum of the negative lines, as a positive number. |
+| `closingMillimes` | integer | yes | Owed to the shop at the end of `to` (opening + credited - paid). |
+
+### ShopStatementLine
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `journalId` | string | yes |  |
+| `businessDate` | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `kind` | string | yes | Ledger journal kind, e.g. `cod_collected`, `shop_payout`, `reversal`. |
+| `orderId` | string (uuid) \| null (uuid) | yes |  |
+| `orderCode` | string \| null | yes |  |
+| `amountMillimes` | integer | yes | Change of what is owed to the shop (positive = owed more, negative = paid). |
 
 ### Slot
 

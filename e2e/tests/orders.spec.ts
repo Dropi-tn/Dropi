@@ -1,0 +1,141 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { catalogs, signIn } from "./session";
+
+// My orders (#152): list with status chips, order timeline, polling every 30 s while
+// the tab is visible and never while it is hidden. The orders API answers are
+// stubbed here (booking itself is #151); sign-in and the app are real. Time is
+// Playwright's fake clock, so 30-second polls take no real time.
+
+const snapshot = (governorate: string, recipientName: string) => ({
+  governorate,
+  delegation: null,
+  area: "Ennasr 2",
+  landmark: "En face de la pharmacie",
+  street: null,
+  lat: null,
+  lng: null,
+  recipientName,
+  recipientPhoneE164: "+21620123456",
+});
+const order = (id: string, publicCode: string, status: string, extra: object = {}) => ({
+  id,
+  publicCode,
+  status,
+  version: 2,
+  pickupZoneCode: "tun-ariana",
+  deliveryZoneCode: "sousse",
+  pickup: snapshot("Ariana", "Moi"),
+  delivery: snapshot("Sousse", "Amira"),
+  slot: { id: "11111111-1111-4111-8111-111111111111", startsAt: "2026-12-12T08:00:00Z", endsAt: "2026-12-12T10:00:00Z" },
+  size: "medium",
+  priceMillimes: 9000,
+  codMillimes: 85000,
+  createdAt: "2026-12-11T09:00:00Z",
+  updatedAt: "2026-12-11T10:00:00Z",
+  ...extra,
+});
+const MOVING = order("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "DRP-7K2M9Q", "in_transit");
+const DONE = order("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "DRP-3XW8PL", "delivered", { codMillimes: 0 });
+const events = (last: string) => ({
+  items: [
+    { seq: 1, fromStatus: null, toStatus: "booked", actorRole: "customer", reason: null, at: "2026-12-11T09:00:00Z" },
+    { seq: 2, fromStatus: "booked", toStatus: "assigned", actorRole: "ops", reason: null, at: "2026-12-11T09:30:00Z" },
+    { seq: 3, fromStatus: "assigned", toStatus: last, actorRole: "courier", reason: null, at: "2026-12-12T08:20:00Z" },
+  ],
+});
+
+/** Stubs config (booking on) and the orders API; returns live request counters. */
+async function stubOrders(page: Page) {
+  const calls = { list: 0, moving: 0, done: 0 };
+  await page.route("**/api/v1/config", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), booking: true } });
+  });
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) => {
+    calls.list++;
+    return route.fulfill({ json: { items: [MOVING, DONE], nextCursor: null } });
+  });
+  await page.route(/\/api\/v1\/orders\/[^/?]+(\/events)?$/, (route) => {
+    const url = route.request().url();
+    const id = url.split("/orders/")[1].split("/")[0];
+    const found = id === MOVING.id ? MOVING : id === DONE.id ? DONE : null;
+    if (!url.endsWith("/events")) {
+      if (found === MOVING) calls.moving++;
+      if (found === DONE) calls.done++;
+    }
+    if (!found) return route.fulfill({ status: 404, json: { code: "not_found", message: "Not found." } });
+    return route.fulfill({ json: url.endsWith("/events") ? events(found.status) : found });
+  });
+  return calls;
+}
+
+/** Simulates switching tabs: TanStack Query listens to `visibilitychange`. */
+const setVisible = (page: Page, visible: boolean) =>
+  page.evaluate((v) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (v ? "visible" : "hidden") });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => !v });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, visible);
+
+test("my orders: list, timeline, polling only while visible", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  const calls = await stubOrders(page);
+  await signIn(page, lang);
+  await expect(page.locator('a[href="/app/orders"]')).toBeVisible(); // on Home once booking is open
+
+  // Fake clock from here: a reload runs the app under it.
+  await page.clock.install();
+  await page.goto("/app/orders");
+  const list = page.getByRole("list", { name: m("orders") });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  const moving = list.getByRole("listitem").filter({ hasText: "DRP-7K2M9Q" });
+  await expect(moving).toContainText(m("orderStatusInTransit"));
+  await expect(moving).toContainText(m("gov.ariana"));
+  await expect(moving).toContainText(m("gov.sousse"));
+  await expect(list.getByRole("listitem").filter({ hasText: "DRP-3XW8PL" })).toContainText(m("orderStatusDelivered"));
+
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-orders-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
+  expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  // Polls every 30 s while visible...
+  const before = calls.list;
+  await page.clock.runFor(31_000);
+  await expect.poll(() => calls.list).toBe(before + 1);
+  // ...not at all while the tab is hidden...
+  await setVisible(page, false);
+  const hidden = calls.list;
+  await page.clock.runFor(95_000);
+  expect(calls.list).toBe(hidden);
+  // ...and again once it is visible.
+  await setVisible(page, true);
+  await page.clock.runFor(31_000);
+  await expect.poll(() => calls.list).toBeGreaterThan(hidden);
+
+  // Detail and timeline: newest first, the current step marked.
+  await moving.getByRole("link").click();
+  await expect(page).toHaveURL(/\/app\/orders\/aaaaaaaa-/);
+  const timeline = page.getByRole("list").filter({ hasText: m("orderStatusBooked") });
+  await expect(timeline.getByRole("listitem")).toHaveCount(3);
+  await expect(timeline.getByRole("listitem").first()).toContainText(m("orderStatusInTransit"));
+  await expect(timeline.getByRole("listitem").first()).toHaveAttribute("aria-current", "step");
+  await expect(page.getByText("Amira")).toBeVisible();
+  await expect(page.getByText("+216 20 123 456").first()).toBeVisible();
+  const detailCalls = calls.moving;
+  await page.clock.runFor(31_000);
+  await expect.poll(() => calls.moving).toBe(detailCalls + 1);
+
+  // A delivered order no longer changes: no polling.
+  await page.getByRole("link", { name: m("ordersBack") }).click();
+  await list.getByRole("listitem").filter({ hasText: "DRP-3XW8PL" }).getByRole("link").click();
+  await expect(page.getByText(m("orderCodNone"))).toBeVisible();
+  const doneCalls = calls.done;
+  await page.clock.runFor(95_000);
+  expect(calls.done).toBe(doneCalls);
+
+  // Someone else's (or no) order: the same "not found".
+  await page.goto("/app/orders/cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+  await expect(page.getByRole("alert")).toHaveText(m("orderNotFound"));
+});
