@@ -1264,9 +1264,17 @@ export const ListOrderEventsResponse = zod.object({
 
 
 /**
- * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot and the status timeline; never names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address.
+ * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot, the status timeline, the courier's first name while a courier carries the parcel and the recipient's initials (#161); never full names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address. The answer has an `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed (the tracking page polls).
  * @summary Follow a parcel with the token from the recipient's SMS link
  */
+export const trackParcelHeaderIfNoneMatchMax = 100;
+
+
+
+export const TrackParcelHeader = zod.object({
+  "If-None-Match": zod.string().max(trackParcelHeaderIfNoneMatchMax).optional().describe('The `ETag` of the last answer.')
+})
+
 export const trackParcelBodyTokenMin = 1;
 export const trackParcelBodyTokenMax = 64;
 
@@ -1279,6 +1287,8 @@ export const TrackParcelBody = zod.object({
 export const TrackParcelResponse = zod.object({
   "publicCode": zod.string(),
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "courierFirstName": zod.string().nullable().describe('The courier\'s first name while one is assigned and carries the parcel (#161).'),
+  "recipientInitials": zod.string().describe('The recipient\'s initials, e.g. `L. B. A.` (#161).'),
   "pickupZoneCode": zod.string(),
   "deliveryZoneCode": zod.string(),
   "slot": zod.union([zod.object({

@@ -17,6 +17,7 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-11
+- **Added:** `POST /api/v1/tracking` (#161) answers `courierFirstName` (while a courier carries the parcel, else null) and `recipientInitials` (e.g. `L. B. A.`), and an `ETag`; sending it back in `If-None-Match` answers 304 without a body while nothing changed. The token stays in the body (#103), so there is no `GET /track/{token}`.
 - **Added:** shop webhooks (#194, ADR 0021) on the shop API, scope `webhooks:manage` (new value of `ShopApiScope`): `GET`/`POST /shop-api/v1/webhooks`, `DELETE /shop-api/v1/webhooks/{webhookId}`, `POST …/{webhookId}/rotate-secret`, `POST …/{webhookId}/enable`, `GET …/{webhookId}/deliveries`. 503 `unavailable` until the deployment has `WEBHOOK_SIGNING_KEY`. Event `order.status_changed` (OpenAPI `webhooks:` section, schema `OrderStatusChangedEvent`, `apiVersion` `2026-12-11`), signed with Standard Webhooks headers; enqueued only while the `webhooks` flag is on.
 - **Added:** `POST /api/client-errors` (#197): log-only reports of uncaught browser errors from the landing page, `/app` and `/ops`; 204, 30/hour per IP. Outside `/v1` (no App Check) by decision in #197.
 - **Added:** shop API keys (#193, ADR 0020): `GET`/`POST /api/v1/shops/{shopId}/api-keys`, `DELETE /api/v1/shops/{shopId}/api-keys/{keyId}` for shop members and admins; and the new shop API `/api/shop-api/v1` (API keys only) with `GET /shop-api/v1/shop`.

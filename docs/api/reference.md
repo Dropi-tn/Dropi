@@ -785,15 +785,20 @@ The status history of one of the signed-in user's orders, oldest first (#148).
 
 Follow a parcel with the token from the recipient's SMS link.
 
-Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot and the status timeline; never names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address.
+Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot, the status timeline, the courier's first name while a courier carries the parcel and the recipient's initials (#161); never full names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address. The answer has an `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed (the tracking page polls).
 
 - Operation: `trackParcel` · Tag: tracking · Auth: none
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `If-None-Match` | header | string | no | The `ETag` of the last answer.; max length `100` |
 
 Request body (`application/json`, required): [TrackingLookupInput](#trackinglookupinput)
 
 | Status | Meaning | Body |
 |---|---|---|
 | 200 | The tracked parcel | [TrackedParcel](#trackedparcel) (`application/json`) |
+| 304 | Nothing changed since the `If-None-Match` ETag (no body). | — |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
@@ -1258,6 +1263,8 @@ Type: `orders:read`, `orders:write`, `webhooks:manage`.
 |---|---|---|---|
 | `publicCode` | string | yes |  |
 | `status` | [OrderStatus](#orderstatus) | yes |  |
+| `courierFirstName` | string \| null | yes | The courier's first name while one is assigned and carries the parcel (#161). |
+| `recipientInitials` | string | yes | The recipient's initials, e.g. `L. B. A.` (#161). |
 | `pickupZoneCode` | string | yes |  |
 | `deliveryZoneCode` | string | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
