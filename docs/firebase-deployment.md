@@ -255,6 +255,7 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 | | | `roles/iam.workloadIdentityUser` **on itself**, for `principalSet://…/attribute.deploy_target/production:refs/heads/main` | lets only the production job impersonate it |
 | `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string |
 | | | `roles/datastore.user` | write `mail` documents to the Firestore email queue (outbox relay, ADR 0011). The smallest predefined role that writes documents; it also reads them, which the status sync (#228) needs. Firestore holds only the queue |
+| `dropi-db-backup@dropi-tn.iam.gserviceaccount.com` | the nightly backup job (`backup.yml`, #57), via WIF from the GitHub Environment `backup` on `main` only | `roles/storage.objectCreator` **on bucket `dropi-tn-db-backups` only** | upload one dump per night. It can't read, list, overwrite or delete objects, and has no project role. Runbook: [runbooks/backup.md](runbooks/backup.md) |
 | `<PROJECT_NUMBER>-compute@developer.gserviceaccount.com` (Google-managed default) | Cloud Build for 2nd-gen functions | `roles/cloudbuild.builds.builder` | newer projects no longer grant this by default, so builds fail without it |
 
 The deployer has **no** Owner, Editor or IAM-admin rights and can't change project IAM, so IAM
@@ -281,6 +282,7 @@ for debugging.
 | `APP_URL` | Environment | no | `https://dropi.tn` | only if you attach a custom domain; defaults to `https://<GCP_PROJECT_ID>.web.app` (used for the environment link and smoke tests) |
 | `APP_CHECK_SITE_KEY` | Environment | for sign-in | `6Lc…` | public reCAPTCHA Enterprise site key of the web app registered in App Check (§3 D). Built into the customer app. Without it the deploy warns, and `/api/v1` calls from the app get 401 `app_check_required` |
 | `FIREBASE_APP_ID` | Environment | for sign-in | `1:324597913182:web:…` | public ID of the `dropi-web` Firebase web app (Project settings → Your apps). App Check needs it; built into the customer app because Hosting's `/__/firebase/init.json` omits it unless the app is linked to the site |
+| `GCP_BACKUP_SERVICE_ACCOUNT`, `BACKUP_BUCKET` | Environment `backup` only | for backups | `dropi-db-backup@dropi-tn.iam.gserviceaccount.com`, `dropi-tn-db-backups` | printed by `bootstrap.sh`; the `backup` environment also needs `GCP_PROJECT_ID` and `GCP_WORKLOAD_IDENTITY_PROVIDER` ([runbooks/backup.md](runbooks/backup.md)) |
 | `PROD_DEPLOYERS` | Repository | yes | `Bouchiba43,firas-ben-said` | GitHub logins allowed to run *Deploy — production* (#90) |
 
 **Secrets** (Settings → Environments → *env* → Secrets):
@@ -289,6 +291,7 @@ for debugging.
 |---|---|---|---|
 | `DATABASE_URL_DIRECT` | GitHub Environment secret | the deploy job's migrate step **only** | Neon *direct* connection string (host without `-pooler`) |
 | `DATABASE_URL` | GitHub Environment secret | **source of truth** for the runtime credential; synced to Secret Manager by the deploy job (ADR 0008) | Neon *pooled* connection string for the least-privilege role `dropi_app` (#63) |
+| `DATABASE_URL_BACKUP` | GitHub Environment secret (`backup`) | the nightly backup job only (#57) | Neon *direct* connection string for the read-only role `dropi_backup` |
 | `DATABASE_URL` | **Google Secret Manager** (`dropi-tn`) | the `api` function at runtime (`defineSecret`) | copy of the GitHub secret, updated by the deploy job only when it changes |
 
 Never commit a connection string and never put it in client code. **Rotation (ADR 0008):** change
