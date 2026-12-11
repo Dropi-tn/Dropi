@@ -602,88 +602,30 @@ Collections recorded on one day in Tunis time, grouped per courier and per sende
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 503 | The `pilot_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
 
-### `POST /api/v1/courier/shift/start`
+### `GET /api/v1/ops/orders`
 
-Start the signed-in courier's shift (#177).
+All orders for the ops console, filtered, with masked contacts (#156).
 
-Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
+Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
 
-- Operation: `startCourierShift` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
-
-| Parameter | In | Type | Required | Notes |
-|---|---|---|---|---|
-| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
-
-| Status | Meaning | Body |
-|---|---|---|
-| 201 | The new shift | [CourierShift](#couriershift) (`application/json`) |
-| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
-| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
-| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
-| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
-
-### `POST /api/v1/courier/shift/end`
-
-End the signed-in courier's open shift (#177).
-
-409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
-
-- Operation: `endCourierShift` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+- Operation: `listOpsOrders` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
 | Parameter | In | Type | Required | Notes |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
+| `status` | query | [OrderStatus](#orderstatus) | no |  |
+| `zone` | query | string | no | A zone code; matches orders picked up or delivered in that zone.; pattern `^[A-Za-z0-9_-]{1,40}$` |
+| `date` | query | string | no | A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `updatedSince` | query | string (date-time) | no | Only orders changed at or after this time (the `asOf` of a previous list). |
+| `limit` | query | integer | no | Page size for cursor pagination (ADR 0006).; min `1`, max `100`, default `20` |
+| `cursor` | query | string | no | Opaque cursor from a previous page's `nextCursor`. |
 
 | Status | Meaning | Body |
 |---|---|---|
-| 200 | The ended shift | [CourierShift](#couriershift) (`application/json`) |
+| 200 | A page of orders | [OpsOrderList](#opsorderlist) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
-| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
-
-### `GET /api/v1/courier/jobs`
-
-The signed-in courier's current jobs and shift (#177).
-
-Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
-
-- Operation: `listCourierJobs` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
-
-| Status | Meaning | Body |
-|---|---|---|
-| 200 | The current jobs | [CourierJobList](#courierjoblist) (`application/json`) |
-| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
-| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
-
-### `POST /api/v1/courier/jobs/{id}/status`
-
-Record a pickup, departure, delivery, failed attempt or return (#177).
-
-Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe.
-
-- Operation: `setCourierJobStatus` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
-
-| Parameter | In | Type | Required | Notes |
-|---|---|---|---|---|
-| `id` | path | string (uuid) | yes |  |
-| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
-
-Request body (`application/json`, required): [CourierStatusInput](#courierstatusinput)
-
-| Status | Meaning | Body |
-|---|---|---|
-| 200 | The job's new status and version, without contact details (the answer is kept with the Idempotency-Key for 48 hours); refetch `GET /v1/courier/jobs` for the details. | [CourierJobChange](#courierjobchange) (`application/json`) |
-| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
-| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
-| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
-| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
-| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
-| 429 | The delivery code is locked after 5 wrong tries (`details.reason = delivery_code_locked`). | [ApiError](#apierror) (`application/json`) |
 
 ### `GET /api/v1/addresses`
 
@@ -976,6 +918,89 @@ Request body (`application/json`, required): [TrackingLookupInput](#trackinglook
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 429 | Too many lookups (#103): more than 30 per 10 minutes from one IP address. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/courier/shift/start`
+
+Start the signed-in courier's shift (#177).
+
+Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
+
+- Operation: `startCourierShift` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | The new shift | [CourierShift](#couriershift) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/courier/shift/end`
+
+End the signed-in courier's open shift (#177).
+
+409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
+
+- Operation: `endCourierShift` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The ended shift | [CourierShift](#couriershift) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/courier/jobs`
+
+The signed-in courier's current jobs and shift (#177).
+
+Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+
+- Operation: `listCourierJobs` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The current jobs | [CourierJobList](#courierjoblist) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/courier/jobs/{id}/status`
+
+Record a pickup, departure, delivery, failed attempt or return (#177).
+
+Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe.
+
+- Operation: `setCourierJobStatus` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
+
+Request body (`application/json`, required): [CourierStatusInput](#courierstatusinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The job's new status and version, without contact details (the answer is kept with the Idempotency-Key for 48 hours); refetch `GET /v1/courier/jobs` for the details. | [CourierJobChange](#courierjobchange) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | The delivery code is locked after 5 wrong tries (`details.reason = delivery_code_locked`). | [ApiError](#apierror) (`application/json`) |
+
 ## Schemas
 
 ### Address
@@ -1256,6 +1281,18 @@ Interface language (`ar` is Tunisian Arabic, right-to-left).
 
 Type: `fr`, `ar`, `en`.
 
+### MaskedAddress
+
+What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `governorate` | string | yes |  |
+| `delegation` | string \| null | yes |  |
+| `area` | string \| null | yes |  |
+| `recipientName` | string | yes | Initials only, e.g. `L. B. A.` |
+| `recipientPhone` | string | yes | Country code and the last 3 digits, e.g. `+216 •• ••• 432`. |
+
 ### Me
 
 | Field | Type | Required | Notes |
@@ -1266,6 +1303,34 @@ Type: `fr`, `ar`, `en`.
 | `roles` | [RoleGrant](#rolegrant)[] | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `staffMfa` | `not_required`, `satisfied`, `required` | yes | Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. |
+
+### OpsOrder
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `publicCode` | string | yes |  |
+| `status` | [OrderStatus](#orderstatus) | yes |  |
+| `version` | integer | yes |  |
+| `courierId` | string (uuid) \| null (uuid) | yes | The assigned courier, if any. |
+| `pickupZoneCode` | string | yes |  |
+| `deliveryZoneCode` | string | yes |  |
+| `pickup` | [MaskedAddress](#maskedaddress) | yes |  |
+| `delivery` | [MaskedAddress](#maskedaddress) | yes |  |
+| `slot` | [OrderSlot](#orderslot) \| null | yes |  |
+| `size` | [ParcelSize](#parcelsize) | yes |  |
+| `priceMillimes` | integer | yes |  |
+| `codMillimes` | integer | yes |  |
+| `createdAt` | string (date-time) | yes |  |
+| `updatedAt` | string (date-time) | yes |  |
+
+### OpsOrderList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OpsOrder](#opsorder)[] | yes |  |
+| `nextCursor` | string \| null | yes |  |
+| `asOf` | string (date-time) | yes | Send as `updatedSince` on the next poll (already includes a safety overlap). |
 
 ### Order
 

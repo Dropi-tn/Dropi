@@ -46,11 +46,13 @@ import type {
   GetShopStatementParams,
   HealthStatus,
   ListAddressesParams,
+  ListOpsOrdersParams,
   ListOrdersParams,
   ListPriceTablesParams,
   ListSlotsParams,
   Me,
   NotFoundResponse,
+  OpsOrderList,
   Order,
   OrderCash,
   OrderEventList,
@@ -2556,173 +2558,28 @@ export function useGetCashReport<TData = Awaited<ReturnType<typeof getCashReport
 
 
 
-export const getStartCourierShiftUrl = () => {
+export const getListOpsOrdersUrl = (params?: ListOpsOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
-
-
-  return `/api/v1/courier/shift/start`
-}
-
-/**
- * Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
- * @summary Start the signed-in courier's shift (#177)
- */
-export const startCourierShift = async ( options?: Parameters<typeof customFetch>[1]): Promise<CourierShift> => {
-
-  return customFetch<CourierShift>(getStartCourierShiftUrl(),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getStartCourierShiftMutationKey = () => ['startCourierShift'] as const;
-
-export const getStartCourierShiftMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof startCourierShift>>, TError,void, TContext> => {
-
-const mutationKey = getStartCourierShiftMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startCourierShift>>, void> = () => {
-
-
-          return  startCourierShift(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type StartCourierShiftMutationResult = NonNullable<Awaited<ReturnType<typeof startCourierShift>>>
-
-    export type StartCourierShiftMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>
-
-
-    /**
- * Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
- * @summary Start the signed-in courier's shift (#177)
- */
-export const useStartCourierShift = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof startCourierShift>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getStartCourierShiftMutationOptions(options));
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
     }
+  });
 
-export const getEndCourierShiftUrl = () => {
+  const stringifiedParams = normalizedParams.toString();
 
-
-
-
-  return `/api/v1/courier/shift/end`
+  return stringifiedParams.length > 0 ? `/api/v1/ops/orders?${stringifiedParams}` : `/api/v1/ops/orders`
 }
 
 /**
- * 409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
- * @summary End the signed-in courier's open shift (#177)
+ * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
+ * @summary All orders for the ops console, filtered, with masked contacts (#156)
  */
-export const endCourierShift = async ( options?: Parameters<typeof customFetch>[1]): Promise<CourierShift> => {
+export const listOpsOrders = async (params?: ListOpsOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<OpsOrderList> => {
 
-  return customFetch<CourierShift>(getEndCourierShiftUrl(),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getEndCourierShiftMutationKey = () => ['endCourierShift'] as const;
-
-export const getEndCourierShiftMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof endCourierShift>>, TError,void, TContext> => {
-
-const mutationKey = getEndCourierShiftMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endCourierShift>>, void> = () => {
-
-
-          return  endCourierShift(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type EndCourierShiftMutationResult = NonNullable<Awaited<ReturnType<typeof endCourierShift>>>
-
-    export type EndCourierShiftMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>
-
-
-    /**
- * 409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
- * @summary End the signed-in courier's open shift (#177)
- */
-export const useEndCourierShift = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof endCourierShift>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getEndCourierShiftMutationOptions(options));
-    }
-
-export const getListCourierJobsUrl = () => {
-
-
-
-
-  return `/api/v1/courier/jobs`
-}
-
-/**
- * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
- * @summary The signed-in courier's current jobs and shift (#177)
- */
-export const listCourierJobs = async ( options?: Parameters<typeof customFetch>[1]): Promise<CourierJobList> => {
-
-  return customFetch<CourierJobList>(getListCourierJobsUrl(),
+  return customFetch<OpsOrderList>(getListOpsOrdersUrl(params),
   {
     ...options,
     method: 'GET'
@@ -2735,45 +2592,45 @@ export const listCourierJobs = async ( options?: Parameters<typeof customFetch>[
 
 
 
-export const getListCourierJobsQueryKey = () => {
+export const getListOpsOrdersQueryKey = (params?: ListOpsOrdersParams,) => {
     return [
-    `/api/v1/courier/jobs`
+    `/api/v1/ops/orders`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListCourierJobsQueryOptions = <TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListOpsOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listOpsOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListOpsOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListCourierJobsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListOpsOrdersQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCourierJobs>>> = ({ signal }) => listCourierJobs({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpsOrders>>> = ({ signal }) => listOpsOrders(params, { signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData> & { queryKey: QueryKey }
 }
 
-export type ListCourierJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listCourierJobs>>>
-export type ListCourierJobsQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+export type ListOpsOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listOpsOrders>>>
+export type ListOpsOrdersQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
 
 
 /**
- * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
- * @summary The signed-in courier's current jobs and shift (#177)
+ * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
+ * @summary All orders for the ops console, filtered, with masked contacts (#156)
  */
-export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export function useListOpsOrders<TData = Awaited<ReturnType<typeof listOpsOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOpsOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getListCourierJobsQueryOptions(options)
+  const queryOptions = getListOpsOrdersQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -2785,83 +2642,6 @@ export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourier
 
 
 
-
-export const getSetCourierJobStatusUrl = (id: string,) => {
-
-
-
-
-  return `/api/v1/courier/jobs/${id}/status`
-}
-
-/**
- * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe.
- * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
- */
-export const setCourierJobStatus = async (id: string,
-    courierStatusInput: CourierStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<CourierJobChange> => {
-
-  return customFetch<CourierJobChange>(getSetCourierJobStatusUrl(id),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(courierStatusInput)
-  }
-);}
-
-
-
-
-
-export const getSetCourierJobStatusMutationKey = () => ['setCourierJobStatus'] as const;
-
-export const getSetCourierJobStatusMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCourierJobStatus>>, TError,SetCourierJobStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof setCourierJobStatus>>, TError,SetCourierJobStatusMutationVariables, TContext> => {
-
-const mutationKey = getSetCourierJobStatusMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setCourierJobStatus>>, SetCourierJobStatusMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  setCourierJobStatus(id,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SetCourierJobStatusMutationResult = NonNullable<Awaited<ReturnType<typeof setCourierJobStatus>>>
-    export type SetCourierJobStatusMutationBody = BodyType<CourierStatusInput>
-    export type SetCourierJobStatusMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
-    export type SetCourierJobStatusMutationVariables = {id: string;data: BodyType<CourierStatusInput>}
-
-    /**
- * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe.
- * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
- */
-export const useSetCourierJobStatus = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCourierJobStatus>>, TError,SetCourierJobStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof setCourierJobStatus>>,
-        TError,
-        SetCourierJobStatusMutationVariables,
-        TContext
-      > => {
-      return useMutation(getSetCourierJobStatusMutationOptions(options));
-    }
 
 export const getListAddressesUrl = (params?: ListAddressesParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -3939,5 +3719,312 @@ export const useTrackParcel = <TError = ErrorType<ValidationFailedResponse | Una
         TContext
       > => {
       return useMutation(getTrackParcelMutationOptions(options));
+    }
+
+export const getStartCourierShiftUrl = () => {
+
+
+
+
+  return `/api/v1/courier/shift/start`
+}
+
+/**
+ * Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
+ * @summary Start the signed-in courier's shift (#177)
+ */
+export const startCourierShift = async ( options?: Parameters<typeof customFetch>[1]): Promise<CourierShift> => {
+
+  return customFetch<CourierShift>(getStartCourierShiftUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartCourierShiftMutationKey = () => ['startCourierShift'] as const;
+
+export const getStartCourierShiftMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startCourierShift>>, TError,void, TContext> => {
+
+const mutationKey = getStartCourierShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startCourierShift>>, void> = () => {
+
+
+          return  startCourierShift(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartCourierShiftMutationResult = NonNullable<Awaited<ReturnType<typeof startCourierShift>>>
+
+    export type StartCourierShiftMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>
+
+
+    /**
+ * Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
+ * @summary Start the signed-in courier's shift (#177)
+ */
+export const useStartCourierShift = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof startCourierShift>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getStartCourierShiftMutationOptions(options));
+    }
+
+export const getEndCourierShiftUrl = () => {
+
+
+
+
+  return `/api/v1/courier/shift/end`
+}
+
+/**
+ * 409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
+ * @summary End the signed-in courier's open shift (#177)
+ */
+export const endCourierShift = async ( options?: Parameters<typeof customFetch>[1]): Promise<CourierShift> => {
+
+  return customFetch<CourierShift>(getEndCourierShiftUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEndCourierShiftMutationKey = () => ['endCourierShift'] as const;
+
+export const getEndCourierShiftMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endCourierShift>>, TError,void, TContext> => {
+
+const mutationKey = getEndCourierShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endCourierShift>>, void> = () => {
+
+
+          return  endCourierShift(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndCourierShiftMutationResult = NonNullable<Awaited<ReturnType<typeof endCourierShift>>>
+
+    export type EndCourierShiftMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>
+
+
+    /**
+ * 409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
+ * @summary End the signed-in courier's open shift (#177)
+ */
+export const useEndCourierShift = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof endCourierShift>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getEndCourierShiftMutationOptions(options));
+    }
+
+export const getListCourierJobsUrl = () => {
+
+
+
+
+  return `/api/v1/courier/jobs`
+}
+
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export const listCourierJobs = async ( options?: Parameters<typeof customFetch>[1]): Promise<CourierJobList> => {
+
+  return customFetch<CourierJobList>(getListCourierJobsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCourierJobsQueryKey = () => {
+    return [
+    `/api/v1/courier/jobs`
+    ] as const;
+    }
+
+
+export const getListCourierJobsQueryOptions = <TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCourierJobsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCourierJobs>>> = ({ signal }) => listCourierJobs({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCourierJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listCourierJobs>>>
+export type ListCourierJobsQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCourierJobsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetCourierJobStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/courier/jobs/${id}/status`
+}
+
+/**
+ * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe.
+ * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
+ */
+export const setCourierJobStatus = async (id: string,
+    courierStatusInput: CourierStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<CourierJobChange> => {
+
+  return customFetch<CourierJobChange>(getSetCourierJobStatusUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(courierStatusInput)
+  }
+);}
+
+
+
+
+
+export const getSetCourierJobStatusMutationKey = () => ['setCourierJobStatus'] as const;
+
+export const getSetCourierJobStatusMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCourierJobStatus>>, TError,SetCourierJobStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setCourierJobStatus>>, TError,SetCourierJobStatusMutationVariables, TContext> => {
+
+const mutationKey = getSetCourierJobStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setCourierJobStatus>>, SetCourierJobStatusMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setCourierJobStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetCourierJobStatusMutationResult = NonNullable<Awaited<ReturnType<typeof setCourierJobStatus>>>
+    export type SetCourierJobStatusMutationBody = BodyType<CourierStatusInput>
+    export type SetCourierJobStatusMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type SetCourierJobStatusMutationVariables = {id: string;data: BodyType<CourierStatusInput>}
+
+    /**
+ * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe.
+ * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
+ */
+export const useSetCourierJobStatus = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCourierJobStatus>>, TError,SetCourierJobStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setCourierJobStatus>>,
+        TError,
+        SetCourierJobStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetCourierJobStatusMutationOptions(options));
     }
 
