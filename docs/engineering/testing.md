@@ -29,6 +29,7 @@
 | Landing page with Playwright, in fr/ar/en and on a phone: no JS errors or CSP violations, waitlist form POSTs, stored-data copy, no inert control, no-JS markup (#71) | `e2e/tests/landing.spec.ts` (`@workspace/e2e`) | yes (Hosting/Functions emulators) |
 | Accessibility: axe (WCAG 2.1 A/AA) on the landing page and the app sign-in screen, fr/ar/en and a phone; serious or critical violations fail (#72) | `e2e/tests/a11y.spec.ts` | yes (Hosting/Functions emulators) |
 | Visual baselines of the landing page, 360 px and 1280 px in fr/ar/en (#73) | `e2e/tests/visual.spec.ts` + `visual.spec.ts-snapshots/` | yes (CI only: rendered on the ubuntu-24.04 runner) |
+| Lighthouse budgets of the landing page on a phone profile (simulated slow 4G): accessibility ≥ 95, performance ≥ 85, median of 3 runs (#45) | `e2e/lighthouserc.cjs` (`pnpm --filter @workspace/e2e run lighthouse`) | yes (Hosting emulator) |
 | Customer app sign-in (phone, email + one-time phone verification), end to end in headless Chrome (#133, #303) | `infra/app-browser-check.mjs` | yes (Auth/Hosting/Functions emulators) |
 | Customer app units: API headers, phone parsing, error messages, fr/ar/en completeness | `artifacts/web/src/**/*.test.ts` | yes |
 | Post-deploy smoke (read-only) | `infra/smoke-test.sh <url>` | in the deploy job |
@@ -54,7 +55,7 @@ node infra/validate-firebase-config.mjs
 printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/.secret.local
 node infra/emulator-firebase-config.mjs   # firebase.emulator.json: enforcing CSP + Auth emulator origin (#359)
 firebase --config firebase.emulator.json emulators:exec --project demo-dropi --only auth,hosting,functions \
-  "bash infra/emulator-test.sh && pnpm --filter @workspace/e2e exec playwright test && node infra/app-browser-check.mjs http://127.0.0.1:5000"
+  "bash infra/emulator-test.sh && pnpm --filter @workspace/e2e exec playwright test && node infra/app-browser-check.mjs http://127.0.0.1:5000 && pnpm --filter @workspace/e2e run lighthouse"
 rm -f artifacts/api-server/dist-firebase/.secret.local
 pnpm run check:docs
 ```
@@ -68,6 +69,7 @@ pnpm run check:docs
 - Accessibility (#72): `a11y.spec.ts` runs axe on each public screen. Serious and critical violations fail unless they are listed in `BASELINE` with a tracking issue; the baseline was empty on 2026-12-10. Each report is attached to the test (`axe-<screen>-<lang>.json`).
 - Visual baselines (#73): `visual.spec.ts` compares full-page screenshots with the committed PNGs (at most 0.2 % of pixels may differ). They are rendered by the CI runner, so the test is skipped elsewhere unless `E2E_VISUAL=1`. **An intentional visual change updates them in the same PR:** run CI, download the `playwright-report` artifact, and copy each `test-results/**/*-actual.png` over `visual.spec.ts-snapshots/landing-<width>-<lang>-linux.png`.
 - `infra/app-browser-check.mjs` (customer-app sign-in) moves to Playwright later.
+- Lighthouse budgets (#45): `pnpm --filter @workspace/e2e run lighthouse` runs Lighthouse CI three times on the landing page with Lighthouse's phone profile and fails if the median run scores below 95 in accessibility or 85 in performance. It needs only the Hosting emulator; `E2E_BASE_URL` and `CHROME_PATH` (default `google-chrome`) override the defaults. Reports are written to `e2e/lighthouse-report/` (part of the CI failure artifact), never to Lighthouse's public storage. The emulator serves files uncompressed over HTTP, so the compression and HTTPS audits are skipped; the performance score is therefore a pessimistic estimate of production.
 
 ## Expectations for new work
 - Every route change: supertest tests for success and each error path.

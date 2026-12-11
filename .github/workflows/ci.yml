@@ -147,16 +147,17 @@ jobs:
         # Hosting -> /api rewrite -> Cloud Function -> CI Postgres, then the Playwright
         # suite (@workspace/e2e, #71: landing page in fr/ar/en and on a phone) and, in
         # headless Chrome, sign-in in the customer app (#133: Auth emulator code ->
-        # POST /api/v1/me -> home).
+        # POST /api/v1/me -> home), then the Lighthouse budgets of the landing page
+        # (#45: phone profile, accessibility >= 95, performance >= 85).
         # Offline ("demo-" project); the function reads DATABASE_URL from .secret.local.
         run: |
           printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/.secret.local
           # firebase.json with the Auth emulator origin allowed, so the enforcing CSP (#359) runs unchanged.
           node infra/emulator-firebase-config.mjs
           firebase --config firebase.emulator.json emulators:exec --project demo-dropi --only auth,hosting,functions \
-            "bash infra/emulator-test.sh && pnpm --filter @workspace/e2e exec playwright test && node infra/app-browser-check.mjs http://127.0.0.1:5000"
+            "bash infra/emulator-test.sh && pnpm --filter @workspace/e2e exec playwright test && node infra/app-browser-check.mjs http://127.0.0.1:5000 && pnpm --filter @workspace/e2e run lighthouse"
 
-      - name: Upload Playwright report and traces (on failure)
+      - name: Upload Playwright and Lighthouse reports (on failure)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -164,5 +165,6 @@ jobs:
           path: |
             e2e/playwright-report/
             e2e/test-results/
+            e2e/lighthouse-report/
           retention-days: 7
           if-no-files-found: ignore
