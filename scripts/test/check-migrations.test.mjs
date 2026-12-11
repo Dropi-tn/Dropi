@@ -114,6 +114,19 @@ describe("evaluate (label handling)", () => {
   });
 });
 
+// Contract statements shipped on main with the E4-contract-migration label (ADR 0002), each
+// pinned to exactly the statements that PR reviewed. Anything else in these files still fails.
+const LABELLED_ON_MAIN = {
+  // #194: widens the shop_api_keys scope CHECK (adds webhooks:manage). Rollback-safe: old
+  // code only writes a subset of the new values. Postgres can't widen a CHECK in place.
+  "0022_shop_webhooks.sql": [
+    {
+      rule: "DROP",
+      text: 'ALTER TABLE "shop_api_keys" DROP CONSTRAINT IF EXISTS "shop_api_keys_scopes_valid";--> statement-breakpoint',
+    },
+  ],
+};
+
 describe("existing migrations on main", () => {
   const dir = path.resolve(here, "..", "..", "lib", "db", "migrations");
   const names = readdirSync(dir).filter((n) => n.endsWith(".sql"));
@@ -122,9 +135,12 @@ describe("existing migrations on main", () => {
     assert.ok(names.length >= 3);
   });
   for (const name of names) {
-    it(`${name} contains no contract statement`, () => {
-      const findings = findContractStatements(readFileSync(path.join(dir, name), "utf8"));
-      assert.deepEqual(findings, []);
+    it(`${name} has no unreviewed contract statement`, () => {
+      const findings = findContractStatements(readFileSync(path.join(dir, name), "utf8")).map(({ rule, text }) => ({
+        rule,
+        text,
+      }));
+      assert.deepEqual(findings, LABELLED_ON_MAIN[name] ?? []);
     });
   }
 });

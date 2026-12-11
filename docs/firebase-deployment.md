@@ -154,6 +154,10 @@ You need two things:
    - creates the Secret Manager secret `DATABASE_URL` and **prompts (hidden) for its value**
      the first time: paste Neon's *pooled* connection string. Grants read access to the
      function's runtime SA and admin on that one secret to the deployer.
+   - creates `WEBHOOK_SIGNING_KEY` with a **generated** random value (32 bytes from
+     `openssl rand`, never shown or typed; `GENERATED_SECRETS` in the script), with the same
+     access. It is the master key shop webhook secrets are derived from (#194, ADR 0021).
+     Rotating it changes every shop's webhook secret: don't, unless it leaked.
    - creates the service accounts and IAM bindings (§4)
    - creates the WIF pool and provider, and binds the `production` Environment on `main`.
 
@@ -441,7 +445,7 @@ The job connects as `dropi_app` (Environment secret `DATABASE_URL`). It writes t
 ### Turning a feature flag on or off (#75)
 
 Flags live in the `runtime_config` table (ADR 0012); a missing row means the default (every flag off, no pilot city). Use **Actions → Set a feature flag — production** (`set-config.yml`), run by a user in `PROD_DEPLOYERS`, typing `production`:
-- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `sms`, `sms_daily_cap`, `pilot_cities`, `support_phone`, `support_whatsapp`, `staff_mfa_required`, `pilot_cash`, `max_cod_millimes`, `client_min_version` or `client_latest_version`;
+- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `sms`, `sms_daily_cap`, `webhooks`, `pilot_cities`, `support_phone`, `support_whatsapp`, `staff_mfa_required`, `pilot_cash`, `max_cod_millimes`, `client_min_version` or `client_latest_version`;
 - **value**: JSON (`true`, `false`, `["tunis","ariana"]`, `"+21671000000"`), or `default` to delete the row.
 
 The support contact (#167) is `support_phone`, a Tunisian number in E.164 (JSON string, with the quotes). Set `support_whatsapp` to `true` if that number answers on WhatsApp. The customer app shows the contact in its footer and next to errors, and shows nothing while it is unset.

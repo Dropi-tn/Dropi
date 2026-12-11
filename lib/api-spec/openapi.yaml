@@ -191,6 +191,181 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /shop-api/v1/webhooks:
+    get:
+      operationId: listWebhookSubscriptions
+      tags: [shop-api]
+      summary: The shop's webhook subscriptions (#194)
+      description: Needs the `webhooks:manage` scope. Deleted subscriptions are not listed.
+      security:
+        - shopApiKey: []
+      responses:
+        "200":
+          description: The subscriptions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSubscriptionList"
+        "401":
+          $ref: "#/components/responses/ShopApiUnauthenticated"
+        "403":
+          $ref: "#/components/responses/ShopApiMissingScope"
+        "429":
+          $ref: "#/components/responses/ShopApiRateLimited"
+        "503":
+          $ref: "#/components/responses/WebhooksUnavailable"
+    post:
+      operationId: createWebhookSubscription
+      tags: [shop-api]
+      summary: Subscribe an https URL to order events (#194, ADR 0021)
+      description: >-
+        Needs the `webhooks:manage` scope. The URL must be https on a public address (checked
+        now and before every delivery). At most 5 subscriptions per shop (409 `conflict`).
+        The signing secret is returned once; deliveries are signed with Standard Webhooks
+        headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`).
+      security:
+        - shopApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookSubscriptionInput"
+      responses:
+        "201":
+          description: Created; the secret is shown only here
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSubscriptionCreated"
+        "400":
+          description: Invalid body or URL (`validation_failed`, `details.invalid`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/ShopApiUnauthenticated"
+        "403":
+          $ref: "#/components/responses/ShopApiMissingScope"
+        "409":
+          description: The shop already has 5 subscriptions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/ShopApiRateLimited"
+        "503":
+          $ref: "#/components/responses/WebhooksUnavailable"
+  /shop-api/v1/webhooks/{webhookId}:
+    delete:
+      operationId: deleteWebhookSubscription
+      tags: [shop-api]
+      summary: Remove a subscription (#194)
+      description: Needs the `webhooks:manage` scope. Pending deliveries are dropped. 404 for another shop's subscription.
+      security:
+        - shopApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/WebhookId"
+      responses:
+        "204":
+          description: Removed
+        "401":
+          $ref: "#/components/responses/ShopApiUnauthenticated"
+        "403":
+          $ref: "#/components/responses/ShopApiMissingScope"
+        "404":
+          $ref: "#/components/responses/ShopApiNotFound"
+        "429":
+          $ref: "#/components/responses/ShopApiRateLimited"
+        "503":
+          $ref: "#/components/responses/WebhooksUnavailable"
+  /shop-api/v1/webhooks/{webhookId}/rotate-secret:
+    post:
+      operationId: rotateWebhookSecret
+      tags: [shop-api]
+      summary: Issue a new signing secret (#194)
+      description: >-
+        Needs the `webhooks:manage` scope. For 24 hours deliveries carry signatures from both
+        the previous and the new secret, so the receiver can switch without losing events.
+      security:
+        - shopApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/WebhookId"
+      responses:
+        "200":
+          description: The new secret, shown only here
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSecretRotated"
+        "401":
+          $ref: "#/components/responses/ShopApiUnauthenticated"
+        "403":
+          $ref: "#/components/responses/ShopApiMissingScope"
+        "404":
+          $ref: "#/components/responses/ShopApiNotFound"
+        "429":
+          $ref: "#/components/responses/ShopApiRateLimited"
+        "503":
+          $ref: "#/components/responses/WebhooksUnavailable"
+  /shop-api/v1/webhooks/{webhookId}/enable:
+    post:
+      operationId: enableWebhookSubscription
+      tags: [shop-api]
+      summary: Re-enable a subscription the delivery worker disabled (#194)
+      description: >-
+        Needs the `webhooks:manage` scope. Deliveries stop after a `410 Gone` answer or 3 days
+        of failures (`disabledReason`); this turns them back on for new events.
+      security:
+        - shopApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/WebhookId"
+      responses:
+        "200":
+          description: The subscription, active again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookSubscription"
+        "401":
+          $ref: "#/components/responses/ShopApiUnauthenticated"
+        "403":
+          $ref: "#/components/responses/ShopApiMissingScope"
+        "404":
+          $ref: "#/components/responses/ShopApiNotFound"
+        "429":
+          $ref: "#/components/responses/ShopApiRateLimited"
+        "503":
+          $ref: "#/components/responses/WebhooksUnavailable"
+  /shop-api/v1/webhooks/{webhookId}/deliveries:
+    get:
+      operationId: listWebhookDeliveries
+      tags: [shop-api]
+      summary: Delivery attempts of the last 30 days, newest first (#194)
+      description: Needs the `webhooks:manage` scope. Metadata only, no bodies. At most the latest 100.
+      security:
+        - shopApiKey: []
+      parameters:
+        - $ref: "#/components/parameters/WebhookId"
+      responses:
+        "200":
+          description: The attempts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookDeliveryList"
+        "401":
+          $ref: "#/components/responses/ShopApiUnauthenticated"
+        "403":
+          $ref: "#/components/responses/ShopApiMissingScope"
+        "404":
+          $ref: "#/components/responses/ShopApiNotFound"
+        "429":
+          $ref: "#/components/responses/ShopApiRateLimited"
+        "503":
+          $ref: "#/components/responses/WebhooksUnavailable"
   /v1/me:
     get:
       operationId: getMe
@@ -1196,6 +1371,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+webhooks:
+  orderStatusChanged:
+    post:
+      operationId: orderStatusChangedWebhook
+      tags: [shop-api]
+      summary: Sent to subscribed shop URLs when one of the shop's orders changes status (#194)
+      description: >-
+        Signed with Standard Webhooks headers. Answer 2xx within 10 seconds; anything else is
+        retried 8 times over about 2 days. `410 Gone` disables the subscription.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderStatusChangedEvent"
+      responses:
+        "200":
+          description: Received
 components:
   securitySchemes:
     bearerAuth:
@@ -1211,6 +1404,36 @@ components:
         Shop API key (ADR 0020): `dsk_live_` followed by 43 base64url characters. Only accepted
         on /api/shop-api/v1; never on /api/v1.
   responses:
+    ShopApiUnauthenticated:
+      description: Missing, malformed, unknown or revoked key, or an inactive shop
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    ShopApiMissingScope:
+      description: The key lacks the scope this operation needs (`forbidden`, `details.scope`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    ShopApiNotFound:
+      description: No such object for this shop
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    ShopApiRateLimited:
+      description: Too many requests for this key, or too many failed keys from one IP address
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    WebhooksUnavailable:
+      description: Webhooks are not configured on this deployment yet (`unavailable`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
     AppVersionUnsupported:
       description: >-
         The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version
@@ -1537,7 +1760,7 @@ components:
           enum: [fr, ar, en]
     ShopApiScope:
       type: string
-      enum: [orders:read, orders:write]
+      enum: [orders:read, orders:write, webhooks:manage]
     ShopApiKeyInput:
       type: object
       additionalProperties: false
@@ -1598,6 +1821,140 @@ components:
         secret:
           type: string
           description: The API key. Shown only in this response; store it in the shop's server.
+    WebhookEventType:
+      type: string
+      enum: [order.status_changed]
+    WebhookSubscriptionInput:
+      type: object
+      required: [url, events]
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          description: https URL on a public address; no credentials in it.
+        events:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/WebhookEventType"
+    WebhookSubscription:
+      type: object
+      required: [id, url, events, active, disabledReason, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookEventType"
+        active:
+          type: boolean
+        disabledReason:
+          description: "Why deliveries stopped: `gone` (the receiver answered 410) or `failing` (3 days of failures)."
+          type: [string, "null"]
+          enum: [gone, failing, null]
+        createdAt:
+          type: string
+          format: date-time
+    WebhookSubscriptionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookSubscription"
+    WebhookSubscriptionCreated:
+      type: object
+      required: [subscription, secret]
+      properties:
+        subscription:
+          $ref: "#/components/schemas/WebhookSubscription"
+        secret:
+          type: string
+          description: Signing secret (`whsec_` + base64, Standard Webhooks). Shown only here.
+    WebhookSecretRotated:
+      type: object
+      required: [subscription, secret, previousSecretValidUntil]
+      properties:
+        subscription:
+          $ref: "#/components/schemas/WebhookSubscription"
+        secret:
+          type: string
+          description: The new signing secret. Shown only here.
+        previousSecretValidUntil:
+          type: string
+          format: date-time
+          description: Until then deliveries are also signed with the previous secret.
+    WebhookDelivery:
+      type: object
+      required: [eventId, attempt, statusCode, error, durationMs, createdAt]
+      properties:
+        eventId:
+          type: string
+        attempt:
+          type: integer
+        statusCode:
+          type: [integer, "null"]
+          description: The receiver's HTTP status; null when it didn't answer.
+        error:
+          description: "Why there was no answer: `timeout`, `unsafe_destination` or `network`."
+          type: [string, "null"]
+        durationMs:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+    WebhookDeliveryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookDelivery"
+    OrderStatusChangedEvent:
+      type: object
+      description: >-
+        Body of an `order.status_changed` delivery (ADR 0021). No personal data: read the order
+        through the shop API with `orders:read`. Dedupe on `id` (also in the `webhook-id` header).
+      required: [id, type, apiVersion, createdAt, data]
+      properties:
+        id:
+          type: string
+          description: Event id, `evt_` + digits; the same on every retry.
+        type:
+          type: string
+          enum: [order.status_changed]
+        apiVersion:
+          type: string
+          enum: ["2026-12-11"]
+        createdAt:
+          type: string
+          format: date-time
+        data:
+          type: object
+          required: [orderId, publicCode, externalRef, status, previousStatus, occurredAt]
+          properties:
+            orderId:
+              type: string
+              format: uuid
+            publicCode:
+              type: string
+            externalRef:
+              type: [string, "null"]
+            status:
+              $ref: "#/components/schemas/OrderStatus"
+            previousStatus:
+              $ref: "#/components/schemas/OrderStatus"
+            occurredAt:
+              type: string
+              format: date-time
     ShopApiCaller:
       type: object
       required: [shopId, shopName, scopes]
@@ -2304,6 +2661,13 @@ components:
         - internal
         - unavailable
   parameters:
+    WebhookId:
+      name: webhookId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     Limit:
       name: limit
       in: query

@@ -7,7 +7,7 @@ import { usersTable } from "./users";
 // shown once at creation and never stored: only its SHA-256 (hex) and a non-secret
 // prefix for display. Revoked keys keep their row (audit, last use); never deleted.
 // No personal data: user ids only.
-export const SHOP_API_SCOPES = ["orders:read", "orders:write"] as const;
+export const SHOP_API_SCOPES = ["orders:read", "orders:write", "webhooks:manage"] as const;
 export type ShopApiScope = (typeof SHOP_API_SCOPES)[number];
 
 const scopeList = sql.raw(SHOP_API_SCOPES.map((s) => `'${s}'`).join(", "));

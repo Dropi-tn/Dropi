@@ -313,6 +313,7 @@ export type ShopApiScope = typeof ShopApiScope[keyof typeof ShopApiScope];
 export const ShopApiScope = {
   'orders:read': 'orders:read',
   'orders:write': 'orders:write',
+  'webhooks:manage': 'webhooks:manage',
 } as const;
 
 export interface ShopApiKeyInput {
@@ -353,6 +354,137 @@ export interface ShopApiKeyCreated {
   key: ShopApiKey;
   /** The API key. Shown only in this response; store it in the shop's server. */
   secret: string;
+}
+
+export type WebhookEventType = typeof WebhookEventType[keyof typeof WebhookEventType];
+
+
+export const WebhookEventType = {
+  orderstatus_changed: 'order.status_changed',
+} as const;
+
+export interface WebhookSubscriptionInput {
+  /**
+     * https URL on a public address; no credentials in it.
+     * @maxLength 2048
+     */
+  url: string;
+  /** @minItems 1 */
+  events: WebhookEventType[];
+}
+
+/**
+ * Why deliveries stopped: `gone` (the receiver answered 410) or `failing` (3 days of failures).
+ * @nullable
+ */
+export type WebhookSubscriptionDisabledReason = typeof WebhookSubscriptionDisabledReason[keyof typeof WebhookSubscriptionDisabledReason] | null;
+
+
+export const WebhookSubscriptionDisabledReason = {
+  gone: 'gone',
+  failing: 'failing',
+} as const;
+
+export interface WebhookSubscription {
+  id: string;
+  url: string;
+  events: WebhookEventType[];
+  active: boolean;
+  /**
+     * Why deliveries stopped: `gone` (the receiver answered 410) or `failing` (3 days of failures).
+     * @nullable
+     */
+  disabledReason: WebhookSubscriptionDisabledReason;
+  createdAt: string;
+}
+
+export interface WebhookSubscriptionList {
+  items: WebhookSubscription[];
+}
+
+export interface WebhookSubscriptionCreated {
+  subscription: WebhookSubscription;
+  /** Signing secret (`whsec_` + base64, Standard Webhooks). Shown only here. */
+  secret: string;
+}
+
+export interface WebhookSecretRotated {
+  subscription: WebhookSubscription;
+  /** The new signing secret. Shown only here. */
+  secret: string;
+  /** Until then deliveries are also signed with the previous secret. */
+  previousSecretValidUntil: string;
+}
+
+export interface WebhookDelivery {
+  eventId: string;
+  attempt: number;
+  /**
+     * The receiver's HTTP status; null when it didn't answer.
+     * @nullable
+     */
+  statusCode: number | null;
+  /**
+     * Why there was no answer: `timeout`, `unsafe_destination` or `network`.
+     * @nullable
+     */
+  error: string | null;
+  durationMs: number;
+  createdAt: string;
+}
+
+export interface WebhookDeliveryList {
+  items: WebhookDelivery[];
+}
+
+export type OrderStatusChangedEventType = typeof OrderStatusChangedEventType[keyof typeof OrderStatusChangedEventType];
+
+
+export const OrderStatusChangedEventType = {
+  orderstatus_changed: 'order.status_changed',
+} as const;
+
+export type OrderStatusChangedEventApiVersion = typeof OrderStatusChangedEventApiVersion[keyof typeof OrderStatusChangedEventApiVersion];
+
+
+export const OrderStatusChangedEventApiVersion = {
+  '2026-12-11': '2026-12-11',
+} as const;
+
+export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
+
+
+export const OrderStatus = {
+  booked: 'booked',
+  assigned: 'assigned',
+  picked_up: 'picked_up',
+  in_transit: 'in_transit',
+  delivered: 'delivered',
+  failed_attempt: 'failed_attempt',
+  returned: 'returned',
+  cancelled: 'cancelled',
+} as const;
+
+export type OrderStatusChangedEventData = {
+  orderId: string;
+  publicCode: string;
+  /** @nullable */
+  externalRef: string | null;
+  status: OrderStatus;
+  previousStatus: OrderStatus;
+  occurredAt: string;
+};
+
+/**
+ * Body of an `order.status_changed` delivery (ADR 0021). No personal data: read the order through the shop API with `orders:read`. Dedupe on `id` (also in the `webhook-id` header).
+ */
+export interface OrderStatusChangedEvent {
+  /** Event id, `evt_` + digits; the same on every retry. */
+  id: string;
+  type: OrderStatusChangedEventType;
+  apiVersion: OrderStatusChangedEventApiVersion;
+  createdAt: string;
+  data: OrderStatusChangedEventData;
 }
 
 export interface ShopApiCaller {
@@ -739,20 +871,6 @@ export interface CashRemittanceInput {
   reference: string;
 }
 
-export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
-
-
-export const OrderStatus = {
-  booked: 'booked',
-  assigned: 'assigned',
-  picked_up: 'picked_up',
-  in_transit: 'in_transit',
-  delivered: 'delivered',
-  failed_attempt: 'failed_attempt',
-  returned: 'returned',
-  cancelled: 'cancelled',
-} as const;
-
 export interface OrderCash {
   orderId: string;
   publicCode: string;
@@ -917,6 +1035,31 @@ export interface Quote {
   expiresAt: string;
   createdAt: string;
 }
+
+/**
+ * Missing, malformed, unknown or revoked key, or an inactive shop
+ */
+export type ShopApiUnauthenticatedResponse = ApiError;
+
+/**
+ * The key lacks the scope this operation needs (`forbidden`, `details.scope`)
+ */
+export type ShopApiMissingScopeResponse = ApiError;
+
+/**
+ * No such object for this shop
+ */
+export type ShopApiNotFoundResponse = ApiError;
+
+/**
+ * Too many requests for this key, or too many failed keys from one IP address
+ */
+export type ShopApiRateLimitedResponse = ApiError;
+
+/**
+ * Webhooks are not configured on this deployment yet (`unavailable`)
+ */
+export type WebhooksUnavailableResponse = ApiError;
 
 /**
  * The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`.

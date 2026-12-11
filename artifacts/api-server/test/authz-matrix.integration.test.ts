@@ -54,6 +54,13 @@ const MATRIX: Record<string, Rule> = {
   "POST /client-errors": PUBLIC,
   // Shop API (ADR 0020, #193): API keys only.
   "GET /shop-api/v1/shop": SHOP_KEY_ONLY,
+  // Webhook subscriptions (#194): keys with webhooks:manage, see webhooks.integration.test.ts.
+  "GET /shop-api/v1/webhooks": SHOP_KEY_ONLY,
+  "POST /shop-api/v1/webhooks": SHOP_KEY_ONLY,
+  "DELETE /shop-api/v1/webhooks/{webhookId}": SHOP_KEY_ONLY,
+  "POST /shop-api/v1/webhooks/{webhookId}/rotate-secret": SHOP_KEY_ONLY,
+  "POST /shop-api/v1/webhooks/{webhookId}/enable": SHOP_KEY_ONLY,
+  "GET /shop-api/v1/webhooks/{webhookId}/deliveries": SHOP_KEY_ONLY,
   // Reviewed public /v1 routes (routes/v1/index.ts `publicRoutes`).
   "GET /v1/config": PUBLIC,
   "GET /v1/zones": PUBLIC,
