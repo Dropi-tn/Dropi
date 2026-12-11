@@ -82,7 +82,7 @@ Created lazily by `POST /api/v1/me` (#129). Contains personal data (phone number
 | `id` | bigserial PK | |
 | `user_id` | uuid, FK → `users.id` | |
 | `role` | text | CHECK: `customer`, `courier`, `ops`, `support`, `admin`, `shop_member` |
-| `shop_id` | uuid, nullable | required exactly for `shop_member` (CHECK); FK added with the shops table (#28) |
+| `shop_id` | uuid, nullable | required exactly for `shop_member` (CHECK); the `shops` table exists (#189); its FK comes as a later contract migration (E4), since old code and tests may hold ids without a shop row |
 | `created_at` | timestamptz | |
 
 Unique `(user_id, role, shop_id)` with `NULLS NOT DISTINCT`: a global role is held at most once, `shop_member` once per shop. **The API reads roles from this table on every request**; Firebase custom claims are only a UI hint. Staff roles (`ops`, `support`, `admin`) are never granted over HTTP (#160) and every grant or removal is audited.
@@ -184,7 +184,8 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `status` | text, default `booked` | `ORDER_STATUSES`: `booked`, `assigned`, `picked_up`, `in_transit`, `delivered`, `failed_attempt`, `returned`, `cancelled`; validated in code. Changed **only** through `applyTransition()` (`artifacts/api-server/src/lib/orders`, #143), which follows the transition map |
 | `version` | integer ≥ 0, default 0 | optimistic locking: every change is `UPDATE … WHERE id = $1 AND version = $v` and bumps it (409 when no row matches) |
 | `customer_id` | uuid, FK `users` | the sender; blocks deleting the user (accounts are anonymised, #165) |
-| `shop_id` | uuid, nullable | no FK until shops exist (#28) |
+| `shop_id` | uuid, nullable, FK `shops` | the sending shop (#189) |
+| `external_ref` | text, nullable | the shop's own order id, `^[A-Za-z0-9._:/#-]{1,64}$`; only with a shop; **unique per shop** (`orders_shop_external_ref_unique`, #189) |
 | `courier_id` | uuid, nullable, FK `couriers` | assigned courier (#158) |
 | `pickup_zone_id`, `dropoff_zone_id` | uuid, FK `zones` | for ops filters and pricing |
 | `pickup`, `dropoff` | jsonb objects | `AddressSnapshot`: the address and recipient **copied** at booking |
@@ -242,6 +243,16 @@ Indexes: `order_id`; `expires_at` where set (purge). Migration `0016_tracking_to
 | `shifts` | `id` bigserial, `courier_id` (FK `couriers`), `started_at`, `ended_at` | at most one open shift per courier (partial unique where `ended_at` is null); `ended_at > started_at` |
 
 Personal data: applications (`name`, `phone_e164`) and the documents. Statuses and codes are validated in code, as for orders.
+### `shops` — `lib/db/src/schema/shops.ts` (#189, epic #28)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `name` | text | 1–120 characters |
+| `contact_phone_e164` | text, nullable | E.164 |
+| `active` | boolean, default true | shops are deactivated, never deleted (orders reference them) |
+| `created_at`, `updated_at` | timestamptz | |
+
+**Membership is not a separate table:** a shop's members are `user_roles` rows with `role = shop_member` and its `shop_id` (ADR 0007), read by the API on each request. The FK from `user_roles.shop_id` to `shops` comes later as a contract migration (E4), because it tightens an existing column.
 
 ## Planned (see the roadmap #53)
 Ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.

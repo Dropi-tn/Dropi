@@ -19,6 +19,7 @@ import { couriersTable } from "./couriers";
 import { priceTablesTable } from "./price-tables";
 import type { ParcelSize } from "./prices";
 import { quotesTable } from "./quotes";
+import { shopsTable } from "./shops";
 import { slotsTable } from "./slots";
 import { usersTable } from "./users";
 import { zonesTable } from "./zones";
@@ -76,8 +77,10 @@ export const ordersTable = pgTable(
     customerId: uuid("customer_id")
       .notNull()
       .references(() => usersTable.id),
-    // Shops arrive with #28: no foreign key until then (as user_roles.shop_id).
-    shopId: uuid("shop_id"),
+    // The sending shop, if any (#189).
+    shopId: uuid("shop_id").references(() => shopsTable.id),
+    // The shop's own order id (e.g. its e-commerce order number), unique per shop (#189).
+    externalRef: text("external_ref"),
     courierId: uuid("courier_id").references(() => couriersTable.id),
     pickupZoneId: uuid("pickup_zone_id")
       .notNull()
@@ -112,6 +115,10 @@ export const ordersTable = pgTable(
     uniqueIndex("orders_quote_id_unique")
       .on(table.quoteId)
       .where(sql`${table.quoteId} is not null`),
+    // A shop references each of its orders once; lookup by the shop's own id.
+    uniqueIndex("orders_shop_external_ref_unique")
+      .on(table.shopId, table.externalRef)
+      .where(sql`${table.externalRef} is not null`),
     // A customer's orders, newest first.
     index("orders_customer_created_idx").on(table.customerId, table.createdAt),
     // Ops list by status, and its "changed since" polling cursor (#156).
@@ -125,6 +132,10 @@ export const ordersTable = pgTable(
     check("orders_status_format", sql`${table.status} ~ '^[a-z_]{1,30}$'`),
     check("orders_size_format", sql`${table.size} ~ '^[a-z0-9_]{1,20}$'`),
     check("orders_version_non_negative", sql`${table.version} >= 0`),
+    check(
+      "orders_external_ref_format",
+      sql`${table.externalRef} is null or (${table.shopId} is not null and ${table.externalRef} ~ '^[A-Za-z0-9._:/#-]{1,64}$')`,
+    ),
     check("orders_delivery_code_attempts_non_negative", sql`${table.deliveryCodeAttempts} >= 0`),
     check("orders_delivery_code_hash_length", sql`length(${table.deliveryCodeHash}) between 20 and 255`),
     check("orders_amounts_range", sql`${table.priceMillimes} >= 0 and ${table.codMillimes} between 0 and 10000000`),
