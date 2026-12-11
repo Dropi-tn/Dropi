@@ -33,11 +33,14 @@ import type {
   ForbiddenResponse,
   HealthStatus,
   ListAddressesParams,
+  ListOrdersParams,
   ListPriceTablesParams,
   ListSlotsParams,
   Me,
   NotFoundResponse,
   Order,
+  OrderEventList,
+  OrderList,
   PriceTable,
   PriceTableList,
   ProvisionMeInput,
@@ -1715,6 +1718,87 @@ export const useCreateQuote = <TError = ErrorType<ApiError | UnauthenticatedResp
       return useMutation(getCreateQuoteMutationOptions(options));
     }
 
+export const getListOrdersUrl = (params?: ListOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/orders?${stringifiedParams}` : `/api/v1/orders`
+}
+
+/**
+ * @summary The signed-in user's orders, newest first (#148)
+ */
+export const listOrders = async (params?: ListOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<OrderList> => {
+
+  return customFetch<OrderList>(getListOrdersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOrdersQueryKey = (params?: ListOrdersParams,) => {
+    return [
+    `/api/v1/orders`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOrdersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOrders>>> = ({ signal }) => listOrders(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listOrders>>>
+export type ListOrdersQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/** @summary The signed-in user's orders, newest first (#148) */
+export function useListOrders<TData = Awaited<ReturnType<typeof listOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOrdersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getCreateOrderUrl = () => {
 
 
@@ -1790,4 +1874,156 @@ export const useCreateOrder = <TError = ErrorType<ApiError | UnauthenticatedResp
       > => {
       return useMutation(getCreateOrderMutationOptions(options));
     }
+
+export const getGetOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}`
+}
+
+/**
+ * Another user's order answers 404, like a missing one.
+ * @summary One of the signed-in user's orders (#148)
+ */
+export const getOrder = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
+
+  return customFetch<Order>(getGetOrderUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOrderQueryKey = (id: string,) => {
+    return [
+    `/api/v1/orders/${id}`
+    ] as const;
+    }
+
+
+export const getGetOrderQueryOptions = <TData = Awaited<ReturnType<typeof getOrder>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOrderQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOrder>>> = ({ signal }) => getOrder(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOrderQueryResult = NonNullable<Awaited<ReturnType<typeof getOrder>>>
+export type GetOrderQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Another user's order answers 404, like a missing one.
+ * @summary One of the signed-in user's orders (#148)
+ */
+export function useGetOrder<TData = Awaited<ReturnType<typeof getOrder>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOrderQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListOrderEventsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}/events`
+}
+
+/**
+ * @summary The status history of one of the signed-in user's orders, oldest first (#148)
+ */
+export const listOrderEvents = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderEventList> => {
+
+  return customFetch<OrderEventList>(getListOrderEventsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOrderEventsQueryKey = (id: string,) => {
+    return [
+    `/api/v1/orders/${id}/events`
+    ] as const;
+    }
+
+
+export const getListOrderEventsQueryOptions = <TData = Awaited<ReturnType<typeof listOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOrderEventsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOrderEvents>>> = ({ signal }) => listOrderEvents(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOrderEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listOrderEvents>>>
+export type ListOrderEventsQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/** @summary The status history of one of the signed-in user's orders, oldest first (#148) */
+export function useListOrderEvents<TData = Awaited<ReturnType<typeof listOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOrderEventsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

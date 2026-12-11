@@ -694,6 +694,65 @@ export const CreateQuoteResponse = zod.object({
 
 
 /**
+ * @summary The signed-in user's orders, newest first (#148)
+ */
+export const listOrdersQueryLimitDefault = 20;
+export const listOrdersQueryLimitMin = 1;
+export const listOrdersQueryLimitMax = 100;
+
+
+
+export const ListOrdersQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(listOrdersQueryLimitMin).max(listOrdersQueryLimitMax).default(listOrdersQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
+  "cursor": zod.coerce.string().optional().describe('Opaque cursor from a previous page\'s `nextCursor`.')
+})
+
+export const ListOrdersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "publicCode": zod.string().describe('Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`).'),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int().describe('Changes with every status change; send it back with a change (optimistic locking,'),
+  "pickupZoneCode": zod.string(),
+  "deliveryZoneCode": zod.string(),
+  "pickup": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "delivery": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "slot": zod.union([zod.object({
+  "id": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date()
+}),zod.null()]),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
+  "codMillimes": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+
+/**
  * Books the quote the customer accepted, in one transaction: claims a place in the pickup slot (never above its capacity), copies both addresses into the order (later edits never change it), takes the price from the quote (never from the client) and records the first event (`booked`). Requires an `Idempotency-Key`: a retry with the same key returns the same order. The addresses must be the caller's own (404 otherwise) and in the quote's zones. Conflicts (409, `details.reason`): `quote_expired`, `quote_used` (a quote books one order), `quote_mismatch` (an address is in another zone: get a new quote), `slot_full`. With the `booking` flag off, or a zone no longer open, the answer is 503 `unavailable` (`details.reason = booking_disabled`) or 400 `out_of_area`.
  * @summary Book a delivery from a quote (#147)
  */
@@ -754,6 +813,75 @@ export const CreateOrderResponse = zod.object({
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Another user's order answers 404, like a missing one.
+ * @summary One of the signed-in user's orders (#148)
+ */
+export const GetOrderParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetOrderResponse = zod.object({
+  "id": zod.uuid(),
+  "publicCode": zod.string().describe('Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`).'),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int().describe('Changes with every status change; send it back with a change (optimistic locking,'),
+  "pickupZoneCode": zod.string(),
+  "deliveryZoneCode": zod.string(),
+  "pickup": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "delivery": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "slot": zod.union([zod.object({
+  "id": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date()
+}),zod.null()]),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
+  "codMillimes": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary The status history of one of the signed-in user's orders, oldest first (#148)
+ */
+export const ListOrderEventsParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ListOrderEventsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "seq": zod.int(),
+  "fromStatus": zod.union([zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),zod.null()]),
+  "toStatus": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "actorRole": zod.string().describe('Who made the change (`customer`, `courier`, `ops`, `admin`, `system`); never a person\'s identity.'),
+  "reason": zod.string().nullable().describe('A code such as `recipient_absent`.'),
+  "at": zod.coerce.date()
+}))
 })
 
 

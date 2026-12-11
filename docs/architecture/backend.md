@@ -23,9 +23,10 @@ artifacts/api-server/
   src/lib/pagination.ts     encodeCursor / decodeCursor for newest-first cursor pages (ADR 0006 §6)
   src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
   src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)
-  src/routes/v1/orders.ts   POST /v1/orders: book from a quote, Idempotency-Key required (#147)
+  src/routes/v1/orders.ts   POST /v1/orders: book from a quote, Idempotency-Key required (#147); GET /v1/orders,
+                            /orders/{id}, /orders/{id}/events: own orders only, 404 otherwise (#148)
   src/lib/orders/           create-order.ts: booking in one transaction (slot claim, snapshots, quote price, first
-                            event, outbox; #147); view.ts: the API `Order` shape; transitions.ts: the order lifecycle map (role × from → to, #143); apply-transition.ts:
+                            event, outbox; #147); read.ts: owner-scoped list/get/timeline (#148); view.ts: the API `Order` shape; transitions.ts: the order lifecycle map (role × from → to, #143); apply-transition.ts:
                             applyTransition() — optimistic locking on orders.version, order_events row, outbox
                             messages and (staff) audit in one transaction; 409 `transition_not_allowed` /
                             `stale_version` / `courier_unavailable`, 404 when the customer/courier isn't theirs

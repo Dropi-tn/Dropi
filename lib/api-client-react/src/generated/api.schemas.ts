@@ -608,6 +608,30 @@ export interface Order {
   updatedAt: string;
 }
 
+export interface OrderList {
+  items: Order[];
+  /** @nullable */
+  nextCursor: string | null;
+}
+
+export interface OrderEvent {
+  seq: number;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  /** Who made the change (`customer`, `courier`, `ops`, `admin`, `system`); never a person's identity. */
+  actorRole: string;
+  /**
+     * A code such as `recipient_absent`.
+     * @nullable
+     */
+  reason: string | null;
+  at: string;
+}
+
+export interface OrderEventList {
+  items: OrderEvent[];
+}
+
 export interface QuoteLine {
   /** What the line is for: `delivery_fee` (more kinds may be added). */
   kind: string;
@@ -711,6 +735,17 @@ export type ListPriceTablesParams = {
 };
 
 export type ListAddressesParams = {
+  /**
+   * Page size for cursor pagination (ADR 0006).
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /** Opaque cursor from a previous page's `nextCursor`. */
+  cursor?: CursorParameter;
+};
+
+export type ListOrdersParams = {
   /**
    * Page size for cursor pagination (ADR 0006).
    * @minimum 1
