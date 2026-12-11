@@ -125,4 +125,45 @@ describe.skipIf(!hasDb)("orders schema (#101)", () => {
     // An order with history cannot be deleted either (anonymise instead, #165).
     await expect(q("delete from orders where id = $1", [order.id])).rejects.toThrow(/order_events_order_id_orders_id_fk/);
   });
+
+  describe("tracking tokens and delivery codes (#102)", () => {
+    const hex = (c: string) => c.repeat(64);
+
+    it("stores only a SHA-256 hex digest per token, linked to an order, expiring later", async () => {
+      const order = await insertOrder(`${run}-T1`);
+      const { db, trackingTokensTable } = dbModule;
+      const tokenHash = `${hex("a").slice(0, 60)}${Date.now().toString(16).slice(-4)}`;
+      const [token] = await db.insert(trackingTokensTable).values({ tokenHash, orderId: order.id }).returning();
+      expect(token.expiresAt).toBeNull();
+      await q("update tracking_tokens set expires_at = now() + interval '7 days' where token_hash = $1", [tokenHash]);
+
+      expect(await violated(db.insert(trackingTokensTable).values({ tokenHash: "not-a-digest", orderId: order.id }))).toBe(
+        "tracking_tokens_hash_format",
+      );
+      expect(await violated(db.insert(trackingTokensTable).values({ tokenHash: hex("A"), orderId: order.id }))).toBe(
+        "tracking_tokens_hash_format",
+      );
+      expect(await violated(db.insert(trackingTokensTable).values({ tokenHash: hex("b"), orderId: crypto.randomUUID() }))).toBe(
+        "tracking_tokens_order_id_orders_id_fk",
+      );
+      // The runtime role may purge expired tokens.
+      await q("delete from tracking_tokens where token_hash = $1", [tokenHash]);
+    });
+
+    it("defaults to no delivery code and no attempts; rejects a clear-text code and negative counts", async () => {
+      const order = await insertOrder(`${run}-T2`);
+      expect(order).toMatchObject({ deliveryCodeHash: null, deliveryCodeAttempts: 0, deliveryCodeLockedAt: null });
+      expect(await violated(q("update orders set delivery_code_hash = '1234' where id = $1", [order.id]))).toBe(
+        "orders_delivery_code_hash_length",
+      );
+      expect(await violated(q("update orders set delivery_code_attempts = -1 where id = $1", [order.id]))).toBe(
+        "orders_delivery_code_attempts_non_negative",
+      );
+      const stored = ["scrypt", "s".repeat(22), "h".repeat(43)].join(":");
+      await q(
+        "update orders set delivery_code_hash = $2, delivery_code_attempts = 5, delivery_code_locked_at = now() where id = $1",
+        [order.id, stored],
+      );
+    });
+  });
 });
