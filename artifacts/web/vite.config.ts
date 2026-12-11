@@ -4,8 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import { linguiCatalogs } from "@workspace/i18n/vite";
 
-// One Vite app with one HTML entry per surface (ADR 0013). Today: the customer
-// app at /app. The tracking (/t) and ops (/ops) entries are added the same way.
+// One Vite app with one HTML entry per surface (ADR 0013): the customer app at
+// /app and the ops console at /ops (#141). The tracking page (/t) is added the same way.
 // Builds into dist/; scripts/assemble-hosting.mjs merges it with the landing page.
 // No PORT/BASE_PATH needed (unlike the Replit template).
 const root = import.meta.dirname;
@@ -20,7 +20,7 @@ export default defineConfig({
     // Hashed bundles live apart from the landing page's files, cached as immutable.
     assetsDir: "web-assets",
     rollupOptions: {
-      input: { app: path.join(root, "app/index.html") },
+      input: { app: path.join(root, "app/index.html"), ops: path.join(root, "ops/index.html") },
     },
   },
   server: {

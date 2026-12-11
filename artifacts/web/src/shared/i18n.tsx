@@ -10,8 +10,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 export { LANGS, type Lang };
 
+/** The ids of one namespace, without its prefix (distributes over every catalog id). */
+type IdsOf<Prefix extends string, Key = keyof typeof frCatalog> = Key extends `${Prefix}.${infer Id}` ? Id : never;
+
 /** Ids of the customer app's messages, without the `app.` namespace. */
-export type MessageId = keyof typeof frCatalog extends `app.${infer Id}` ? Id : never;
+export type MessageId = IdsOf<"app">;
 
 const loaders: Record<Lang, () => Promise<{ default: Messages }>> = {
   fr: () => import("@workspace/i18n/catalogs/fr.json?lingui"),
@@ -83,4 +86,13 @@ export function useLang(): LangContext {
 export function useT() {
   const { i18n: active } = useLingui();
   return useCallback((id: MessageId, values?: Record<string, string | number>) => active._(`app.${id}`, values), [active]);
+}
+
+/** Ids of the ops console's messages, without the `ops.` namespace. */
+export type OpsMessageId = IdsOf<"ops">;
+
+/** `t("priceTablesTitle")`: the ops console's messages (`ops.*`, ADR 0013). */
+export function useOpsT() {
+  const { i18n: active } = useLingui();
+  return useCallback((id: OpsMessageId, values?: Record<string, string | number>) => active._(`ops.${id}`, values), [active]);
 }

@@ -55,6 +55,28 @@ if (!hosting || Array.isArray(hosting)) {
     else fail(`rewrite ${rewrite.source} -> ${rewrite.destination}: no such file in ${hosting.public}`);
   }
   if (rewriteIndex(hosting, "**") !== (hosting.rewrites ?? []).length - 1) fail("the catch-all ** rewrite must be the last one");
+  checkOpsHeaders(hosting);
+}
+
+// --- Ops console (/ops, ADR 0013, #141) ------------------------------------
+// The console shares the origin (and the Firebase session) with the customer app, so
+// ADR 0013 makes these controls mandatory: never cached, never indexed, and a CSP.
+function checkOpsHeaders(hostingConfig) {
+  if (rewriteIndex(hostingConfig, "/ops{,/**}") === -1) return; // no console deployed
+  const headers = new Map(
+    (hostingConfig.headers ?? [])
+      .filter((h) => h.source === "/ops{,/**}")
+      .flatMap((h) => h.headers ?? [])
+      .map((h) => [h.key.toLowerCase(), h.value]),
+  );
+  const problems = [];
+  if (headers.get("cache-control") !== "no-store") problems.push("Cache-Control: no-store");
+  if (!/\bnoindex\b/.test(headers.get("x-robots-tag") ?? "")) problems.push("X-Robots-Tag: noindex");
+  if (!headers.has("content-security-policy") && !headers.has("content-security-policy-report-only")) {
+    problems.push("a Content-Security-Policy(-Report-Only)");
+  }
+  if (problems.length > 0) fail(`/ops{,/**} must send ${problems.join(", ")} (ADR 0013)`);
+  else ok("/ops is no-store, noindex and has a CSP (ADR 0013)");
 }
 
 // --- Content-Security-Policy (#79) ---------------------------------------

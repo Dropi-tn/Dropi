@@ -1,30 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { expect, test, type Lang } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { catalogs, signIn } from "./session";
 
 // Address book (#138): sign in with a phone number (Auth emulator), then create,
 // validate, edit and delete an address, in each language. No map is involved: the
 // form works without one (the pin waits for the tile provider, ADR 0015).
-const AUTH_EMULATOR = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099"}`;
-
-const catalogs = Object.fromEntries(
-  (["fr", "ar", "en"] as const).map((lang) => [
-    lang,
-    JSON.parse(readFileSync(new URL(`../../lib/i18n/catalogs/${lang}.json`, import.meta.url), "utf8")) as Record<string, string>,
-  ]),
-) as Record<Lang, Record<string, string>>;
-
-async function smsCode(e164: string): Promise<string> {
-  for (let i = 0; i < 50; i++) {
-    const res = await fetch(`${AUTH_EMULATOR}/emulator/v1/projects/demo-dropi/verificationCodes`);
-    const { verificationCodes = [] } = (await res.json()) as { verificationCodes?: { phoneNumber: string; code: string }[] };
-    const code = verificationCodes.filter((c) => c.phoneNumber === e164).at(-1)?.code;
-    if (code) return code;
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error(`no verification code for ${e164}`);
-}
 
 /** The address book is behind the `booking` flag (default off): turn it on for this page only. */
 async function enableBooking(page: Page) {
@@ -32,19 +13,6 @@ async function enableBooking(page: Page) {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), booking: true } });
   });
-}
-
-async function signIn(page: Page, lang: Lang) {
-  await page.goto("/");
-  await page.locator(`[data-lang="${lang}"]`).first().click(); // the app opens in this language
-  await page.goto("/app/sign-in");
-  const national = `2${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
-  await page.locator("#phone").fill(national);
-  await page.locator("form button[type=submit]").click();
-  await expect(page.locator("#code")).toBeVisible();
-  await page.locator("#code").fill(await smsCode(`+216${national}`)); // six digits submit by themselves
-  await expect(page.getByRole("button", { name: catalogs[lang]["app.signOut"] })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("lang", lang);
 }
 
 test("address book: create, validate, edit and delete", async ({ page, lang, pageErrors: _ }, testInfo) => {

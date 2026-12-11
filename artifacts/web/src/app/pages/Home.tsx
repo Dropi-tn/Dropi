@@ -5,6 +5,7 @@ import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
 import { useClientConfig } from "../../shared/config";
+import { canOpenOpsConsole } from "../../shared/roles";
 import { useLang, useT } from "../../shared/i18n";
 import { errorMessageId } from "../messages";
 import { END_SESSION } from "../finish-sign-in";
@@ -69,6 +70,12 @@ function SignedIn() {
           <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
             {t("addresses")}
           </Link>
+        )}
+        {canOpenOpsConsole(me.data) && (
+          // Another entry (ADR 0013): a full page load, not a client-side route.
+          <a href="/ops/" className={buttonClass("primary", "no-underline")}>
+            {t("opsConsole")}
+          </a>
         )}
         <Notice>{t("comingSoon")}</Notice>
         <button type="button" onClick={() => void signOut()} className={buttonClass("secondary")}>
