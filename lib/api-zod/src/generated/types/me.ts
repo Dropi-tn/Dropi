@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Lang } from './lang';
+import type { MeStaffMfa } from './meStaffMfa';
 import type { RoleGrant } from './roleGrant';
 
 export interface Me {
@@ -18,4 +19,6 @@ export interface Me {
   lang: Lang | null;
   roles: RoleGrant[];
   createdAt: Date;
+  /** Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. */
+  staffMfa: MeStaffMfa;
 }

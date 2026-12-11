@@ -97,6 +97,18 @@ export interface RoleGrant {
   shopId: string | null;
 }
 
+/**
+ * Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it.
+ */
+export type MeStaffMfa = typeof MeStaffMfa[keyof typeof MeStaffMfa];
+
+
+export const MeStaffMfa = {
+  not_required: 'not_required',
+  satisfied: 'satisfied',
+  required: 'required',
+} as const;
+
 export interface Me {
   id: string;
   /**
@@ -107,6 +119,8 @@ export interface Me {
   lang: Lang | null;
   roles: RoleGrant[];
   createdAt: string;
+  /** Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. */
+  staffMfa: MeStaffMfa;
 }
 
 export interface ProvisionMeInput {
@@ -558,7 +572,7 @@ export type AppVersionUnsupportedResponse = ApiError;
 export type UnauthenticatedResponse = ApiError;
 
 /**
- * Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me)
+ * Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104)
  */
 export type ForbiddenResponse = ApiError;
 

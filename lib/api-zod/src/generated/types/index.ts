@@ -31,6 +31,7 @@ export * from './listAddressesParams';
 export * from './listPriceTablesParams';
 export * from './listSlotsParams';
 export * from './me';
+export * from './meStaffMfa';
 export * from './notFoundResponse';
 export * from './parcelSize';
 export * from './priceCell';

@@ -98,7 +98,8 @@ export const GetMeResponse = zod.object({
   "role": zod.enum(['customer', 'courier', 'ops', 'support', 'admin', 'shop_member']),
   "shopId": zod.uuid().nullable().describe('Set only for `shop_member`.')
 })),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "staffMfa": zod.enum(['not_required', 'satisfied', 'required']).describe('Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it.')
 })
 
 
@@ -118,7 +119,8 @@ export const ProvisionMeResponse = zod.object({
   "role": zod.enum(['customer', 'courier', 'ops', 'support', 'admin', 'shop_member']),
   "shopId": zod.uuid().nullable().describe('Set only for `shop_member`.')
 })),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "staffMfa": zod.enum(['not_required', 'satisfied', 'required']).describe('Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it.')
 })
 
 
@@ -137,7 +139,8 @@ export const UpdateMeResponse = zod.object({
   "role": zod.enum(['customer', 'courier', 'ops', 'support', 'admin', 'shop_member']),
   "shopId": zod.uuid().nullable().describe('Set only for `shop_member`.')
 })),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "staffMfa": zod.enum(['not_required', 'satisfied', 'required']).describe('Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it.')
 })
 
 
