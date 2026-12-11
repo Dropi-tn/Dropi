@@ -14,8 +14,14 @@ vi.mock("../src/lib/auth/firebase", async (importOriginal) => {
     ...original,
     // "Bearer tok-<firebase uid>"
     verifyIdToken: vi.fn(async (token: string) => {
-      if (!token.startsWith("tok-")) throw Object.assign(new Error("bad"), { code: "auth/argument-error" });
-      return { uid: token.slice(4), auth_time: Math.floor(Date.now() / 1000) };
+      // "mfa-<uid>": the same user signed in with a second factor (staff MFA, #104).
+      const mfa = token.startsWith("mfa-");
+      if (!token.startsWith("tok-") && !mfa) throw Object.assign(new Error("bad"), { code: "auth/argument-error" });
+      return {
+        uid: token.slice(4),
+        auth_time: Math.floor(Date.now() / 1000),
+        firebase: { sign_in_provider: "phone", ...(mfa ? { sign_in_second_factor: "totp" } : {}) },
+      };
     }),
   };
 });
@@ -211,5 +217,33 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     expect(ids2.some((id: string) => ids1.includes(id))).toBe(false);
     expect(new Date(page1.body.items[1].createdAt) >= new Date(page2.body.items[0].createdAt)).toBe(true);
     expect((await request(app).get("/api/v1/ops/price-tables?cursor=garbage").set("Authorization", as("ops"))).status).toBe(400);
+  });
+
+  it("needs a second factor for ops once staff_mfa_required is on (#104)", async () => {
+    const flagsModule = await import("../src/lib/flags");
+    const setFlag = async (on: boolean) => {
+      await q(
+        "insert into runtime_config (key, value) values ('staff_mfa_required', $1::jsonb) on conflict (key) do update set value = excluded.value",
+        [JSON.stringify(on)],
+      );
+      flagsModule.flags.reset();
+    };
+    try {
+      await setFlag(true);
+      const refused = await request(app).get("/api/v1/ops/price-tables").set("Authorization", as("ops"));
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({ code: "forbidden", details: { reason: "mfa_required" } });
+      const me = await request(app).get("/api/v1/me").set("Authorization", as("ops"));
+      expect(me.body.staffMfa).toBe("required");
+
+      const withMfa = `Bearer mfa-${run}-ops`;
+      expect((await request(app).get("/api/v1/ops/price-tables").set("Authorization", withMfa)).status).toBe(200);
+      expect((await request(app).get("/api/v1/me").set("Authorization", withMfa)).body.staffMfa).toBe("satisfied");
+      expect((await request(app).get("/api/v1/me").set("Authorization", as("customer"))).body.staffMfa).toBe("not_required");
+    } finally {
+      await q("delete from runtime_config where key = 'staff_mfa_required'");
+      flagsModule.flags.reset();
+    }
+    expect((await request(app).get("/api/v1/ops/price-tables").set("Authorization", as("ops"))).status).toBe(200);
   });
 });

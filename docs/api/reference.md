@@ -68,7 +68,7 @@ The signed-in user, with roles from the database.
 |---|---|---|
 | 200 | Current user | [Me](#me) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
 ### `POST /api/v1/me`
@@ -87,7 +87,7 @@ Request body (`application/json`): [ProvisionMeInput](#provisionmeinput)
 | 201 | User created | [Me](#me) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 409 | The phone number already belongs to another account | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 429 | Too many sign-in provisioning calls (#130): more than 30 per hour from one IP address. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
@@ -105,7 +105,7 @@ Request body (`application/json`, required): [UpdateMeInput](#updatemeinput)
 | 200 | Updated user | [Me](#me) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
 ### `GET /api/v1/config`
@@ -172,7 +172,7 @@ Price tables, newest first (#140).
 | 200 | A page of price tables | [PriceTableList](#pricetablelist) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
 ### `POST /api/v1/ops/price-tables`
@@ -194,7 +194,7 @@ Request body (`application/json`, required): [CreatePriceTableInput](#createpric
 | 201 | Draft created | [PriceTable](#pricetable) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
@@ -212,7 +212,7 @@ A price table with all its cells (#140).
 |---|---|---|
 | 200 | The price table | [PriceTable](#pricetable) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
@@ -235,7 +235,7 @@ Request body (`application/json`, required): [ReplacePricesInput](#replaceprices
 | 200 | The updated draft | [PriceTable](#pricetable) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
@@ -257,7 +257,7 @@ In one transaction, the current active table becomes `archived` and this draft b
 |---|---|---|
 | 200 | The table, now active | [PriceTable](#pricetable) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
@@ -278,7 +278,7 @@ The signed-in user's addresses, newest first (#136).
 | 200 | A page of the user's addresses (deleted ones are never listed) | [AddressList](#addresslist) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
 ### `POST /api/v1/addresses`
@@ -300,7 +300,7 @@ Request body (`application/json`, required): [CreateAddressInput](#createaddress
 | 201 | Address saved | [Address](#address) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
@@ -318,7 +318,7 @@ One of the signed-in user's addresses (#136).
 |---|---|---|
 | 200 | The address | [Address](#address) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
@@ -341,7 +341,7 @@ Request body (`application/json`, required): [UpdateAddressInput](#updateaddress
 | 200 | Updated address | [Address](#address) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
@@ -361,7 +361,7 @@ Hides the address from the user (soft delete). Deleting it again, or deleting an
 |---|---|---|
 | 204 | Deleted | — |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
-| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
@@ -529,6 +529,7 @@ Type: `fr`, `ar`, `en`.
 | `lang` | [Lang](#lang) \| null | yes |  |
 | `roles` | [RoleGrant](#rolegrant)[] | yes |  |
 | `createdAt` | string (date-time) | yes |  |
+| `staffMfa` | `not_required`, `satisfied`, `required` | yes | Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. |
 
 ### ParcelSize
 

@@ -4,6 +4,8 @@ import { forbidden, notFound, unauthenticated } from "../lib/api-error";
 import { isTokenError, verifyIdToken, type DecodedIdToken } from "../lib/auth/firebase";
 import { hasAnyRole, loadPrincipal, type Principal } from "../lib/auth/principal";
 import { isRevoked } from "../lib/auth/sessions";
+import { involvesStaffRole, staffMfaState } from "../lib/auth/staff-mfa";
+import { flags } from "../lib/flags";
 
 // Authentication and authorization for /api/v1 (ADR 0007, #96).
 //
@@ -11,7 +13,8 @@ import { isRevoked } from "../lib/auth/sessions";
 //   and loads the Postgres user (roles included). Mounted at the top of the /v1
 //   router, so every /v1 route is private unless it is listed as public before it.
 // - `requireUser`: the user must exist in Postgres (provisioned by POST /v1/me).
-// - `requireRole(...)`: the user must hold one of the roles.
+// - `requireRole(...)`: the user must hold one of the roles; staff roles also need
+//   a second factor when the `staff_mfa_required` flag is on (#104).
 // - `assertOwns(...)`: object-level check; another user's object is a 404.
 
 export type AuthContext = {
@@ -97,7 +100,21 @@ export function requireRole(...roles: UserRole[]): RequestHandler {
       next(req.auth ? forbidden("Finish signing in first (POST /api/v1/me).", { reason: "not_provisioned" }) : unauthenticated());
       return;
     }
-    next(hasAnyRole(principal, roles) ? undefined : forbidden());
+    if (!hasAnyRole(principal, roles)) {
+      next(forbidden());
+      return;
+    }
+    if (!involvesStaffRole(roles)) {
+      next();
+      return;
+    }
+    // Staff roles need a second factor once `staff_mfa_required` is on (#104).
+    flags.get().then((current) => {
+      const state = staffMfaState(principal, req.auth!.token, current.staff_mfa_required);
+      next(
+        state === "required" ? forbidden("Sign in with your authenticator app first.", { reason: "mfa_required" }) : undefined,
+      );
+    }, next);
   };
 }
 

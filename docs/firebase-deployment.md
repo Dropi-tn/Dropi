@@ -212,6 +212,7 @@ Their APIs (`identitytoolkit`, `firebaseappcheck`, `recaptchaenterprise`) are in
 | Google and Email/Password providers (ADR 0016, #303) | Sign-in method → Google; Email/Password | enabled (email link sign-in off). Keep **one account per email address** (User account linking, default). Templates → set the sender name and French text of the password-reset and verification emails |
 | SMS region policy | Settings → SMS region policy | **Allow** list: Tunisia (TN) only (SMS-pumping defence, #130) |
 | Authorized domains | Settings → Authorized domains | `localhost`, `dropi-tn.firebaseapp.com`, `dropi-tn.web.app` (add the custom domain when bought, #199) |
+| Staff MFA: TOTP (#104) | Not in the console UI: enable it once with the Identity Toolkit API (below) | TOTP enabled, 5 adjacent intervals (SMS second factor stays off) |
 | Test phone number | Sign-in method → Phone → Phone numbers for testing | `+216 20000001`, code `123456`: no SMS is sent, used for manual checks |
 
 The API needs no extra IAM to verify ID tokens (public keys). Check from any machine
@@ -224,6 +225,17 @@ curl -s "https://identitytoolkit.googleapis.com/v1/projects?key=$KEY"          #
 curl -s -X POST "https://identitytoolkit.googleapis.com/v1/accounts:sendVerificationCode?key=$KEY" \
   -H 'content-type: application/json' -d '{"phoneNumber":"+21620000001","recaptchaToken":"test"}'
 ```
+
+Enable TOTP for staff MFA (#104), as a project Owner, then check it:
+
+```bash
+curl -s -X PATCH "https://identitytoolkit.googleapis.com/admin/v2/projects/dropi-tn/config?updateMask=mfa" \
+  -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "X-Goog-User-Project: dropi-tn" -H 'content-type: application/json' \
+  -d '{"mfa":{"providerConfigs":[{"state":"ENABLED","totpProviderConfig":{"adjacentIntervals":5}}]}}'
+curl -s "https://identitytoolkit.googleapis.com/admin/v2/projects/dropi-tn/config" \
+  -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "X-Goog-User-Project: dropi-tn" | grep -A6 '"mfa"'
+```
+Enrolment is optional until the `staff_mfa_required` flag is on (§8, *Turning a feature flag on or off*).
 
 CI and local tests use the **Auth emulator** (`firebase emulators:exec --only auth`), never this project.
 
@@ -422,12 +434,14 @@ The job connects as `dropi_app` (Environment secret `DATABASE_URL`). It writes t
 ### Turning a feature flag on or off (#75)
 
 Flags live in the `runtime_config` table (ADR 0012); a missing row means the default (every flag off, no pilot city). Use **Actions → Set a feature flag — production** (`set-config.yml`), run by a user in `PROD_DEPLOYERS`, typing `production`:
-- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `pilot_cities`, `support_phone`, `support_whatsapp`, `client_min_version` or `client_latest_version`;
+- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `pilot_cities`, `support_phone`, `support_whatsapp`, `staff_mfa_required`, `client_min_version` or `client_latest_version`;
 - **value**: JSON (`true`, `false`, `["tunis","ariana"]`, `"+21671000000"`), or `default` to delete the row.
 
 The support contact (#167) is `support_phone`, a Tunisian number in E.164 (JSON string, with the quotes). Set `support_whatsapp` to `true` if that number answers on WhatsApp. The customer app shows the contact in its footer and next to errors, and shows nothing while it is unset.
 
 **Native app versions (#181, ADR 0014 §9):** `client_min_version` and `client_latest_version` map an app name to a version, for example `{"courier":"1.4.0"}` (the whole map is replaced). Requests from an app below `client_min_version` get **426** and the app asks for an update; `client_latest_version` only suggests one. **Never raise the minimum during a shift (E3):** raise it between shifts, after the new version is on the couriers' phones. Queued actions (with `Idempotency-Key`) are still accepted, so nothing done offline is lost. **Rollback: lower the minimum** (or `default` to remove it).
+
+**Staff MFA (#104):** `staff_mfa_required` set to `true` makes the API refuse `ops`, `support` and `admin` routes (`403 mfa_required`) unless the person signed in with their authenticator app. Turn it on only after TOTP is enabled (§3 D) and every staff member has enrolled: the ops console guides them (`/ops` shows *Authenticator app*), and `/app/sign-in` then asks for the 6-digit code. **Rollback:** set it to `false`. A staff member who loses their phone: an Owner removes the second factor in Firebase console → Authentication → Users (the person then enrolls again).
 
 The value is checked against the registry before anything is written. The change and an `audit_events` row (`config.set`, from/to, your GitHub login) are written in one transaction, and re-running changes nothing. Every instance applies the change within **60 s**, so a flag set to `false` is the kill switch. Client-visible values are served by `GET /api/v1/config`.
 

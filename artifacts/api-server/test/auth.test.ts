@@ -1,14 +1,31 @@
 import express, { Router } from "express";
 import pinoHttp from "pino-http";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Principal } from "../src/lib/auth/principal";
 
 // Authorization matrix for /api/v1 (#96): role × endpoint × own/foreign/missing id.
 // Firebase token verification and the Postgres user lookup are replaced by fixtures;
 // the Auth emulator test (auth.emulator.test.ts) covers the real verification.
 
-vi.mock("@workspace/db", () => ({ db: {}, pool: {}, waitlistSignupsTable: {}, usersTable: {}, userRolesTable: {} }));
+vi.mock("@workspace/db", () => ({
+  db: {},
+  pool: {},
+  waitlistSignupsTable: {},
+  usersTable: {},
+  userRolesTable: {},
+  STAFF_ROLES: ["ops", "support", "admin"],
+}));
+
+// Runtime flags without a database: defaults, plus what a test sets (staff MFA, #104).
+const flagState = vi.hoisted(() => ({ staffMfaRequired: false }));
+vi.mock("../src/lib/flags", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../src/lib/flags")>();
+  return {
+    ...original,
+    flags: { get: async () => ({ ...original.defaultFlags(), staff_mfa_required: flagState.staffMfaRequired }), reset() {} },
+  };
+});
 
 const tokenError = (code: string) => Object.assign(new Error(code), { code });
 
@@ -18,6 +35,8 @@ const TOKENS: Record<string, string | Error> = {
   "tok.customer.b": "uid-b",
   "tok.courier": "uid-courier",
   "tok.ops": "uid-ops",
+  "tok.ops.mfa": "uid-ops", // same user, signed in with a second factor (TOTP)
+  "tok.courier.mfa": "uid-courier",
   "tok.admin": "uid-admin",
   "tok.new": "uid-new",
   "tok.deleted": "uid-deleted",
@@ -58,7 +77,8 @@ vi.mock("../src/lib/auth/firebase", async (importOriginal) => {
       const entry = TOKENS[token];
       if (entry === undefined) throw tokenError("auth/argument-error");
       if (entry instanceof Error) throw entry;
-      return { uid: entry, auth_time: 0 };
+      const secondFactor = token.endsWith(".mfa") ? { sign_in_second_factor: "totp" } : {};
+      return { uid: entry, auth_time: 0, firebase: { sign_in_provider: "phone", ...secondFactor } };
     }),
   };
 });
@@ -274,5 +294,44 @@ describe("private by default", () => {
     expect(v1.body).toMatchObject({ error: "Invalid JSON body.", code: "invalid_json" });
     const legacy = await request(realApp).post("/api/waitlist").set("Content-Type", "application/json").send("{");
     expect(legacy.body).toEqual({ error: "Invalid JSON body.", code: "invalid_json", requestId: expect.any(String) });
+  });
+});
+
+describe("staff MFA (#104)", () => {
+  const get = (path: string, token: string) => request(testApp).get(path).set("Authorization", `Bearer ${token}`);
+  afterEach(() => {
+    flagState.staffMfaRequired = false;
+  });
+
+  it("lets staff in without a second factor while the flag is off", async () => {
+    expect((await get(ENDPOINTS.admin, "tok.admin")).status).toBe(200);
+  });
+
+  it("refuses staff roles without a second factor once the flag is on", async () => {
+    flagState.staffMfaRequired = true;
+    const res = await get(ENDPOINTS.admin, "tok.admin");
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ code: "forbidden", details: { reason: "mfa_required" } });
+    // A route that also admits a non-staff role still needs MFA for a staff user.
+    expect((await get(ENDPOINTS.courier, "tok.ops")).body.details).toEqual({ reason: "mfa_required" });
+  });
+
+  it("accepts staff signed in with a second factor", async () => {
+    flagState.staffMfaRequired = true;
+    expect((await get(ENDPOINTS.courier, "tok.ops.mfa")).status).toBe(200);
+    expect((await get(ENDPOINTS.own, "tok.ops.mfa")).status).toBe(200);
+  });
+
+  it("keeps the role check first: a missing role is a plain 403, not an MFA prompt", async () => {
+    flagState.staffMfaRequired = true;
+    const res = await get(ENDPOINTS.admin, "tok.ops");
+    expect(res.status).toBe(403);
+    expect(res.body.details).toBeUndefined();
+  });
+
+  it("does not ask non-staff users for MFA", async () => {
+    flagState.staffMfaRequired = true;
+    expect((await get(ENDPOINTS.own, "tok.customer.a")).status).toBe(200);
+    expect((await get(ENDPOINTS.courier, "tok.courier")).status).toBe(200);
   });
 });

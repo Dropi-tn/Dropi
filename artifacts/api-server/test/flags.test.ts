@@ -15,6 +15,7 @@ describe("parseRuntimeConfig", () => {
       pilot_cities: [],
       support_phone: null,
       support_whatsapp: false,
+      staff_mfa_required: false,
       client_min_version: {},
       client_latest_version: {},
     });

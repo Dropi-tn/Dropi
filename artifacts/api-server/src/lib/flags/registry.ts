@@ -42,6 +42,9 @@ export const FLAG_REGISTRY = {
   },
   // The support number also answers on WhatsApp (adds a wa.me link).
   support_whatsapp: { schema: z.boolean(), default: false, clientVisible: true, apiName: "supportWhatsapp" },
+  // Staff MFA (#104): ops, support and admin roles need a sign-in with a second factor
+  // (TOTP). Turn on once every staff member has enrolled (docs/firebase-deployment.md).
+  staff_mfa_required: { schema: z.boolean(), default: false, clientVisible: false, apiName: "staffMfaRequired" },
   // Native app versions per app (#181, ADR 0014 §9), e.g. {"courier": "1.4.0"}. Below
   // `client_min_version` the API answers 426 (src/middlewares/client-version.ts);
   // `client_latest_version` only drives the app's "update available" prompt. Lowering

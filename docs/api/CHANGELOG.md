@@ -17,6 +17,7 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-11
+- **Added:** `staffMfa` in the `Me` response of `GET/POST/PATCH /api/v1/me`, and the `403` reason `mfa_required` on staff routes when the `staff_mfa_required` flag is on and the session has no second factor (#104).
 - **Added:** `POST /api/v1/quotes`: server-side price from the active price table, stored as a quote valid 30 minutes; new error code `out_of_area` (#146).
 - **Added:** `GET/POST /api/v1/addresses` and `GET/PATCH/DELETE /api/v1/addresses/{id}`: the signed-in user's own addresses (another user's id answers 404), at most 50, soft delete (#136).
 - **Changed:** every `/api` error body now includes `code` and `requestId`, legacy routes included; their `error` strings and statuses are unchanged (#77).
