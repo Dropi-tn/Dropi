@@ -26,4 +26,41 @@ No **high**-severity finding is open.
 | F2 | GitHub secret scanning and push protection can't be confirmed with the review token; CI has no secret scanner | medium until confirmed | #360 |
 | F3 | `POST /v1/orders`, `POST /v1/addresses` and `PATCH /v1/me` have no rate limit of their own: orders need a fresh quote (rate-limited per user), addresses are capped at 50 per user, `/me` changes only the caller's preferences | low, accepted | — |
 | F4 | The deployer service account still has escalation paths | known | #92 |
-| F5 | ASVS level-1 review and a ZAP baseline scan need a deployed environment | known | #183 |
+| F5 | ASVS level-1 review and a ZAP baseline scan | **done** (below) | #183 |
+| F6 | Email/password sign-up: the 8-character minimum is checked only in the browser; Firebase accepts 6 through its REST API, and common passwords aren't rejected (ASVS 6.2.1, 6.2.4) | medium | #374 (Owner: Firebase password policy) |
+| F7 | No `Cross-Origin-Resource-Policy` header (ZAP 90004) | low | #375 |
+| F8 | No `Cross-Origin-Embedder-Policy`; `/app` sends COOP `same-origin-allow-popups` (ZAP 90004) | low, **accepted** | COEP `require-corp` would block the Firebase Auth and Google sign-in frames; the popup value is needed for Google sign-in (ADR 0016) |
+
+## OWASP ASVS 5.0 level 1 (2026-12-11, #183)
+
+Reviewed against the code on `main`, chapter by chapter. ✅ met · ⚠️ gap (finding) · — not applicable.
+
+| Chapter | Status | Evidence / note |
+|---|---|---|
+| V1 Encoding and sanitization | ✅ | SQL only through Drizzle with bound parameters (the one `sql.raw` builds a CHECK constraint from the constant role list); React escapes output; the landing page's single `innerHTML` takes only the fixed strings of `copy.ts`; enforced CSP |
+| V2 Validation and business logic | ✅ | Every body and query parsed with the generated api-zod schemas; prices, fees and COD caps computed server-side (`max_cod_millimes`); no overbooking (`pricing.integration.test.ts`); Idempotency-Key on booking (#145); rate limits on the abusable flows (#119) |
+| V3 Web frontend | ✅ | Enforced CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, COOP; same-origin API only; no auth cookies, so no CSRF surface (bearer ID token). F7, F8 |
+| V4 API and web services | ✅ | JSON only, 32 kB body limit (`http-config.ts`), `private, no-store` on `/api`; content type checked by Express; errors as JSON without stack traces (`middlewares/errors.ts`) |
+| V5 File handling | — | No uploads |
+| V6 Authentication | ⚠️ | Firebase Authentication (phone, Google, email/password; ADR 0007, 0016), tokens verified server-side; SMS limits and Tunisia-only region (#130); staff TOTP MFA (#104). **F6** for passwords |
+| V7 Session management | ✅ | Firebase ID tokens (1 h); revocation in Postgres (`tokens_valid_after` against `auth_time`, every request; ADR 0007 note); bans answer 403 |
+| V8 Authorization | ✅ | Deny by default, roles and ownership from Postgres, 404 for others' objects; authorization matrix covers every operation |
+| V9 Self-contained tokens | ✅ | Only Firebase ID tokens, verified by the Admin SDK (signature, audience, issuer, expiry) |
+| V10 OAuth / OIDC | — | Google sign-in is delegated to Firebase Authentication; Dropi is neither client of its own nor provider |
+| V11 Cryptography | ✅ | Platform TLS; SHA-256 for 128-bit random tracking tokens, scrypt with salt for delivery codes; no custom crypto |
+| V12 Secure communication | ✅ | HTTPS only with HSTS (Firebase Hosting); outbound calls to shop-supplied URLs only through `safeDeliver()` (https, public addresses, pinned, no redirects); Neon requires TLS |
+| V13 Configuration | ✅ | Secrets only in Secret Manager / GitHub Environments; `pnpm audit --prod --audit-level high` in CI; Dependabot; actions pinned by SHA; no debug output in production. Secret scanning: F2 |
+| V14 Data protection | ✅ | No personal data in logs (redaction tests); staff see masked contact data, full only by an audited reveal; `/app` and `/ops` `no-store` |
+| V15 Secure coding and architecture | ✅ | Lockfiles, `npm ci` from committed lockfiles, minimal runtime role `dropi_app` |
+| V16 Logging and error handling | ✅ | Structured logs with request id, ERROR alerts (#61), append-only `audit_events` for sensitive actions |
+| V17 WebRTC | — | Not used |
+
+### ZAP baseline
+
+`.github/workflows/zap-baseline.yml` runs the OWASP ZAP baseline (passive, 2.17.1 pinned by digest) on `/`, `/app/`, `/ops/` and `/terms` served by the Firebase emulators with the production `firebase.json` headers, against a throwaway Postgres. It runs every Monday, on demand, and on PRs that touch `firebase.json`. It **fails on any high-risk alert**; reports are attached to the run for 30 days. Never run it against production (decision of 2026-12-08 in #183). Locally:
+
+```bash
+firebase --config firebase.emulator.json emulators:exec --project demo-dropi --only auth,hosting,functions "bash infra/zap/scan.sh"
+```
+
+First run (2026-12-11): **0 high, 0 medium**, 63 rules passed. Low: F7, F8. Informational (no action): "suspicious comments" in the minified bundles, "sensitive information in URL" (the slot and zone query parameters), cacheability notes. A future false positive is silenced in `infra/zap/rules.tsv` with its reason, never by removing the scan.

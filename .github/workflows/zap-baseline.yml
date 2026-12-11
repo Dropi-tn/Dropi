@@ -1,0 +1,91 @@
+name: ZAP baseline (emulators)
+
+# OWASP ZAP baseline scan (#183): passive checks of the landing page, /app, /ops and
+# /terms as served by the Firebase emulators (same firebase.json headers, Hosting ->
+# /api -> function) with a throwaway Postgres 18. Never production (decision of
+# 2026-12-08 in #183). Fails on any high-risk alert; the HTML/JSON reports are
+# attached to the run (they describe the emulated site only, no personal data).
+# Triage of medium/low alerts: docs/engineering/security-baseline.md.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1" # Mondays, after the weekly restore check
+  pull_request:
+    paths:
+      - infra/zap/**
+      - .github/workflows/zap-baseline.yml
+      - firebase.json
+
+permissions: {}
+
+concurrency:
+  group: zap-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: ZAP baseline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dropi_zap
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/dropi_zap
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Migrate the throwaway database
+        run: |
+          pnpm --filter @workspace/db run migrate
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE dropi_app LOGIN PASSWORD 'zap-throwaway'"
+
+      - name: Build the site and the functions bundle
+        env:
+          NODE_ENV: production
+          PORT: "5173"
+          BASE_PATH: /
+        run: |
+          pnpm run build
+          pnpm --filter @workspace/api-server run build:firebase
+          npm ci --omit=dev --no-audit --no-fund --prefix artifacts/api-server/dist-firebase
+
+      - name: Setup Firebase CLI
+        uses: ./.github/actions/setup-firebase-cli
+
+      - name: Scan through the emulators
+        env:
+          REPORT_DIR: ${{ runner.temp }}/zap-report
+        run: |
+          printf 'DATABASE_URL=%s\n' "postgres://dropi_app:zap-throwaway@localhost:5432/dropi_zap" \
+            > artifacts/api-server/dist-firebase/.secret.local
+          node infra/emulator-firebase-config.mjs
+          firebase --config firebase.emulator.json emulators:exec --project demo-dropi --only auth,hosting,functions \
+            "bash infra/zap/scan.sh"
+
+      - name: Attach the ZAP reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-report
+          path: ${{ runner.temp }}/zap-report/*.html
+          retention-days: 30
+          if-no-files-found: ignore
