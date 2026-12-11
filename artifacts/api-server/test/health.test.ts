@@ -38,6 +38,6 @@ describe("GET /api/readyz", () => {
     query.mockRejectedValueOnce(new Error("connection refused"));
     const res = await request(app).get("/api/readyz");
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "Datastore unavailable." });
+    expect(res.body).toEqual({ error: "Datastore unavailable.", code: "unavailable", requestId: expect.any(String) });
   });
 });

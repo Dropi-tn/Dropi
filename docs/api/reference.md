@@ -424,7 +424,7 @@ Optional map pin (OpenStreetMap, ADR 0015).
 
 ### ApiError
 
-Error body for every endpoint (ADR 0006). Legacy routes send `error` only; /v1 routes always send `code`.
+Error body for every endpoint (ADR 0006). Every error sends `error`, `code` and `requestId` (#77); legacy routes keep their original `error` strings.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
