@@ -7,6 +7,7 @@ import { apiReason, createQueryClient } from "../shared/api";
 import { AuthProvider, useAuth } from "../shared/auth";
 import { LANGS, LangProvider, useLang, useOpsT } from "../shared/i18n";
 import { canOpenOpsConsole } from "../shared/roles";
+import { StaffMfa } from "./StaffMfa";
 
 // Ops console, served at /ops/* (Hosting rewrite /ops/** -> /ops/index.html, ADR 0013).
 // Same origin as the customer app, so the Firebase session is shared: staff sign in
@@ -130,6 +131,8 @@ function StaffOnly({ children }: { children: ReactNode }) {
   }
   if (!me.data) return <OpsLoading />;
   if (!canOpenOpsConsole(me.data)) return <NotStaff />;
+  // Staff MFA (#104): the API refuses ops routes until this session has a second factor.
+  if (me.data.staffMfa === "required") return <StaffMfa onDone={() => me.refetch()} />;
   return <>{children}</>;
 }
 

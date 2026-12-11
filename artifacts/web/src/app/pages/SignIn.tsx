@@ -1,15 +1,18 @@
-import { browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, type MultiFactorResolver } from "firebase/auth";
 import { useState } from "react";
 import { Redirect, useSearch } from "wouter";
 import { useAuth } from "../../shared/auth";
 import { useLang, useT } from "../../shared/i18n";
+import { totpChallenge } from "../../shared/mfa";
 import { EmailForm } from "../components/EmailForm";
 import { PhoneVerification } from "../components/PhoneVerification";
+import { SecondFactorForm } from "../components/SecondFactorForm";
 import { useFinishSignIn } from "../finish-sign-in";
 import { Alert, buttonClass, Divider, Loading, PageTitle, SegmentedTabs } from "@workspace/ui";
 import { errorMessageId, firebaseCode, type MessageId } from "../messages";
 
-// /app/sign-in (#133, ADR 0016): Google, email/password or phone + SMS code.
+// /app/sign-in (#133, ADR 0016): Google, email/password or phone + SMS code,
+// then the authenticator-app code for staff accounts that enrolled one (#104).
 // Sign-in and sign-up are one flow; a Google/email account without a phone
 // number verifies one once on /verify-phone.
 
@@ -24,6 +27,8 @@ export function SignInPage() {
   const [method, setMethod] = useState<Method>("phone");
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleError, setGoogleError] = useState<MessageId | null>(null);
+  // Staff accounts with an authenticator app get a second step (#104).
+  const [challenge, setChallenge] = useState<MultiFactorResolver | null>(null);
   const [arrivalError] = useState<MessageId | null>(() => {
     const reason = new URLSearchParams(search).get("reason");
     return reason ? errorMessageId(reason) : null;
@@ -33,6 +38,27 @@ export function SignInPage() {
   if (user === undefined || !auth) return <Loading>{t("loading")}</Loading>;
   // Already signed in (and not in the middle of signing in here): move on.
   if (user && !inProgress.current) return <Redirect to={user.phoneNumber ? "/" : "/verify-phone"} replace />;
+
+  /** Takes over when Firebase asks for the second factor; false for any other error. */
+  const onSecondFactor = (err: unknown): boolean => {
+    const resolver = totpChallenge(auth, err);
+    if (resolver) setChallenge(resolver);
+    return resolver !== null;
+  };
+
+  if (challenge) {
+    return (
+      <SecondFactorForm
+        resolver={challenge}
+        onSignedIn={finish}
+        error={finishError}
+        onCancel={() => {
+          inProgress.current = false;
+          setChallenge(null);
+        }}
+      />
+    );
+  }
 
   // Phone errors show inside the phone form; Google and email ones here.
   const topError = googleError ?? (method === "email" ? finishError : null);
@@ -50,8 +76,9 @@ export function SignInPage() {
       // The popup resolver is only loaded with this page, not with the rest of the app.
       await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver);
     } catch (err) {
-      inProgress.current = false;
       setGoogleBusy(false);
+      if (onSecondFactor(err)) return;
+      inProgress.current = false;
       const code = firebaseCode(err);
       if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") setGoogleError(errorMessageId(code));
       return;
@@ -107,10 +134,11 @@ export function SignInPage() {
             intro={t("phoneIntro")}
             onConfirming={start}
             onVerified={finish}
+            onSecondFactor={onSecondFactor}
             error={finishError}
           />
         ) : (
-          <EmailForm onStart={start} onSignedIn={finish} />
+          <EmailForm onStart={start} onSignedIn={finish} onSecondFactor={onSecondFactor} />
         )}
       </div>
     </section>

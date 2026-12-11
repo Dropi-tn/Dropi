@@ -6,6 +6,8 @@ import { ApiHttpError, forbidden } from "../../lib/api-error";
 import { loadPrincipal, type Principal } from "../../lib/auth/principal";
 import { isAllowedPhone, isE164 } from "../../lib/auth/phone";
 import { revokeSessions } from "../../lib/auth/sessions";
+import { staffMfaState } from "../../lib/auth/staff-mfa";
+import { flags } from "../../lib/flags";
 import { principalOf, requireUser } from "../../middlewares/auth";
 import { rateLimit } from "../../middlewares/rate-limit";
 
@@ -14,12 +16,14 @@ import { rateLimit } from "../../middlewares/rate-limit";
 
 const router: IRouter = Router();
 
-const toMe = (p: Principal) => ({
+// `staffMfa` tells the ops console whether this session may use staff roles (#104).
+const toMe = async (req: Request, p: Principal) => ({
   id: p.userId,
   phoneE164: p.phoneE164,
   lang: p.lang,
   roles: p.roles,
   createdAt: p.createdAt,
+  staffMfa: staffMfaState(p, req.auth!.token, (await flags.get()).staff_mfa_required),
 });
 
 // Abuse protection for sign-in provisioning (#130, on the #119 limiter): per client
@@ -83,10 +87,10 @@ router.post("/me", provisionPerIp, async (req, res) => {
         throw err;
       }
       const updated = await loadPrincipal(auth.token.uid);
-      res.status(200).json(ProvisionMeResponse.parse(toMe(updated!)));
+      res.status(200).json(ProvisionMeResponse.parse(await toMe(req, updated!)));
       return;
     }
-    res.status(200).json(ProvisionMeResponse.parse(toMe(existing)));
+    res.status(200).json(ProvisionMeResponse.parse(await toMe(req, existing)));
     return;
   }
 
@@ -117,11 +121,11 @@ router.post("/me", provisionPerIp, async (req, res) => {
 
   const principal = await loadPrincipal(auth.token.uid);
   if (!principal) throw new Error("user missing right after provisioning");
-  res.status(created ? 201 : 200).json(ProvisionMeResponse.parse(toMe(principal)));
+  res.status(created ? 201 : 200).json(ProvisionMeResponse.parse(await toMe(req, principal)));
 });
 
-router.get("/me", requireUser, (req, res) => {
-  res.json(GetMeResponse.parse(toMe(principalOf(req))));
+router.get("/me", requireUser, async (req, res) => {
+  res.json(GetMeResponse.parse(await toMe(req, principalOf(req))));
 });
 
 router.patch("/me", requireUser, async (req, res) => {
@@ -129,7 +133,7 @@ router.patch("/me", requireUser, async (req, res) => {
   if (!parsed.success) throw validationFailed();
   const principal = principalOf(req);
   await db.update(usersTable).set({ lang: parsed.data.lang, updatedAt: new Date() }).where(eq(usersTable.id, principal.userId));
-  res.json(UpdateMeResponse.parse(toMe({ ...principal, lang: parsed.data.lang })));
+  res.json(UpdateMeResponse.parse(await toMe(req, { ...principal, lang: parsed.data.lang })));
 });
 
 export default router;

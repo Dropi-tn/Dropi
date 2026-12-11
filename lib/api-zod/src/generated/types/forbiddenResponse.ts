@@ -8,6 +8,6 @@
 import type { ApiError } from './apiError';
 
 /**
- * Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me)
+ * Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104)
  */
 export type ForbiddenResponse = ApiError;

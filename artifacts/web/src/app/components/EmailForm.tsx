@@ -16,9 +16,14 @@ import { errorMessageId, firebaseCode, type MessageId } from "../messages";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
 
-type Props = { onStart: () => void; onSignedIn: () => Promise<void> };
+type Props = {
+  onStart: () => void;
+  onSignedIn: () => Promise<void>;
+  /** True when the caller takes over a second-factor challenge (staff MFA, #104). */
+  onSecondFactor?: (err: unknown) => boolean;
+};
 
-export function EmailForm({ onStart, onSignedIn }: Props) {
+export function EmailForm({ onStart, onSignedIn, onSecondFactor }: Props) {
   const t = useT();
   const { lang } = useLang();
   const { auth } = useAuth();
@@ -50,6 +55,7 @@ export function EmailForm({ onStart, onSignedIn }: Props) {
       }
     } catch (err) {
       setBusy(false);
+      if (onSecondFactor?.(err)) return;
       return setError(errorMessageId(firebaseCode(err)));
     }
     try {

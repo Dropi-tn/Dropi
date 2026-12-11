@@ -36,9 +36,11 @@ type Props = {
   /** An error to show from the caller (e.g. the API refused the account). */
   error?: MessageId | null;
   intro?: string;
+  /** Sign-in only: true when the caller takes over a second-factor challenge (staff MFA, #104). */
+  onSecondFactor?: (err: unknown) => boolean;
 };
 
-export function PhoneVerification({ mode, onVerified, onConfirming, error: outerError, intro }: Props) {
+export function PhoneVerification({ mode, onVerified, onConfirming, error: outerError, intro, onSecondFactor }: Props) {
   const t = useT();
   const { lang } = useLang();
   const { auth } = useAuth();
@@ -143,6 +145,7 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
       await step.confirmation.confirm(value);
     } catch (err) {
       setBusy(false);
+      if (onSecondFactor?.(err)) return;
       const code = firebaseCode(err);
       // Linking a number that already belongs to another account: Firebase answers
       // credential-already-in-use (the emulator: account-exists-with-different-credential).

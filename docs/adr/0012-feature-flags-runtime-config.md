@@ -42,6 +42,7 @@ The constraints:
 | `pilot_cities` | string[] | yes | cities open for booking (zone or city codes from #99) |
 | `support_phone` | string (+216 E.164) or null | yes | support contact shown by the apps (#167, added later) |
 | `support_whatsapp` | boolean | yes | the support number also answers on WhatsApp (#167, added later) |
+| `staff_mfa_required` | boolean | no | staff roles need a sign-in with a second factor (TOTP) (#104, added later) |
 | `client_min_version` | object app → `x.y.z` | yes (`minVersion`) | below it, `/v1` answers 426 (#181, ADR 0014 §9; added later) |
 | `client_latest_version` | object app → `x.y.z` | yes (`latestVersion`) | the app suggests an update (#181; added later) |
 

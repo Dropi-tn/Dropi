@@ -677,7 +677,9 @@ components:
           schema:
             $ref: "#/components/schemas/ApiError"
     Forbidden:
-      description: Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me)
+      description: >-
+        Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me;
+        `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104)
       content:
         application/json:
           schema:
@@ -834,7 +836,16 @@ components:
         createdAt:
           type: string
           format: date-time
-      required: [id, phoneE164, lang, roles, createdAt]
+        staffMfa:
+          type: string
+          enum: [not_required, satisfied, required]
+          description: >-
+            Staff MFA (#104). `not_required` for users without a staff role (ops, support,
+            admin) or while the `staff_mfa_required` flag is off; `satisfied` when this
+            session signed in with a second factor (TOTP); `required` when staff routes
+            answer 403 `mfa_required` until the user enrols an authenticator app and
+            signs in again with it.
+      required: [id, phoneE164, lang, roles, createdAt, staffMfa]
     ProvisionMeInput:
       type: object
       properties:
