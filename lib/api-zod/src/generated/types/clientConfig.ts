@@ -27,4 +27,10 @@ export interface ClientConfig {
   supportWhatsapp: boolean;
   minVersion: ClientVersions;
   latestVersion: ClientVersions;
+  /**
+     * Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).
+     * @minimum 0
+     * @maximum 10000000
+     */
+  maxCodMillimes: number;
 }

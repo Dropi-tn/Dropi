@@ -16,6 +16,8 @@ describe("parseRuntimeConfig", () => {
       support_phone: null,
       support_whatsapp: false,
       staff_mfa_required: false,
+      pilot_cash: false,
+      max_cod_millimes: 500_000,
       client_min_version: {},
       client_latest_version: {},
     });
@@ -62,6 +64,7 @@ describe("parseRuntimeConfig", () => {
       supportWhatsapp: false,
       minVersion: {},
       latestVersion: {},
+      maxCodMillimes: 500_000,
     });
   });
 });

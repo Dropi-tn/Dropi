@@ -7,6 +7,7 @@ import addressesRouter from "./addresses";
 import catalogRouter from "./catalog";
 import configRouter from "./config";
 import meRouter from "./me";
+import opsCashRouter from "./ops-cash";
 import opsContactRevealRouter from "./ops-contact-reveal";
 import opsPriceTablesRouter from "./ops-price-tables";
 import ordersRouter from "./orders";
@@ -40,8 +41,8 @@ export const V1_ROUTES: V1Routes = {
   // /me: POST provisions the user, so it must run before requireUser (#129).
   signedInRoutes: [meRouter],
   // Own addresses (#136), quotes (#146) and orders (#147), ownership in every query.
-  // Ops: price tables (#140), audited contact reveal (#104); roles checked inside with requireRole().
-  userRoutes: [addressesRouter, quotesRouter, ordersRouter, opsPriceTablesRouter, opsContactRevealRouter],
+  // Ops: price tables (#140), audited contact reveal (#104), pilot cash (#169); roles checked inside with requireRole().
+  userRoutes: [addressesRouter, quotesRouter, ordersRouter, opsPriceTablesRouter, opsContactRevealRouter, opsCashRouter],
 };
 
 export function createV1Router(routes: V1Routes = V1_ROUTES): IRouter {

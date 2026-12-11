@@ -24,6 +24,9 @@ import type {
   AddressList,
   ApiError,
   AppVersionUnsupportedResponse,
+  CashCollectionInput,
+  CashRemittanceInput,
+  CashReport,
   ClientConfig,
   ConflictResponse,
   CreateAddressInput,
@@ -31,6 +34,7 @@ import type {
   CreatePriceTableInput,
   CreateQuoteInput,
   ForbiddenResponse,
+  GetCashReportParams,
   HealthStatus,
   ListAddressesParams,
   ListOrdersParams,
@@ -39,6 +43,7 @@ import type {
   Me,
   NotFoundResponse,
   Order,
+  OrderCash,
   OrderEventList,
   OrderList,
   PriceTable,
@@ -1338,6 +1343,245 @@ export const useRevealOrderContact = <TError = ErrorType<ValidationFailedRespons
       > => {
       return useMutation(getRevealOrderContactMutationOptions(options));
     }
+
+export const getRecordCashCollectionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/orders/${id}/cash-collection`
+}
+
+/**
+ * Pilot cash on delivery (decision #52 item 7). Records what the courier actually collected (it may differ from `codMillimes`). Calling it again is a correction: it needs a `reason` code and is refused once the sender was paid (409 `already_remitted`). Delivered orders only (409 `not_delivered`). Audited (`order.cash_collected` / `order.cash_corrected`). Roles `ops`, `admin`.
+ * @summary Record the cash collected for a delivered order (#169)
+ */
+export const recordCashCollection = async (id: string,
+    cashCollectionInput: CashCollectionInput, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
+
+  return customFetch<OrderCash>(getRecordCashCollectionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cashCollectionInput)
+  }
+);}
+
+
+
+
+
+export const getRecordCashCollectionMutationKey = () => ['recordCashCollection'] as const;
+
+export const getRecordCashCollectionMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCashCollection>>, TError,RecordCashCollectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordCashCollection>>, TError,RecordCashCollectionMutationVariables, TContext> => {
+
+const mutationKey = getRecordCashCollectionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordCashCollection>>, RecordCashCollectionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  recordCashCollection(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordCashCollectionMutationResult = NonNullable<Awaited<ReturnType<typeof recordCashCollection>>>
+    export type RecordCashCollectionMutationBody = BodyType<CashCollectionInput>
+    export type RecordCashCollectionMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type RecordCashCollectionMutationVariables = {id: string;data: BodyType<CashCollectionInput>}
+
+    /**
+ * Pilot cash on delivery (decision #52 item 7). Records what the courier actually collected (it may differ from `codMillimes`). Calling it again is a correction: it needs a `reason` code and is refused once the sender was paid (409 `already_remitted`). Delivered orders only (409 `not_delivered`). Audited (`order.cash_collected` / `order.cash_corrected`). Roles `ops`, `admin`.
+ * @summary Record the cash collected for a delivered order (#169)
+ */
+export const useRecordCashCollection = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCashCollection>>, TError,RecordCashCollectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recordCashCollection>>,
+        TError,
+        RecordCashCollectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordCashCollectionMutationOptions(options));
+    }
+
+export const getRecordCashRemittanceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/orders/${id}/cash-remittance`
+}
+
+/**
+ * Once per order, after the collection (409 `not_collected` / `already_remitted`). The amount due is the collected cash minus the delivery fee. Audited (`order.cash_remitted`). Roles `ops`, `admin`.
+ * @summary Record that Dropi paid the sender (#169)
+ */
+export const recordCashRemittance = async (id: string,
+    cashRemittanceInput: CashRemittanceInput, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
+
+  return customFetch<OrderCash>(getRecordCashRemittanceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cashRemittanceInput)
+  }
+);}
+
+
+
+
+
+export const getRecordCashRemittanceMutationKey = () => ['recordCashRemittance'] as const;
+
+export const getRecordCashRemittanceMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCashRemittance>>, TError,RecordCashRemittanceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordCashRemittance>>, TError,RecordCashRemittanceMutationVariables, TContext> => {
+
+const mutationKey = getRecordCashRemittanceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordCashRemittance>>, RecordCashRemittanceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  recordCashRemittance(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordCashRemittanceMutationResult = NonNullable<Awaited<ReturnType<typeof recordCashRemittance>>>
+    export type RecordCashRemittanceMutationBody = BodyType<CashRemittanceInput>
+    export type RecordCashRemittanceMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type RecordCashRemittanceMutationVariables = {id: string;data: BodyType<CashRemittanceInput>}
+
+    /**
+ * Once per order, after the collection (409 `not_collected` / `already_remitted`). The amount due is the collected cash minus the delivery fee. Audited (`order.cash_remitted`). Roles `ops`, `admin`.
+ * @summary Record that Dropi paid the sender (#169)
+ */
+export const useRecordCashRemittance = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCashRemittance>>, TError,RecordCashRemittanceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recordCashRemittance>>,
+        TError,
+        RecordCashRemittanceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordCashRemittanceMutationOptions(options));
+    }
+
+export const getGetCashReportUrl = (params: GetCashReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/cash-report?${stringifiedParams}` : `/api/v1/ops/cash-report`
+}
+
+/**
+ * Collections recorded on one day in Tunis time, grouped per courier and per sender, with the delivery fees kept, the amounts due to senders and what was already remitted. The totals are the sums of the recorded collections. Roles `ops`, `admin`.
+ * @summary Daily cash report per courier and per sender (#169)
+ */
+export const getCashReport = async (params: GetCashReportParams, options?: Parameters<typeof customFetch>[1]): Promise<CashReport> => {
+
+  return customFetch<CashReport>(getGetCashReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCashReportQueryKey = (params?: GetCashReportParams,) => {
+    return [
+    `/api/v1/ops/cash-report`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCashReportQueryOptions = <TData = Awaited<ReturnType<typeof getCashReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(params: GetCashReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCashReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCashReport>>> = ({ signal }) => getCashReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCashReportQueryResult = NonNullable<Awaited<ReturnType<typeof getCashReport>>>
+export type GetCashReportQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>
+
+
+/**
+ * Collections recorded on one day in Tunis time, grouped per courier and per sender, with the delivery fees kept, the amounts due to senders and what was already remitted. The totals are the sums of the recorded collections. Roles `ops`, `admin`.
+ * @summary Daily cash report per courier and per sender (#169)
+ */
+export function useGetCashReport<TData = Awaited<ReturnType<typeof getCashReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: GetCashReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCashReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListAddressesUrl = (params?: ListAddressesParams,) => {
   const normalizedParams = new URLSearchParams();

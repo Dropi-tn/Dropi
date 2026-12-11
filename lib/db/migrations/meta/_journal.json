@@ -134,6 +134,13 @@
       "when": 1796969656843,
       "tag": "0018_shops",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796973087068,
+      "tag": "0019_pilot_cash",
+      "breakpoints": true
     }
   ]
 }

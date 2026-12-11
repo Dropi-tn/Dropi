@@ -179,6 +179,15 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     expect(again.body.details).toEqual({ reason: "quote_used" });
   });
 
+  it("caps cash on delivery at the max_cod_millimes setting (500 TND by default, #169)", async () => {
+    const before = await booked(slot.open);
+    const res = await book("alice", { ...(await order()), codMillimes: 500_001 });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ details: { reason: "cod_too_high", maxCodMillimes: 500_000 } });
+    expect(await booked(slot.open)).toBe(before); // nothing claimed
+    expect((await book("alice", { ...(await order()), codMillimes: 500_000 })).status).toBe(201);
+  });
+
   it("requires an Idempotency-Key", async () => {
     expect((await book("alice", await order(), null)).status).toBe(400);
   });

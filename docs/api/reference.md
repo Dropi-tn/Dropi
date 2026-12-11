@@ -286,6 +286,79 @@ Request body (`application/json`, required): [RevealContactInput](#revealcontact
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 429 | More than 60 reveals in an hour by one staff member (#104). `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/ops/orders/{id}/cash-collection`
+
+Record the cash collected for a delivered order (#169).
+
+Pilot cash on delivery (decision #52 item 7). Records what the courier actually collected (it may differ from `codMillimes`). Calling it again is a correction: it needs a `reason` code and is refused once the sender was paid (409 `already_remitted`). Delivered orders only (409 `not_delivered`). Audited (`order.cash_collected` / `order.cash_corrected`). Roles `ops`, `admin`.
+
+- Operation: `recordCashCollection` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [CashCollectionInput](#cashcollectioninput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The order's cash state | [OrderCash](#ordercash) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `pilot_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/orders/{id}/cash-remittance`
+
+Record that Dropi paid the sender (#169).
+
+Once per order, after the collection (409 `not_collected` / `already_remitted`). The amount due is the collected cash minus the delivery fee. Audited (`order.cash_remitted`). Roles `ops`, `admin`.
+
+- Operation: `recordCashRemittance` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [CashRemittanceInput](#cashremittanceinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The order's cash state | [OrderCash](#ordercash) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `pilot_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/ops/cash-report`
+
+Daily cash report per courier and per sender (#169).
+
+Collections recorded on one day in Tunis time, grouped per courier and per sender, with the delivery fees kept, the amounts due to senders and what was already remitted. The totals are the sums of the recorded collections. Roles `ops`, `admin`.
+
+- Operation: `getCashReport` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `date` | query | string | yes | The day in Tunis, YYYY-MM-DD.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The report | [CashReport](#cashreport) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `pilot_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/addresses`
 
 The signed-in user's addresses, newest first (#136).
@@ -590,6 +663,28 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 | `hoursPerYear` | number | no | Ignored on input; the stored value is computed by the server.; min `0` |
 | `city` | string | no | The sender's city, as typed.; max length `80` |
 
+### CashCollectionInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `amountMillimes` | integer | yes | Cash actually collected from the recipient, in millimes.; min `0`, max `10000000` |
+| `reason` | string | no | Required for a correction (a code, e.g. `courier_miscounted`).; pattern `^[a-z0-9_]{1,40}$` |
+
+### CashRemittanceInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reference` | string | yes | Bank transfer or receipt reference.; pattern `^[A-Za-z0-9._/-]{1,64}$` |
+
+### CashReport
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `date` | string | yes |  |
+| `totals` | object | yes |  |
+| `byCourier` | object[] | yes |  |
+| `bySender` | object[] | yes |  |
+
 ### ClientConfig
 
 | Field | Type | Required | Notes |
@@ -603,6 +698,7 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 | `supportWhatsapp` | boolean | yes | The support number also answers on WhatsApp. |
 | `minVersion` | [ClientVersions](#clientversions) | yes |  |
 | `latestVersion` | [ClientVersions](#clientversions) | yes |  |
+| `maxCodMillimes` | integer | yes | Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).; min `0`, max `10000000` |
 
 ### ClientVersions
 
@@ -700,6 +796,21 @@ Type: `fr`, `ar`, `en`.
 | `codMillimes` | integer | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
+
+### OrderCash
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `orderId` | string (uuid) | yes |  |
+| `publicCode` | string | yes |  |
+| `status` | [OrderStatus](#orderstatus) | yes |  |
+| `codMillimes` | integer | yes |  |
+| `feeMillimes` | integer | yes | The delivery price, kept by Dropi from the collected cash. |
+| `cashCollectedMillimes` | integer \| null | yes |  |
+| `collectedAt` | string (date-time) \| null (date-time) | yes |  |
+| `dueToSenderMillimes` | integer \| null | yes | Collected minus fee; negative when the sender owes Dropi. |
+| `remittedAt` | string (date-time) \| null (date-time) | yes |  |
+| `remittanceRef` | string \| null | yes |  |
 
 ### OrderEvent
 

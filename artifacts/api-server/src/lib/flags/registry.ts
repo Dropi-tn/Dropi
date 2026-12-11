@@ -45,6 +45,16 @@ export const FLAG_REGISTRY = {
   // Staff MFA (#104): ops, support and admin roles need a sign-in with a second factor
   // (TOTP). Turn on once every staff member has enrolled (docs/firebase-deployment.md).
   staff_mfa_required: { schema: z.boolean(), default: false, clientVisible: false, apiName: "staffMfaRequired" },
+  // Pilot cash on delivery (#169): ops record collections and remittances, and see the
+  // daily cash report. Off = those endpoints answer 503.
+  pilot_cash: { schema: z.boolean(), default: false, clientVisible: false, apiName: "pilotCash" },
+  // Largest cash-on-delivery amount per order, in millimes (decision #52 item 7: 500 TND).
+  max_cod_millimes: {
+    schema: z.number().int().min(0).max(10_000_000),
+    default: 500_000,
+    clientVisible: true,
+    apiName: "maxCodMillimes",
+  },
   // Native app versions per app (#181, ADR 0014 §9), e.g. {"courier": "1.4.0"}. Below
   // `client_min_version` the API answers 426 (src/middlewares/client-version.ts);
   // `client_latest_version` only drives the app's "update available" prompt. Lowering

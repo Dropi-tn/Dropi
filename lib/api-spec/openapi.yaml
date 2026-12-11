@@ -505,6 +505,140 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/ops/orders/{id}/cash-collection:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: recordCashCollection
+      tags: [ops]
+      summary: Record the cash collected for a delivered order (#169)
+      description: >-
+        Pilot cash on delivery (decision #52 item 7). Records what the courier actually collected
+        (it may differ from `codMillimes`). Calling it again is a correction: it needs a
+        `reason` code and is refused once the sender was paid (409 `already_remitted`).
+        Delivered orders only (409 `not_delivered`). Audited (`order.cash_collected` /
+        `order.cash_corrected`). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashCollectionInput"
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/orders/{id}/cash-remittance:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: recordCashRemittance
+      tags: [ops]
+      summary: Record that Dropi paid the sender (#169)
+      description: >-
+        Once per order, after the collection (409 `not_collected` / `already_remitted`). The
+        amount due is the collected cash minus the delivery fee. Audited (`order.cash_remitted`).
+        Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashRemittanceInput"
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/cash-report:
+    get:
+      operationId: getCashReport
+      tags: [ops]
+      summary: Daily cash report per courier and per sender (#169)
+      description: >-
+        Collections recorded on one day in Tunis time, grouped per courier and per sender, with
+        the delivery fees kept, the amounts due to senders and what was already remitted. The
+        totals are the sums of the recorded collections. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day in Tunis, YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashReport"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/addresses:
     get:
       operationId: listAddresses
@@ -985,7 +1119,7 @@ components:
     ClientConfig:
       type: object
       additionalProperties: false
-      required: [booking, onlinePayment, shopCod, liveMap, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion]
+      required: [booking, onlinePayment, shopCod, liveMap, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes]
       properties:
         booking:
           type: boolean
@@ -1014,6 +1148,11 @@ components:
           $ref: "#/components/schemas/ClientVersions"
         latestVersion:
           $ref: "#/components/schemas/ClientVersions"
+        maxCodMillimes:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+          description: Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).
     ClientVersions:
       type: object
       description: >-
@@ -1502,6 +1641,117 @@ components:
           $ref: "#/components/schemas/AddressSnapshot"
         delivery:
           $ref: "#/components/schemas/AddressSnapshot"
+    CashCollectionInput:
+      type: object
+      additionalProperties: false
+      required: [amountMillimes]
+      properties:
+        amountMillimes:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+          description: Cash actually collected from the recipient, in millimes.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: Required for a correction (a code, e.g. `courier_miscounted`).
+    CashRemittanceInput:
+      type: object
+      additionalProperties: false
+      required: [reference]
+      properties:
+        reference:
+          type: string
+          pattern: "^[A-Za-z0-9._/-]{1,64}$"
+          description: Bank transfer or receipt reference.
+    OrderCash:
+      type: object
+      additionalProperties: false
+      required: [orderId, publicCode, status, codMillimes, feeMillimes, cashCollectedMillimes, collectedAt, dueToSenderMillimes, remittedAt, remittanceRef]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        publicCode:
+          type: string
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        codMillimes:
+          type: integer
+        feeMillimes:
+          type: integer
+          description: The delivery price, kept by Dropi from the collected cash.
+        cashCollectedMillimes:
+          type: [integer, "null"]
+        collectedAt:
+          type: [string, "null"]
+          format: date-time
+        dueToSenderMillimes:
+          type: [integer, "null"]
+          description: Collected minus fee; negative when the sender owes Dropi.
+        remittedAt:
+          type: [string, "null"]
+          format: date-time
+        remittanceRef:
+          type: [string, "null"]
+    CashReport:
+      type: object
+      additionalProperties: false
+      required: [date, totals, byCourier, bySender]
+      properties:
+        date:
+          type: string
+        totals:
+          type: object
+          additionalProperties: false
+          required: [orders, collectedMillimes, feeMillimes, dueMillimes, remittedMillimes]
+          properties:
+            orders:
+              type: integer
+            collectedMillimes:
+              type: integer
+            feeMillimes:
+              type: integer
+            dueMillimes:
+              type: integer
+            remittedMillimes:
+              type: integer
+        byCourier:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [courierId, courierName, orders, collectedMillimes]
+            properties:
+              courierId:
+                type: [string, "null"]
+              courierName:
+                type: [string, "null"]
+              orders:
+                type: integer
+              collectedMillimes:
+                type: integer
+        bySender:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [customerId, shopId, orders, collectedMillimes, feeMillimes, dueMillimes, remittedMillimes]
+            properties:
+              customerId:
+                type: string
+              shopId:
+                type: [string, "null"]
+              orders:
+                type: integer
+              collectedMillimes:
+                type: integer
+              feeMillimes:
+                type: integer
+              dueMillimes:
+                type: integer
+              remittedMillimes:
+                type: integer
     AddressSnapshot:
       type: object
       additionalProperties: false
