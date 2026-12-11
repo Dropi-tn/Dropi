@@ -27,6 +27,7 @@ import type {
   ClientConfig,
   ConflictResponse,
   CreateAddressInput,
+  CreateOrderInput,
   CreatePriceTableInput,
   CreateQuoteInput,
   ForbiddenResponse,
@@ -36,6 +37,7 @@ import type {
   ListSlotsParams,
   Me,
   NotFoundResponse,
+  Order,
   PriceTable,
   PriceTableList,
   ProvisionMeInput,
@@ -1711,5 +1713,81 @@ export const useCreateQuote = <TError = ErrorType<ApiError | UnauthenticatedResp
         TContext
       > => {
       return useMutation(getCreateQuoteMutationOptions(options));
+    }
+
+export const getCreateOrderUrl = () => {
+
+
+
+
+  return `/api/v1/orders`
+}
+
+/**
+ * Books the quote the customer accepted, in one transaction: claims a place in the pickup slot (never above its capacity), copies both addresses into the order (later edits never change it), takes the price from the quote (never from the client) and records the first event (`booked`). Requires an `Idempotency-Key`: a retry with the same key returns the same order. The addresses must be the caller's own (404 otherwise) and in the quote's zones. Conflicts (409, `details.reason`): `quote_expired`, `quote_used` (a quote books one order), `quote_mismatch` (an address is in another zone: get a new quote), `slot_full`. With the `booking` flag off, or a zone no longer open, the answer is 503 `unavailable` (`details.reason = booking_disabled`) or 400 `out_of_area`.
+ * @summary Book a delivery from a quote (#147)
+ */
+export const createOrder = async (createOrderInput: CreateOrderInput, options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
+
+  return customFetch<Order>(getCreateOrderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createOrderInput)
+  }
+);}
+
+
+
+
+
+export const getCreateOrderMutationKey = () => ['createOrder'] as const;
+
+export const getCreateOrderMutationOptions = <TError = ErrorType<ApiError | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrder>>, TError,CreateOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOrder>>, TError,CreateOrderMutationVariables, TContext> => {
+
+const mutationKey = getCreateOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOrder>>, CreateOrderMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createOrder(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOrderMutationResult = NonNullable<Awaited<ReturnType<typeof createOrder>>>
+    export type CreateOrderMutationBody = BodyType<CreateOrderInput>
+    export type CreateOrderMutationError = ErrorType<ApiError | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type CreateOrderMutationVariables = {data: BodyType<CreateOrderInput>}
+
+    /**
+ * Books the quote the customer accepted, in one transaction: claims a place in the pickup slot (never above its capacity), copies both addresses into the order (later edits never change it), takes the price from the quote (never from the client) and records the first event (`booked`). Requires an `Idempotency-Key`: a retry with the same key returns the same order. The addresses must be the caller's own (404 otherwise) and in the quote's zones. Conflicts (409, `details.reason`): `quote_expired`, `quote_used` (a quote books one order), `quote_mismatch` (an address is in another zone: get a new quote), `slot_full`. With the `booking` flag off, or a zone no longer open, the answer is 503 `unavailable` (`details.reason = booking_disabled`) or 400 `out_of_area`.
+ * @summary Book a delivery from a quote (#147)
+ */
+export const useCreateOrder = <TError = ErrorType<ApiError | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrder>>, TError,CreateOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createOrder>>,
+        TError,
+        CreateOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateOrderMutationOptions(options));
     }
 

@@ -387,6 +387,31 @@ Request body (`application/json`, required): [CreateQuoteInput](#createquoteinpu
 | 429 | Too many quotes (`rate_limited`, with `Retry-After`) | [ApiError](#apierror) (`application/json`) |
 | 503 | No active price table (`unavailable`) | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/orders`
+
+Book a delivery from a quote (#147).
+
+Books the quote the customer accepted, in one transaction: claims a place in the pickup slot (never above its capacity), copies both addresses into the order (later edits never change it), takes the price from the quote (never from the client) and records the first event (`booked`). Requires an `Idempotency-Key`: a retry with the same key returns the same order. The addresses must be the caller's own (404 otherwise) and in the quote's zones. Conflicts (409, `details.reason`): `quote_expired`, `quote_used` (a quote books one order), `quote_mismatch` (an address is in another zone: get a new quote), `slot_full`. With the `booking` flag off, or a zone no longer open, the answer is 503 `unavailable` (`details.reason = booking_disabled`) or 400 `out_of_area`.
+
+- Operation: `createOrder` · Tag: orders · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [CreateOrderInput](#createorderinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | The booked order | [Order](#order) (`application/json`) |
+| 400 | Invalid request (`validation_failed`), missing `Idempotency-Key`, or not served (`out_of_area`) | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | Booking is not open (`unavailable`, `details.reason = booking_disabled`) | [ApiError](#apierror) (`application/json`) |
+
 ## Schemas
 
 ### Address
@@ -422,6 +447,22 @@ Optional map pin (OpenStreetMap, ADR 0015).
 |---|---|---|---|
 | `lat` | number | yes | min `-90`, max `90` |
 | `lng` | number | yes | min `-180`, max `180` |
+
+### AddressSnapshot
+
+An address as it was when the order was booked.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `governorate` | string | yes |  |
+| `delegation` | string \| null | yes |  |
+| `area` | string \| null | yes |  |
+| `landmark` | string | yes |  |
+| `street` | string \| null | yes |  |
+| `lat` | number \| null | yes |  |
+| `lng` | number \| null | yes |  |
+| `recipientName` | string | yes |  |
+| `recipientPhoneE164` | string | yes |  |
 
 ### ApiError
 
@@ -484,6 +525,16 @@ Type: map of string.
 | `recipientName` | string | yes | min length `1`, max length `120` |
 | `recipientPhone` | string | yes | Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.; min length `8`, max length `30` |
 
+### CreateOrderInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `quoteId` | string (uuid) | yes | An unexpired quote of the caller (POST /v1/quotes). |
+| `pickupAddressId` | string (uuid) | yes | One of the caller's addresses, in the quote's pickup zone. |
+| `deliveryAddressId` | string (uuid) | yes | One of the caller's addresses, in the quote's delivery zone. |
+| `slotId` | string | yes | A future pickup slot of the pickup zone (GET /v1/slots).; pattern `^[0-9]{1,15}$` |
+| `codMillimes` | integer | no | Cash the courier collects from the recipient for the sender (cash on delivery). 0 or absent = none.; min `0`, max `10000000` |
+
 ### CreatePriceTableInput
 
 | Field | Type | Required | Notes |
@@ -530,6 +581,37 @@ Type: `fr`, `ar`, `en`.
 | `roles` | [RoleGrant](#rolegrant)[] | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `staffMfa` | `not_required`, `satisfied`, `required` | yes | Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. |
+
+### Order
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `publicCode` | string | yes | Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`). |
+| `status` | [OrderStatus](#orderstatus) | yes |  |
+| `version` | integer | yes | Changes with every status change; send it back with a change (optimistic locking, |
+| `pickupZoneCode` | string | yes |  |
+| `deliveryZoneCode` | string | yes |  |
+| `pickup` | [AddressSnapshot](#addresssnapshot) | yes |  |
+| `delivery` | [AddressSnapshot](#addresssnapshot) | yes |  |
+| `slot` | [OrderSlot](#orderslot) \| null | yes |  |
+| `size` | [ParcelSize](#parcelsize) | yes |  |
+| `priceMillimes` | integer | yes | Delivery price in millimes, fixed at booking. |
+| `codMillimes` | integer | yes |  |
+| `createdAt` | string (date-time) | yes |  |
+| `updatedAt` | string (date-time) | yes |  |
+
+### OrderSlot
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `startsAt` | string (date-time) | yes |  |
+| `endsAt` | string (date-time) | yes |  |
+
+### OrderStatus
+
+Type: `booked`, `assigned`, `picked_up`, `in_transit`, `delivered`, `failed_attempt`, `returned`, `cancelled`.
 
 ### ParcelSize
 

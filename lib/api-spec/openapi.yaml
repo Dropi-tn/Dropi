@@ -24,6 +24,8 @@ tags:
     description: The signed-in user's saved addresses (#136)
   - name: quotes
     description: Prices computed by the server before booking (#146)
+  - name: orders
+    description: Booked deliveries and their history (#147, #148)
 paths:
   /healthz:
     get:
@@ -652,6 +654,66 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/orders:
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Book a delivery from a quote (#147)
+      description: >-
+        Books the quote the customer accepted, in one transaction: claims a place in the pickup
+        slot (never above its capacity), copies both addresses into the order (later edits never
+        change it), takes the price from the quote (never from the client) and records the first
+        event (`booked`). Requires an `Idempotency-Key`: a retry with the same key returns the same
+        order. The addresses must be the caller's own (404 otherwise) and in the quote's zones.
+        Conflicts (409, `details.reason`): `quote_expired`, `quote_used` (a quote books one order),
+        `quote_mismatch` (an address is in another zone: get a new quote), `slot_full`. With the
+        `booking` flag off, or a zone no longer open, the answer is 503 `unavailable`
+        (`details.reason = booking_disabled`) or 400 `out_of_area`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; repeats return the stored response (ADR 0006).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderInput"
+      responses:
+        "201":
+          description: The booked order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: Invalid request (`validation_failed`), missing `Idempotency-Key`, or not served (`out_of_area`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: Booking is not open (`unavailable`, `details.reason = booking_disabled`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   securitySchemes:
     bearerAuth:
@@ -1234,6 +1296,114 @@ components:
           description: >-
             A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id
             stays exact as a JavaScript number.
+    CreateOrderInput:
+      type: object
+      additionalProperties: false
+      required: [quoteId, pickupAddressId, deliveryAddressId, slotId]
+      properties:
+        quoteId:
+          type: string
+          format: uuid
+          description: An unexpired quote of the caller (POST /v1/quotes).
+        pickupAddressId:
+          type: string
+          format: uuid
+          description: One of the caller's addresses, in the quote's pickup zone.
+        deliveryAddressId:
+          type: string
+          format: uuid
+          description: One of the caller's addresses, in the quote's delivery zone.
+        slotId:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+          description: A future pickup slot of the pickup zone (GET /v1/slots).
+        codMillimes:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+          description: Cash the courier collects from the recipient for the sender (cash on delivery). 0 or absent = none.
+    AddressSnapshot:
+      type: object
+      additionalProperties: false
+      description: An address as it was when the order was booked.
+      required: [governorate, delegation, area, landmark, street, lat, lng, recipientName, recipientPhoneE164]
+      properties:
+        governorate:
+          type: string
+        delegation:
+          type: [string, "null"]
+        area:
+          type: [string, "null"]
+        landmark:
+          type: string
+        street:
+          type: [string, "null"]
+        lat:
+          type: [number, "null"]
+        lng:
+          type: [number, "null"]
+        recipientName:
+          type: string
+        recipientPhoneE164:
+          type: string
+    OrderStatus:
+      type: string
+      enum: [booked, assigned, picked_up, in_transit, delivered, failed_attempt, returned, cancelled]
+    OrderSlot:
+      type: object
+      additionalProperties: false
+      required: [id, startsAt, endsAt]
+      properties:
+        id:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+    Order:
+      type: object
+      additionalProperties: false
+      required:
+        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        publicCode:
+          type: string
+          description: Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`).
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        version:
+          type: integer
+          description: Changes with every status change; send it back with a change (optimistic locking, #143).
+        pickupZoneCode:
+          type: string
+        deliveryZoneCode:
+          type: string
+        pickup:
+          $ref: "#/components/schemas/AddressSnapshot"
+        delivery:
+          $ref: "#/components/schemas/AddressSnapshot"
+        slot:
+          oneOf:
+            - $ref: "#/components/schemas/OrderSlot"
+            - type: "null"
+        size:
+          $ref: "#/components/schemas/ParcelSize"
+        priceMillimes:
+          type: integer
+          description: Delivery price in millimes, fixed at booking.
+        codMillimes:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     QuoteLine:
       type: object
       additionalProperties: false

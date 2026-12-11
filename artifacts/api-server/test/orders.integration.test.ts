@@ -1,0 +1,226 @@
+import { randomUUID } from "node:crypto";
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// POST /api/v1/orders (#147) on the real app and a migrated throwaway Postgres. Only
+// Firebase token verification is faked. Orders and their events are append-only
+// history, so this run's rows stay (unique names per run). Never production.
+const hasDb = Boolean(process.env.DATABASE_URL);
+const run = `or${Date.now()}`;
+
+vi.mock("../src/lib/auth/firebase", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../src/lib/auth/firebase")>();
+  return {
+    ...original,
+    verifyIdToken: vi.fn(async (token: string) => {
+      if (!token.startsWith("tok-")) throw Object.assign(new Error("bad"), { code: "auth/argument-error" });
+      return { uid: token.slice(4), auth_time: Math.floor(Date.now() / 1000) };
+    }),
+  };
+});
+
+describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
+  let dbModule: typeof import("@workspace/db");
+  let flagsModule: typeof import("../src/lib/flags");
+  let app: import("express").Express;
+  const users = ["alice", "bob"] as const;
+  type Who = (typeof users)[number];
+  const userId: Record<string, string> = {};
+  const as = (who: Who) => `Bearer tok-${run}-${who}`;
+  const zone = (s: string) => `${run}-${s}`;
+  const zoneId: Record<string, string> = {};
+  const slot: Record<string, string> = {};
+  const address: Record<string, string> = {};
+  let previouslyActive: string[] = [];
+  let tableId: string;
+  const q = <T extends Record<string, unknown> = Record<string, unknown>>(text: string, values: unknown[] = []) =>
+    dbModule.pool.query<T>(text, values);
+  const setFlags = async (booking: boolean, pilot: string[]) => {
+    await q("delete from runtime_config where key in ('booking', 'pilot_cities')");
+    await q("insert into runtime_config (key, value) values ('booking', $1), ('pilot_cities', $2)", [
+      JSON.stringify(booking),
+      JSON.stringify(pilot),
+    ]);
+    flagsModule.flags.reset();
+  };
+  const newQuote = async (who: Who = "alice", body: Record<string, unknown> = {}) => {
+    const res = await request(app)
+      .post("/api/v1/quotes")
+      .set("Authorization", as(who))
+      .send({ pickupZoneCode: zone("a"), deliveryZoneCode: zone("b"), size: "small", ...body });
+    expect(res.status).toBe(201);
+    return res.body.id as string;
+  };
+  const book = (who: Who, body: Record<string, unknown>, key: string | null = randomUUID()) => {
+    const req = request(app).post("/api/v1/orders").set("Authorization", as(who));
+    return (key ? req.set("Idempotency-Key", key) : req).send(body);
+  };
+  const order = async (overrides: Record<string, unknown> = {}) => ({
+    quoteId: await newQuote(),
+    pickupAddressId: address.aliceA,
+    deliveryAddressId: address.aliceB,
+    slotId: slot.open,
+    ...overrides,
+  });
+  const booked = async (id: string) =>
+    (await q<{ booked: number }>("select booked from slots where id = $1", [id])).rows[0].booked;
+
+  beforeAll(async () => {
+    dbModule = await import("@workspace/db");
+    flagsModule = await import("../src/lib/flags");
+    app = (await import("../src/app")).default;
+    for (const who of users) {
+      const { rows } = await q<{ id: string }>("insert into users (firebase_uid) values ($1) returning id", [`${run}-${who}`]);
+      userId[who] = rows[0].id;
+      await q("insert into user_roles (user_id, role) values ($1, 'customer')", [rows[0].id]);
+    }
+    for (const s of ["a", "b", "c"]) {
+      const { rows } = await q<{ id: string }>(
+        "insert into zones (code, name_fr, name_ar, name_en) values ($1, 'Z', 'م', 'Z') returning id",
+        [zone(s)],
+      );
+      zoneId[s] = rows[0].id;
+    }
+    previouslyActive = (
+      await q<{ id: string }>("update price_tables set status = 'archived' where status = 'active' returning id")
+    ).rows.map((r) => r.id);
+    tableId = (await q<{ id: string }>("insert into price_tables (name, status) values ($1, 'active') returning id", [run]))
+      .rows[0].id;
+    for (const [from, to] of [
+      ["a", "b"],
+      ["a", "c"],
+    ]) {
+      await q(
+        "insert into prices (price_table_id, from_zone_id, to_zone_id, size, amount_millimes) values ($1, $2, $3, 'small', 7000)",
+        [tableId, zoneId[from], zoneId[to]],
+      );
+    }
+    const future = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+    for (const [name, z, starts, capacity] of [
+      ["open", "a", future(24), 50],
+      ["one", "a", future(26), 1],
+      ["otherZone", "b", future(24), 5],
+    ] as const) {
+      const { rows } = await q<{ id: string }>(
+        "insert into slots (zone_id, starts_at, ends_at, capacity) values ($1, $2, $2::timestamptz + interval '1 hour', $3) returning id",
+        [zoneId[z], starts, capacity],
+      );
+      slot[name] = String(rows[0].id);
+    }
+    const addr = async (who: Who, z: string, landmark = "Près du marché") =>
+      (
+        await q<{ id: string }>(
+          `insert into addresses (user_id, governorate, landmark, recipient_name, recipient_phone_e164, zone_id)
+           values ($1, 'Tunis', $2, 'Amira', '+21620123456', $3) returning id`,
+          [userId[who], landmark, zoneId[z]],
+        )
+      ).rows[0].id;
+    address.aliceA = await addr("alice", "a");
+    address.aliceB = await addr("alice", "b", "En face de la mosquée");
+    address.aliceC = await addr("alice", "c");
+    address.bobB = await addr("bob", "b");
+  });
+
+  beforeEach(async () => {
+    await setFlags(true, [zone("a"), zone("b"), zone("c")]);
+    await q("delete from rate_limits where key like 'quotes-user:%'");
+  });
+
+  afterAll(async () => {
+    if (!dbModule) return;
+    await q("update price_tables set status = 'archived' where id = $1", [tableId]);
+    if (previouslyActive.length) await q("update price_tables set status = 'active' where id = any($1)", [previouslyActive]);
+    await q("delete from runtime_config where key in ('booking', 'pilot_cities')");
+    flagsModule.flags.reset();
+    await dbModule.pool.end();
+  });
+
+  it("books: snapshot, price from the quote, slot claimed, first event and SMS queued", async () => {
+    const before = await booked(slot.open);
+    const res = await book("alice", { ...(await order()), codMillimes: 45000, priceMillimes: 1 });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      status: "booked",
+      version: 0,
+      pickupZoneCode: zone("a"),
+      deliveryZoneCode: zone("b"),
+      size: "small",
+      priceMillimes: 7000, // from the quote: the client's `priceMillimes` is not even accepted
+      codMillimes: 45000,
+      slot: { id: slot.open },
+      delivery: { landmark: "En face de la mosquée", recipientPhoneE164: "+21620123456" },
+    });
+    expect(res.body.publicCode).toMatch(/^DRP-[2-9A-HJKMNP-Z]{6}$/);
+    expect(await booked(slot.open)).toBe(before + 1);
+    const events = await q("select seq, from_status, to_status, actor_role from order_events where order_id = $1", [res.body.id]);
+    expect(events.rows).toEqual([{ seq: 1, from_status: null, to_status: "booked", actor_role: "customer" }]);
+    const sms = await q("select kind, payload from outbox where dedupe_key = $1", [`order:${res.body.id}:booked`]);
+    expect(sms.rows).toEqual([{ kind: "sms", payload: { orderId: res.body.id, event: "booked" } }]);
+
+    // Editing the address later never changes the order.
+    await q("update addresses set landmark = 'Ailleurs' where id = $1", [address.aliceB]);
+    const stored = await q<{ dropoff: { landmark: string } }>("select dropoff from orders where id = $1", [res.body.id]);
+    expect(stored.rows[0].dropoff.landmark).toBe("En face de la mosquée");
+    await q("update addresses set landmark = 'En face de la mosquée' where id = $1", [address.aliceB]);
+  });
+
+  it("returns the same order for a retry with the same Idempotency-Key, and books a quote only once", async () => {
+    const body = await order();
+    const key = randomUUID();
+    const first = await book("alice", body, key);
+    const retry = await book("alice", body, key);
+    expect(first.status).toBe(201);
+    expect(retry.status).toBe(201);
+    expect(retry.body.id).toBe(first.body.id);
+    const again = await book("alice", body); // new key, same quote
+    expect(again.status).toBe(409);
+    expect(again.body.details).toEqual({ reason: "quote_used" });
+  });
+
+  it("requires an Idempotency-Key", async () => {
+    expect((await book("alice", await order(), null)).status).toBe(400);
+  });
+
+  it("refuses a full slot with 409 and never overbooks, even concurrently", async () => {
+    const results = await Promise.all([
+      book("alice", await order({ slotId: slot.one })),
+      book("alice", await order({ slotId: slot.one })),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(results.find((r) => r.status === 409)!.body.details).toEqual({ reason: "slot_full" });
+    expect(await booked(slot.one)).toBe(1);
+  });
+
+  it("answers 503 with a code while booking is off", async () => {
+    const body = await order();
+    await setFlags(false, [zone("a"), zone("b")]);
+    const res = await book("alice", body);
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ code: "unavailable", details: { reason: "booking_disabled" } });
+  });
+
+  it("checks ownership (404), zones (409 quote_mismatch, out_of_area) and the slot (400)", async () => {
+    expect((await book("bob", await order())).status).toBe(404); // alice's quote
+    expect((await book("alice", await order({ deliveryAddressId: address.bobB }))).status).toBe(404);
+    const mismatch = await book("alice", await order({ deliveryAddressId: address.aliceC }));
+    expect(mismatch.status).toBe(409);
+    expect(mismatch.body.details).toEqual({ reason: "quote_mismatch" });
+    const body = await order();
+    await setFlags(true, [zone("a")]);
+    expect((await book("alice", body)).body).toMatchObject({ code: "out_of_area", details: { side: "delivery" } });
+    await setFlags(true, [zone("a"), zone("b"), zone("c")]);
+    const wrongSlot = await book("alice", await order({ slotId: slot.otherZone }));
+    expect(wrongSlot.status).toBe(400);
+    expect(wrongSlot.body.details).toEqual({ invalid: ["slotId"] });
+  });
+
+  it("refuses an expired quote", async () => {
+    const body = await order();
+    await q("update quotes set created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' where id = $1", [
+      body.quoteId,
+    ]);
+    const res = await book("alice", body);
+    expect(res.status).toBe(409);
+    expect(res.body.details).toEqual({ reason: "quote_expired" });
+  });
+});

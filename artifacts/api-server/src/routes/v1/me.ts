@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { GetMeResponse, ProvisionMeBody, ProvisionMeResponse, UpdateMeBody, UpdateMeResponse } from "@workspace/api-zod";
 import { db, userRolesTable, usersTable } from "@workspace/db";
 import { ApiHttpError, forbidden } from "../../lib/api-error";
+import { isUniqueViolation } from "../../lib/db-errors";
 import { loadPrincipal, type Principal } from "../../lib/auth/principal";
 import { isAllowedPhone, isE164 } from "../../lib/auth/phone";
 import { revokeSessions } from "../../lib/auth/sessions";
@@ -39,15 +40,6 @@ const provisionPerIp = rateLimit({ name: "me-provision-ip", ...PROVISION_LIMITS.
 const validationFailed = () => new ApiHttpError(400, "validation_failed", "Please check the request.");
 
 const bodyOf = (req: Request) => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
-
-// Drizzle wraps driver errors (DrizzleQueryError) and keeps the pg error in `cause`.
-function isUniqueViolation(err: unknown, constraint: string): boolean {
-  for (let e: unknown = err; typeof e === "object" && e !== null; e = (e as { cause?: unknown }).cause) {
-    const { code, constraint: name } = e as { code?: unknown; constraint?: unknown };
-    if (code === "23505" && name === constraint) return true;
-  }
-  return false;
-}
 
 router.post("/me", provisionPerIp, async (req, res) => {
   const parsed = ProvisionMeBody.safeParse(bodyOf(req));

@@ -528,6 +528,86 @@ export interface CreateQuoteInput {
   slotId?: string;
 }
 
+export interface CreateOrderInput {
+  /** An unexpired quote of the caller (POST /v1/quotes). */
+  quoteId: string;
+  /** One of the caller's addresses, in the quote's pickup zone. */
+  pickupAddressId: string;
+  /** One of the caller's addresses, in the quote's delivery zone. */
+  deliveryAddressId: string;
+  /**
+     * A future pickup slot of the pickup zone (GET /v1/slots).
+     * @pattern ^[0-9]{1,15}$
+     */
+  slotId: string;
+  /**
+     * Cash the courier collects from the recipient for the sender (cash on delivery). 0 or absent = none.
+     * @minimum 0
+     * @maximum 10000000
+     */
+  codMillimes?: number;
+}
+
+/**
+ * An address as it was when the order was booked.
+ */
+export interface AddressSnapshot {
+  governorate: string;
+  /** @nullable */
+  delegation: string | null;
+  /** @nullable */
+  area: string | null;
+  landmark: string;
+  /** @nullable */
+  street: string | null;
+  /** @nullable */
+  lat: number | null;
+  /** @nullable */
+  lng: number | null;
+  recipientName: string;
+  recipientPhoneE164: string;
+}
+
+export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
+
+
+export const OrderStatus = {
+  booked: 'booked',
+  assigned: 'assigned',
+  picked_up: 'picked_up',
+  in_transit: 'in_transit',
+  delivered: 'delivered',
+  failed_attempt: 'failed_attempt',
+  returned: 'returned',
+  cancelled: 'cancelled',
+} as const;
+
+export interface OrderSlot {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface Order {
+  id: string;
+  /** Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`). */
+  publicCode: string;
+  status: OrderStatus;
+  /** Changes with every status change; send it back with a change (optimistic locking, */
+  version: number;
+  pickupZoneCode: string;
+  deliveryZoneCode: string;
+  pickup: AddressSnapshot;
+  delivery: AddressSnapshot;
+  slot: OrderSlot | null;
+  size: ParcelSize;
+  /** Delivery price in millimes, fixed at booking. */
+  priceMillimes: number;
+  codMillimes: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface QuoteLine {
   /** What the line is for: `delivery_fee` (more kinds may be added). */
   kind: string;
