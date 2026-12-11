@@ -27,6 +27,9 @@ describe("normalizeTunisianPhone", () => {
     "20 123 45a",
     "+216 20 123 456 ext 2",
     "++21620123456",
+    "00 000 000", // Tunisian numbers start with 2-9
+    "11 111 111",
+    "+216 01 234 567",
   ])("rejects %j", (input) => {
     expect(normalizeTunisianPhone(input)).toBeNull();
   });
