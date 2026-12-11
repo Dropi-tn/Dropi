@@ -16,6 +16,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [../firebase-deployment.md](../firebase-deployment.md) | Deployment runbook (setup, rollback, troubleshooting) |
 | [../runbooks/secret-rotation.md](../runbooks/secret-rotation.md) | Rotating the database credentials |
 | [../runbooks/backup.md](../runbooks/backup.md) | Nightly database backup: setup, failures, restore |
+| [../runbooks/pilot-ops.md](../runbooks/pilot-ops.md) | Pilot operations: daily routine, assignment, failed attempts and returns, cash handover, courier vetting, escalation |
 | [../runbooks/incident.md](../runbooks/incident.md) | Security incidents and personal-data breaches: severity, containment, notification, drills |
 | [../privacy/retention.md](../privacy/retention.md) | Data retention register (personal data, purpose, retention, removal) |
 
