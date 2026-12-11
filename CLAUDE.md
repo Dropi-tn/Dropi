@@ -34,7 +34,7 @@ A read-only reviewer agent is available: [.claude/agents/architecture-reviewer.m
 | `lib/db` | Drizzle schema, committed SQL migrations, lazy Postgres pool |
 | `infra/` | Bootstrap (GCP/WIF/IAM), smoke, emulator and browser checks |
 | `.github/` | CI and deploy workflows (deploys only from GitHub Actions) |
-| `docs/` | Architecture, ADRs, engineering standards, deployment runbook |
+| `docs/` | Architecture, ADRs, engineering standards, deployment runbook, API reference and changelog (`docs/api/`) |
 
 ## Commands (all exist today)
 ```bash
