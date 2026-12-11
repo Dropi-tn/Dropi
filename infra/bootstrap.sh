@@ -40,6 +40,7 @@ GITHUB_REPO_ID=""
 ASSUME_YES="false"
 HARDEN_DEFAULT_SAS="false"
 BUDGET_AMOUNT=""   # optional monthly budget alert, e.g. 20USD (#130)
+ALERT_EMAIL=""     # optional: uptime + error-log alerts to this address (#61)
 
 # APIs the project needs. The deploy workflow also (re-)enables these, so an
 # API added here is picked up on the next deployment.
@@ -62,6 +63,7 @@ REQUIRED_APIS=(
   cloudscheduler.googleapis.com        # scheduled functions: outbox relay, retention, reconciliation (#114)
   storage.googleapis.com
   logging.googleapis.com
+  monitoring.googleapis.com           # uptime check and alert policies (#61)
   cloudbilling.googleapis.com
   cloudresourcemanager.googleapis.com
   serviceusage.googleapis.com
@@ -121,6 +123,9 @@ Flags:
                              in the billing account's currency (#130: SMS spend guard). Needs
                              a billing role on the billing account (Billing Account
                              Administrator or Costs Manager); skipped with a warning otherwise.
+  --alert-email ADDRESS      Create (once) the monitoring alerts, sent to this team address (#61):
+                             an uptime check of /api/healthz every 5 min with an alert, and an
+                             alert on ERROR logs of the functions. Not stored in the repository.
 EOF
 }
 
@@ -133,6 +138,7 @@ while [[ $# -gt 0 ]]; do
     --yes|-y) ASSUME_YES="true"; shift ;;
     --harden-default-sas) HARDEN_DEFAULT_SAS="true"; shift ;;
     --budget) BUDGET_AMOUNT="$2"; shift 2 ;;
+    --alert-email) ALERT_EMAIL="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -379,6 +385,76 @@ if [[ -n "$BUDGET_AMOUNT" ]]; then
     fi
   else
     warn "no permission to list budgets on billing account $BILLING_ACCOUNT; create it in the console"
+  fi
+fi
+
+# --- 4e2. Uptime check and alerts (opt-in, #61) -------------------------------
+# One e-mail channel, an uptime check of the API health endpoint every 5 minutes
+# with an alert, and an alert on ERROR logs of the functions (2nd gen functions log
+# as Cloud Run services). Matched by display name, so re-running is safe; change
+# thresholds in the console (Monitoring > Alerting). Paging is out of scope.
+if [[ -n "$ALERT_EMAIL" ]]; then
+  log "Ensuring the monitoring alerts (to $ALERT_EMAIL)"
+  [[ "$ALERT_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[a-z]{2,}$ ]] || die "--alert-email must be an e-mail address"
+  MON="https://monitoring.googleapis.com/v3/projects/$PROJECT_ID"
+  # find_named LIST_URL COLLECTION DISPLAY_NAME -> prints the resource name, or nothing
+  find_named() {
+    api GET "$1?pageSize=200" | python3 -c '
+import json, sys
+items = json.load(sys.stdin).get(sys.argv[1], [])
+print(next((i["name"] for i in items if i.get("displayName") == sys.argv[2]), ""))' "$2" "$3"
+  }
+  # create_named LIST_URL COLLECTION JSON -> prints the created resource name
+  create_named() { api POST "$1" "$3" | python3 -c 'import json, sys; print(json.load(sys.stdin)["name"])'; }
+
+  CHANNEL_NAME="Dropi team e-mail"
+  CHANNEL="$(find_named "$MON/notificationChannels" notificationChannels "$CHANNEL_NAME")"
+  if [[ -z "$CHANNEL" ]]; then
+    CHANNEL="$(create_named "$MON/notificationChannels" notificationChannels \
+      "{\"type\":\"email\",\"displayName\":\"$CHANNEL_NAME\",\"labels\":{\"email_address\":\"$ALERT_EMAIL\"}}")"
+    ok "notification channel created (confirm the address in the console if asked)"
+  else
+    ok "notification channel '$CHANNEL_NAME' exists (change the address in the console)"
+  fi
+
+  UPTIME_NAME="API health ($PROJECT_ID.web.app/api/healthz)"
+  UPTIME="$(find_named "$MON/uptimeCheckConfigs" uptimeCheckConfigs "$UPTIME_NAME")"
+  if [[ -z "$UPTIME" ]]; then
+    UPTIME="$(create_named "$MON/uptimeCheckConfigs" uptimeCheckConfigs "{
+      \"displayName\":\"$UPTIME_NAME\",
+      \"monitoredResource\":{\"type\":\"uptime_url\",\"labels\":{\"project_id\":\"$PROJECT_ID\",\"host\":\"$PROJECT_ID.web.app\"}},
+      \"httpCheck\":{\"path\":\"/api/healthz\",\"port\":443,\"useSsl\":true,\"validateSsl\":true,\"requestMethod\":\"GET\",
+                    \"acceptedResponseStatusCodes\":[{\"statusValue\":200}]},
+      \"period\":\"300s\",\"timeout\":\"10s\"}")"
+    ok "uptime check created: https://$PROJECT_ID.web.app/api/healthz every 5 min"
+  else
+    ok "uptime check '$UPTIME_NAME' exists"
+  fi
+  CHECK_ID="${UPTIME##*/}"
+
+  POLICY_UPTIME="API health check failing"
+  if [[ -z "$(find_named "$MON/alertPolicies" alertPolicies "$POLICY_UPTIME")" ]]; then
+    create_named "$MON/alertPolicies" alertPolicies "{
+      \"displayName\":\"$POLICY_UPTIME\",\"combiner\":\"OR\",\"notificationChannels\":[\"$CHANNEL\"],
+      \"conditions\":[{\"displayName\":\"/api/healthz fails from more than one region\",\"conditionThreshold\":{
+        \"filter\":\"metric.type=\\\"monitoring.googleapis.com/uptime_check/check_passed\\\" AND metric.label.check_id=\\\"$CHECK_ID\\\" AND resource.type=\\\"uptime_url\\\"\",
+        \"aggregations\":[{\"alignmentPeriod\":\"1200s\",\"perSeriesAligner\":\"ALIGN_NEXT_OLDER\",\"crossSeriesReducer\":\"REDUCE_COUNT_FALSE\",\"groupByFields\":[\"resource.label.*\"]}],
+        \"comparison\":\"COMPARISON_GT\",\"thresholdValue\":1,\"duration\":\"60s\",\"trigger\":{\"count\":1}}}]}" >/dev/null
+    ok "alert policy '$POLICY_UPTIME' created"
+  else
+    ok "alert policy '$POLICY_UPTIME' exists"
+  fi
+
+  POLICY_ERRORS="API or job ERROR logs"
+  if [[ -z "$(find_named "$MON/alertPolicies" alertPolicies "$POLICY_ERRORS")" ]]; then
+    create_named "$MON/alertPolicies" alertPolicies "{
+      \"displayName\":\"$POLICY_ERRORS\",\"combiner\":\"OR\",\"notificationChannels\":[\"$CHANNEL\"],
+      \"conditions\":[{\"displayName\":\"severity>=ERROR in the api or smsrelay functions\",\"conditionMatchedLog\":{
+        \"filter\":\"resource.type=\\\"cloud_run_revision\\\" AND resource.labels.service_name=(\\\"api\\\" OR \\\"smsrelay\\\") AND severity>=ERROR\"}}],
+      \"alertStrategy\":{\"notificationRateLimit\":{\"period\":\"300s\"},\"autoClose\":\"1800s\"}}" >/dev/null
+    ok "alert policy '$POLICY_ERRORS' created (at most one e-mail per 5 min)"
+  else
+    ok "alert policy '$POLICY_ERRORS' exists"
   fi
 fi
 
