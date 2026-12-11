@@ -76,6 +76,9 @@ describe.skipIf(!hasDb)("order transitions (#143)", () => {
   });
 
   afterAll(async () => {
+    // Orders and their history stay (append-only), but this run's zone must not show
+    // up as an active zone for the tests that share the database (e.g. the e2e grid).
+    if (ids.zone) await q("update zones set active = false where id = $1", [ids.zone]);
     await dbModule?.pool.end();
   });
 
