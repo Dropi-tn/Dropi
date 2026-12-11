@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 // The landing page is static (index.html with inline CSS, ADR 0013) and one
 // framework-free module, src/landing.ts (#124); Vite bundles it into dist/public. The React apps live in
 // artifacts/web. PORT and BASE_PATH are optional (Replit's dev server sets them).
+// terms.html is a second, script-free page: the terms of service at /terms (#150).
 const port = Number(process.env.PORT ?? 5173);
 
 export default defineConfig({
@@ -12,6 +13,12 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        index: path.resolve(import.meta.dirname, "index.html"),
+        terms: path.resolve(import.meta.dirname, "terms.html"),
+      },
+    },
   },
   server: {
     port,

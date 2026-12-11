@@ -30,7 +30,7 @@ State on **2026-12-11**: ✅ done · ⏳ open · 🧑 needs a person (drill, dec
 ## 3. Legal and privacy
 | | Item | Evidence | State |
 |---|---|---|---|
-| [ ] | Terms of service live and accepted at sign-up | #47, #150 | ⏳ |
+| [ ] | Terms of service final (legal and native Arabic review, placeholders filled) and published at `/terms`; acceptance recorded on every booking (`orders.terms_version`, #150) | #47, #150 | ⏳ |
 | [ ] | Privacy notice published at `/privacy`, linked from every form | #83, #84 | ⏳ |
 | [ ] | INPDP declaration and the authorisation for transfers to the EU | #170 | 🧑 |
 

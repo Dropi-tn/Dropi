@@ -80,3 +80,19 @@ test.describe("without JavaScript", () => {
     expect(copy).not.toMatch(FALSE_COPY);
   });
 });
+
+// Terms of service (#150): published at /terms in the three languages, script-free,
+// carrying the version the booking flow must send.
+test("the terms of service page is published in each language", async ({ page, lang, pageErrors: _ }) => {
+  const response = await page.goto(`/terms#${lang}`);
+  expect(response?.status()).toBe(200);
+  const section = page.locator(`section#${lang}`);
+  await expect(section).toHaveAttribute("lang", lang);
+  await expect(section).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+  await expect(section.locator("h2")).toBeVisible();
+  const version = await page.locator('meta[name="dropi-terms-version"]').getAttribute("content");
+  expect(version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(section).toContainText(version!);
+  expect(await page.locator("script").count()).toBe(0);
+  expect(await cspViolations(page)).toEqual([]);
+});

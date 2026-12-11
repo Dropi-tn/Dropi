@@ -32,6 +32,12 @@ test("landing page: no serious or critical axe violations", async ({ page, lang,
   await expectNoSeriousViolations(page, testInfo, `landing-${lang}`);
 });
 
+test("terms of service page: no serious or critical axe violations (#150)", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  await page.goto(`/terms#${lang}`);
+  await expect(page.locator(`section#${lang} h2`)).toBeVisible();
+  await expectNoSeriousViolations(page, testInfo, `terms-${lang}`);
+});
+
 test("customer app sign-in: no serious or critical axe violations", async ({ page, lang, pageErrors: _ }, testInfo) => {
   await chooseLanguage(page, lang); // the app opens in the language chosen on the landing page
   await page.goto("/app/sign-in");
