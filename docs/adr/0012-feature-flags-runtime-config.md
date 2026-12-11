@@ -41,6 +41,7 @@ The constraints:
 | `email` | boolean | no | outbox email relay (ADR 0011, #226) |
 | `sms` | boolean | no | the SMS worker sends booking and delivery messages (ADR 0017, #164, added later); off = they wait in the outbox |
 | `webhooks` | boolean | no | enqueue shop webhook events on order status changes (#194, ADR 0021) |
+| `shop_payouts` | boolean | no | ops may record payouts to shops in the ledger (#192); off until the E2 sign-off (#52) |
 | `sms_daily_cap` | integer 0–100 000, default 200 | no | at most this many SMS per Tunis day (budget guard, #164) |
 | `pilot_cities` | string[] | yes | cities open for booking (zone or city codes from #99) |
 | `support_phone` | string (+216 E.164) or null | yes | support contact shown by the apps (#167, added later) |

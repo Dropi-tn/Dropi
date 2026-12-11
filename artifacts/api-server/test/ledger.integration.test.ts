@@ -328,6 +328,8 @@ describe.skipIf(!hasDb)("cash ledger (#107)", () => {
         fc.integer({ min: 1, max: 1_000_000 }),
         fc.integer({ min: -1_000, max: 1_000 }).filter((d) => d !== 0),
         async (amount, drift) => {
+          // drift = amount would make the second entry 0, refused by another check (amount <> 0).
+          fc.pre(drift !== amount);
           const k = key();
           const result = await rawTx([
             ["insert into ledger_journals (idem_key, business_date, kind) values ($1, $2, 'raw')", [k, today]],
@@ -340,7 +342,7 @@ describe.skipIf(!hasDb)("cash ledger (#107)", () => {
               [k, b, -amount + drift],
             ],
           ]);
-          expect(result).toBe(-amount + drift === 0 ? "ok" : "23514");
+          expect(result).toBe("23514"); // drift is never 0: the sum is never 0
         },
       ),
       { numRuns: 25 },
