@@ -395,6 +395,44 @@ export const ActivatePriceTableResponse = zod.object({
 
 
 /**
+ * Staff screens show names and phones masked by default (initials, last 3 digits). This returns the full pickup and delivery snapshots (names, phones, street, landmark) for one order, and records an audit event `order.contact_reveal` with the reason code (never the data) in the same transaction. Roles `ops`, `support`, `admin`; subject to staff MFA. At most 60 reveals per hour per staff member.
+ * @summary Reveal an order's full contact details, audited (#104)
+ */
+export const RevealOrderContactParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RevealOrderContactBody = zod.object({
+  "reason": zod.enum(['call_recipient', 'call_sender', 'failed_attempt', 'customer_support', 'dispute']).describe('Why the staff member needs the full details (recorded in the audit log).')
+})
+
+export const RevealOrderContactResponse = zod.object({
+  "pickup": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "delivery": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.')
+})
+
+
+/**
  * @summary The signed-in user's addresses, newest first (#136)
  */
 export const listAddressesQueryLimitDefault = 20;

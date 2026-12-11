@@ -54,7 +54,7 @@ Columns: **Data** (where it lives) · **Personal fields** · **Purpose** · **Re
 | Courier locations (#30, ADR 0014 background GPS) | position, time, courier id | dispatch and live map | **Open** | — | Open: decide before #30 |
 | Idempotency keys (#145) | request hash, response body (may contain personal data) | safe retries | 24 hours (proposed) | deleted by #115 or the middleware | Proposed: confirm in #145 |
 | Rate-limit counters (#119) | phone or IP-derived key | abuse protection | the window length plus 1 day | deleted by #119's own cleanup | Proposed |
-| Support and ops reveals (#104, #185) | reveal events in `audit_events` | accountability | 3 years (audit log rule) | as audit log | Decided |
+| Support and ops reveals (#104, #185) | reveal events in `audit_events` (`order.contact_reveal`: actor, order id, reason code; never the revealed data) | accountability | 3 years (audit log rule) | as audit log | Decided |
 
 ## Removal rules
 - **Deletion** removes the row or object. **Anonymisation** replaces personal fields with `NULL` or a fixed placeholder, keeps ids and non-personal fields, and must make re-identification impractical (no hashes of phone numbers or emails).

@@ -549,6 +549,25 @@ export interface CreateOrderInput {
 }
 
 /**
+ * Why the staff member needs the full details (recorded in the audit log).
+ */
+export type RevealContactInputReason = typeof RevealContactInputReason[keyof typeof RevealContactInputReason];
+
+
+export const RevealContactInputReason = {
+  call_recipient: 'call_recipient',
+  call_sender: 'call_sender',
+  failed_attempt: 'failed_attempt',
+  customer_support: 'customer_support',
+  dispute: 'dispute',
+} as const;
+
+export interface RevealContactInput {
+  /** Why the staff member needs the full details (recorded in the audit log). */
+  reason: RevealContactInputReason;
+}
+
+/**
  * An address as it was when the order was booked.
  */
 export interface AddressSnapshot {
@@ -566,6 +585,11 @@ export interface AddressSnapshot {
   lng: number | null;
   recipientName: string;
   recipientPhoneE164: string;
+}
+
+export interface RevealedContact {
+  pickup: AddressSnapshot;
+  delivery: AddressSnapshot;
 }
 
 export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
