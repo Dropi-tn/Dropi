@@ -7,7 +7,7 @@ import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import app from "./app";
 import { flags } from "./lib/flags";
-import { runSmsBatch, twilioProvider } from "./lib/sms";
+import { pollDeliveryReports, runSmsBatch, twilioProvider } from "./lib/sms";
 
 // Neon connection string (pooled URL), stored in Google Secret Manager and
 // exposed to the function as process.env.DATABASE_URL. Never shipped to clients.
@@ -57,15 +57,18 @@ export const smsRelay = onSchedule(
   async () => {
     const current = await flags.get();
     if (!current.sms) return;
+    const provider = twilioProvider({
+      accountSid: twilioAccountSid.value(),
+      authToken: twilioAuthToken.value(),
+      sender: twilioSender.value(),
+    });
     await runSmsBatch({
-      provider: twilioProvider({
-        accountSid: twilioAccountSid.value(),
-        authToken: twilioAuthToken.value(),
-        sender: twilioSender.value(),
-      }),
+      provider,
       flags: current,
       // Tracking page origin; the custom domain (#199) will replace it.
       linkBase: `https://${process.env.GCLOUD_PROJECT}.web.app`,
     });
+    // Delivery reports by polling (no public webhook: App Check guards /v1).
+    await pollDeliveryReports({ provider });
   },
 );

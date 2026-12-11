@@ -198,3 +198,60 @@ async function sendOne(row: OutboxRow, options: SmsBatchOptions): Promise<Outcom
   if (!text) return { status: "failed", error: "no_template" };
   return options.provider.send(to, text);
 }
+
+// Twilio statuses after which nothing changes any more.
+export const FINAL_DELIVERY_STATUSES = ["delivered", "undelivered", "failed", "canceled"] as const;
+
+export type DeliveryPollResult = { checked: number; delivered: number; notDelivered: number };
+
+/**
+ * Delivery reports by polling (#164, ADR 0017): for SMS sent between 2 minutes and
+ * 24 hours ago without a final status, ask the provider and store the status in the
+ * row (`deliveryStatus`, `deliveryErrorCode`). Logs counts and error codes only.
+ */
+export async function pollDeliveryReports(options: {
+  provider: SmsProvider;
+  now?: Date;
+  limit?: number;
+  dedupeKeyPrefix?: string;
+}): Promise<DeliveryPollResult> {
+  const now = options.now ?? new Date();
+  const result: DeliveryPollResult = { checked: 0, delivered: 0, notDelivered: 0 };
+  const rows = await db
+    .select({ id: outboxTable.id, payload: outboxTable.payload })
+    .from(outboxTable)
+    .where(
+      and(
+        eq(outboxTable.kind, "sms"),
+        eq(outboxTable.status, "sent"),
+        gte(outboxTable.sentAt, new Date(now.getTime() - 24 * 60 * 60 * 1000)),
+        lte(outboxTable.sentAt, new Date(now.getTime() - 2 * 60 * 1000)),
+        sql`${outboxTable.payload} ? 'providerMessageId'`,
+        sql`coalesce(${outboxTable.payload}->>'deliveryStatus', '') not in (${sql.join(
+          FINAL_DELIVERY_STATUSES.map((s) => sql`${s}`),
+          sql`, `,
+        )})`,
+        options.dedupeKeyPrefix ? like(outboxTable.dedupeKey, `${options.dedupeKeyPrefix}%`) : undefined,
+      ),
+    )
+    .orderBy(asc(outboxTable.sentAt))
+    .limit(options.limit ?? 50);
+  for (const row of rows) {
+    const report = await options.provider.fetchDeliveryReport(String(row.payload["providerMessageId"]));
+    if (!report) continue;
+    result.checked++;
+    await db
+      .update(outboxTable)
+      .set({
+        payload: sql`${outboxTable.payload} || ${JSON.stringify({ deliveryStatus: report.status, deliveryErrorCode: report.errorCode })}::jsonb`,
+      })
+      .where(eq(outboxTable.id, row.id));
+    if (report.status === "delivered") result.delivered++;
+    else if (FINAL_DELIVERY_STATUSES.includes(report.status as (typeof FINAL_DELIVERY_STATUSES)[number])) {
+      result.notDelivered++;
+      logger.warn({ outboxId: row.id, status: report.status, errorCode: report.errorCode }, "sms not delivered");
+    }
+  }
+  if (result.checked > 0) logger.info({ ...result }, "sms delivery reports");
+  return result;
+}

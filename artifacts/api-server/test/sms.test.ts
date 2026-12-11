@@ -107,6 +107,23 @@ describe("Twilio adapter (#164)", () => {
     expect(await send(timeout)).toEqual({ status: "failed", error: "timeout_unknown_outcome" });
   });
 
+  it("fetches a message's delivery status, and gives up quietly on errors", async () => {
+    const sid = `SM${"a".repeat(32)}`;
+    const found = reply(200, { status: "undelivered", error_code: 30003 });
+    expect(await twilioProvider(config, found).fetchDeliveryReport(sid)).toEqual({
+      providerMessageId: sid,
+      status: "undelivered",
+      errorCode: "30003",
+    });
+    expect((found.mock.calls[0] as unknown as [string])[0]).toBe(
+      `https://api.twilio.com/2010-04-01/Accounts/${config.accountSid}/Messages/${sid}.json`,
+    );
+    expect(await twilioProvider(config, reply(404, {})).fetchDeliveryReport(sid)).toBeNull();
+    const never = vi.fn();
+    expect(await twilioProvider(config, never).fetchDeliveryReport("../../x")).toBeNull();
+    expect(never).not.toHaveBeenCalled();
+  });
+
   it("refuses a malformed account SID and parses delivery reports", () => {
     expect(() => twilioProvider({ ...config, accountSid: "nope" })).toThrow();
     const p = twilioProvider(config);
