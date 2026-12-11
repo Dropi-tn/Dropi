@@ -8,6 +8,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [backend.md](backend.md) | API server structure and implementation patterns |
 | [frontend.md](frontend.md) | Landing page, generated client, planned apps |
 | [data-model.md](data-model.md) | Tables, migrations, data ownership |
+| [analytics-events.md](analytics-events.md) | Analytics event dictionary: own events in Postgres, no personal data, no cookies (#187) |
 | [api-design.md](api-design.md) | API contract workflow and conventions |
 | [infrastructure.md](infrastructure.md) | Firebase, Neon, CI/CD, IAM, environments |
 | [integrations.md](integrations.md) | External services (live and planned) |

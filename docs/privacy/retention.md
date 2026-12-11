@@ -42,6 +42,7 @@ Columns: **Data** (where it lives) · **Personal fields** · **Purpose** · **Re
 ### Planned (with the issue that introduces the data)
 | Data | Personal fields | Purpose | Retention | Removal | Status |
 |---|---|---|---|---|---|
+| `analytics_events` (Postgres, planned; dictionary [#187](../architecture/analytics-events.md)) | **none**: no user, order or address ids, no IP or user agent stored; `visit` is a random per-page-load id kept only in memory on the device | measuring the landing page and booking funnel | **13 months** | rows deleted by the retention job (#115) | Decided (#187) |
 | Firestore `mail` queue (ADR 0011, #224) | recipient email, template data | hand emails to the sender | **7 days** after the document is created | Firestore TTL policy on `delivery.expireAt` | Decided (ADR 0011) |
 | Trigger Email extension logs (ADR 0011, #225) | info logs: recipients and rendered content; error logs: document path and SMTP error, which may contain an address | sending diagnostics | info logs **not kept** (log exclusion); error logs 30 days | Cloud Logging exclusion and bucket retention | Decided (ADR 0011) |
 | Brevo, the email provider (#117) | recipient email, message content, delivery events | sending email (processor) | provider's log retention, to be set to the shortest available | Brevo account settings; listed as a processor in the notice (#83) | Open: check Brevo settings |
