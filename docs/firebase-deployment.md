@@ -445,7 +445,7 @@ The job connects as `dropi_app` (Environment secret `DATABASE_URL`). It writes t
 ### Turning a feature flag on or off (#75)
 
 Flags live in the `runtime_config` table (ADR 0012); a missing row means the default (every flag off, no pilot city). Use **Actions → Set a feature flag — production** (`set-config.yml`), run by a user in `PROD_DEPLOYERS`, typing `production`:
-- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `sms`, `sms_daily_cap`, `webhooks`, `pilot_cities`, `support_phone`, `support_whatsapp`, `staff_mfa_required`, `pilot_cash`, `max_cod_millimes`, `client_min_version` or `client_latest_version`;
+- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `sms`, `sms_daily_cap`, `webhooks`, `pilot_cities`, `support_phone`, `support_whatsapp`, `staff_mfa_required`, `pilot_cash`, `max_cod_millimes`, `change_cutoff_minutes`, `client_min_version` or `client_latest_version`;
 - **value**: JSON (`true`, `false`, `["tunis","ariana"]`, `"+21671000000"`), or `default` to delete the row.
 
 The support contact (#167) is `support_phone`, a Tunisian number in E.164 (JSON string, with the quotes). Set `support_whatsapp` to `true` if that number answers on WhatsApp. The customer app shows the contact in its footer and next to errors, and shows nothing while it is unset.

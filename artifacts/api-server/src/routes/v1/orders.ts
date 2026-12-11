@@ -1,5 +1,7 @@
 import { Router, type IRouter } from "express";
 import {
+  CancelOrderBody,
+  CancelOrderResponse,
   CreateOrderBody,
   CreateOrderResponse,
   GetOrderParams,
@@ -7,16 +9,19 @@ import {
   ListOrderEventsResponse,
   ListOrdersQueryParams,
   ListOrdersResponse,
+  RescheduleOrderBody,
+  RescheduleOrderResponse,
 } from "@workspace/api-zod";
 import { ApiHttpError, notFound } from "../../lib/api-error";
 import { flags } from "../../lib/flags";
 import { createOrder } from "../../lib/orders/create-order";
+import { cancelOwnOrder, rescheduleOwnOrder } from "../../lib/orders/customer-changes";
 import { getOrder, listOrderEvents, listOrders } from "../../lib/orders/read";
 import { principalOf } from "../../middlewares/auth";
 import { idempotent } from "../../middlewares/idempotency";
 
 // /api/v1/orders: book a delivery from a quote (#147), list and read the caller's
-// own orders and their timeline (#148). Mounted in `userRoutes`; another user's
+// own orders and their timeline (#148), cancel or reschedule them before pickup (#153). Mounted in `userRoutes`; another user's
 // order, quote or address answers 404. Logic in lib/orders.
 const router: IRouter = Router();
 
@@ -50,6 +55,33 @@ router.get("/orders/:id", async (req, res) => {
 
 router.get("/orders/:id/events", async (req, res) => {
   res.json(ListOrderEventsResponse.parse(await listOrderEvents(principalOf(req).userId, idOf(req.params))));
+});
+
+const bodyOf = (req: { body?: unknown }) =>
+  req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+
+router.post("/orders/:id/cancel", idempotent(), async (req, res) => {
+  const id = idOf(req.params);
+  const parsed = CancelOrderBody.safeParse(bodyOf(req));
+  if (!parsed.success) throw validationFailed(parsed.error.issues.slice(0, 50).map((i) => i.path.join(".")));
+  const order = await cancelOwnOrder(
+    principalOf(req).userId,
+    { orderId: id, expectedVersion: parsed.data.version, reason: parsed.data.reason },
+    await flags.get(),
+  );
+  res.json(CancelOrderResponse.parse(order));
+});
+
+router.post("/orders/:id/reschedule", idempotent(), async (req, res) => {
+  const id = idOf(req.params);
+  const parsed = RescheduleOrderBody.safeParse(bodyOf(req));
+  if (!parsed.success) throw validationFailed(parsed.error.issues.slice(0, 50).map((i) => i.path.join(".")));
+  const order = await rescheduleOwnOrder(
+    principalOf(req).userId,
+    { orderId: id, expectedVersion: parsed.data.version, slotId: parsed.data.slotId },
+    await flags.get(),
+  );
+  res.json(RescheduleOrderResponse.parse(order));
 });
 
 export default router;

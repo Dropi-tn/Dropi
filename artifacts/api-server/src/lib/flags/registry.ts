@@ -61,6 +61,14 @@ export const FLAG_REGISTRY = {
     clientVisible: true,
     apiName: "maxCodMillimes",
   },
+  // Customers can cancel or reschedule an order until this many minutes before its
+  // pickup slot starts (#153; ADR 0009: the cutoff is configuration). Proposed: 2 hours.
+  change_cutoff_minutes: {
+    schema: z.number().int().min(0).max(2880),
+    default: 120,
+    clientVisible: true,
+    apiName: "changeCutoffMinutes",
+  },
   // Native app versions per app (#181, ADR 0014 §9), e.g. {"courier": "1.4.0"}. Below
   // `client_min_version` the API answers 426 (src/middlewares/client-version.ts);
   // `client_latest_version` only drives the app's "update available" prompt. Lowering
