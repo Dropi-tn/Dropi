@@ -1,0 +1,100 @@
+import { and, desc, eq, gte, lt, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { db, ordersTable, slotsTable, zonesTable, type OrderStatus } from "@workspace/db";
+import { ApiHttpError } from "../api-error";
+import { decodeCursor, encodeCursor } from "../pagination";
+import { maskAddress } from "../privacy/mask";
+
+// The ops console's order list (#156, used by #159): every customer's orders, most
+// recently changed first, with masked contacts (#104). Polling: the caller keeps the
+// `asOf` of a refresh's first page and sends it back as `updatedSince`.
+
+/**
+ * How far `asOf` lags behind now. Orders are stamped with the writer's clock before
+ * its transaction commits, so a change can become visible with an `updatedAt`
+ * slightly in the past; the overlap re-sends those instead of missing them. Clients
+ * keep the copy with the highest `version`.
+ */
+export const POLL_OVERLAP_MS = 30_000;
+
+export type OpsOrderFilters = {
+  status?: OrderStatus;
+  zone?: string;
+  /** A day in Tunis (UTC+1, no daylight saving), YYYY-MM-DD: the pickup slot's day. */
+  date?: string;
+  updatedSince?: Date;
+  limit: number;
+  cursor?: string;
+};
+
+const invalid = (path: string) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: [path] });
+
+/** [start, end) of a Tunis calendar day, or a 400 for a date that does not exist ("2026-02-30"). */
+function tunisDay(date: string): [Date, Date] {
+  const calendar = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== date) throw invalid("date");
+  const from = new Date(`${date}T00:00:00+01:00`);
+  return [from, new Date(from.getTime() + 24 * 60 * 60 * 1000)];
+}
+
+export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Date()) {
+  const after = filters.cursor === undefined ? undefined : decodeCursor(filters.cursor);
+  if (after === null) throw invalid("cursor");
+  const day = filters.date === undefined ? undefined : tunisDay(filters.date);
+
+  const pickupZone = alias(zonesTable, "pickup_zone");
+  const dropoffZone = alias(zonesTable, "dropoff_zone");
+  // Cursors carry milliseconds; Postgres keeps microseconds.
+  const updatedMs = sql`date_trunc('milliseconds', ${ordersTable.updatedAt})`;
+  const where: (SQL | undefined)[] = [
+    filters.status ? eq(ordersTable.status, filters.status) : undefined,
+    filters.zone ? or(eq(pickupZone.code, filters.zone), eq(dropoffZone.code, filters.zone)) : undefined,
+    day ? and(gte(slotsTable.startsAt, day[0]), lt(slotsTable.startsAt, day[1])) : undefined,
+    filters.updatedSince ? gte(ordersTable.updatedAt, filters.updatedSince) : undefined,
+    after
+      ? or(
+          lt(updatedMs, after.createdAt.toISOString()),
+          and(eq(updatedMs, after.createdAt.toISOString()), lt(ordersTable.id, after.id)),
+        )
+      : undefined,
+  ];
+
+  const rows = await db
+    .select({
+      order: ordersTable,
+      pickupZoneCode: pickupZone.code,
+      deliveryZoneCode: dropoffZone.code,
+      slot: { id: slotsTable.id, startsAt: slotsTable.startsAt, endsAt: slotsTable.endsAt },
+    })
+    .from(ordersTable)
+    .innerJoin(pickupZone, eq(pickupZone.id, ordersTable.pickupZoneId))
+    .innerJoin(dropoffZone, eq(dropoffZone.id, ordersTable.dropoffZoneId))
+    .leftJoin(slotsTable, eq(slotsTable.id, ordersTable.slotId))
+    .where(and(...where))
+    .orderBy(desc(updatedMs), desc(ordersTable.id))
+    .limit(filters.limit + 1);
+
+  const items = rows.slice(0, filters.limit);
+  const last = items.at(-1);
+  return {
+    items: items.map(({ order, pickupZoneCode, deliveryZoneCode, slot }) => ({
+      id: order.id,
+      publicCode: order.publicCode,
+      status: order.status,
+      version: order.version,
+      courierId: order.courierId,
+      pickupZoneCode,
+      deliveryZoneCode,
+      pickup: maskAddress(order.pickup),
+      delivery: maskAddress(order.dropoff),
+      slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
+      size: order.size,
+      priceMillimes: order.priceMillimes,
+      codMillimes: order.codMillimes,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+    })),
+    nextCursor: rows.length > filters.limit && last ? encodeCursor(last.order.updatedAt, last.order.id) : null,
+    asOf: new Date(now.getTime() - POLL_OVERLAP_MS),
+  };
+}
