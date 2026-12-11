@@ -85,6 +85,8 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/orders": ANY_USER,
   "GET /v1/orders/{id}": ANY_USER,
   "GET /v1/orders/{id}/events": ANY_USER,
+  "POST /v1/orders/{id}/cancel": ANY_USER,
+  "POST /v1/orders/{id}/reschedule": ANY_USER,
   // Staff.
   "GET /v1/ops/price-tables": PRICE_EDITORS,
   "POST /v1/ops/price-tables": PRICE_EDITORS,

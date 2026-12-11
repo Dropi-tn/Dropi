@@ -1679,6 +1679,90 @@ paths:
           $ref: "#/components/responses/NotFound"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/orders/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: cancelOrder
+      tags: [orders]
+      summary: Cancel one's own order before pickup (#153)
+      description: >-
+        Allowed while the order is `booked` or `assigned` and until `changeCutoffMinutes` (from
+        `/v1/config`) before its pickup slot starts. The slot place is released in the same
+        transaction. Send the `version` you read. 409 `conflict` with `details.reason`:
+        `cutoff_passed`, `transition_not_allowed` (picked up or final), `stale_version`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelOrderInput"
+      responses:
+        "200":
+          description: The cancelled order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/orders/{id}/reschedule:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: rescheduleOrder
+      tags: [orders]
+      summary: Move one's own order to another pickup slot (#153)
+      description: >-
+        Allowed while the order is `booked` (not yet given to a courier) and until
+        `changeCutoffMinutes` before its current slot starts. The new slot must be in the pickup
+        zone and start after the cutoff too (400 `validation_failed`, `details.invalid = ["slotId"]`; `details.reason = slot_too_soon` when it starts within `changeCutoffMinutes`). The
+        place moves from the old slot to the new one in one transaction. 409 `conflict` with
+        `details.reason`: `cutoff_passed`, `not_reschedulable` (assigned or later), `slot_full`,
+        `stale_version`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RescheduleOrderInput"
+      responses:
+        "200":
+          description: The order with its new slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/orders/{id}/events:
     parameters:
       - $ref: "#/components/parameters/OrderId"
@@ -1908,7 +1992,7 @@ components:
     ClientConfig:
       type: object
       additionalProperties: false
-      required: [booking, onlinePayment, shopCod, liveMap, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, termsVersion]
+      required: [booking, onlinePayment, shopCod, liveMap, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, changeCutoffMinutes, termsVersion]
       properties:
         booking:
           type: boolean
@@ -1942,6 +2026,13 @@ components:
           minimum: 0
           maximum: 10000000
           description: Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).
+        changeCutoffMinutes:
+          type: integer
+          minimum: 0
+          maximum: 2880
+          description: >-
+            Customers can cancel or reschedule an order until this many minutes before its pickup
+            slot starts (#153; 120 by default).
         termsVersion:
           type: string
           pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
@@ -2933,6 +3024,32 @@ components:
             $ref: "#/components/schemas/Order"
         nextCursor:
           type: [string, "null"]
+    CancelOrderInput:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The order version you read.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: Optional code, e.g. `changed_mind` (`customer_cancelled` if omitted).
+    RescheduleOrderInput:
+      type: object
+      additionalProperties: false
+      required: [version, slotId]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The order version you read.
+        slotId:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+          description: The new pickup slot, in the pickup zone (from `GET /v1/slots`).
     MaskedAddress:
       type: object
       additionalProperties: false
