@@ -2,7 +2,6 @@ import { and, desc, eq, gte, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, ordersTable, slotsTable, zonesTable, type OrderStatus } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
-import { decodeCursor, encodeCursor } from "../pagination";
 import { maskAddress } from "../privacy/mask";
 
 // The ops console's order list (#156, used by #159): every customer's orders, most
@@ -27,6 +26,18 @@ export type OpsOrderFilters = {
   cursor?: string;
 };
 
+// Cursor: base64url("<updated_at with microseconds, UTC>|<id>") of the last item. It
+// keeps Postgres's microseconds (a JS Date has milliseconds), so the list can order
+// by the raw column and `orders_updated_idx` / `orders_status_updated_idx` serve both
+// the filters and the sort.
+const CURSOR_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+const encodeOpsCursor = (updatedAt: string, id: string) => Buffer.from(`${updatedAt}|${id}`).toString("base64url");
+function decodeOpsCursor(cursor: string): { updatedAt: string; id: string } | null {
+  const [updatedAt, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
+  if (!CURSOR_TS.test(updatedAt ?? "") || !/^[0-9a-f-]{36}$/i.test(id ?? "")) return null;
+  return { updatedAt: updatedAt!, id: id! };
+}
+
 const invalid = (path: string) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: [path] });
 
 /** [start, end) of a Tunis calendar day, or a 400 for a date that does not exist ("2026-02-30"). */
@@ -38,30 +49,24 @@ function tunisDay(date: string): [Date, Date] {
 }
 
 export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Date()) {
-  const after = filters.cursor === undefined ? undefined : decodeCursor(filters.cursor);
+  const after = filters.cursor === undefined ? undefined : decodeOpsCursor(filters.cursor);
   if (after === null) throw invalid("cursor");
   const day = filters.date === undefined ? undefined : tunisDay(filters.date);
 
   const pickupZone = alias(zonesTable, "pickup_zone");
   const dropoffZone = alias(zonesTable, "dropoff_zone");
-  // Cursors carry milliseconds; Postgres keeps microseconds.
-  const updatedMs = sql`date_trunc('milliseconds', ${ordersTable.updatedAt})`;
   const where: (SQL | undefined)[] = [
     filters.status ? eq(ordersTable.status, filters.status) : undefined,
     filters.zone ? or(eq(pickupZone.code, filters.zone), eq(dropoffZone.code, filters.zone)) : undefined,
     day ? and(gte(slotsTable.startsAt, day[0]), lt(slotsTable.startsAt, day[1])) : undefined,
     filters.updatedSince ? gte(ordersTable.updatedAt, filters.updatedSince) : undefined,
-    after
-      ? or(
-          lt(updatedMs, after.createdAt.toISOString()),
-          and(eq(updatedMs, after.createdAt.toISOString()), lt(ordersTable.id, after.id)),
-        )
-      : undefined,
+    after ? sql`(${ordersTable.updatedAt}, ${ordersTable.id}) < (${after.updatedAt}::timestamptz, ${after.id}::uuid)` : undefined,
   ];
 
   const rows = await db
     .select({
       order: ordersTable,
+      cursorTs: sql<string>`to_char(${ordersTable.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       pickupZoneCode: pickupZone.code,
       deliveryZoneCode: dropoffZone.code,
       slot: { id: slotsTable.id, startsAt: slotsTable.startsAt, endsAt: slotsTable.endsAt },
@@ -71,7 +76,7 @@ export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Da
     .innerJoin(dropoffZone, eq(dropoffZone.id, ordersTable.dropoffZoneId))
     .leftJoin(slotsTable, eq(slotsTable.id, ordersTable.slotId))
     .where(and(...where))
-    .orderBy(desc(updatedMs), desc(ordersTable.id))
+    .orderBy(desc(ordersTable.updatedAt), desc(ordersTable.id))
     .limit(filters.limit + 1);
 
   const items = rows.slice(0, filters.limit);
@@ -94,7 +99,7 @@ export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Da
       createdAt: order.createdAt,
       updatedAt: order.updatedAt,
     })),
-    nextCursor: rows.length > filters.limit && last ? encodeCursor(last.order.updatedAt, last.order.id) : null,
+    nextCursor: rows.length > filters.limit && last ? encodeOpsCursor(last.cursorTs, last.order.id) : null,
     asOf: new Date(now.getTime() - POLL_OVERLAP_MS),
   };
 }

@@ -170,6 +170,19 @@ describe.skipIf(!hasDb)("ops orders list (#156)", () => {
     expect(second.body.nextCursor).toBeNull();
   });
 
+  it("pages through orders changed within the same millisecond without skipping or repeating", async () => {
+    // Two orders 1 µs apart: a millisecond cursor would lose one of them.
+    await q("update orders set updated_at = '2090-01-01T00:00:05.000001Z' where id = $1", [order.o1]);
+    await q("update orders set updated_at = '2090-01-01T00:00:05.000002Z' where id = $1", [order.o2]);
+    const first = await list("ops", { zone: zone.a, limit: 1 });
+    const second = await list("ops", { zone: zone.a, limit: 1, cursor: first.body.nextCursor });
+    expect([...ids(first.body), ...ids(second.body)]).toEqual([order.o2, order.o1]);
+    expect(second.body.nextCursor).toBeNull();
+    // Back to the values the other tests expect.
+    await q("update orders set updated_at = '2090-01-01T00:00:01Z' where id = $1", [order.o1]);
+    await q("update orders set updated_at = '2090-01-01T00:00:02Z' where id = $1", [order.o2]);
+  });
+
   it("refuses non-ops (403), anonymous (401) and invalid filters (400)", async () => {
     for (const who of ["customer", "courier", "support"] as const) expect((await list(who)).status).toBe(403);
     expect((await list(null)).status).toBe(401);
