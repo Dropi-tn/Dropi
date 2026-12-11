@@ -315,7 +315,7 @@ export const DeleteMeResponse = zod.object({
 
 
 /**
- * The account, its roles, every address (deleted ones included until they are purged), quotes, and every order with its timeline, as JSON. At most 5 exports per hour.
+ * The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
  * @summary Download everything Dropi stores about the signed-in user (#165)
  */
 export const ExportMyDataResponse = zod.object({
@@ -399,7 +399,32 @@ export const ExportMyDataResponse = zod.object({
   "reason": zod.string().nullable().describe('A code such as `recipient_absent`.'),
   "at": zod.coerce.date()
 }))
+})),
+  "paymentCustomers": zod.array(zod.object({
+  "provider": zod.string(),
+  "customerId": zod.string(),
+  "createdAt": zod.coerce.date()
+})).describe('The user\'s customer id at the payment provider (#110).'),
+  "courierApplications": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "phoneE164": zod.string(),
+  "zoneCode": zod.string().nullable(),
+  "vehicle": zod.string(),
+  "status": zod.string(),
+  "rejectionReason": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "documents": zod.array(zod.object({
+  "id": zod.uuid(),
+  "type": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable()
 }))
+})).describe('Courier applications, with the metadata of their documents (never the files).')
 })
 
 

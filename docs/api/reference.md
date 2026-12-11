@@ -281,7 +281,7 @@ Request body (`application/json`, required): [AccountDeletionInput](#accountdele
 
 Download everything Dropi stores about the signed-in user (#165).
 
-The account, its roles, every address (deleted ones included until they are purged), quotes, and every order with its timeline, as JSON. At most 5 exports per hour.
+The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
 
 - Operation: `exportMyData` · Tag: me · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -952,6 +952,8 @@ Request body (`application/json`, required): [TrackingLookupInput](#trackinglook
 | `addresses` | [ExportedAddress](#exportedaddress)[] | yes |  |
 | `quotes` | object[] | yes |  |
 | `orders` | object[] | yes |  |
+| `paymentCustomers` | object[] | yes | The user's customer id at the payment provider (#110). |
+| `courierApplications` | object[] | yes | Courier applications, with the metadata of their documents (never the files). |
 
 ### Address
 

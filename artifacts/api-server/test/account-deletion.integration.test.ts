@@ -103,7 +103,19 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
       "insert into order_events (order_id, seq, to_status, actor_id, actor_role) values ($1, 1, 'booked', $2, 'customer')",
       [order, user],
     );
-    return { uid, user, live, gone, quote, order };
+    await q("insert into payment_customers (user_id, provider_customer_id) values ($1, $2)", [user, `cus_${name}${n}`]);
+    const application = (
+      await q<{ id: string }>(
+        `insert into courier_applications (user_id, name, phone_e164, zone_id, vehicle, status)
+         values ($1, $2, $3, $4, 'scooter', 'withdrawn') returning id`,
+        [user, `${name} Applicant`, phone(), ids.zone],
+      )
+    ).rows[0].id;
+    await q("insert into courier_documents (application_id, type, storage_path) values ($1, 'national_id', $2)", [
+      application,
+      `applications/${application}/secret-id.jpg`,
+    ]);
+    return { uid, user, live, gone, quote, order, application };
   }
   const userRow = async (id: string) =>
     (
@@ -151,6 +163,21 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
     expect(body.orders).toHaveLength(1);
     expect(body.orders[0].order).toMatchObject({ id: me.order, pickup: { recipientName: "Amel Sender" } });
     expect(body.orders[0].events).toEqual([expect.objectContaining({ seq: 1, toStatus: "booked" })]);
+    expect(body.paymentCustomers).toEqual([
+      expect.objectContaining({ provider: "stripe", customerId: expect.stringMatching(/^cus_Amel/) }),
+    ]);
+    expect(body.courierApplications).toEqual([
+      expect.objectContaining({
+        id: me.application,
+        name: "Amel Applicant",
+        status: "withdrawn",
+        vehicle: "scooter",
+        zoneCode: run,
+        documents: [expect.objectContaining({ type: "national_id", status: "pending", deletedAt: null })],
+      }),
+    ]);
+    // Document metadata only: never the storage path (or a signed URL).
+    expect(JSON.stringify(body)).not.toMatch(/secret-id|storagePath|applications\//);
     const text = JSON.stringify(body);
     for (const id of [other.user, other.order, other.live, other.quote, "Bassem"]) expect(text).not.toContain(id);
   });
@@ -195,6 +222,10 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
     expect(await count("addresses", "user_id", me.user)).toBe(0);
     expect(await count("quotes", "user_id", me.user)).toBe(0);
     expect(await count("user_roles", "user_id", me.user)).toBe(0);
+    // The users row is anonymised, not deleted, so the cascade from #110 never fires: deleted explicitly.
+    expect(await count("payment_customers", "user_id", me.user)).toBe(0);
+    // Courier applications follow their own 12-month rule (retention register).
+    expect(await count("courier_applications", "user_id", me.user)).toBe(1);
     // The order stays (accounting; anonymised after 12 months by the retention job).
     const order = await q<{ customer_id: string; quote_id: string | null }>(
       "select customer_id, quote_id from orders where id = $1",

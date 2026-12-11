@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AccountExportAccount } from './accountExportAccount';
+import type { AccountExportCourierApplicationsItem } from './accountExportCourierApplicationsItem';
 import type { AccountExportOrdersItem } from './accountExportOrdersItem';
+import type { AccountExportPaymentCustomersItem } from './accountExportPaymentCustomersItem';
 import type { AccountExportQuotesItem } from './accountExportQuotesItem';
 import type { ExportedAddress } from './exportedAddress';
 
@@ -16,4 +18,8 @@ export interface AccountExport {
   addresses: ExportedAddress[];
   quotes: AccountExportQuotesItem[];
   orders: AccountExportOrdersItem[];
+  /** The user's customer id at the payment provider (#110). */
+  paymentCustomers: AccountExportPaymentCustomersItem[];
+  /** Courier applications, with the metadata of their documents (never the files). */
+  courierApplications: AccountExportCourierApplicationsItem[];
 }

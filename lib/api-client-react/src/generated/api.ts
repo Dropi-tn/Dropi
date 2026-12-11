@@ -1367,7 +1367,7 @@ export const getExportMyDataUrl = () => {
 }
 
 /**
- * The account, its roles, every address (deleted ones included until they are purged), quotes, and every order with its timeline, as JSON. At most 5 exports per hour.
+ * The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
  * @summary Download everything Dropi stores about the signed-in user (#165)
  */
 export const exportMyData = async ( options?: Parameters<typeof customFetch>[1]): Promise<AccountExport> => {
@@ -1415,7 +1415,7 @@ export type ExportMyDataQueryError = ErrorType<UnauthenticatedResponse | Forbidd
 
 
 /**
- * The account, its roles, every address (deleted ones included until they are purged), quotes, and every order with its timeline, as JSON. At most 5 exports per hour.
+ * The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
  * @summary Download everything Dropi stores about the signed-in user (#165)
  */
 export function useExportMyData<TData = Awaited<ReturnType<typeof exportMyData>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(

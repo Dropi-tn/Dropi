@@ -1,6 +1,17 @@
 import type { Request } from "express";
 import { and, asc, eq, inArray, isNotNull, lt, not, sql } from "drizzle-orm";
-import { addressesTable, db, ordersTable, quotesTable, userRolesTable, usersTable } from "@workspace/db";
+import {
+  addressesTable,
+  courierApplicationsTable,
+  courierDocumentsTable,
+  db,
+  ordersTable,
+  paymentCustomersTable,
+  quotesTable,
+  userRolesTable,
+  usersTable,
+  zonesTable,
+} from "@workspace/db";
 import { ApiHttpError } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { deleteFirebaseUser, disableFirebaseUser } from "../auth/firebase";
@@ -18,9 +29,10 @@ import { listOrderEvents, listOrders } from "../orders/read";
 //      is disabled right after.
 //   2. purgeDeletedAccounts(), after ACCOUNT_DELETION_GRACE_DAYS (support can undo
 //      step 1 until then): the Firebase user is deleted, then the phone number, lang
-//      and Firebase uid are cleared and the addresses, quotes and roles removed, in
-//      one transaction per user. Orders and cash records stay, as the register
-//      requires (anonymised after 12 months by the retention job #115).
+//      and Firebase uid are cleared and the addresses, quotes, roles and payment
+//      customer mapping removed, in one transaction per user. Orders and cash records
+//      stay, as the register requires (anonymised after 12 months by the retention job
+//      #115). Courier applications and their documents follow their own register rule.
 
 export const ACCOUNT_DELETION_GRACE_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -30,11 +42,47 @@ const anonymisedUid = (userId: string) => `deleted:${userId}`;
 export async function exportAccountData(userId: string, now = new Date()) {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
   if (!user) throw new Error("exportAccountData: unknown user");
-  const [roles, addresses, quotes] = await Promise.all([
+  const [roles, addresses, quotes, paymentCustomers, applications] = await Promise.all([
     db.select({ role: userRolesTable.role }).from(userRolesTable).where(eq(userRolesTable.userId, userId)),
     db.select().from(addressesTable).where(eq(addressesTable.userId, userId)).orderBy(asc(addressesTable.createdAt)),
     db.select().from(quotesTable).where(eq(quotesTable.userId, userId)).orderBy(asc(quotesTable.createdAt)),
+    db
+      .select({
+        provider: paymentCustomersTable.provider,
+        customerId: paymentCustomersTable.providerCustomerId,
+        createdAt: paymentCustomersTable.createdAt,
+      })
+      .from(paymentCustomersTable)
+      .where(eq(paymentCustomersTable.userId, userId)),
+    db
+      .select({ application: courierApplicationsTable, zoneCode: zonesTable.code })
+      .from(courierApplicationsTable)
+      .leftJoin(zonesTable, eq(zonesTable.id, courierApplicationsTable.zoneId))
+      .where(eq(courierApplicationsTable.userId, userId))
+      .orderBy(asc(courierApplicationsTable.createdAt)),
   ]);
+  // Document metadata only: never the file, its storage path or a signed URL.
+  const documents =
+    applications.length === 0
+      ? []
+      : await db
+          .select({
+            id: courierDocumentsTable.id,
+            applicationId: courierDocumentsTable.applicationId,
+            type: courierDocumentsTable.type,
+            status: courierDocumentsTable.status,
+            createdAt: courierDocumentsTable.createdAt,
+            reviewedAt: courierDocumentsTable.reviewedAt,
+            deletedAt: courierDocumentsTable.deletedAt,
+          })
+          .from(courierDocumentsTable)
+          .where(
+            inArray(
+              courierDocumentsTable.applicationId,
+              applications.map((a) => a.application.id),
+            ),
+          )
+          .orderBy(asc(courierDocumentsTable.createdAt));
   // Every order, through the customer's own reads (same shape as GET /v1/orders).
   const orders = [];
   let cursor: string | undefined;
@@ -77,6 +125,29 @@ export async function exportAccountData(userId: string, now = new Date()) {
       createdAt: q.createdAt,
     })),
     orders,
+    paymentCustomers,
+    courierApplications: applications.map(({ application: a, zoneCode }) => ({
+      id: a.id,
+      name: a.name,
+      phoneE164: a.phoneE164,
+      zoneCode,
+      vehicle: a.vehicle,
+      status: a.status,
+      rejectionReason: a.rejectionReason,
+      reviewedAt: a.reviewedAt,
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+      documents: documents
+        .filter((d) => d.applicationId === a.id)
+        .map((d) => ({
+          id: d.id,
+          type: d.type,
+          status: d.status,
+          createdAt: d.createdAt,
+          reviewedAt: d.reviewedAt,
+          deletedAt: d.deletedAt,
+        })),
+    })),
   };
 }
 
@@ -146,6 +217,9 @@ export async function purgeDeletedAccounts(now = new Date()): Promise<number> {
       await tx.delete(quotesTable).where(eq(quotesTable.userId, user.id));
       await tx.delete(addressesTable).where(eq(addressesTable.userId, user.id));
       await tx.delete(userRolesTable).where(eq(userRolesTable.userId, user.id));
+      // The Stripe customer mapping (#110). The users row is anonymised, not deleted, so
+      // its `on delete cascade` never fires. Deleting the customer at Stripe is #206.
+      await tx.delete(paymentCustomersTable).where(eq(paymentCustomersTable.userId, user.id));
       await tx
         .update(usersTable)
         .set({ phoneE164: null, lang: null, firebaseUid: anonymisedUid(user.id), updatedAt: now })

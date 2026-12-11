@@ -1033,6 +1033,40 @@ export type AccountExportOrdersItem = {
   events: OrderEvent[];
 };
 
+export type AccountExportPaymentCustomersItem = {
+  provider: string;
+  customerId: string;
+  createdAt: string;
+};
+
+export type AccountExportCourierApplicationsItemDocumentsItem = {
+  id: string;
+  type: string;
+  status: string;
+  createdAt: string;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  deletedAt: string | null;
+};
+
+export type AccountExportCourierApplicationsItem = {
+  id: string;
+  name: string;
+  phoneE164: string;
+  /** @nullable */
+  zoneCode: string | null;
+  vehicle: string;
+  status: string;
+  /** @nullable */
+  rejectionReason: string | null;
+  /** @nullable */
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  documents: AccountExportCourierApplicationsItemDocumentsItem[];
+};
+
 export interface ExportedAddress {
   id: string;
   /** @nullable */
@@ -1063,6 +1097,10 @@ export interface AccountExport {
   addresses: ExportedAddress[];
   quotes: AccountExportQuotesItem[];
   orders: AccountExportOrdersItem[];
+  /** The user's customer id at the payment provider (#110). */
+  paymentCustomers: AccountExportPaymentCustomersItem[];
+  /** Courier applications, with the metadata of their documents (never the files). */
+  courierApplications: AccountExportCourierApplicationsItem[];
 }
 
 export interface ShopStatementLine {

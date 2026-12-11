@@ -509,7 +509,8 @@ paths:
       summary: Download everything Dropi stores about the signed-in user (#165)
       description: >-
         The account, its roles, every address (deleted ones included until they are purged),
-        quotes, and every order with its timeline, as JSON. At most 5 exports per hour.
+        quotes, every order with its timeline, the payment provider customer id and courier
+        applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
       security:
         - bearerAuth: []
       responses:
@@ -2854,7 +2855,7 @@ components:
     AccountExport:
       type: object
       additionalProperties: false
-      required: [exportedAt, account, addresses, quotes, orders]
+      required: [exportedAt, account, addresses, quotes, orders, paymentCustomers, courierApplications]
       properties:
         exportedAt:
           type: string
@@ -2915,6 +2916,76 @@ components:
                 type: array
                 items:
                   $ref: "#/components/schemas/OrderEvent"
+        paymentCustomers:
+          type: array
+          description: The user's customer id at the payment provider (#110).
+          items:
+            type: object
+            additionalProperties: false
+            required: [provider, customerId, createdAt]
+            properties:
+              provider:
+                type: string
+              customerId:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+        courierApplications:
+          type: array
+          description: Courier applications, with the metadata of their documents (never the files).
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, phoneE164, zoneCode, vehicle, status, rejectionReason, reviewedAt, createdAt, updatedAt, documents]
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              phoneE164:
+                type: string
+              zoneCode:
+                type: [string, "null"]
+              vehicle:
+                type: string
+              status:
+                type: string
+              rejectionReason:
+                type: [string, "null"]
+              reviewedAt:
+                type: [string, "null"]
+                format: date-time
+              createdAt:
+                type: string
+                format: date-time
+              updatedAt:
+                type: string
+                format: date-time
+              documents:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, type, status, createdAt, reviewedAt, deletedAt]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    type:
+                      type: string
+                    status:
+                      type: string
+                    createdAt:
+                      type: string
+                      format: date-time
+                    reviewedAt:
+                      type: [string, "null"]
+                      format: date-time
+                    deletedAt:
+                      type: [string, "null"]
+                      format: date-time
     ExportedAddress:
       type: object
       additionalProperties: false
