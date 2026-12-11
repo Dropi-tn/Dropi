@@ -153,6 +153,7 @@ export const getConfigResponseLatestVersionRegExpOne = new RegExp('^[0-9]+\\.[0-
 export const getConfigResponseMaxCodMillimesMin = 0;
 export const getConfigResponseMaxCodMillimesMax = 10000000;
 
+export const getConfigResponseTermsVersionRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
 export const GetConfigResponse = zod.object({
@@ -165,7 +166,8 @@ export const GetConfigResponse = zod.object({
   "supportWhatsapp": zod.boolean().describe('The support number also answers on WhatsApp.'),
   "minVersion": zod.record(zod.string(), zod.string().regex(getConfigResponseMinVersionRegExpOne)).describe('Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.'),
   "latestVersion": zod.record(zod.string(), zod.string().regex(getConfigResponseLatestVersionRegExpOne)).describe('Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.'),
-  "maxCodMillimes": zod.int().min(getConfigResponseMaxCodMillimesMin).max(getConfigResponseMaxCodMillimesMax).describe('Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).')
+  "maxCodMillimes": zod.int().min(getConfigResponseMaxCodMillimesMin).max(getConfigResponseMaxCodMillimesMax).describe('Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).'),
+  "termsVersion": zod.string().regex(getConfigResponseTermsVersionRegExp).describe('Current terms of service version (text at /terms). The booking flow shows the terms and sends this value as `termsVersion` in POST /v1/orders (#150).')
 })
 
 
@@ -903,7 +905,7 @@ export const ListOrdersResponse = zod.object({
 
 
 /**
- * Books the quote the customer accepted, in one transaction: claims a place in the pickup slot (never above its capacity), copies both addresses into the order (later edits never change it), takes the price from the quote (never from the client) and records the first event (`booked`). Requires an `Idempotency-Key`: a retry with the same key returns the same order. The addresses must be the caller's own (404 otherwise) and in the quote's zones. Conflicts (409, `details.reason`): `quote_expired`, `quote_used` (a quote books one order), `quote_mismatch` (an address is in another zone: get a new quote), `slot_full`. With the `booking` flag off, or a zone no longer open, the answer is 503 `unavailable` (`details.reason = booking_disabled`) or 400 `out_of_area`.
+ * Books the quote the customer accepted, in one transaction: claims a place in the pickup slot (never above its capacity), copies both addresses into the order (later edits never change it), takes the price from the quote (never from the client) and records the first event (`booked`). Requires an `Idempotency-Key`: a retry with the same key returns the same order. The addresses must be the caller's own (404 otherwise) and in the quote's zones. Conflicts (409, `details.reason`): `quote_expired`, `quote_used` (a quote books one order), `quote_mismatch` (an address is in another zone: get a new quote), `slot_full`, `terms_outdated` (`termsVersion` is not the current terms version: show the terms again; `details.termsVersion` is the current one, #150). With the `booking` flag off, or a zone no longer open, the answer is 503 `unavailable` (`details.reason = booking_disabled`) or 400 `out_of_area`.
  * @summary Book a delivery from a quote (#147)
  */
 export const CreateOrderHeader = zod.object({
@@ -914,6 +916,7 @@ export const createOrderBodySlotIdRegExp = new RegExp('^[0-9]{1,15}$');
 export const createOrderBodyCodMillimesMin = 0;
 export const createOrderBodyCodMillimesMax = 10000000;
 
+export const createOrderBodyTermsVersionRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
 export const CreateOrderBody = zod.object({
@@ -921,7 +924,8 @@ export const CreateOrderBody = zod.object({
   "pickupAddressId": zod.uuid().describe('One of the caller\'s addresses, in the quote\'s pickup zone.'),
   "deliveryAddressId": zod.uuid().describe('One of the caller\'s addresses, in the quote\'s delivery zone.'),
   "slotId": zod.string().regex(createOrderBodySlotIdRegExp).describe('A future pickup slot of the pickup zone (GET /v1/slots).'),
-  "codMillimes": zod.int().min(createOrderBodyCodMillimesMin).max(createOrderBodyCodMillimesMax).optional().describe('Cash the courier collects from the recipient for the sender (cash on delivery). 0 or absent = none.')
+  "codMillimes": zod.int().min(createOrderBodyCodMillimesMin).max(createOrderBodyCodMillimesMax).optional().describe('Cash the courier collects from the recipient for the sender (cash on delivery). 0 or absent = none.'),
+  "termsVersion": zod.string().regex(createOrderBodyTermsVersionRegExp).describe('The terms of service version (`termsVersion` of GET /v1/config, text at /terms) the customer accepted for this booking; stored on the order (#150). Another version answers 409 `terms_outdated`.')
 })
 
 export const CreateOrderResponse = zod.object({

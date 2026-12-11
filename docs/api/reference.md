@@ -507,7 +507,7 @@ The signed-in user's orders, newest first (#148).
 
 Book a delivery from a quote (#147).
 
-Books the quote the customer accepted, in one transaction: claims a place in the pickup slot (never above its capacity), copies both addresses into the order (later edits never change it), takes the price from the quote (never from the client) and records the first event (`booked`). Requires an `Idempotency-Key`: a retry with the same key returns the same order. The addresses must be the caller's own (404 otherwise) and in the quote's zones. Conflicts (409, `details.reason`): `quote_expired`, `quote_used` (a quote books one order), `quote_mismatch` (an address is in another zone: get a new quote), `slot_full`. With the `booking` flag off, or a zone no longer open, the answer is 503 `unavailable` (`details.reason = booking_disabled`) or 400 `out_of_area`.
+Books the quote the customer accepted, in one transaction: claims a place in the pickup slot (never above its capacity), copies both addresses into the order (later edits never change it), takes the price from the quote (never from the client) and records the first event (`booked`). Requires an `Idempotency-Key`: a retry with the same key returns the same order. The addresses must be the caller's own (404 otherwise) and in the quote's zones. Conflicts (409, `details.reason`): `quote_expired`, `quote_used` (a quote books one order), `quote_mismatch` (an address is in another zone: get a new quote), `slot_full`, `terms_outdated` (`termsVersion` is not the current terms version: show the terms again; `details.termsVersion` is the current one, #150). With the `booking` flag off, or a zone no longer open, the answer is 503 `unavailable` (`details.reason = booking_disabled`) or 400 `out_of_area`.
 
 - Operation: `createOrder` · Tag: orders · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -699,6 +699,7 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 | `minVersion` | [ClientVersions](#clientversions) | yes |  |
 | `latestVersion` | [ClientVersions](#clientversions) | yes |  |
 | `maxCodMillimes` | integer | yes | Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).; min `0`, max `10000000` |
+| `termsVersion` | string | yes | Current terms of service version (text at /terms). The booking flow shows the terms and sends this value as `termsVersion` in POST /v1/orders (#150).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
 
 ### ClientVersions
 
@@ -730,6 +731,7 @@ Type: map of string.
 | `deliveryAddressId` | string (uuid) | yes | One of the caller's addresses, in the quote's delivery zone. |
 | `slotId` | string | yes | A future pickup slot of the pickup zone (GET /v1/slots).; pattern `^[0-9]{1,15}$` |
 | `codMillimes` | integer | no | Cash the courier collects from the recipient for the sender (cash on delivery). 0 or absent = none.; min `0`, max `10000000` |
+| `termsVersion` | string | yes | The terms of service version (`termsVersion` of GET /v1/config, text at /terms) the customer accepted for this booking; stored on the order (#150). Another version answers 409 `terms_outdated`.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
 
 ### CreatePriceTableInput
 

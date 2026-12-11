@@ -68,6 +68,11 @@ export interface ClientConfig {
      * @maximum 10000000
      */
   maxCodMillimes: number;
+  /**
+     * Current terms of service version (text at /terms). The booking flow shows the terms and sends this value as `termsVersion` in POST /v1/orders (#150).
+     * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+     */
+  termsVersion: string;
 }
 
 /**
@@ -552,6 +557,11 @@ export interface CreateOrderInput {
      * @maximum 10000000
      */
   codMillimes?: number;
+  /**
+     * The terms of service version (`termsVersion` of GET /v1/config, text at /terms) the customer accepted for this booking; stored on the order (#150). Another version answers 409 `terms_outdated`.
+     * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+     */
+  termsVersion: string;
 }
 
 /**
