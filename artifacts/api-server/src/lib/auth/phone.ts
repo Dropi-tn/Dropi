@@ -32,5 +32,7 @@ export function normalizeTunisianPhone(input: string): string | null {
     return null; // another country
   else digits = compact;
   const e164 = `+216${digits}`;
-  return isAllowedPhone(e164) ? e164 : null;
+  // Tunisian numbers start with 2-9 (as the support_phone setting checks); a typed
+  // 0 or 1 is a typo that should be fixed now, not discovered by the courier.
+  return isAllowedPhone(e164) && /^[2-9]/.test(digits) ? e164 : null;
 }
