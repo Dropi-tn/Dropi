@@ -236,7 +236,7 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
   3. Watch the **Authentication** metrics until almost every request is verified.
   4. Then go to **App Check → APIs → Identity Toolkit → Enforce**, so Firebase refuses to send SMS to unverified clients.
   Don't enforce before the app sends App Check tokens: sign-in would stop working.
-- **Firebase's own limits**: Identity Platform rate-limits verification codes per phone number and per IP by itself. Per-IP limits on the API's own endpoints come with the rate limiter (#119).
+- **Firebase's own limits**: Identity Platform rate-limits verification codes per phone number and per IP by itself. On the API side, `POST /api/v1/me` (sign-in provisioning) allows 30 calls per hour per IP address (429 `rate_limited` beyond, #119 limiter), and the waitlist has its own limits (#120).
 - **Budget alert**: run `bash bootstrap.sh … --budget 20USD` once, using the billing account's currency. It creates a monthly project budget that e-mails the billing admins at 50 %, 90 % and 100 %, and at a forecast of 100 %. It needs Billing Account Administrator or Costs Manager on the billing account; otherwise create it in **Billing → Budgets & alerts**.
 
 ## 4. Service accounts and IAM
