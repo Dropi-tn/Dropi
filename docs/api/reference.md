@@ -261,7 +261,144 @@ In one transaction, the current active table becomes `archived` and this draft b
 | 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/addresses`
+
+The signed-in user's addresses, newest first (#136).
+
+- Operation: `listAddresses` · Tag: addresses · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `limit` | query | integer | no | Page size for cursor pagination (ADR 0006).; min `1`, max `100`, default `20` |
+| `cursor` | query | string | no | Opaque cursor from a previous page's `nextCursor`. |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | A page of the user's addresses (deleted ones are never listed) | [AddressList](#addresslist) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/addresses`
+
+Save a new address (#136).
+
+The recipient phone is normalised to E.164 and must be a Tunisian number. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
+
+- Operation: `createAddress` · Tag: addresses · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [CreateAddressInput](#createaddressinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | Address saved | [Address](#address) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/addresses/{id}`
+
+One of the signed-in user's addresses (#136).
+
+- Operation: `getAddress` · Tag: addresses · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The address | [Address](#address) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `PATCH /api/v1/addresses/{id}`
+
+Change some fields of an address (#136).
+
+Only the fields sent change. `null` clears an optional field; required fields cannot be cleared. Orders keep their own copy of the address, so editing never changes a past order.
+
+- Operation: `updateAddress` · Tag: addresses · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [UpdateAddressInput](#updateaddressinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Updated address | [Address](#address) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `DELETE /api/v1/addresses/{id}`
+
+Delete an address (#136).
+
+Hides the address from the user (soft delete). Deleting it again, or deleting another user's address, is a 404.
+
+- Operation: `deleteAddress` · Tag: addresses · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 204 | Deleted | — |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
 ## Schemas
+
+### Address
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `label` | string \| null | yes | Free label chosen by the user ("Home", "Shop"). |
+| `governorate` | string | yes |  |
+| `delegation` | string \| null | yes |  |
+| `area` | string \| null | yes |  |
+| `landmark` | string | yes | Mandatory landmark ("near the Total station"). |
+| `street` | string \| null | yes |  |
+| `pin` | [AddressPin](#addresspin) \| null | yes |  |
+| `zoneCode` | string \| null | yes | Served zone (GET /v1/zones), or null when not served yet. |
+| `recipientName` | string | yes |  |
+| `recipientPhoneE164` | string | yes | Recipient phone in E.164 (Tunisian number). |
+| `createdAt` | string (date-time) | yes |  |
+| `updatedAt` | string (date-time) | yes |  |
+
+### AddressList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [Address](#address)[] | yes |  |
+| `nextCursor` | string \| null | yes |  |
+
+### AddressPin
+
+Optional map pin (OpenStreetMap, ADR 0015).
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `lat` | number | yes | min `-90`, max `90` |
+| `lng` | number | yes | min `-180`, max `180` |
 
 ### ApiError
 
@@ -308,6 +445,21 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.
 
 Type: map of string.
+
+### CreateAddressInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `label` | string \| null | no | max length `60` |
+| `governorate` | string | yes | min length `1`, max length `60` |
+| `delegation` | string \| null | no | max length `100` |
+| `area` | string \| null | no | max length `100` |
+| `landmark` | string | yes | min length `1`, max length `200` |
+| `street` | string \| null | no | max length `200` |
+| `pin` | [AddressPin](#addresspin) \| null | no |  |
+| `zoneCode` | string \| null | no | An active zone code from GET /v1/zones.; max length `40` |
+| `recipientName` | string | yes | min length `1`, max length `120` |
+| `recipientPhone` | string | yes | Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.; min length `8`, max length `30` |
 
 ### CreatePriceTableInput
 
@@ -424,6 +576,21 @@ Type: `customer`, `courier`, `ops`, `support`, `admin`, `shop_member`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `items` | [Slot](#slot)[] | yes |  |
+
+### UpdateAddressInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `label` | string \| null | no | max length `60` |
+| `governorate` | string | no | min length `1`, max length `60` |
+| `delegation` | string \| null | no | max length `100` |
+| `area` | string \| null | no | max length `100` |
+| `landmark` | string | no | min length `1`, max length `200` |
+| `street` | string \| null | no | max length `200` |
+| `pin` | [AddressPin](#addresspin) \| null | no |  |
+| `zoneCode` | string \| null | no | max length `40` |
+| `recipientName` | string | no | min length `1`, max length `120` |
+| `recipientPhone` | string | no | min length `8`, max length `30` |
 
 ### UpdateMeInput
 

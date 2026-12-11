@@ -3,6 +3,7 @@ import { notFound } from "../../lib/api-error";
 import { requireAppCheck } from "../../middlewares/app-check";
 import { authenticate, requireUser } from "../../middlewares/auth";
 import { clientVersionGate } from "../../middlewares/client-version";
+import addressesRouter from "./addresses";
 import catalogRouter from "./catalog";
 import configRouter from "./config";
 import meRouter from "./me";
@@ -32,8 +33,9 @@ export const V1_ROUTES: V1Routes = {
   publicRoutes: [configRouter, catalogRouter],
   // /me: POST provisions the user, so it must run before requireUser (#129).
   signedInRoutes: [meRouter],
-  // Ops: price tables (#140), roles checked inside with requireRole().
-  userRoutes: [opsPriceTablesRouter],
+  // Own addresses (#136), ownership in every query. Ops: price tables (#140),
+  // roles checked inside with requireRole().
+  userRoutes: [addressesRouter, opsPriceTablesRouter],
 };
 
 export function createV1Router(routes: V1Routes = V1_ROUTES): IRouter {

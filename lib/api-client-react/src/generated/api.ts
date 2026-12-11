@@ -20,13 +20,17 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  Address,
+  AddressList,
   ApiError,
   AppVersionUnsupportedResponse,
   ClientConfig,
   ConflictResponse,
+  CreateAddressInput,
   CreatePriceTableInput,
   ForbiddenResponse,
   HealthStatus,
+  ListAddressesParams,
   ListPriceTablesParams,
   ListSlotsParams,
   Me,
@@ -37,6 +41,7 @@ import type {
   ReplacePricesInput,
   SlotList,
   UnauthenticatedResponse,
+  UpdateAddressInput,
   UpdateMeInput,
   ValidationFailedResponse,
   WaitlistSignupInput,
@@ -1244,5 +1249,389 @@ export const useActivatePriceTable = <TError = ErrorType<UnauthenticatedResponse
         TContext
       > => {
       return useMutation(getActivatePriceTableMutationOptions(options));
+    }
+
+export const getListAddressesUrl = (params?: ListAddressesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/addresses?${stringifiedParams}` : `/api/v1/addresses`
+}
+
+/**
+ * @summary The signed-in user's addresses, newest first (#136)
+ */
+export const listAddresses = async (params?: ListAddressesParams, options?: Parameters<typeof customFetch>[1]): Promise<AddressList> => {
+
+  return customFetch<AddressList>(getListAddressesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAddressesQueryKey = (params?: ListAddressesParams,) => {
+    return [
+    `/api/v1/addresses`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAddressesQueryOptions = <TData = Awaited<ReturnType<typeof listAddresses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListAddressesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAddressesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAddresses>>> = ({ signal }) => listAddresses(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAddressesQueryResult = NonNullable<Awaited<ReturnType<typeof listAddresses>>>
+export type ListAddressesQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/** @summary The signed-in user's addresses, newest first (#136) */
+export function useListAddresses<TData = Awaited<ReturnType<typeof listAddresses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListAddressesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAddressesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateAddressUrl = () => {
+
+
+
+
+  return `/api/v1/addresses`
+}
+
+/**
+ * The recipient phone is normalised to E.164 and must be a Tunisian number. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
+ * @summary Save a new address (#136)
+ */
+export const createAddress = async (createAddressInput: CreateAddressInput, options?: Parameters<typeof customFetch>[1]): Promise<Address> => {
+
+  return customFetch<Address>(getCreateAddressUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createAddressInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAddressMutationKey = () => ['createAddress'] as const;
+
+export const getCreateAddressMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAddress>>, TError,CreateAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAddress>>, TError,CreateAddressMutationVariables, TContext> => {
+
+const mutationKey = getCreateAddressMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAddress>>, CreateAddressMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAddress(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAddressMutationResult = NonNullable<Awaited<ReturnType<typeof createAddress>>>
+    export type CreateAddressMutationBody = BodyType<CreateAddressInput>
+    export type CreateAddressMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type CreateAddressMutationVariables = {data: BodyType<CreateAddressInput>}
+
+    /**
+ * The recipient phone is normalised to E.164 and must be a Tunisian number. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
+ * @summary Save a new address (#136)
+ */
+export const useCreateAddress = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAddress>>, TError,CreateAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAddress>>,
+        TError,
+        CreateAddressMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAddressMutationOptions(options));
+    }
+
+export const getGetAddressUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/addresses/${id}`
+}
+
+/**
+ * @summary One of the signed-in user's addresses (#136)
+ */
+export const getAddress = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Address> => {
+
+  return customFetch<Address>(getGetAddressUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAddressQueryKey = (id: string,) => {
+    return [
+    `/api/v1/addresses/${id}`
+    ] as const;
+    }
+
+
+export const getGetAddressQueryOptions = <TData = Awaited<ReturnType<typeof getAddress>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAddressQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAddress>>> = ({ signal }) => getAddress(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAddressQueryResult = NonNullable<Awaited<ReturnType<typeof getAddress>>>
+export type GetAddressQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/** @summary One of the signed-in user's addresses (#136) */
+export function useGetAddress<TData = Awaited<ReturnType<typeof getAddress>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAddressQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateAddressUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/addresses/${id}`
+}
+
+/**
+ * Only the fields sent change. `null` clears an optional field; required fields cannot be cleared. Orders keep their own copy of the address, so editing never changes a past order.
+ * @summary Change some fields of an address (#136)
+ */
+export const updateAddress = async (id: string,
+    updateAddressInput: UpdateAddressInput, options?: Parameters<typeof customFetch>[1]): Promise<Address> => {
+
+  return customFetch<Address>(getUpdateAddressUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateAddressInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateAddressMutationKey = () => ['updateAddress'] as const;
+
+export const getUpdateAddressMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAddress>>, TError,UpdateAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAddress>>, TError,UpdateAddressMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAddressMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAddress>>, UpdateAddressMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAddress(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAddressMutationResult = NonNullable<Awaited<ReturnType<typeof updateAddress>>>
+    export type UpdateAddressMutationBody = BodyType<UpdateAddressInput>
+    export type UpdateAddressMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+    export type UpdateAddressMutationVariables = {id: string;data: BodyType<UpdateAddressInput>}
+
+    /**
+ * Only the fields sent change. `null` clears an optional field; required fields cannot be cleared. Orders keep their own copy of the address, so editing never changes a past order.
+ * @summary Change some fields of an address (#136)
+ */
+export const useUpdateAddress = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAddress>>, TError,UpdateAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAddress>>,
+        TError,
+        UpdateAddressMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAddressMutationOptions(options));
+    }
+
+export const getDeleteAddressUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/addresses/${id}`
+}
+
+/**
+ * Hides the address from the user (soft delete). Deleting it again, or deleting another user's address, is a 404.
+ * @summary Delete an address (#136)
+ */
+export const deleteAddress = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteAddressUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteAddressMutationKey = () => ['deleteAddress'] as const;
+
+export const getDeleteAddressMutationOptions = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAddress>>, TError,DeleteAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAddress>>, TError,DeleteAddressMutationVariables, TContext> => {
+
+const mutationKey = getDeleteAddressMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAddress>>, DeleteAddressMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteAddress(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAddressMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAddress>>>
+
+    export type DeleteAddressMutationError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+    export type DeleteAddressMutationVariables = {id: string}
+
+    /**
+ * Hides the address from the user (soft delete). Deleting it again, or deleting another user's address, is a 404.
+ * @summary Delete an address (#136)
+ */
+export const useDeleteAddress = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAddress>>, TError,DeleteAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAddress>>,
+        TError,
+        DeleteAddressMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteAddressMutationOptions(options));
     }
 

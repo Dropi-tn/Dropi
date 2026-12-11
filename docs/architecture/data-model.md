@@ -144,7 +144,7 @@ Written by `consume()` in `artifacts/api-server/src/lib/rate-limit` with one `IN
 | `created_at`, `updated_at` | timestamptz | |
 | `deleted_at` | timestamptz, nullable | **soft delete**: hidden from the user, row kept |
 
-Index `addresses_user_id_live_idx` on `user_id` where `deleted_at is null` (the user's address list). Orders (#101) must **copy** the address into their own snapshot at booking, so a later edit or deletion never changes a past order.
+Index `addresses_user_id_live_idx` on `user_id` where `deleted_at is null` (the user's address list). The API (`/v1/addresses`, #136) scopes every query to the owner and sets `zone_id` from the `zoneCode` the client picked in `GET /v1/zones` (active zones only). Orders (#101) must **copy** the address into their own snapshot at booking, so a later edit or deletion never changes a past order.
 
 ### `couriers` — `lib/db/src/schema/couriers.ts` (#157, epic #18)
 | Column | Type | Notes |

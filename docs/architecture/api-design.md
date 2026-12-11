@@ -32,6 +32,11 @@
 | `GET /v1/config` | public (App Check) | Client-visible flags and settings (ADR 0012, #75); values up to 60 s old. |
 | `GET /v1/zones` | public (App Check) | Active zones `{ items: [{ code, name: { fr, ar, en } }] }`, display order, not paginated (small reference list). `Cache-Control: public, max-age=300` (#139). |
 | `GET /v1/slots?zone=&date=` | public (App Check) | Upcoming slots of an active zone on a day in Africa/Tunis time (today to +60 days): `{ items: [{ id, startsAt, endsAt, remaining }] }`, full ones with `remaining: 0`. 400 bad zone/date, 404 unknown zone. `Cache-Control: public, max-age=30`; booking re-checks capacity (#139). |
+| `GET /v1/addresses` | user | The user's own addresses, newest first, `{ items, nextCursor }` (`limit`, `cursor`); deleted ones never listed (#136). |
+| `POST /v1/addresses` | user | `{ governorate, landmark, recipientName, recipientPhone, label?, delegation?, area?, street?, pin?: { lat, lng }, zoneCode? }` → 201. Text is trimmed (blank optional text becomes `null`); `recipientPhone` accepts the usual Tunisian forms and is returned as `recipientPhoneE164`; a non-Tunisian number, or one not starting with 2–9, → 400. `zoneCode` must be an active zone from `GET /v1/zones` (else 400); without it `zoneCode: null` (not served yet). At most 50 live addresses → 409 `conflict` (`address_limit_reached`). `Idempotency-Key` optional. |
+| `GET /v1/addresses/{id}` | user (owner) | One address. Another user's, a deleted or an unknown id → 404. |
+| `PATCH /v1/addresses/{id}` | user (owner) | Only the fields sent change; `null` clears optional fields, required fields cannot be cleared (400). Past orders keep their own copy. |
+| `DELETE /v1/addresses/{id}` | user (owner) | Soft delete (`deleted_at`) → 204; again → 404. Not audited: users manage their own data. |
 | `GET /v1/ops/price-tables` | ops, admin | Price tables newest first, `{ items, nextCursor }` (`limit`, `cursor`); each with `status`, `activatedAt`, `cellCount` (#140). |
 | `POST /v1/ops/price-tables` | ops, admin | `{ name, copyFrom? }` → 201 draft (cells copied from `copyFrom`). `Idempotency-Key` optional. |
 | `GET /v1/ops/price-tables/{id}` | ops, admin | The table and its cells `{ from, to, size, amountMillimes }` (zone codes). |

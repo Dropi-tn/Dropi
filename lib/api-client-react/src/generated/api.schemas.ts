@@ -346,6 +346,157 @@ export interface ReplacePricesInput {
 }
 
 /**
+ * Optional map pin (OpenStreetMap, ADR 0015).
+ */
+export interface AddressPin {
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  lat: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  lng: number;
+}
+
+export interface Address {
+  id: string;
+  /**
+     * Free label chosen by the user ("Home", "Shop").
+     * @nullable
+     */
+  label: string | null;
+  governorate: string;
+  /** @nullable */
+  delegation: string | null;
+  /** @nullable */
+  area: string | null;
+  /** Mandatory landmark ("near the Total station"). */
+  landmark: string;
+  /** @nullable */
+  street: string | null;
+  pin: AddressPin | null;
+  /**
+     * Served zone (GET /v1/zones), or null when not served yet.
+     * @nullable
+     */
+  zoneCode: string | null;
+  recipientName: string;
+  /** Recipient phone in E.164 (Tunisian number). */
+  recipientPhoneE164: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AddressList {
+  items: Address[];
+  /** @nullable */
+  nextCursor: string | null;
+}
+
+export interface CreateAddressInput {
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  label?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  governorate: string;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  delegation?: string | null;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  area?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  landmark: string;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  street?: string | null;
+  pin?: AddressPin | null;
+  /**
+     * An active zone code from GET /v1/zones.
+     * @maxLength 40
+     * @nullable
+     */
+  zoneCode?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  recipientName: string;
+  /**
+     * Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.
+     * @minLength 8
+     * @maxLength 30
+     */
+  recipientPhone: string;
+}
+
+export interface UpdateAddressInput {
+  /**
+     * @maxLength 60
+     * @nullable
+     */
+  label?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  governorate?: string;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  delegation?: string | null;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  area?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  landmark?: string;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  street?: string | null;
+  pin?: AddressPin | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  zoneCode?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  recipientName?: string;
+  /**
+     * @minLength 8
+     * @maxLength 30
+     */
+  recipientPhone?: string;
+}
+
+/**
  * The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`.
  */
 export type AppVersionUnsupportedResponse = ApiError;
@@ -404,6 +555,17 @@ export type ListSlotsParams = {
 };
 
 export type ListPriceTablesParams = {
+  /**
+   * Page size for cursor pagination (ADR 0006).
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /** Opaque cursor from a previous page's `nextCursor`. */
+  cursor?: CursorParameter;
+};
+
+export type ListAddressesParams = {
   /**
    * Page size for cursor pagination (ADR 0006).
    * @minimum 1
