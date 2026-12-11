@@ -156,8 +156,16 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     expect(await booked(slot.open)).toBe(before + 1);
     const events = await q("select seq, from_status, to_status, actor_role from order_events where order_id = $1", [res.body.id]);
     expect(events.rows).toEqual([{ seq: 1, from_status: null, to_status: "booked", actor_role: "customer" }]);
-    const sms = await q("select kind, payload from outbox where dedupe_key = $1", [`order:${res.body.id}:booked`]);
-    expect(sms.rows).toEqual([{ kind: "sms", payload: { orderId: res.body.id, event: "booked" } }]);
+    const sms = await q("select kind, dedupe_key, payload from outbox where dedupe_key like $1 order by dedupe_key", [
+      `order:${res.body.id}:%`,
+    ]);
+    expect(sms.rows).toEqual(
+      (["customer", "recipient"] as const).map((audience) => ({
+        kind: "sms",
+        dedupe_key: `order:${res.body.id}:booked:${audience}`,
+        payload: { orderId: res.body.id, event: "booked", audience },
+      })),
+    );
 
     // Editing the address later never changes the order.
     await q("update addresses set landmark = 'Ailleurs' where id = $1", [address.aliceB]);

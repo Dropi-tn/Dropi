@@ -19,6 +19,10 @@ export const FLAG_REGISTRY = {
   auto_dispatch: { schema: z.boolean(), default: false, clientVisible: false, apiName: "autoDispatch" },
   live_map: { schema: z.boolean(), default: false, clientVisible: true, apiName: "liveMap" },
   email: { schema: z.boolean(), default: false, clientVisible: false, apiName: "email" },
+  // Booking and delivery SMS (#164, ADR 0017): off = messages wait in the outbox.
+  sms: { schema: z.boolean(), default: false, clientVisible: false, apiName: "sms" },
+  // Budget guard: at most this many SMS per Tunis day; the rest wait for the next day.
+  sms_daily_cap: { schema: z.number().int().min(0).max(100_000), default: 200, clientVisible: false, apiName: "smsDailyCap" },
   // Zone or city codes open for booking (#99); deduplicated, lowercase.
   pilot_cities: {
     schema: z

@@ -14,6 +14,7 @@ import { ApiHttpError, notFound } from "../api-error";
 import { isUniqueViolation } from "../db-errors";
 import type { Flags } from "../flags";
 import { enqueueOutbox } from "../outbox";
+import { smsOutbox } from "../sms";
 import { getValidQuote } from "../quotes";
 import { toOrderView } from "./view";
 
@@ -157,12 +158,9 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
       actorRole: "customer",
       at: now,
     });
-    // The confirmation SMS (sender #164 reads the order; no personal data in the payload).
-    await enqueueOutbox(tx, {
-      kind: "sms",
-      dedupeKey: `order:${order.id}:booked`,
-      payload: { orderId: order.id, event: "booked" },
-    });
+    // The confirmation SMS to the customer and the tracking link to the recipient
+    // (worker #164 reads the order when sending; no personal data in the payload).
+    for (const message of smsOutbox(order.id, "booked")) await enqueueOutbox(tx, message);
     return { order, slot: claimed };
   });
 

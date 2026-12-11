@@ -39,6 +39,8 @@ The constraints:
 | `auto_dispatch` | boolean | no | automatic courier assignment |
 | `live_map` | boolean | yes | live courier position on tracking |
 | `email` | boolean | no | outbox email relay (ADR 0011, #226) |
+| `sms` | boolean | no | the SMS worker sends booking and delivery messages (ADR 0017, #164, added later); off = they wait in the outbox |
+| `sms_daily_cap` | integer 0–100 000, default 200 | no | at most this many SMS per Tunis day (budget guard, #164) |
 | `pilot_cities` | string[] | yes | cities open for booking (zone or city codes from #99) |
 | `support_phone` | string (+216 E.164) or null | yes | support contact shown by the apps (#167, added later) |
 | `support_whatsapp` | boolean | yes | the support number also answers on WhatsApp (#167, added later) |
