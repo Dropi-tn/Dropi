@@ -113,11 +113,14 @@ export async function runSmsBatch(options: SmsBatchOptions): Promise<SmsBatchRes
   }
 
   // 3. Claim due rows; the claim commits before any provider call.
+  // Due by the database clock unless a time is given: rows get `next_attempt_at`
+  // from Postgres now() (microseconds), a JS Date has only milliseconds.
+  const dueBy = options.now ?? sql`now()`;
   const claimed = await db.transaction(async (tx) => {
     const due = await tx
       .select({ id: outboxTable.id })
       .from(outboxTable)
-      .where(and(eq(outboxTable.kind, "sms"), eq(outboxTable.status, "pending"), lte(outboxTable.nextAttemptAt, now), scope))
+      .where(and(eq(outboxTable.kind, "sms"), eq(outboxTable.status, "pending"), lte(outboxTable.nextAttemptAt, dueBy), scope))
       .orderBy(asc(outboxTable.nextAttemptAt), asc(outboxTable.id))
       .limit(room)
       .for("update", { skipLocked: true });

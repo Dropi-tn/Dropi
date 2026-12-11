@@ -154,7 +154,7 @@ describe.skipIf(!hasDb)("SMS worker (#164)", () => {
     const order = await newOrder();
     await enqueue(order.id, "delivered");
     const { provider } = fakeProvider(() => ({ status: "retry", error: "http_503" }));
-    let now = new Date();
+    let now = new Date(Date.now() + 1000); // after the row's next_attempt_at (database clock, microseconds)
     expect(await batch(order.id, provider, { now })).toMatchObject({ retried: 1 });
     expect(await batch(order.id, provider, { now })).toMatchObject({ retried: 0 }); // not due yet
     for (let i = 2; i <= sms.MAX_ATTEMPTS; i++) {
