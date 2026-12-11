@@ -1,13 +1,17 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link, Route, Router, Switch } from "wouter";
 import { createQueryClient } from "../shared/api";
 import { AuthProvider } from "../shared/auth";
 import { LANGS, LangProvider, useLang, useT } from "../shared/i18n";
+import { Loading } from "@workspace/ui";
 import { SupportContact } from "./components/SupportContact";
 import { HomePage } from "./pages/Home";
 import { SignInPage } from "./pages/SignIn";
 import { VerifyPhonePage } from "./pages/VerifyPhone";
+
+// Address book (#138): its own chunk, loaded on first visit.
+const AddressRoutes = lazy(() => import("./addresses"));
 
 // Customer app, served at /app/* (Hosting rewrite /app/** -> /app/index.html).
 export function App() {
@@ -22,6 +26,12 @@ export function App() {
                 <Route path="/" component={HomePage} />
                 <Route path="/sign-in" component={SignInPage} />
                 <Route path="/verify-phone" component={VerifyPhonePage} />
+                <Route path="/addresses">
+                  <LazyAddresses />
+                </Route>
+                <Route path="/addresses/*">
+                  <LazyAddresses />
+                </Route>
                 <Route component={NotFound} />
               </Switch>
             </Shell>
@@ -78,6 +88,15 @@ function Shell({ children }: { children: ReactNode }) {
         <SupportContact />
       </footer>
     </>
+  );
+}
+
+function LazyAddresses() {
+  const t = useT();
+  return (
+    <Suspense fallback={<Loading>{t("loading")}</Loading>}>
+      <AddressRoutes />
+    </Suspense>
   );
 }
 

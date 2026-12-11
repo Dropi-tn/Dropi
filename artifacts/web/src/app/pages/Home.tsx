@@ -63,6 +63,9 @@ function SignedIn() {
       <section className="space-y-6">
         <PageTitle>{t("welcomeTitle")}</PageTitle>
         {phone && <p>{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>}
+        <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
+          {t("addresses")}
+        </Link>
         <Notice>{t("comingSoon")}</Notice>
         <button type="button" onClick={() => void signOut()} className={buttonClass("secondary")}>
           {t("signOut")}
