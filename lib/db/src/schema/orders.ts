@@ -97,6 +97,12 @@ export const ordersTable = pgTable(
     priceMillimes: integer("price_millimes").notNull(),
     // Cash the courier collects from the recipient for the sender (0 = none).
     codMillimes: integer("cod_millimes").notNull().default(0),
+    // The recipient's delivery code (#102, #103), never stored in clear: a salted slow
+    // hash (the code is short, so a plain digest would be reversible from a leak).
+    // Wrong attempts are counted; after the limit the code is locked until ops act.
+    deliveryCodeHash: text("delivery_code_hash"),
+    deliveryCodeAttempts: integer("delivery_code_attempts").notNull().default(0),
+    deliveryCodeLockedAt: timestamp("delivery_code_locked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -119,6 +125,8 @@ export const ordersTable = pgTable(
     check("orders_status_format", sql`${table.status} ~ '^[a-z_]{1,30}$'`),
     check("orders_size_format", sql`${table.size} ~ '^[a-z0-9_]{1,20}$'`),
     check("orders_version_non_negative", sql`${table.version} >= 0`),
+    check("orders_delivery_code_attempts_non_negative", sql`${table.deliveryCodeAttempts} >= 0`),
+    check("orders_delivery_code_hash_length", sql`length(${table.deliveryCodeHash}) between 20 and 255`),
     check("orders_amounts_range", sql`${table.priceMillimes} >= 0 and ${table.codMillimes} between 0 and 10000000`),
     check(
       "orders_snapshots_are_objects",

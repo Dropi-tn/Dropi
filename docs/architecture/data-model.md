@@ -194,6 +194,9 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `price_table_id` | uuid, FK `price_tables` | where the price came from |
 | `price_millimes` | integer ≥ 0 | the delivery price, copied from the quote |
 | `cod_millimes` | integer 0–10 000 000, default 0 | cash to collect from the recipient |
+| `delivery_code_hash` | text, nullable, length 20–255 | the recipient's delivery code as a **salted slow hash** (the code is short, so a plain digest would be reversible); never stored in clear (#102, #103) |
+| `delivery_code_attempts` | integer ≥ 0, default 0 | wrong codes entered; the limit is enforced by #103 |
+| `delivery_code_locked_at` | timestamptz, nullable | set when the attempt limit is reached; ops unlocks |
 | `created_at`, `updated_at` | timestamptz | `updated_at` drives the ops polling cursor (#156) |
 
 Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, updated_at)`, `(updated_at)`, `(courier_id, status)` where a courier is set.
@@ -213,6 +216,16 @@ Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, u
 
 **Append-only**, as `audit_events`: `dropi_app` has INSERT and SELECT only, and triggers reject UPDATE, DELETE and TRUNCATE for every role (migration `0015_orders.sql`). An order with events therefore cannot be deleted: retention anonymises its snapshots instead (#115, #165).
 
+### `tracking_tokens` — `lib/db/src/schema/tracking.ts` (#102, epic #16)
+| Column | Type | Notes |
+|---|---|---|
+| `token_hash` | text PK, `^[0-9a-f]{64}$` | SHA-256 (hex) of the random token in the recipient's link (128 bits, #103); the token itself is never stored |
+| `order_id` | uuid, FK `orders` | an order may have several tokens (e.g. re-sent link) |
+| `created_at` | timestamptz | |
+| `expires_at` | timestamptz, nullable | null while the order is live; set when it reaches a final status (#103). An expired token answers like an unknown one |
+
+Indexes: `order_id`; `expires_at` where set (purge). Migration `0016_tracking_tokens.sql`.
+
 ## Conventions
 - One file per table; export the table, a `createInsertSchema` insert schema and inferred types.
 - Integer minor units for money (millimes), never floats; `timestamptz` for time.
@@ -220,7 +233,7 @@ Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, u
 - Every personal-data column is listed in the [retention register](../privacy/retention.md).
 
 ## Planned (see the roadmap #53)
-Tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
+Ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 
 ## Known inconsistencies
 - `lib/db` (drizzle-zod, `zod/v4` import) and the generated `lib/api-zod` (Orval `version: 4`) both use zod 4 (`catalog: zod ^4.6.7`). API payloads are validated with `lib/api-zod`; `lib/db` insert schemas are for database-level use.
