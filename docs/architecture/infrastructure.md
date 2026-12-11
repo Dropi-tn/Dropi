@@ -15,6 +15,7 @@ The operational runbook (setup, IAM table, variables and secrets, rollback, trou
 | `deploy-production.yml` → `_deploy.yml` | **manual only**: run from `main` by a user in `PROD_DEPLOYERS`, typed confirmation | validate env → build/verify → WIF auth → enable APIs → migrate Neon → `firebase deploy --only hosting,functions,firestore:rules` → smoke test → on smoke failure, a separate job (`issues: write` only) opens or updates an issue (#70) |
 
 | `backup.yml` | nightly (01:17 UTC) and manual | `pg_dump` of Neon as the read-only `dropi_backup` role → private bucket `gs://<project>-db-backups` (30-day lifecycle) via WIF as `dropi-db-backup` (create-only); on failure, a separate job (`issues: write`) opens or updates an issue (#57, [runbook](../runbooks/backup.md)) |
+| `property-tests.yml` | nightly (02:43 UTC) and manual | order lifecycle property tests (#144) with 10,000 runs, and 300 random orders through `applyTransition()` on a throwaway Postgres service; no secrets; on a scheduled failure a separate job (`issues: write`) opens or updates an issue |
 
 Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-firebase-cli`.
 

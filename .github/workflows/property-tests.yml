@@ -1,0 +1,85 @@
+name: Nightly property tests
+
+# Order lifecycle property tests (#144) with many more runs than in CI: 10,000 random
+# sequences against the transition map, and 300 orders through the real applyTransition()
+# on a throwaway Postgres service (never a real database). CI runs the same suites quickly.
+on:
+  schedule:
+    - cron: "43 2 * * *" # 03:43 in Tunisia (UTC+1), after the backup
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: property-tests
+  cancel-in-progress: false
+
+jobs:
+  properties:
+    name: Order lifecycle properties (10k runs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dropi_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throwaway service database only.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/dropi_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Apply migrations
+        run: pnpm --filter @workspace/db run migrate
+
+      - name: Property tests as dropi_app
+        env:
+          PROPERTY_RUNS: "10000"
+          PROPERTY_DB_RUNS: "300"
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE dropi_app LOGIN PASSWORD 'ci-throwaway'"
+          DATABASE_URL=postgres://dropi_app:ci-throwaway@localhost:5432/dropi_test \
+            pnpm --filter @workspace/api-server exec vitest run order-transitions.property --testTimeout 1200000
+
+  failure-issue:
+    name: Open an issue on failure
+    needs: properties
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TITLE: Nightly property tests failed
+    steps:
+      - name: Open or update the failure issue
+        run: |
+          set -euo pipefail
+          # One open issue for all failures: later failures add a comment.
+          number=$(gh issue list -R "$REPO" --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          body="The nightly order lifecycle property tests failed: $RUN_URL
+
+          fast-check prints the counterexample and a seed in the log; reproduce locally with PROPERTY_RUNS=10000 (see docs/engineering/testing.md). Close this issue after a green run."
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" -R "$REPO" --body "Failed again: $RUN_URL"
+          else
+            gh issue create -R "$REPO" --title "$TITLE" --body "$body"
+          fi
