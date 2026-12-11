@@ -18,6 +18,13 @@ on:
         description: Commit, tag or branch to deploy (defaults to the triggering commit).
         type: string
         default: ""
+      delete-functions:
+        description: >-
+          Deployed functions this deploy may delete (comma-separated names). `--force` deletes
+          every deployed function the bundle doesn't export; without an exact confirmation
+          the deploy stops before touching anything (#200).
+        type: string
+        default: ""
     outputs:
       url:
         description: Public URL of the deployed environment.
@@ -145,6 +152,50 @@ jobs:
           project_id: ${{ vars.GCP_PROJECT_ID }}
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Refuse to delete deployed functions unless confirmed (#200)
+        # `firebase deploy --force` deletes every deployed function (and its Cloud Scheduler
+        # job) that this bundle doesn't export, e.g. when rolling back to a commit older than
+        # a worker. Stop here, before migrations and deploy, unless the operator typed exactly
+        # the names that would go. Inline on purpose: on a rollback the checked-out scripts are
+        # the old commit's, this workflow file is main's.
+        env:
+          CONFIRMED_DELETIONS: ${{ inputs.delete-functions }}
+        run: |
+          set -euo pipefail
+          bundle="$(node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import path from "node:path";
+            import { pathToFileURL } from "node:url";
+            const dir = path.resolve(process.argv[1]);
+            const main = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")).main ?? "index.js";
+            const mod = await import(pathToFileURL(path.join(dir, main)).href);
+            const names = Object.entries(mod).filter(([, v]) => typeof v === "function" && v.__endpoint).map(([k]) => k);
+            if (names.length === 0) throw new Error("the functions bundle exports no function");
+            console.log(names.sort().join("\n"));
+          ' artifacts/api-server/dist-firebase)"
+          # Fails closed: if the deployed list can't be read, nothing is deployed.
+          listed="$(firebase functions:list --project "$GCP_PROJECT_ID" --json || true)"
+          if ! jq -e '.status == "success" and (.result | type == "array")' <<<"$listed" >/dev/null 2>&1; then
+            echo "::error::Could not list the deployed functions; refusing to deploy with --force."
+            exit 1
+          fi
+          deployed="$(jq -r '.result[].id' <<<"$listed" | sort)"
+          to_delete="$(comm -23 <(printf '%s\n' "$deployed" | sed '/^$/d' | sort) <(printf '%s\n' "$bundle" | sort))"
+          confirmed="$(tr ', ' '\n\n' <<<"$CONFIRMED_DELETIONS" | sed '/^$/d' | sort -u)"
+          echo "Bundle exports: $(echo $bundle)"
+          echo "Deployed: $(echo ${deployed:-none})"
+          if [[ -z "$to_delete" ]]; then
+            [[ -z "$confirmed" ]] || echo "::notice::No deployed function would be deleted; the confirmed names ($(echo $confirmed)) are ignored."
+            echo "No function will be deleted."
+            exit 0
+          fi
+          if [[ "$to_delete" == "$confirmed" ]]; then
+            echo "::warning::Deleting the confirmed functions (and their schedules): $(echo $to_delete)"
+            exit 0
+          fi
+          echo "::error::This deploy would DELETE deployed functions: $(echo $to_delete). If that is intended (e.g. a rollback before they existed), re-run with delete_functions set to exactly: $(echo $to_delete | tr ' ' ',')"
+          exit 1
 
       - name: Ensure required Google Cloud APIs are enabled
         # Source of truth: REQUIRED_APIS in infra/bootstrap.sh. No-op when already enabled.

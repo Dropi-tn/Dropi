@@ -64,6 +64,5 @@ Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-fire
 | Risk | Issue |
 |---|---|
 | Anyone with write access can push to `main` (no branch protection on the current plan); mitigated: pushes no longer deploy, deploys are manual and restricted to `PROD_DEPLOYERS` | #90 |
-| `--force` on deploy deletes functions missing from an older commit on rollback | #200 |
 | Monitoring alerts and backups are scripted (`bootstrap.sh --alert-email`, `--budget`; `backup.yml`, `restore-check.yml`) but only active once an Owner has run them | #61, #57, #62 |
 | Single environment by decision (no dev project): features ship dark behind flags; payments in Stripe test mode, sign-in with Firebase test numbers | #52 |

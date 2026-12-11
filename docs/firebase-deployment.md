@@ -374,14 +374,18 @@ API and data. See §10 to enable them safely with a dev project.
    2. check out the requested commit and verify it's on `main`
    3. build and verify (same composite action as CI)
    4. authenticate with WIF
-   5. ensure the required APIs are enabled
-   6. **apply database migrations** to Neon (`DATABASE_URL_DIRECT`); a failure stops the deploy
+   5. **refuse to delete functions** (#200): compare the functions the bundle exports with
+      the deployed ones (`firebase functions:list`); if any deployed function would be
+      deleted by `--force`, stop before migrations unless `delete_functions` lists exactly
+      those names. Fails closed if the list can't be read
+   6. ensure the required APIs are enabled
+   7. **apply database migrations** to Neon (`DATABASE_URL_DIRECT`); a failure stops the deploy
       before any code changes
-   7. `firebase deploy --only hosting,functions,firestore:rules --force --non-interactive`
-   8. **smoke test the live URL** (read-only): page, SPA fallback, `/api/healthz`,
+   8. `firebase deploy --only hosting,functions,firestore:rules --force --non-interactive`
+   9. **smoke test the live URL** (read-only): page, SPA fallback, `/api/healthz`,
       `/api/readyz` (a real `SELECT 1` on Neon), validation of `POST /api/waitlist` (400),
       and the PDF endpoint
-   9. job summary: environment, project, commit, URL, status, rollback hint
+   10. job summary: environment, project, commit, URL, status, rollback hint
    10. **if the smoke test failed** (#70): a separate job, the only one with `issues: write`,
        opens an issue *"Smoke test failed after deploying production <sha>"* with the run URL,
        commit, failing checks and the rollback command (`infra/report-smoke-failure.sh`). A rerun
@@ -413,7 +417,7 @@ gh run watch -R Dropi-tn/Dropi
 Rolling back by redeploying a commit restores the Hosting files and the function code
 together. The migrate step is a no-op on rollback (migrations are never undone), which is
 why every migration must be expand-only: old code must keep working on the newer schema.
-**Warning:** `--force` deletes functions that don't exist in the redeployed commit, including **scheduled functions and their Cloud Scheduler jobs** (#114, #44 R1): rolling back past the commit that added a job stops that job until main is redeployed. To find the last good commit, see
+**Functions removed by a rollback (#200):** `--force` deletes functions that don't exist in the redeployed commit, including **scheduled functions and their Cloud Scheduler jobs** (#114, #44 R1). The deploy job therefore stops before migrations when a function would be deleted, and names them. If that is really intended (rolling back past the commit that added a worker stops that worker until `main` is redeployed), run the workflow again with **`delete_functions`** set to exactly those names, comma-separated. Prefer a fix forward, or a revert commit on `main` that keeps the worker, when the worker must keep running. To find the last good commit, see
 `git log origin/main` or the summaries of past successful runs.
 
 **Instant Hosting-only rollback** (seconds, no build): Firebase console →
