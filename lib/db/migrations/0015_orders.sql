@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS "order_events" (
 	CONSTRAINT "order_events_first_has_no_from" CHECK (("order_events"."seq" = 1) = ("order_events"."from_status" is null)),
 	CONSTRAINT "order_events_reason_format" CHECK ("order_events"."reason" ~ '^[a-z0-9_]{1,40}$')
 );--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "orders_quote_id_unique" ON "orders" USING btree ("quote_id") WHERE "orders"."quote_id" is not null;--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "orders_customer_created_idx" ON "orders" USING btree ("customer_id","created_at");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "orders_status_updated_idx" ON "orders" USING btree ("status","updated_at");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "orders_updated_idx" ON "orders" USING btree ("updated_at");--> statement-breakpoint

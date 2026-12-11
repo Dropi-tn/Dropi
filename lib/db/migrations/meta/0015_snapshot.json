@@ -1,5 +1,5 @@
 {
-  "id": "02681532-0a62-4e37-862d-76d9ebe17cd0",
+  "id": "e858e59a-287a-4f21-aaa7-0b5527f90507",
   "prevId": "d5dd9354-01c2-4173-b8a4-4ebb8aace39b",
   "version": "7",
   "dialect": "postgresql",
@@ -1724,6 +1724,22 @@
         }
       },
       "indexes": {
+        "orders_quote_id_unique": {
+          "name": "orders_quote_id_unique",
+          "columns": [
+            {
+              "expression": "quote_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"orders\".\"quote_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "orders_customer_created_idx": {
           "name": "orders_customer_created_idx",
           "columns": [

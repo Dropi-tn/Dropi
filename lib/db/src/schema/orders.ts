@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, bigserial, check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, bigserial, check, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { couriersTable } from "./couriers";
@@ -76,7 +76,7 @@ export const ordersTable = pgTable(
     dropoff: jsonb("dropoff").$type<AddressSnapshot>().notNull(),
     slotId: bigint("slot_id", { mode: "number" }).references(() => slotsTable.id),
     size: text("size").$type<ParcelSize>().notNull(),
-    // The quote the customer accepted (#146); kept when quotes are purged.
+    // The quote the customer accepted (#146), at most once; set to null when quotes are purged.
     quoteId: uuid("quote_id").references(() => quotesTable.id, { onDelete: "set null" }),
     priceTableId: uuid("price_table_id")
       .notNull()
@@ -89,6 +89,10 @@ export const ordersTable = pgTable(
   },
   (table) => [
     unique("orders_public_code_unique").on(table.publicCode),
+    // A quote books at most one order (#147).
+    uniqueIndex("orders_quote_id_unique")
+      .on(table.quoteId)
+      .where(sql`${table.quoteId} is not null`),
     // A customer's orders, newest first.
     index("orders_customer_created_idx").on(table.customerId, table.createdAt),
     // Ops list by status, and its "changed since" polling cursor (#156).

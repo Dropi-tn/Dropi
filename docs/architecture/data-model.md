@@ -190,13 +190,13 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `pickup`, `dropoff` | jsonb objects | `AddressSnapshot`: the address and recipient **copied** at booking |
 | `slot_id` | bigint, nullable, FK `slots` | booked pickup slot |
 | `size` | text | `ParcelSize` |
-| `quote_id` | uuid, nullable, FK `quotes` **on delete set null** | the accepted quote; the quote purge never blocks |
+| `quote_id` | uuid, nullable, FK `quotes` **on delete set null** | the accepted quote; **unique** when set (a quote books one order); the quote purge never blocks |
 | `price_table_id` | uuid, FK `price_tables` | where the price came from |
 | `price_millimes` | integer ≥ 0 | the delivery price, copied from the quote |
 | `cod_millimes` | integer 0–10 000 000, default 0 | cash to collect from the recipient |
 | `created_at`, `updated_at` | timestamptz | `updated_at` drives the ops polling cursor (#156) |
 
-Indexes: `(customer_id, created_at)`, `(status, updated_at)`, `(updated_at)`, `(courier_id, status)` where a courier is set.
+Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, updated_at)`, `(updated_at)`, `(courier_id, status)` where a courier is set.
 
 ### `order_events` — same file (#101)
 | Column | Type | Notes |
