@@ -23,6 +23,9 @@ artifacts/api-server/
   src/lib/pagination.ts     encodeCursor / decodeCursor for newest-first cursor pages (ADR 0006 §6)
   src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
   src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)
+  src/routes/v1/ops-contact-reveal.ts  POST /v1/ops/orders/{id}/contact-reveal: audited reveal for staff (#104)
+  src/lib/privacy/          mask.ts: maskPhone/maskName/maskAddress for staff screens (lists show masked data by
+                            default, #104); reveal.ts: revealOrderContact(), read + audit in one transaction
   src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103)
   src/lib/tracking/         link tokens (128-bit, SHA-256 stored, expire 7 days after the final status), delivery
                             codes (6 digits, scrypt-salted; 5 wrong → locked, 429, audited, ERROR log) (#103).

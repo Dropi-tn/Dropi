@@ -46,6 +46,8 @@ import type {
   ProvisionMeInput,
   Quote,
   ReplacePricesInput,
+  RevealContactInput,
+  RevealedContact,
   SlotList,
   TrackedParcel,
   TrackingLookupInput,
@@ -1258,6 +1260,83 @@ export const useActivatePriceTable = <TError = ErrorType<UnauthenticatedResponse
         TContext
       > => {
       return useMutation(getActivatePriceTableMutationOptions(options));
+    }
+
+export const getRevealOrderContactUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/orders/${id}/contact-reveal`
+}
+
+/**
+ * Staff screens show names and phones masked by default (initials, last 3 digits). This returns the full pickup and delivery snapshots (names, phones, street, landmark) for one order, and records an audit event `order.contact_reveal` with the reason code (never the data) in the same transaction. Roles `ops`, `support`, `admin`; subject to staff MFA. At most 60 reveals per hour per staff member.
+ * @summary Reveal an order's full contact details, audited (#104)
+ */
+export const revealOrderContact = async (id: string,
+    revealContactInput: RevealContactInput, options?: Parameters<typeof customFetch>[1]): Promise<RevealedContact> => {
+
+  return customFetch<RevealedContact>(getRevealOrderContactUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(revealContactInput)
+  }
+);}
+
+
+
+
+
+export const getRevealOrderContactMutationKey = () => ['revealOrderContact'] as const;
+
+export const getRevealOrderContactMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealOrderContact>>, TError,RevealOrderContactMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revealOrderContact>>, TError,RevealOrderContactMutationVariables, TContext> => {
+
+const mutationKey = getRevealOrderContactMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revealOrderContact>>, RevealOrderContactMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  revealOrderContact(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevealOrderContactMutationResult = NonNullable<Awaited<ReturnType<typeof revealOrderContact>>>
+    export type RevealOrderContactMutationBody = BodyType<RevealContactInput>
+    export type RevealOrderContactMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>
+    export type RevealOrderContactMutationVariables = {id: string;data: BodyType<RevealContactInput>}
+
+    /**
+ * Staff screens show names and phones masked by default (initials, last 3 digits). This returns the full pickup and delivery snapshots (names, phones, street, landmark) for one order, and records an audit event `order.contact_reveal` with the reason code (never the data) in the same transaction. Roles `ops`, `support`, `admin`; subject to staff MFA. At most 60 reveals per hour per staff member.
+ * @summary Reveal an order's full contact details, audited (#104)
+ */
+export const useRevealOrderContact = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealOrderContact>>, TError,RevealOrderContactMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revealOrderContact>>,
+        TError,
+        RevealOrderContactMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevealOrderContactMutationOptions(options));
     }
 
 export const getListAddressesUrl = (params?: ListAddressesParams,) => {

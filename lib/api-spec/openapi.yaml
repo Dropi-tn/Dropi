@@ -459,6 +459,52 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/orders/{id}/contact-reveal:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: revealOrderContact
+      tags: [ops]
+      summary: Reveal an order's full contact details, audited (#104)
+      description: >-
+        Staff screens show names and phones masked by default (initials, last 3 digits). This
+        returns the full pickup and delivery snapshots (names, phones, street, landmark) for one
+        order, and records an audit event `order.contact_reveal` with the reason code (never the
+        data) in the same transaction. Roles `ops`, `support`, `admin`; subject to staff MFA.
+        At most 60 reveals per hour per staff member.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevealContactInput"
+      responses:
+        "200":
+          description: The full contact details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevealedContact"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: >-
+            More than 60 reveals in an hour by one staff member (#104). `code: rate_limited`, with
+            a `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/addresses:
     get:
       operationId: listAddresses
@@ -1438,6 +1484,24 @@ components:
           minimum: 0
           maximum: 10000000
           description: Cash the courier collects from the recipient for the sender (cash on delivery). 0 or absent = none.
+    RevealContactInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [call_recipient, call_sender, failed_attempt, customer_support, dispute]
+          description: Why the staff member needs the full details (recorded in the audit log).
+    RevealedContact:
+      type: object
+      additionalProperties: false
+      required: [pickup, delivery]
+      properties:
+        pickup:
+          $ref: "#/components/schemas/AddressSnapshot"
+        delivery:
+          $ref: "#/components/schemas/AddressSnapshot"
     AddressSnapshot:
       type: object
       additionalProperties: false
