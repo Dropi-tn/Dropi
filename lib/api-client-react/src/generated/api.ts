@@ -47,6 +47,8 @@ import type {
   Quote,
   ReplacePricesInput,
   SlotList,
+  TrackedParcel,
+  TrackingLookupInput,
   UnauthenticatedResponse,
   UpdateAddressInput,
   UpdateMeInput,
@@ -2026,4 +2028,80 @@ export function useListOrderEvents<TData = Awaited<ReturnType<typeof listOrderEv
 
 
 
+
+export const getTrackParcelUrl = () => {
+
+
+
+
+  return `/api/v1/tracking`
+}
+
+/**
+ * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot and the status timeline; never names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address.
+ * @summary Follow a parcel with the token from the recipient's SMS link
+ */
+export const trackParcel = async (trackingLookupInput: TrackingLookupInput, options?: Parameters<typeof customFetch>[1]): Promise<TrackedParcel> => {
+
+  return customFetch<TrackedParcel>(getTrackParcelUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(trackingLookupInput)
+  }
+);}
+
+
+
+
+
+export const getTrackParcelMutationKey = () => ['trackParcel'] as const;
+
+export const getTrackParcelMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackParcel>>, TError,TrackParcelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof trackParcel>>, TError,TrackParcelMutationVariables, TContext> => {
+
+const mutationKey = getTrackParcelMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof trackParcel>>, TrackParcelMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  trackParcel(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TrackParcelMutationResult = NonNullable<Awaited<ReturnType<typeof trackParcel>>>
+    export type TrackParcelMutationBody = BodyType<TrackingLookupInput>
+    export type TrackParcelMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>
+    export type TrackParcelMutationVariables = {data: BodyType<TrackingLookupInput>}
+
+    /**
+ * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot and the status timeline; never names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address.
+ * @summary Follow a parcel with the token from the recipient's SMS link
+ */
+export const useTrackParcel = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackParcel>>, TError,TrackParcelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof trackParcel>>,
+        TError,
+        TrackParcelMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTrackParcelMutationOptions(options));
+    }
 

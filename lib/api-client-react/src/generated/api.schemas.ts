@@ -582,10 +582,35 @@ export const OrderStatus = {
   cancelled: 'cancelled',
 } as const;
 
+export interface TrackingLookupInput {
+  /**
+     * The token from the tracking link (22 characters, base64url).
+     * @minLength 1
+     * @maxLength 64
+     */
+  token: string;
+}
+
+export type TrackedParcelTimelineItem = {
+  status: OrderStatus;
+  at: string;
+};
+
 export interface OrderSlot {
   id: string;
   startsAt: string;
   endsAt: string;
+}
+
+export interface TrackedParcel {
+  publicCode: string;
+  status: OrderStatus;
+  pickupZoneCode: string;
+  deliveryZoneCode: string;
+  slot: OrderSlot | null;
+  /** Status changes, oldest first (no actors, no reasons). */
+  timeline: TrackedParcelTimelineItem[];
+  updatedAt: string;
 }
 
 export interface Order {

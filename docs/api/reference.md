@@ -469,6 +469,25 @@ The status history of one of the signed-in user's orders, oldest first (#148).
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/tracking`
+
+Follow a parcel with the token from the recipient's SMS link.
+
+Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot and the status timeline; never names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address.
+
+- Operation: `trackParcel` · Tag: tracking · Auth: none
+
+Request body (`application/json`, required): [TrackingLookupInput](#trackinglookupinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The tracked parcel | [TrackedParcel](#trackedparcel) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many lookups (#103): more than 30 per 10 minutes from one IP address. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
+
 ## Schemas
 
 ### Address
@@ -797,6 +816,24 @@ Type: `customer`, `courier`, `ops`, `support`, `admin`, `shop_member`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `items` | [Slot](#slot)[] | yes |  |
+
+### TrackedParcel
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `publicCode` | string | yes |  |
+| `status` | [OrderStatus](#orderstatus) | yes |  |
+| `pickupZoneCode` | string | yes |  |
+| `deliveryZoneCode` | string | yes |  |
+| `slot` | [OrderSlot](#orderslot) \| null | yes |  |
+| `timeline` | object[] | yes | Status changes, oldest first (no actors, no reasons). |
+| `updatedAt` | string (date-time) | yes |  |
+
+### TrackingLookupInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `token` | string | yes | The token from the tracking link (22 characters, base64url).; min length `1`, max length `64` |
 
 ### UpdateAddressInput
 

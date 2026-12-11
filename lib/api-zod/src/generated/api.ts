@@ -885,3 +885,34 @@ export const ListOrderEventsResponse = zod.object({
 })
 
 
+/**
+ * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot and the status timeline; never names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address.
+ * @summary Follow a parcel with the token from the recipient's SMS link
+ */
+export const trackParcelBodyTokenMin = 1;
+export const trackParcelBodyTokenMax = 64;
+
+
+
+export const TrackParcelBody = zod.object({
+  "token": zod.string().min(trackParcelBodyTokenMin).max(trackParcelBodyTokenMax).describe('The token from the tracking link (22 characters, base64url).')
+})
+
+export const TrackParcelResponse = zod.object({
+  "publicCode": zod.string(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "pickupZoneCode": zod.string(),
+  "deliveryZoneCode": zod.string(),
+  "slot": zod.union([zod.object({
+  "id": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date()
+}),zod.null()]),
+  "timeline": zod.array(zod.object({
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "at": zod.coerce.date()
+})).describe('Status changes, oldest first (no actors, no reasons).'),
+  "updatedAt": zod.coerce.date()
+})
+
+
