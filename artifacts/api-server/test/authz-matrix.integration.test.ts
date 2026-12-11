@@ -35,8 +35,11 @@ type Caller = (typeof CALLERS)[number];
 const SIGNED_IN: Caller[] = ["customer", "courier", "support", "ops", "admin"];
 
 /** Who may reach the handler (anything but 401/403). Everyone else: 401 anonymous, 403 signed in. */
-type Rule = { public: true } | { allowed: Caller[] };
+type Rule = { public: true } | { allowed: Caller[] } | { shopKeyOnly: true };
 const PUBLIC: Rule = { public: true };
+// Shop API (ADR 0020): only a shop API key gets in; every Firebase caller gets 401.
+// Keys themselves are covered by shop-api-keys.integration.test.ts.
+const SHOP_KEY_ONLY: Rule = { shopKeyOnly: true };
 const ANY_USER: Rule = { allowed: SIGNED_IN }; // ownership is checked inside (404 for others' objects)
 const PRICE_EDITORS: Rule = { allowed: ["ops", "admin"] }; // also cash (#169)
 const STAFF: Rule = { allowed: ["support", "ops", "admin"] };
@@ -49,6 +52,8 @@ const MATRIX: Record<string, Rule> = {
   "GET /seller-guide.pdf": PUBLIC,
   // Browser error reports (#197): outside /v1 by decision (no App Check on the landing page); log-only.
   "POST /client-errors": PUBLIC,
+  // Shop API (ADR 0020, #193): API keys only.
+  "GET /shop-api/v1/shop": SHOP_KEY_ONLY,
   // Reviewed public /v1 routes (routes/v1/index.ts `publicRoutes`).
   "GET /v1/config": PUBLIC,
   "GET /v1/zones": PUBLIC,
@@ -58,6 +63,11 @@ const MATRIX: Record<string, Rule> = {
   "GET /v1/me": ANY_USER,
   "POST /v1/me": ANY_USER,
   "PATCH /v1/me": ANY_USER,
+  // Shop API keys (#193): shop members of that shop (not a matrix caller; see
+  // shop-api-keys.integration.test.ts) and admins.
+  "GET /v1/shops/{shopId}/api-keys": { allowed: ["admin"] },
+  "POST /v1/shops/{shopId}/api-keys": { allowed: ["admin"] },
+  "DELETE /v1/shops/{shopId}/api-keys/{keyId}": { allowed: ["admin"] },
   "GET /v1/addresses": ANY_USER,
   "POST /v1/addresses": ANY_USER,
   "GET /v1/addresses/{id}": ANY_USER,
@@ -132,16 +142,19 @@ describe.skipIf(!hasDb)("authorization matrix (#171)", () => {
 
   it("lets only the allowed callers through, for every operation", async () => {
     const failures: string[] = [];
+    let n = Math.floor(Math.random() * 2 ** 24);
     for (const op of operations) {
       const rule = MATRIX[op.key]!;
       const url = `/api${op.path.replace(/\{[^}]+\}/g, randomUUID())}`;
       for (const caller of CALLERS) {
         let req = request(app)[op.method as (typeof METHODS)[number]](url);
         if (caller !== "anonymous") req = req.set("Authorization", `Bearer tok-${run}-${caller}`);
+        // Own client address per request: per-IP limits never decide the outcome here.
+        req = req.set("X-Forwarded-For", `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n++ & 255}`);
         // Empty bodies: allowed callers get a validation or not-found error, never a side effect.
         const { status } = op.method === "get" || op.method === "delete" ? await req : await req.send({});
-        const allowed = "public" in rule || rule.allowed.includes(caller);
-        const expected = allowed ? "not 401/403" : caller === "anonymous" ? "401" : "403";
+        const allowed = "public" in rule || ("allowed" in rule && rule.allowed.includes(caller));
+        const expected = allowed ? "not 401/403" : caller === "anonymous" || "shopKeyOnly" in rule ? "401" : "403";
         const ok = allowed ? status !== 401 && status !== 403 : status === Number(expected);
         if (!ok) failures.push(`${op.key} as ${caller}: got ${status}, expected ${expected}`);
       }

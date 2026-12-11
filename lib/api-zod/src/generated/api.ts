@@ -118,6 +118,17 @@ export const DownloadSellerGuideResponse = zod.unknown()
 
 
 /**
+ * Proves a key works. 401 `unauthenticated` (one generic message) for a missing, malformed, unknown or revoked key, or an inactive shop. 120 requests a minute per key.
+ * @summary The shop and scopes of the calling API key (#193)
+ */
+export const GetShopApiCallerResponse = zod.object({
+  "shopId": zod.uuid(),
+  "shopName": zod.string(),
+  "scopes": zod.array(zod.enum(['orders:read', 'orders:write']))
+})
+
+
+/**
  * @summary The signed-in user, with roles from the database
  */
 export const GetMeResponse = zod.object({
@@ -829,6 +840,74 @@ export const DeleteAddressParams = zod.object({
 })
 
 export const DeleteAddressResponse = zod.void()
+
+
+/**
+ * For members of the shop (`shop_member` of that shop) and admins; anyone else gets 404. Includes revoked keys. The key itself is never returned, only its `prefix`.
+ * @summary List a shop's API keys, newest first (#193)
+ */
+export const ListShopApiKeysParams = zod.object({
+  "shopId": zod.uuid()
+})
+
+export const ListShopApiKeysResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "prefix": zod.string().describe('First characters of the key (`dsk_live_` + 12), safe to display.'),
+  "scopes": zod.array(zod.enum(['orders:read', 'orders:write'])),
+  "createdAt": zod.coerce.date(),
+  "lastUsedAt": zod.coerce.date().nullable().describe('Last successful use, updated at most once a minute.'),
+  "revokedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * For members of the shop and admins (others: 404). Returns the key in `secret` exactly once: only its SHA-256 is stored, so it can't be shown again. At most 5 active keys per shop (409 `conflict`, `details.reason = "key_limit"`); an inactive shop answers 409 (`details.reason = "shop_inactive"`). Rotate by creating a new key, switching over, then revoking the old one. Audited.
+ * @summary Create an API key for the shop and show it once (#193)
+ */
+export const CreateShopApiKeyParams = zod.object({
+  "shopId": zod.uuid()
+})
+
+export const createShopApiKeyBodyNameMin = 1;
+export const createShopApiKeyBodyNameMax = 60;
+
+export const createShopApiKeyBodyScopesMin = 1;
+export const createShopApiKeyBodyScopesMax = 2;
+
+
+
+export const CreateShopApiKeyBody = zod.object({
+  "name": zod.string().min(createShopApiKeyBodyNameMin).max(createShopApiKeyBodyNameMax).describe('A label for the shop\'s own use, e.g. "WooCommerce".'),
+  "scopes": zod.array(zod.enum(['orders:read', 'orders:write'])).min(createShopApiKeyBodyScopesMin).max(createShopApiKeyBodyScopesMax)
+})
+
+export const CreateShopApiKeyResponse = zod.object({
+  "key": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "prefix": zod.string().describe('First characters of the key (`dsk_live_` + 12), safe to display.'),
+  "scopes": zod.array(zod.enum(['orders:read', 'orders:write'])),
+  "createdAt": zod.coerce.date(),
+  "lastUsedAt": zod.coerce.date().nullable().describe('Last successful use, updated at most once a minute.'),
+  "revokedAt": zod.coerce.date().nullable()
+}),
+  "secret": zod.string().describe('The API key. Shown only in this response; store it in the shop\'s server.')
+})
+
+
+/**
+ * For members of the shop and admins (others: 404). The key stops working immediately (401 on the shop API). Revoking an already revoked key is a no-op (204). Audited.
+ * @summary Revoke a shop API key at once (#193)
+ */
+export const RevokeShopApiKeyParams = zod.object({
+  "shopId": zod.uuid(),
+  "keyId": zod.uuid()
+})
+
+export const RevokeShopApiKeyResponse = zod.void()
 
 
 /**

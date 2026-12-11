@@ -74,6 +74,20 @@ Deprecated (#126): the landing page no longer links to it. Each download is logg
 |---|---|---|
 | 200 | Printable French seller guide | string (binary) (`application/pdf`) |
 
+### `GET /api/shop-api/v1/shop`
+
+The shop and scopes of the calling API key (#193).
+
+Proves a key works. 401 `unauthenticated` (one generic message) for a missing, malformed, unknown or revoked key, or an inactive shop. 120 requests a minute per key.
+
+- Operation: `getShopApiCaller` · Tag: shop-api · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The key's shop and scopes | [ShopApiCaller](#shopapicaller) (`application/json`) |
+| 401 | Missing, malformed, unknown or revoked key, or an inactive shop | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many requests for this key, or too many failed keys from one IP address | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/me`
 
 The signed-in user, with roles from the database.
@@ -473,6 +487,71 @@ Hides the address from the user (soft delete). Deleting it again, or deleting an
 | Status | Meaning | Body |
 |---|---|---|
 | 204 | Deleted | — |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/shops/{shopId}/api-keys`
+
+List a shop's API keys, newest first (#193).
+
+For members of the shop (`shop_member` of that shop) and admins; anyone else gets 404. Includes revoked keys. The key itself is never returned, only its `prefix`.
+
+- Operation: `listShopApiKeys` · Tag: shops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `shopId` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The shop's keys | [ShopApiKeyList](#shopapikeylist) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/shops/{shopId}/api-keys`
+
+Create an API key for the shop and show it once (#193).
+
+For members of the shop and admins (others: 404). Returns the key in `secret` exactly once: only its SHA-256 is stored, so it can't be shown again. At most 5 active keys per shop (409 `conflict`, `details.reason = "key_limit"`); an inactive shop answers 409 (`details.reason = "shop_inactive"`). Rotate by creating a new key, switching over, then revoking the old one. Audited.
+
+- Operation: `createShopApiKey` · Tag: shops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `shopId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ShopApiKeyInput](#shopapikeyinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | Key created; `secret` is shown only in this response | [ShopApiKeyCreated](#shopapikeycreated) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `DELETE /api/v1/shops/{shopId}/api-keys/{keyId}`
+
+Revoke a shop API key at once (#193).
+
+For members of the shop and admins (others: 404). The key stops working immediately (401 on the shop API). Revoking an already revoked key is a no-op (204). Audited.
+
+- Operation: `revokeShopApiKey` · Tag: shops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `shopId` | path | string (uuid) | yes |  |
+| `keyId` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 204 | Revoked | — |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
@@ -981,6 +1060,50 @@ Type: `customer`, `courier`, `ops`, `support`, `admin`, `shop_member`.
 |---|---|---|---|
 | `role` | [Role](#role) | yes |  |
 | `shopId` | string (uuid) \| null (uuid) | yes | Set only for `shop_member`. |
+
+### ShopApiCaller
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `shopId` | string (uuid) | yes |  |
+| `shopName` | string | yes |  |
+| `scopes` | [ShopApiScope](#shopapiscope)[] | yes |  |
+
+### ShopApiKey
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `prefix` | string | yes | First characters of the key (`dsk_live_` + 12), safe to display. |
+| `scopes` | [ShopApiScope](#shopapiscope)[] | yes |  |
+| `createdAt` | string (date-time) | yes |  |
+| `lastUsedAt` | string (date-time) \| null (date-time) | yes | Last successful use, updated at most once a minute. |
+| `revokedAt` | string (date-time) \| null (date-time) | yes |  |
+
+### ShopApiKeyCreated
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `key` | [ShopApiKey](#shopapikey) | yes |  |
+| `secret` | string | yes | The API key. Shown only in this response; store it in the shop's server. |
+
+### ShopApiKeyInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string | yes | A label for the shop's own use, e.g. "WooCommerce".; min length `1`, max length `60` |
+| `scopes` | [ShopApiScope](#shopapiscope)[] | yes | max items `2` |
+
+### ShopApiKeyList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [ShopApiKey](#shopapikey)[] | yes |  |
+
+### ShopApiScope
+
+Type: `orders:read`, `orders:write`.
 
 ### Slot
 

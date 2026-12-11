@@ -44,6 +44,19 @@
 | `GET /v1/ops/price-tables/{id}` | ops, admin | The table and its cells `{ from, to, size, amountMillimes }` (zone codes). |
 | `PUT /v1/ops/price-tables/{id}/prices` | ops, admin | Replaces all cells of a **draft** (≤ 5000; body limit 512 kB on this path only). Active/archived → 409 `conflict`; unknown zone or duplicate cell → 400 `details.invalid`. |
 | `POST /v1/ops/price-tables/{id}/activate` | ops, admin | One transaction, serialized by an advisory lock: the active table → `archived`, this draft → `active`. Already active → 200 no-op; archived or empty → 409. Every change above is audited (`price_table.create` / `update` / `activate`, counts and ids only). |
+| `GET /v1/shops/{shopId}/api-keys` | shop member of that shop, admin | The shop's API keys newest first, revoked ones included: `{ items: [{ id, name, prefix, scopes, createdAt, lastUsedAt, revokedAt }] }`. Never the key or its hash. Others: 404 (members of another shop) or 403 (no shop role) (#193, ADR 0020). |
+| `POST /v1/shops/{shopId}/api-keys` | shop member of that shop, admin | `{ name, scopes }` (`orders:read`, `orders:write`, unique) → 201 `{ key, secret }`: the `dsk_live_…` key is shown **only here** (stored as SHA-256). 409 `conflict` with `details.reason` `key_limit` (5 active keys) or `shop_inactive`. Audited (`shop_api_key.create`). |
+| `DELETE /v1/shops/{shopId}/api-keys/{keyId}` | shop member of that shop, admin | Revokes at once → 204 (again → 204); unknown or another shop's key → 404. Audited (`shop_api_key.revoke`). Rotation: create a new key, switch, revoke the old one. |
+
+## Shop API `/api/shop-api/v1` (ADR 0020)
+Machine-to-machine API for shops' own systems. Authentication **only** with a shop API key, `Authorization: Bearer dsk_live_…`; no Firebase token, no App Check, no CORS, `Cache-Control: private, no-store`. `/api/v1` never accepts keys. A key only ever sees its own shop; each operation that needs a scope checks it with `requireScope()` (403 otherwise).
+
+- Every bad credential (missing, malformed, unknown, revoked key, inactive shop) is the same 401 `unauthenticated`. More than 20 failures in 10 minutes from one IP → 429; more than 120 requests a minute per key → 429 (shared counters, #119).
+- `last_used_at` is updated at most once a minute per key.
+
+| Endpoint | Scope | Notes |
+|---|---|---|
+| `GET /shop-api/v1/shop` | any key | `{ shopId, shopName, scopes }`: proves the key works (#193). Order endpoints come with #190 and #194. |
 
 Clients call `POST /v1/me` right after every sign-in, then use the returned roles and language.
 

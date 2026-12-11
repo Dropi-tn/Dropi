@@ -54,6 +54,10 @@ import type {
   ReplacePricesInput,
   RevealContactInput,
   RevealedContact,
+  ShopApiCaller,
+  ShopApiKeyCreated,
+  ShopApiKeyInput,
+  ShopApiKeyList,
   SlotList,
   TrackedParcel,
   TrackingLookupInput,
@@ -485,6 +489,84 @@ export function useDownloadSellerGuide<TData = Awaited<ReturnType<typeof downloa
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getDownloadSellerGuideQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetShopApiCallerUrl = () => {
+
+
+
+
+  return `/api/shop-api/v1/shop`
+}
+
+/**
+ * Proves a key works. 401 `unauthenticated` (one generic message) for a missing, malformed, unknown or revoked key, or an inactive shop. 120 requests a minute per key.
+ * @summary The shop and scopes of the calling API key (#193)
+ */
+export const getShopApiCaller = async ( options?: Parameters<typeof customFetch>[1]): Promise<ShopApiCaller> => {
+
+  return customFetch<ShopApiCaller>(getGetShopApiCallerUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopApiCallerQueryKey = () => {
+    return [
+    `/api/shop-api/v1/shop`
+    ] as const;
+    }
+
+
+export const getGetShopApiCallerQueryOptions = <TData = Awaited<ReturnType<typeof getShopApiCaller>>, TError = ErrorType<ApiError>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopApiCallerQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopApiCaller>>> = ({ signal }) => getShopApiCaller({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShopApiCallerQueryResult = NonNullable<Awaited<ReturnType<typeof getShopApiCaller>>>
+export type GetShopApiCallerQueryError = ErrorType<ApiError>
+
+
+/**
+ * Proves a key works. 401 `unauthenticated` (one generic message) for a missing, malformed, unknown or revoked key, or an inactive shop. 120 requests a minute per key.
+ * @summary The shop and scopes of the calling API key (#193)
+ */
+export function useGetShopApiCaller<TData = Awaited<ReturnType<typeof getShopApiCaller>>, TError = ErrorType<ApiError>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShopApiCallerQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -2042,6 +2124,239 @@ export const useDeleteAddress = <TError = ErrorType<UnauthenticatedResponse | Fo
         TContext
       > => {
       return useMutation(getDeleteAddressMutationOptions(options));
+    }
+
+export const getListShopApiKeysUrl = (shopId: string,) => {
+
+
+
+
+  return `/api/v1/shops/${shopId}/api-keys`
+}
+
+/**
+ * For members of the shop (`shop_member` of that shop) and admins; anyone else gets 404. Includes revoked keys. The key itself is never returned, only its `prefix`.
+ * @summary List a shop's API keys, newest first (#193)
+ */
+export const listShopApiKeys = async (shopId: string, options?: Parameters<typeof customFetch>[1]): Promise<ShopApiKeyList> => {
+
+  return customFetch<ShopApiKeyList>(getListShopApiKeysUrl(shopId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListShopApiKeysQueryKey = (shopId: string,) => {
+    return [
+    `/api/v1/shops/${shopId}/api-keys`
+    ] as const;
+    }
+
+
+export const getListShopApiKeysQueryOptions = <TData = Awaited<ReturnType<typeof listShopApiKeys>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(shopId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListShopApiKeysQueryKey(shopId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listShopApiKeys>>> = ({ signal }) => listShopApiKeys(shopId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: shopId !== null && shopId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListShopApiKeysQueryResult = NonNullable<Awaited<ReturnType<typeof listShopApiKeys>>>
+export type ListShopApiKeysQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * For members of the shop (`shop_member` of that shop) and admins; anyone else gets 404. Includes revoked keys. The key itself is never returned, only its `prefix`.
+ * @summary List a shop's API keys, newest first (#193)
+ */
+export function useListShopApiKeys<TData = Awaited<ReturnType<typeof listShopApiKeys>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ shopId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListShopApiKeysQueryOptions(shopId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateShopApiKeyUrl = (shopId: string,) => {
+
+
+
+
+  return `/api/v1/shops/${shopId}/api-keys`
+}
+
+/**
+ * For members of the shop and admins (others: 404). Returns the key in `secret` exactly once: only its SHA-256 is stored, so it can't be shown again. At most 5 active keys per shop (409 `conflict`, `details.reason = "key_limit"`); an inactive shop answers 409 (`details.reason = "shop_inactive"`). Rotate by creating a new key, switching over, then revoking the old one. Audited.
+ * @summary Create an API key for the shop and show it once (#193)
+ */
+export const createShopApiKey = async (shopId: string,
+    shopApiKeyInput: ShopApiKeyInput, options?: Parameters<typeof customFetch>[1]): Promise<ShopApiKeyCreated> => {
+
+  return customFetch<ShopApiKeyCreated>(getCreateShopApiKeyUrl(shopId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shopApiKeyInput)
+  }
+);}
+
+
+
+
+
+export const getCreateShopApiKeyMutationKey = () => ['createShopApiKey'] as const;
+
+export const getCreateShopApiKeyMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopApiKey>>, TError,CreateShopApiKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createShopApiKey>>, TError,CreateShopApiKeyMutationVariables, TContext> => {
+
+const mutationKey = getCreateShopApiKeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createShopApiKey>>, CreateShopApiKeyMutationVariables> = (props) => {
+          const {shopId,data} = props ?? {};
+
+          return  createShopApiKey(shopId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateShopApiKeyMutationResult = NonNullable<Awaited<ReturnType<typeof createShopApiKey>>>
+    export type CreateShopApiKeyMutationBody = BodyType<ShopApiKeyInput>
+    export type CreateShopApiKeyMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type CreateShopApiKeyMutationVariables = {shopId: string;data: BodyType<ShopApiKeyInput>}
+
+    /**
+ * For members of the shop and admins (others: 404). Returns the key in `secret` exactly once: only its SHA-256 is stored, so it can't be shown again. At most 5 active keys per shop (409 `conflict`, `details.reason = "key_limit"`); an inactive shop answers 409 (`details.reason = "shop_inactive"`). Rotate by creating a new key, switching over, then revoking the old one. Audited.
+ * @summary Create an API key for the shop and show it once (#193)
+ */
+export const useCreateShopApiKey = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopApiKey>>, TError,CreateShopApiKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createShopApiKey>>,
+        TError,
+        CreateShopApiKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateShopApiKeyMutationOptions(options));
+    }
+
+export const getRevokeShopApiKeyUrl = (shopId: string,
+    keyId: string,) => {
+
+
+
+
+  return `/api/v1/shops/${shopId}/api-keys/${keyId}`
+}
+
+/**
+ * For members of the shop and admins (others: 404). The key stops working immediately (401 on the shop API). Revoking an already revoked key is a no-op (204). Audited.
+ * @summary Revoke a shop API key at once (#193)
+ */
+export const revokeShopApiKey = async (shopId: string,
+    keyId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRevokeShopApiKeyUrl(shopId,keyId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeShopApiKeyMutationKey = () => ['revokeShopApiKey'] as const;
+
+export const getRevokeShopApiKeyMutationOptions = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeShopApiKey>>, TError,RevokeShopApiKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeShopApiKey>>, TError,RevokeShopApiKeyMutationVariables, TContext> => {
+
+const mutationKey = getRevokeShopApiKeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeShopApiKey>>, RevokeShopApiKeyMutationVariables> = (props) => {
+          const {shopId,keyId} = props ?? {};
+
+          return  revokeShopApiKey(shopId,keyId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeShopApiKeyMutationResult = NonNullable<Awaited<ReturnType<typeof revokeShopApiKey>>>
+
+    export type RevokeShopApiKeyMutationError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+    export type RevokeShopApiKeyMutationVariables = {shopId: string;keyId: string}
+
+    /**
+ * For members of the shop and admins (others: 404). The key stops working immediately (401 on the shop API). Revoking an already revoked key is a no-op (204). Audited.
+ * @summary Revoke a shop API key at once (#193)
+ */
+export const useRevokeShopApiKey = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeShopApiKey>>, TError,RevokeShopApiKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeShopApiKey>>,
+        TError,
+        RevokeShopApiKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeShopApiKeyMutationOptions(options));
     }
 
 export const getCreateQuoteUrl = () => {
