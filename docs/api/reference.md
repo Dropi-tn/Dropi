@@ -90,6 +90,7 @@ Request body (`application/json`): [ProvisionMeInput](#provisionmeinput)
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me) | [ApiError](#apierror) (`application/json`) |
 | 409 | The phone number already belongs to another account | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many sign-in provisioning calls (#130): more than 30 per hour from one IP address. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
 
 ### `PATCH /api/v1/me`
 
