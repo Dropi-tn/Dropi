@@ -484,7 +484,8 @@ npm install --omit=dev --prefix artifacts/api-server/dist-firebase
 node infra/validate-firebase-config.mjs
 printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/.secret.local
 # Full stack + browser check (needs firebase-tools and Google Chrome; no login required):
-firebase emulators:exec --project demo-dropi --only hosting,functions \
+node infra/emulator-firebase-config.mjs        # enforcing CSP + Auth emulator origin (#359)
+firebase --config firebase.emulator.json emulators:exec --project demo-dropi --only auth,hosting,functions \
   "bash infra/emulator-test.sh && pnpm --filter @workspace/e2e exec playwright test"
 # Auth emulator tests (no Java needed; DATABASE_URL = throwaway DB, as dropi_app like CI):
 firebase emulators:exec --project demo-dropi --only auth "pnpm --filter @workspace/api-server exec vitest run emulator.test"

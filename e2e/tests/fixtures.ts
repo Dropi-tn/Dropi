@@ -4,7 +4,7 @@ export type Lang = "fr" | "ar" | "en";
 
 // Shared fixtures (#71):
 // - `lang`: the project's language (playwright.config.ts metadata);
-// - every page records uncaught errors and CSP violations (Report-Only included, #79)
+// - every page records uncaught errors and CSP violations (the CSP is enforced, #359)
 //   and the test fails if any occurred;
 // - each test gets its own client address (X-Forwarded-For; loopback is a trusted
 //   proxy), so the waitlist's per-IP limit (#120) never couples tests together.

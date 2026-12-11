@@ -42,6 +42,11 @@ done
 app_js="$(curl -sS --max-time 20 "$BASE_URL/app" | grep -o '/web-assets/app-[A-Za-z0-9_-]*\.js' | head -n1)"
 expect "GET app bundle cached as immutable" \
   "$(curl -sS --max-time 20 -D - -o /dev/null "$BASE_URL$app_js" | tr -d '\r' | grep -ci '^cache-control:.*immutable' || true)" 1
+# The Content-Security-Policy is enforced, not only reported (#359).
+for p in / /app /ops; do
+  csp="$(curl -sS --max-time 20 -D - -o /dev/null "$BASE_URL$p" | tr -d '\r' | grep -ci '^content-security-policy:' || true)"
+  expect "GET $p sends an enforcing Content-Security-Policy" "$([[ "${csp:-0}" -ge 1 ]] && echo yes || echo no)" yes
+done
 expect "GET /api/healthz body"        "$(curl -sS --max-time 20 "$BASE_URL/api/healthz")" '{"status":"ok"}'
 expect "GET /api/readyz (database)"  "$(curl -sS --max-time 20 "$BASE_URL/api/readyz")" '{"status":"ok"}'
 expect "POST /api/waitlist invalid -> 400" \
