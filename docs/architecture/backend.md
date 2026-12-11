@@ -8,7 +8,8 @@ artifacts/api-server/
   build.mjs                 esbuild: target `server` → dist/, target `firebase` → dist-firebase/ (+ generated package.json)
   src/app.ts                Express app: pino-http logging, cors, JSON body, mounts router at /api
   src/index.ts              local server entry (requires PORT)
-  src/function.ts           Cloud Function entry (region, runtime SA, secrets, maxInstances)
+  src/function.ts           Cloud Function entries: `api` (region, runtime SA, secrets, maxInstances) and the
+                            scheduled `outboxRelay` (every 2 min, Africa/Tunis: SMS #164, shop webhooks #194)
   src/routes/index.ts       mounts domain routers
   src/routes/health.ts      GET /healthz (no DB) and GET /readyz (SELECT 1)
   src/routes/waitlist/      POST /waitlist, GET /seller-guide.pdf
@@ -33,7 +34,7 @@ artifacts/api-server/
   src/lib/sms/               SMS sender (#164, ADR 0017): smsOutbox() = one outbox row per message (dedupe
                             order:<id>:<event>:<audience>); runSmsBatch() claims due rows (SKIP LOCKED, claim committed
                             before the provider call), never resends an unknown outcome, retries refusals with backoff,
-                            daily cap; templates.ts (FR/EN GSM-7, AR, no address/name); provider.ts (Twilio adapter)
+                            daily cap; pollDeliveryReports() asks the provider for the status of recent SMS; templates.ts (FR/EN GSM-7, AR, no address/name); provider.ts (Twilio adapter)
   src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103)
   src/lib/tracking/         link tokens (128-bit, SHA-256 stored, expire 7 days after the final status), delivery
                             codes (6 digits, scrypt-salted; 5 wrong → locked, 429, audited, ERROR log) (#103).

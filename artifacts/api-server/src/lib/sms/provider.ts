@@ -16,6 +16,11 @@ export interface SmsProvider {
   send(to: string, body: string): Promise<SendOutcome>;
   /** Parses a delivery-report callback (form fields); null when it is not one. */
   parseDeliveryReport(fields: Record<string, unknown>): DeliveryReport | null;
+  /**
+   * Asks the provider for a message's delivery status (polling, ADR 0017: no public
+   * webhook, since App Check guards every /v1 route). Null when it cannot tell now.
+   */
+  fetchDeliveryReport(providerMessageId: string): Promise<DeliveryReport | null>;
 }
 
 export type TwilioConfig = {
@@ -59,6 +64,26 @@ export function twilioProvider(config: TwilioConfig, fetchImpl: typeof fetch = f
       if (res.ok && typeof data.sid === "string") return { status: "sent", providerMessageId: data.sid };
       const error = `http_${res.status}${data.code ? `_${data.code}` : ""}`;
       return res.status === 429 || res.status >= 500 ? { status: "retry", error } : { status: "failed", error };
+    },
+    async fetchDeliveryReport(providerMessageId) {
+      if (!/^(SM|MM)[0-9a-f]{32}$/.test(providerMessageId)) return null;
+      try {
+        const res = await fetchImpl(`${TWILIO_API}/Accounts/${config.accountSid}/Messages/${providerMessageId}.json`, {
+          headers: { Authorization: auth },
+          redirect: "error",
+          signal: AbortSignal.timeout(config.timeoutMs ?? 10_000),
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as { status?: unknown; error_code?: unknown };
+        if (typeof data.status !== "string") return null;
+        return {
+          providerMessageId,
+          status: data.status,
+          errorCode: data.error_code === null || data.error_code === undefined ? null : String(data.error_code),
+        };
+      } catch {
+        return null;
+      }
     },
     parseDeliveryReport(fields) {
       const sid = fields["MessageSid"];

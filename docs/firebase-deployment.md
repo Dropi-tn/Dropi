@@ -32,6 +32,7 @@ flowchart LR
 | API: `/api/healthz`, `/api/readyz`, `POST /api/waitlist`, `/api/seller-guide.pdf` | `artifacts/api-server` (Express 5). `src/function.ts` wraps it, `build.mjs --target=firebase` bundles it to `dist-firebase/` | Cloud Functions 2nd gen (`api`, `europe-west1`) |
 | Waitlist data | `lib/db` (Drizzle schema), `lib/db/migrations` (committed SQL) | Neon PostgreSQL (outside Google Cloud), table `waitlist_signups` |
 | Database credentials | `DATABASE_URL` | Google Secret Manager (function) + GitHub Environment secret (migrations) |
+| SMS provider (#164) | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SENDER` | Google Secret Manager (functions) + GitHub Environment secrets (source of truth, ADR 0008) |
 | Email queue (Trigger Email, ADR 0011) | `firestore.rules` (deny all client access), `firestore.indexes.json` (empty) | Firestore `(default)` database in `eur3`, collections `mail` and `mail_templates`; TTL on `mail.delivery.expireAt` |
 | Deploy config | `firebase.json` | — |
 | Project infrastructure (APIs, service accounts, IAM, WIF) | `infra/bootstrap.sh` | IAM, Workload Identity Federation |
@@ -151,7 +152,7 @@ You need two things:
    - enables the required APIs (`REQUIRED_APIS` in the script)
    - checks that the project is on the Blaze plan
    - creates the default Hosting site `dropi-tn` if it's missing
-   - creates the Secret Manager secret `DATABASE_URL` and **prompts (hidden) for its value**
+   - creates the Secret Manager secrets `DATABASE_URL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_SENDER` (#164) and **prompts (hidden) for each value** (no Twilio account yet: enter a placeholder such as `unset`; the SMS stay off while the `sms` setting is off)
      the first time: paste Neon's *pooled* connection string. Grants read access to the
      function's runtime SA and admin on that one secret to the deployer.
    - creates `WEBHOOK_SIGNING_KEY` with a **generated** random value (32 bytes from
@@ -266,12 +267,12 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 | | | `roles/artifactregistry.admin` | function images; `--force` sets the image cleanup policy |
 | | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules`, #224); Cloud Storage rules later. No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
 | | | `roles/cloudscheduler.admin` | create, update and delete the Cloud Scheduler job of each scheduled function (`onSchedule`, #114). The job calls the function with an OIDC token of `dropi-api-runtime`, which the deployer may already act as |
-| | | `roles/secretmanager.admin` **on secret `DATABASE_URL` only** | the CLI verifies/grants the runtime SA's access on every deploy |
+| | | `roles/secretmanager.admin` **on the function secrets only** (`DATABASE_URL`, `TWILIO_*`) | the CLI verifies/grants the runtime SA's access on every deploy |
 | | | `roles/serviceusage.serviceUsageAdmin` | the CLI calls `generateServiceIdentity` for 2nd-gen functions; the workflow re-enables required APIs |
 | | | `roles/browser` | read project metadata, billing state (Blaze check) and IAM policy (CLI pre-checks) |
 | | | `roles/iam.serviceAccountUser` **on `dropi-api-runtime`, the default compute SA and (if it exists) the App Engine default SA `<project>@appspot.gserviceaccount.com` only** (the CLI checks the latter before every functions deploy) | deploy functions that run as or build with those accounts |
 | | | `roles/iam.workloadIdentityUser` **on itself**, for `principalSet://…/attribute.deploy_target/production:refs/heads/main` | lets only the production job impersonate it |
-| `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string |
+| `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` and `outboxRelay` functions at runtime | `roles/secretmanager.secretAccessor` **on the function secrets only** | read the Neon connection string and the Twilio credentials |
 | | | `roles/datastore.user` | write `mail` documents to the Firestore email queue (outbox relay, ADR 0011). The smallest predefined role that writes documents; it also reads them, which the status sync (#228) needs. Firestore holds only the queue |
 | `dropi-db-backup@dropi-tn.iam.gserviceaccount.com` | the nightly backup job (`backup.yml`, #57), via WIF from the GitHub Environment `backup` on `main` only | `roles/storage.objectCreator` **on bucket `dropi-tn-db-backups` only** | upload one dump per night. It can't read, list, overwrite or delete objects, and has no project role. Runbook: [runbooks/backup.md](runbooks/backup.md) |
 | `dropi-db-restore-check@dropi-tn.iam.gserviceaccount.com` | the weekly restore check (`restore-check.yml`, #62), via WIF from the GitHub Environment `restore-check` on `main` only | `roles/storage.objectViewer` **on bucket `dropi-tn-db-backups` only** | read and list the dumps to restore the newest into a throwaway Postgres in the runner. It can't write or delete objects, and has no project role or database access |
@@ -313,6 +314,8 @@ for debugging.
 | `DATABASE_URL` | GitHub Environment secret | **source of truth** for the runtime credential; synced to Secret Manager by the deploy job (ADR 0008) | Neon *pooled* connection string for the least-privilege role `dropi_app` (#63) |
 | `DATABASE_URL_BACKUP` | GitHub Environment secret (`backup`) | the nightly backup job only (#57) | Neon *direct* connection string for the read-only role `dropi_backup` |
 | `DATABASE_URL` | **Google Secret Manager** (`dropi-tn`) | the `api` function at runtime (`defineSecret`) | copy of the GitHub secret, updated by the deploy job only when it changes |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SENDER` | GitHub Environment secrets + **Google Secret Manager** | the `outboxRelay` scheduled function (#164, renamed from `smsRelay` by ADR 0021) | synced like `DATABASE_URL`; `TWILIO_SENDER` = Messaging Service SID (`MG…`) or the registered sender ID. The deploy stops early if any function secret has no value |
+| `WEBHOOK_SIGNING_KEY` | **Google Secret Manager** only (generated by `infra/bootstrap.sh`, never typed or stored elsewhere) | the `api` and `outboxRelay` functions (#194, ADR 0021) | not synced from GitHub; rotate only after a leak ([runbook](runbooks/secret-rotation.md)) |
 
 Never commit a connection string and never put it in client code. **Rotation (ADR 0008):** change
 the role's password in Neon (or `ALTER ROLE … PASSWORD` as the owner), update the matching GitHub
@@ -474,6 +477,7 @@ The value is checked against the registry before anything is written. The change
 | `Missing secret DATABASE_URL_DIRECT` | GitHub Environment secret not set | §5 |
 | Migrate step fails (`password authentication failed`, `ENOTFOUND`) | wrong/rotated `DATABASE_URL_DIRECT` | update the secret (direct URL, no `-pooler`) |
 | Deploy: `Secret DATABASE_URL … not found` / `Permission denied on secret` | Secret Manager secret missing or deployer lacks admin on it | Re-run the bootstrap (it prompts for the value) |
+| Deploy: `Function secrets without a value: TWILIO_…` | the Twilio secrets (#164) were never created | Re-run the bootstrap as a project Owner (placeholder `unset` is fine until Twilio is set up), or set the GitHub Environment secrets |
 | Smoke test `/api/readyz` → 503 | Function can't reach Neon: bad/rotated `DATABASE_URL` secret, or Neon is down/suspended past the timeout | Check Neon; update the secret and redeploy. Check the function logs: `gcloud functions logs read api --region europe-west1 --project dropi-tn` (or Firebase console → Functions → Logs) |
 | Smoke test times out on `/api/healthz` | Function failed to start | Function logs (above). Reproduce locally with the emulator test (below) |
 | `hosting rewrite … uses region X but function api deploys to Y` | `firebase.json` and `src/function.ts` disagree | Make them match (both `europe-west1`) |

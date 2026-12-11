@@ -25,6 +25,7 @@ describe.skipIf(!hasDb)("SMS worker (#164)", () => {
         return reply(sent.length);
       }),
       parseDeliveryReport: () => null,
+      fetchDeliveryReport: async () => null as import("../src/lib/sms/provider").DeliveryReport | null,
     };
     return { provider, sent };
   };
@@ -218,8 +219,36 @@ describe.skipIf(!hasDb)("SMS worker (#164)", () => {
         throw new Error("boom");
       }),
       parseDeliveryReport: () => null,
+      fetchDeliveryReport: async () => null,
     };
     expect(await batch(crashing.id, boom)).toMatchObject({ failed: 1 });
     expect(await rowsOf(crashing.id)).toMatchObject([{ status: "failed", last_error: "internal_error" }]);
+  });
+
+  it("polls delivery reports for recent SMS and stores the final status", async () => {
+    const order = await newOrder();
+    await enqueue(order.id, "booked");
+    const { provider } = fakeProvider(ok);
+    await batch(order.id, provider);
+    const statuses: Record<string, { status: string; errorCode: string | null }> = {};
+    const rows = await rowsOf(order.id);
+    statuses[String(rows[0]!.payload["providerMessageId"])] = { status: "delivered", errorCode: null };
+    statuses[String(rows[1]!.payload["providerMessageId"])] = { status: "undelivered", errorCode: "30003" };
+    const reporter = {
+      ...provider,
+      fetchDeliveryReport: vi.fn(async (id: string) => (statuses[id] ? { providerMessageId: id, ...statuses[id]! } : null)),
+    };
+    const scope = { provider: reporter, dedupeKeyPrefix: `order:${order.id}:` };
+    // Too recent: not asked yet.
+    expect(await sms.pollDeliveryReports(scope)).toMatchObject({ checked: 0 });
+    const later = new Date(Date.now() + 5 * 60 * 1000);
+    expect(await sms.pollDeliveryReports({ ...scope, now: later })).toEqual({ checked: 2, delivered: 1, notDelivered: 1 });
+    expect((await rowsOf(order.id)).map((r) => [r.payload["deliveryStatus"], r.payload["deliveryErrorCode"]])).toEqual([
+      ["delivered", null],
+      ["undelivered", "30003"],
+    ]);
+    // Final statuses are not asked again.
+    expect(await sms.pollDeliveryReports({ ...scope, now: later })).toMatchObject({ checked: 0 });
+    expect(reporter.fetchDeliveryReport).toHaveBeenCalledTimes(2);
   });
 });
