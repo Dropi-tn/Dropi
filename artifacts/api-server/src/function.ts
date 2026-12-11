@@ -4,7 +4,10 @@
 import { setGlobalOptions } from "firebase-functions/v2";
 import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import app from "./app";
+import { flags } from "./lib/flags";
+import { runSmsBatch, twilioProvider } from "./lib/sms";
 
 // Neon connection string (pooled URL), stored in Google Secret Manager and
 // exposed to the function as process.env.DATABASE_URL. Never shipped to clients.
@@ -32,3 +35,37 @@ setGlobalOptions({
 });
 
 export const api = onRequest({ invoker: "public", secrets: [databaseUrl] }, app);
+
+// SMS sender (#164, ADR 0017): sends the outbox SMS rows every 2 minutes while the
+// `sms` setting is on. One instance, so two runs never overlap; the worker's claim
+// (SKIP LOCKED) protects against it anyway. Twilio credentials: Secret Manager,
+// created by infra/bootstrap.sh and synced from GitHub by the deploy (ADR 0008).
+const twilioAccountSid = defineSecret("TWILIO_ACCOUNT_SID");
+const twilioAuthToken = defineSecret("TWILIO_AUTH_TOKEN");
+// Messaging Service SID (MG…) or the registered alphanumeric sender ID.
+const twilioSender = defineSecret("TWILIO_SENDER");
+
+export const smsRelay = onSchedule(
+  {
+    schedule: "every 2 minutes",
+    timeZone: "Africa/Tunis",
+    secrets: [databaseUrl, twilioAccountSid, twilioAuthToken, twilioSender],
+    maxInstances: 1,
+    timeoutSeconds: 120,
+    retryCount: 0, // the next run picks up what is left; a platform retry could double-send
+  },
+  async () => {
+    const current = await flags.get();
+    if (!current.sms) return;
+    await runSmsBatch({
+      provider: twilioProvider({
+        accountSid: twilioAccountSid.value(),
+        authToken: twilioAuthToken.value(),
+        sender: twilioSender.value(),
+      }),
+      flags: current,
+      // Tracking page origin; the custom domain (#199) will replace it.
+      linkBase: `https://${process.env.GCLOUD_PROJECT}.web.app`,
+    });
+  },
+);

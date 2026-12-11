@@ -103,7 +103,9 @@ MAIL_TTL_FIELD="delivery.expireAt"
 # Secrets the function reads (firebase-functions defineSecret). Values are
 # prompted for (hidden) when the secret has no version yet; never pass them as
 # arguments or commit them.
-FUNCTION_SECRETS=(DATABASE_URL)
+# TWILIO_*: SMS sender (#164, ADR 0017); TWILIO_SENDER is the Messaging Service SID
+# (MG…) or the registered alphanumeric sender ID.
+FUNCTION_SECRETS=(DATABASE_URL TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_SENDER)
 # Secrets whose value is random, generated here (never typed or shown): 32 bytes, base64.
 # WEBHOOK_SIGNING_KEY: master key the shop webhook secrets are derived from (#194, ADR 0021).
 GENERATED_SECRETS=(WEBHOOK_SIGNING_KEY)
