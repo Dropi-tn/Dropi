@@ -8,8 +8,19 @@ const hasDb = Boolean(process.env.DATABASE_URL);
 
 // Owned by the migrator only (0001_app_role.sql revokes it from the app role).
 const MIGRATOR_ONLY = new Set(["__drizzle_migrations"]);
-// Append-only by design (0002_audit_events.sql): the app role may only INSERT and SELECT.
-const APPEND_ONLY = new Set(["audit_events"]);
+// Append-only tables (audit_events in 0002, and any later one) carry a trigger named
+// `<table>_no_update_delete`; the app role may only INSERT and SELECT on them. Found
+// from the schema, not a list, so the previous code's tests still pass when a new
+// append-only table is added (the rollback-compat job runs them on the new schema).
+const appendOnlyTables = async (pool: { query: (text: string) => Promise<{ rows: { table: string }[] }> }) =>
+  new Set(
+    (
+      await pool.query(
+        `select c.relname as table from pg_trigger t join pg_class c on c.oid = t.tgrelid
+          where not t.tgisinternal and t.tgname = c.relname || '_no_update_delete'`,
+      )
+    ).rows.map((r) => r.table),
+  );
 
 describe.skipIf(!hasDb)("restricted app role dropi_app", () => {
   let dbModule: typeof import("@workspace/db");
@@ -33,6 +44,8 @@ describe.skipIf(!hasDb)("restricted app role dropi_app", () => {
     );
     const tables = rows.filter((r) => !MIGRATOR_ONLY.has(r.tablename));
     expect(tables.length).toBeGreaterThan(0);
+    const APPEND_ONLY = await appendOnlyTables(dbModule.pool);
+    expect(APPEND_ONLY.has("audit_events")).toBe(true);
     const broken = tables.filter((r) => !(r.sel && r.ins && (APPEND_ONLY.has(r.tablename) || (r.upd && r.del))));
     expect(broken.map((r) => r.tablename)).toEqual([]);
   });
