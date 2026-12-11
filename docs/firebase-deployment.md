@@ -269,6 +269,7 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 | `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string |
 | | | `roles/datastore.user` | write `mail` documents to the Firestore email queue (outbox relay, ADR 0011). The smallest predefined role that writes documents; it also reads them, which the status sync (#228) needs. Firestore holds only the queue |
 | `dropi-db-backup@dropi-tn.iam.gserviceaccount.com` | the nightly backup job (`backup.yml`, #57), via WIF from the GitHub Environment `backup` on `main` only | `roles/storage.objectCreator` **on bucket `dropi-tn-db-backups` only** | upload one dump per night. It can't read, list, overwrite or delete objects, and has no project role. Runbook: [runbooks/backup.md](runbooks/backup.md) |
+| `dropi-db-restore-check@dropi-tn.iam.gserviceaccount.com` | the weekly restore check (`restore-check.yml`, #62), via WIF from the GitHub Environment `restore-check` on `main` only | `roles/storage.objectViewer` **on bucket `dropi-tn-db-backups` only** | read and list the dumps to restore the newest into a throwaway Postgres in the runner. It can't write or delete objects, and has no project role or database access |
 | `<PROJECT_NUMBER>-compute@developer.gserviceaccount.com` (Google-managed default) | Cloud Build for 2nd-gen functions | `roles/cloudbuild.builds.builder` | newer projects no longer grant this by default, so builds fail without it |
 
 The deployer has **no** Owner, Editor or IAM-admin rights and can't change project IAM, so IAM
@@ -296,6 +297,7 @@ for debugging.
 | `APP_CHECK_SITE_KEY` | Environment | for sign-in | `6Lc…` | public reCAPTCHA Enterprise site key of the web app registered in App Check (§3 D). Built into the customer app. Without it the deploy warns, and `/api/v1` calls from the app get 401 `app_check_required` |
 | `FIREBASE_APP_ID` | Environment | for sign-in | `1:324597913182:web:…` | public ID of the `dropi-web` Firebase web app (Project settings → Your apps). App Check needs it; built into the customer app because Hosting's `/__/firebase/init.json` omits it unless the app is linked to the site |
 | `GCP_BACKUP_SERVICE_ACCOUNT`, `BACKUP_BUCKET` | Environment `backup` only | for backups | `dropi-db-backup@dropi-tn.iam.gserviceaccount.com`, `dropi-tn-db-backups` | printed by `bootstrap.sh`; the `backup` environment also needs `GCP_PROJECT_ID` and `GCP_WORKLOAD_IDENTITY_PROVIDER` ([runbooks/backup.md](runbooks/backup.md)) |
+| `GCP_RESTORE_CHECK_SERVICE_ACCOUNT`, `BACKUP_BUCKET` | Environment `restore-check` only | for the restore check (#62) | `dropi-db-restore-check@dropi-tn.iam.gserviceaccount.com`, `dropi-tn-db-backups` | printed by `bootstrap.sh`; also `GCP_PROJECT_ID` and `GCP_WORKLOAD_IDENTITY_PROVIDER`; no secrets |
 | `PROD_DEPLOYERS` | Repository | yes | `Bouchiba43,firas-ben-said` | GitHub logins allowed to run *Deploy — production* (#90) |
 
 **Secrets** (Settings → Environments → *env* → Secrets):

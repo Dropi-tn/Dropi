@@ -96,6 +96,27 @@ jobs:
       - name: Build and verify (tests incl. Postgres integration, build, Firebase config)
         uses: ./.github/actions/build-and-verify
 
+      - name: Backup restore check (#62) on a dump of the test database, plus empty and corrupted dumps
+        # Same script as the weekly restore-check.yml; here the dump is of the CI database.
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/restore"; mkdir -p "$dir"
+          pg() { docker run --rm --network host -e DATABASE_URL -v "$dir:/out" postgres:18 "$@"; }
+          pg sh -c 'pg_dump --format=custom --dbname="$DATABASE_URL" --file=/out/good.dump'
+          : > "$dir/empty.dump"
+          python3 -c "import sys; b=bytearray(open(sys.argv[1],'rb').read()); i=len(b)*2//3; b[i:i+4000]=b'\\xff'*4000; open(sys.argv[2],'wb').write(b)" "$dir/good.dump" "$dir/corrupt.dump"
+          for name in good empty corrupt; do
+            pg sh -c "psql \"\$DATABASE_URL\" -qc 'create database restore_$name'"
+          done
+          base="${DATABASE_URL%/*}"
+          RESTORE_URL="$base/restore_good" bash infra/restore-check.sh "$dir/good.dump"
+          for bad in empty corrupt; do
+            if RESTORE_URL="$base/restore_$bad" GITHUB_STEP_SUMMARY=/dev/null bash infra/restore-check.sh "$dir/$bad.dump"; then
+              echo "::error::the restore check accepted the $bad dump"; exit 1
+            fi
+          done
+          rm -rf "$dir"
+
       - name: Functions bundle loads without DATABASE_URL (deploy-time discovery)
         run: env -u DATABASE_URL node -e 'import("./artifacts/api-server/dist-firebase/index.mjs").then(m => { if (typeof m.api !== "function") process.exit(1); process.exit(0); })'
 

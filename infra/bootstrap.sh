@@ -30,6 +30,9 @@ BACKUP_ENVIRONMENT="backup"        # GitHub Environment of .github/workflows/bac
 BACKUP_BRANCH="main"
 BACKUP_LOCATION="europe-west1"
 BACKUP_RETENTION_DAYS=30
+# Weekly restore check (#62): reads the backup bucket only, from its own Environment.
+RESTORE_CHECK_SA_ID="dropi-db-restore-check"
+RESTORE_CHECK_ENVIRONMENT="restore-check"   # GitHub Environment of .github/workflows/restore-check.yml
 ENVIRONMENTS=()   # entries: <github-environment>=<branch>
 PROJECT_ID=""
 GITHUB_REPO=""
@@ -402,6 +405,11 @@ ok "uniform access, public access prevented, objects deleted after $BACKUP_RETEN
 "${GC[@]}" storage buckets add-iam-policy-binding "$BACKUP_BUCKET" \
   --member="serviceAccount:$BACKUP_SA" --role=roles/storage.objectCreator >/dev/null
 ok "roles/storage.objectCreator on $BACKUP_BUCKET only -> $BACKUP_SA"
+RESTORE_CHECK_SA="$RESTORE_CHECK_SA_ID@$PROJECT_ID.iam.gserviceaccount.com"
+ensure_sa "$RESTORE_CHECK_SA_ID" "Weekly backup restore check (GitHub Actions)"
+"${GC[@]}" storage buckets add-iam-policy-binding "$BACKUP_BUCKET" \
+  --member="serviceAccount:$RESTORE_CHECK_SA" --role=roles/storage.objectViewer >/dev/null
+ok "roles/storage.objectViewer on $BACKUP_BUCKET only -> $RESTORE_CHECK_SA (read, never write or delete)"
 
 # --- 5. Workload Identity Federation -----------------------------------------
 log "Ensuring Workload Identity Pool '$POOL_ID'"
@@ -452,6 +460,12 @@ log "Allowing the '$BACKUP_ENVIRONMENT' GitHub Environment to impersonate the ba
   --member="principalSet://iam.googleapis.com/$POOL_RESOURCE/attribute.deploy_target/$BACKUP_ENVIRONMENT:refs/heads/$BACKUP_BRANCH" >/dev/null
 ok "environment '$BACKUP_ENVIRONMENT' on branch '$BACKUP_BRANCH' -> $BACKUP_SA"
 
+log "Allowing the '$RESTORE_CHECK_ENVIRONMENT' GitHub Environment to impersonate the restore-check SA (#62)"
+"${GC[@]}" iam service-accounts add-iam-policy-binding "$RESTORE_CHECK_SA" \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/$POOL_RESOURCE/attribute.deploy_target/$RESTORE_CHECK_ENVIRONMENT:refs/heads/$BACKUP_BRANCH" >/dev/null
+ok "environment '$RESTORE_CHECK_ENVIRONMENT' on branch '$BACKUP_BRANCH' -> $RESTORE_CHECK_SA"
+
 # --- 6. Output ----------------------------------------------------------------
 WIF_PROVIDER="$POOL_RESOURCE/providers/$PROVIDER_ID"
 log "Done. Configure these GitHub Environment variables (not secrets; none are sensitive):"
@@ -487,5 +501,13 @@ cat <<EOF
     gh variable set GCP_BACKUP_SERVICE_ACCOUNT     -R $GITHUB_REPO --env $BACKUP_ENVIRONMENT --body '$BACKUP_SA'
     gh variable set BACKUP_BUCKET                  -R $GITHUB_REPO --env $BACKUP_ENVIRONMENT --body '${BACKUP_BUCKET#gs://}'
     gh secret set DATABASE_URL_BACKUP              -R $GITHUB_REPO --env $BACKUP_ENVIRONMENT   # paste the URL when prompted
+
+  Environment: $RESTORE_CHECK_ENVIRONMENT (weekly backup restore check, #62; no secrets)
+    gh api -X PUT repos/$GITHUB_REPO/environments/$RESTORE_CHECK_ENVIRONMENT >/dev/null
+    gh variable set GCP_PROJECT_ID                    -R $GITHUB_REPO --env $RESTORE_CHECK_ENVIRONMENT --body '$PROJECT_ID'
+    gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER    -R $GITHUB_REPO --env $RESTORE_CHECK_ENVIRONMENT --body '$WIF_PROVIDER'
+    gh variable set GCP_RESTORE_CHECK_SERVICE_ACCOUNT -R $GITHUB_REPO --env $RESTORE_CHECK_ENVIRONMENT --body '$RESTORE_CHECK_SA'
+    gh variable set BACKUP_BUCKET                     -R $GITHUB_REPO --env $RESTORE_CHECK_ENVIRONMENT --body '${BACKUP_BUCKET#gs://}'
+    Restrict its deployment branches to main (Settings -> Environments -> restore-check).
 EOF
 echo

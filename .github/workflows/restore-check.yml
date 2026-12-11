@@ -1,0 +1,124 @@
+name: Weekly backup restore check
+
+# Proves the nightly backup (#57) can be restored (#62): downloads the newest dump from
+# the backup bucket and restores it into a throwaway Postgres 18 service container with
+# infra/restore-check.sh (row counts and restore time in the run summary). Never
+# restores into Neon.
+#
+# Least privilege: its own GitHub Environment `restore-check` (main only) impersonates
+# `dropi-db-restore-check`, which may only read objects in the backup bucket
+# (roles/storage.objectViewer on that bucket). No database credentials: the target is
+# the service container. The dump holds personal data: never uploaded as an artifact
+# or logged; only counts are printed.
+on:
+  schedule:
+    - cron: "47 3 * * 0" # Sundays 04:47 in Tunisia, after the nightly backup (02:17)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: db-restore-check
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    name: Restore the newest dump
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: restore-check
+    permissions:
+      contents: read
+      id-token: write
+    services:
+      postgres:
+        # Same major version as production (Neon, Postgres 18); throwaway.
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: restore_check
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      BUCKET: ${{ vars.BACKUP_BUCKET }}
+      # A dump older than this means the nightly backup stopped.
+      MAX_AGE_HOURS: 48
+    steps:
+      - name: Check configuration
+        run: |
+          [[ -n "$BUCKET" ]] || { echo "::error::Environment variable BACKUP_BUCKET is not set (docs/runbooks/backup.md)"; exit 1; }
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_RESTORE_CHECK_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+
+      - name: Download the newest dump
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/restore"
+          # Objects are kept 30 days (one per day), so one page lists them all.
+          curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" \
+            "https://storage.googleapis.com/storage/v1/b/$BUCKET/o?maxResults=1000&fields=items(name,timeCreated,size)" \
+            > "$RUNNER_TEMP/restore/list.json"
+          read -r name created < <(jq -r '[.items // [] | .[] | select(.name | endswith(".dump"))] | max_by(.timeCreated) // empty | "\(.name) \(.timeCreated)"' "$RUNNER_TEMP/restore/list.json")
+          [[ -n "${name:-}" ]] || { echo "::error::No dump in gs://$BUCKET"; exit 1; }
+          age_hours=$(( ($(date +%s) - $(date -d "$created" +%s)) / 3600 ))
+          (( age_hours <= MAX_AGE_HOURS )) || { echo "::error::The newest dump ($name) is ${age_hours} h old: the nightly backup has stopped"; exit 1; }
+          curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" -o "$RUNNER_TEMP/restore/dropi.dump" \
+            "https://storage.googleapis.com/storage/v1/b/$BUCKET/o/$(jq -rn --arg n "$name" '$n|@uri')?alt=media"
+          echo "Newest dump: gs://$BUCKET/$name (${age_hours} h old, $(stat -c %s "$RUNNER_TEMP/restore/dropi.dump") bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Restore and check
+        env:
+          RESTORE_URL: postgres://postgres:postgres@localhost:5432/restore_check
+        run: bash infra/restore-check.sh "$RUNNER_TEMP/restore/dropi.dump"
+
+      - name: Remove the local dump
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/restore"
+
+  failure-issue:
+    name: Open an issue on failure
+    needs: restore
+    if: failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TITLE: Weekly backup restore check failed
+    steps:
+      - name: Open or update the restore check failure issue
+        run: |
+          set -euo pipefail
+          number=$(gh issue list -R "$REPO" --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          body="The weekly restore check of the database backup failed: $RUN_URL
+
+          The newest backup may not be restorable, or the nightly backup has stopped. Check the run log, then the nightly backup runs. Runbook: docs/runbooks/backup.md. Close this issue after a green run."
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" -R "$REPO" --body "Failed again: $RUN_URL"
+          else
+            gh issue create -R "$REPO" --title "$TITLE" --body "$body"
+          fi
