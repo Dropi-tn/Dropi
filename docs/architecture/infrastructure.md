@@ -28,6 +28,8 @@ Shared steps: `.github/actions/setup-workspace`, `build-and-verify`, `setup-fire
 
 **The CSP hash must match the built `index.html`.** Any edit to the inline style changes its hash: `infra/validate-firebase-config.mjs` (CI and every deploy) fails and prints the new `'sha256-…'` value to put in `firebase.json`, and the Playwright suite fails on any CSP violation (Report-Only included). Hashes are computed on the LF checkout used by CI; a Windows checkout with `core.autocrlf` yields different hashes, so take the value from CI. The policy is **Report-Only** for now; switching to the enforcing `Content-Security-Policy` header is a follow-up now that the landing script is a module (#124). The `t` and `ops` apps (ADR 0013) will need their own reviewed policy and may need to relax `Permissions-Policy` (for example `geolocation`).
 
+**Ops console `/ops{,/**}`** (#141) sends the same CSP as `/app`, plus `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow` (ADR 0013); it keeps the stricter `Cross-Origin-Opener-Policy: same-origin` of `**` (no sign-in pop-ups there). The validator checks these three.
+
 **Customer app `/app{,/**}`** has its own policy. It is a later header source than `**`, and the later source wins for the same header name; this was checked in the Hosting emulator.
 - `Content-Security-Policy-Report-Only` allows no inline code (the Vite build has none) and only the origins that sign-in and App Check use:
   - `script-src`: reCAPTCHA (`www.google.com/recaptcha/`, `www.gstatic.com/recaptcha/`) and `apis.google.com` (Google popup);

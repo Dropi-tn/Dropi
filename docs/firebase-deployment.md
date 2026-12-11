@@ -417,7 +417,7 @@ Roles are never granted over HTTP (ADR 0007). Use **Actions → Grant or remove 
 2. Copy their **User UID** from Firebase console → Authentication → Users.
 3. Run the workflow with the uid, the role (`ops`, `support`, `admin` or `courier`) and `grant` or `remove`.
 
-The job connects as `dropi_app` (Environment secret `DATABASE_URL`). It writes the role and an `audit_events` row with your GitHub login in one transaction. Re-running changes nothing, and removing a role ends the person's sessions (#97). The log shows ids only. The guard is the shared action `.github/actions/require-prod-operator`, also used by the production deploy.
+The job connects as `dropi_app` (Environment secret `DATABASE_URL`). It writes the role and an `audit_events` row with your GitHub login in one transaction. With `ops` or `admin`, the person's home screen in the app then shows an **Ops console** link (`/ops`, price tables today, #141). Re-running changes nothing, and removing a role ends the person's sessions (#97). The log shows ids only. The guard is the shared action `.github/actions/require-prod-operator`, also used by the production deploy.
 
 ### Turning a feature flag on or off (#75)
 

@@ -13,7 +13,7 @@ Applies to every user-facing string: the landing page `copy` dictionary today, t
 | Money texts | **MSA** | prices, fees, totals, cash on delivery amounts, payment and refund messages, receipts, cash reconciliation |
 
 - A screen may mix both: the button and step titles in Derja, the price line or legal notice in MSA. Decide per string, not per page.
-- Not covered by the decision (ask in #135 before writing them): emails, and the ops console (#159).
+- Not covered by the decision (ask in #135 before writing them): emails, and the ops console (#159). The first ops strings (`ops.*`, price tables #141) are in MSA until #135 decides; they are part of the native review.
 
 ## Writing rules
 - **Arabic script only.** No Arabizi (Latin letters or digits like 3, 7, 9 used as Arabic letters).
