@@ -1393,7 +1393,7 @@ export const ListOrderEventsResponse = zod.object({
 
 
 /**
- * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot, the status timeline, the courier's first name while a courier carries the parcel and the recipient's initials (#161); never full names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address. The answer has an `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed (the tracking page polls).
+ * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot, the status timeline, the courier's first name while a courier carries the parcel and the recipient's initials (#161); never full names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address. The answer has an `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed (the tracking page polls; a list of tags, `*` and weak `W/` tags are accepted). The generated client (`customFetch`) throws `ApiError` for a 304 because it is not `ok`: callers treat `ApiError` with `status === 304` as "keep the current data".
  * @summary Follow a parcel with the token from the recipient's SMS link
  */
 export const trackParcelHeaderIfNoneMatchMax = 100;

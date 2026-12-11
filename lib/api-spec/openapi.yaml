@@ -1545,7 +1545,9 @@ paths:
         phones or addresses. An unknown, malformed or expired token (links stop working 7 days
         after the final status) answers 404. Rate-limited per IP address. The answer has an
         `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed
-        (the tracking page polls).
+        (the tracking page polls; a list of tags, `*` and weak `W/` tags are accepted). The
+        generated client (`customFetch`) throws `ApiError` for a 304 because it is not `ok`:
+        callers treat `ApiError` with `status === 304` as "keep the current data".
       security: []
       parameters:
         - name: If-None-Match

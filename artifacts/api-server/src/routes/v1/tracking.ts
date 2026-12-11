@@ -16,6 +16,16 @@ const router: IRouter = Router();
 export const TRACKING_LIMIT = { limit: 30, windowMs: 10 * 60_000 };
 const perIp = rateLimit({ name: "tracking-ip", ...TRACKING_LIMIT, key: (req) => req.ip });
 
+/**
+ * If-None-Match with weak comparison (RFC 9110 §13.1.2): `*`, or a comma-separated
+ * list of tags, each possibly `W/`-prefixed. True when one names this ETag.
+ */
+export function matchesIfNoneMatch(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  const opaque = (tag: string) => tag.trim().replace(/^W\//, "");
+  return header.split(",").some((tag) => tag.trim() === "*" || opaque(tag) === opaque(etag));
+}
+
 router.post("/tracking", perIp, async (req, res) => {
   const parsed = TrackParcelBody.safeParse(req.body ?? {});
   if (!parsed.success) {
@@ -25,7 +35,7 @@ router.post("/tracking", perIp, async (req, res) => {
   const body = JSON.stringify(parcel);
   const etag = `W/"${createHash("sha256").update(body).digest("base64url").slice(0, 27)}"`;
   res.setHeader("ETag", etag);
-  if (req.get("If-None-Match") === etag) {
+  if (matchesIfNoneMatch(req.get("If-None-Match"), etag)) {
     res.status(304).end();
     return;
   }

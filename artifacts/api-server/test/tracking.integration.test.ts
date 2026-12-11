@@ -122,6 +122,12 @@ describe.skipIf(!hasDb)("tracking and delivery codes (#103)", () => {
     expect(changed.status).toBe(200);
     expect(changed.body.status).toBe("cancelled");
     expect(changed.headers.etag).not.toBe(etag);
+    // A list, a bare (strong) form of the weak tag, and * all match (RFC 9110 weak comparison).
+    const current = changed.headers.etag as string;
+    for (const header of [`W/"other", ${current}`, current.replace(/^W\//, ""), "*"]) {
+      const res = await request(app).post("/api/v1/tracking").set("If-None-Match", header).send({ token });
+      expect(res.status, header).toBe(304);
+    }
     // Another parcel never matches this ETag.
     const other = await tracking.issueTrackingToken(dbModule.db, await newOrder());
     expect((await request(app).post("/api/v1/tracking").set("If-None-Match", etag).send({ token: other })).status).toBe(200);
