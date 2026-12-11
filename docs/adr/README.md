@@ -34,5 +34,6 @@ Write an ADR for decisions that are expensive to reverse or that every contribut
 | [0018](0018-email-provider-and-sender-domain.md) | Email: Brevo SMTP relay (SES as scale-up path); sending domain to be bought later | Accepted |
 | [0019](0019-file-uploads-through-the-api.md) | Proof photos and courier documents: uploaded through the API to private Cloud Storage buckets, deny-all Storage rules | Accepted |
 | [0020](0020-shop-api-keys.md) | Shop API keys: hashed, scoped, on a separate `/api/shop-api/v1` router without App Check | Accepted |
+| [0021](0021-shop-webhooks.md) | Shop webhooks: Standard Webhooks signatures, secrets derived from a Secret Manager key, delivered by the outbox relay | Proposed |
 
 Pending ADRs are tracked as issues: see [../architecture/README.md](../architecture/README.md#pending-decisions).
