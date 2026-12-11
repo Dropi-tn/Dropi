@@ -140,7 +140,7 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH"
           java -version
           npm ci --no-audit --no-fund --prefix infra/firestore-rules-test
-          firebase emulators:exec --project demo-dropi --only firestore \
+          firebase emulators:exec --project demo-dropi --only firestore,storage \
             "npm test --prefix infra/firestore-rules-test"
 
       - name: Full-stack test (Firebase emulators -> Postgres)
