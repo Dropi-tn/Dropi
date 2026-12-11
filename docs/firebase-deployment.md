@@ -58,7 +58,7 @@ Design decisions:
   (ADR 0003). Its rules deny every client read and write; only server identities (the
   runtime SA and the Trigger Email extension) write, and they bypass rules. Queued mail
   expires through a TTL policy on `delivery.expireAt` created by the bootstrap.
-- **Not used, so not configured:** Firebase Authentication, Cloud Storage, App Check,
+- **Not used, so not configured:** Firebase Authentication, App Check,
   Realtime Database. See §10 to add them.
 
 ### Files
@@ -275,7 +275,7 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 | | | `roles/cloudfunctions.admin` | create/update functions; the CLI checks `cloudfunctions.functions.setIamPolicy` for HTTPS functions |
 | | | `roles/run.admin` | 2nd-gen functions are Cloud Run services; making `api` publicly invokable sets Run IAM |
 | | | `roles/artifactregistry.admin` | function images; `--force` sets the image cleanup policy |
-| | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules`, #224); Cloud Storage rules later. No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
+| | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules,storage`, #224 and #105: both deny-all). No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
 | | | `roles/cloudscheduler.admin` | create, update and delete the Cloud Scheduler job of each scheduled function (`onSchedule`, #114). The job calls the function with an OIDC token of `dropi-api-runtime`, which the deployer may already act as |
 | | | `roles/secretmanager.admin` **on secret `DATABASE_URL` only** | the CLI verifies/grants the runtime SA's access on every deploy |
 | | | `roles/serviceusage.serviceUsageAdmin` | the CLI calls `generateServiceIdentity` for 2nd-gen functions; the workflow re-enables required APIs |
@@ -284,6 +284,7 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 | | | `roles/iam.workloadIdentityUser` **on itself**, for `principalSet://…/attribute.deploy_target/production:refs/heads/main` | lets only the production job impersonate it |
 | `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string |
 | | | `roles/datastore.user` | write `mail` documents to the Firestore email queue (outbox relay, ADR 0011). The smallest predefined role that writes documents; it also reads them, which the status sync (#228) needs. Firestore holds only the queue |
+| | | `roles/storage.objectCreator` and `roles/storage.objectViewer` **on buckets `dropi-tn-proofs` and `dropi-tn-courier-docs` only** (ADR 0019, #105) | store and read proof photos and courier documents through the API. It can't delete or overwrite objects: purging is the lifecycle rule (proofs: 90 days) or the retention job (#115). The deployer has no Storage data role. Both buckets are private (uniform access, public access prevented) |
 | `dropi-db-backup@dropi-tn.iam.gserviceaccount.com` | the nightly backup job (`backup.yml`, #57), via WIF from the GitHub Environment `backup` on `main` only | `roles/storage.objectCreator` **on bucket `dropi-tn-db-backups` only** | upload one dump per night. It can't read, list, overwrite or delete objects, and has no project role. Runbook: [runbooks/backup.md](runbooks/backup.md) |
 | `dropi-db-restore-check@dropi-tn.iam.gserviceaccount.com` | the weekly restore check (`restore-check.yml`, #62), via WIF from the GitHub Environment `restore-check` on `main` only | `roles/storage.objectViewer` **on bucket `dropi-tn-db-backups` only** | read and list the dumps to restore the newest into a throwaway Postgres in the runner. It can't write or delete objects, and has no project role or database access |
 | `<PROJECT_NUMBER>-compute@developer.gserviceaccount.com` (Google-managed default) | Cloud Build for 2nd-gen functions | `roles/cloudbuild.builds.builder` | newer projects no longer grant this by default, so builds fail without it |
@@ -545,7 +546,7 @@ functions and data.
 
 | Service | Steps |
 |---|---|
-| Cloud Storage | Add `"storage": {"rules": "storage.rules"}` to `firebase.json` and commit `storage.rules`. Add `firebasestorage.googleapis.com` to `REQUIRED_APIS`. Grant the deployer `roles/firebasestorage.admin` in the bootstrap and re-run it. Add `storage` to `--only` in `_deploy.yml`. |
+| Cloud Storage | Done (#105, ADR 0019): `storage.rules` is deny-all (the validator rejects any other rule), buckets `<project>-proofs` and `<project>-courier-docs` are created by the bootstrap, files move only through the API. No `firebase/storage` in any client. Re-run the bootstrap to create the buckets. |
 | Authentication | Done for phone sign-in: see [§3 D](#d-firebase-authentication-console-only-128). Another provider: enable it in the console (the Identity Toolkit config isn't deployable via the Firebase CLI) and record it in §3 D. |
 | Secrets for the function | Add the name to `FUNCTION_SECRETS` in `infra/bootstrap.sh` and re-run it (it creates the secret, prompts for the value and sets IAM). Use `defineSecret("NAME")` and `secrets: [...]` in `src/function.ts`. |
 | Scheduled functions | Enabled (#114): `cloudscheduler.googleapis.com` and `roles/cloudscheduler.admin` are in the bootstrap. Export `onSchedule({ schedule, timeZone: "Africa/Tunis", secrets: [databaseUrl] }, …)` from `src/function.ts`; the region comes from `setGlobalOptions`. The validator fails a scheduled function outside `europe-west1`, without `timeZone` or without the `DATABASE_URL` secret. Check after the deploy: `gcloud scheduler jobs list --location europe-west1 --project dropi-tn`. Each new function is a rollback risk, see the `--force` warning in §8. |

@@ -133,8 +133,8 @@ jobs:
             "pnpm --filter @workspace/api-server exec vitest run emulator.test"
 
       - name: Firestore rules test (emulator, #224)
-        # Deny-all rules for the email queue: no client may read or write `mail`,
-        # `mail_templates` or any other path. Offline ("demo-" project).
+        # Deny-all rules for the email queue and for Storage (ADR 0019): no client may
+        # read or write `mail`, `mail_templates`, proofs, documents or any other path. Offline ("demo-" project).
         # The emulator needs Java 21 (firebase-tools 15); the runner image ships it.
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH"

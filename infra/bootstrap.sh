@@ -30,6 +30,7 @@ BACKUP_ENVIRONMENT="backup"        # GitHub Environment of .github/workflows/bac
 BACKUP_BRANCH="main"
 BACKUP_LOCATION="europe-west1"
 BACKUP_RETENTION_DAYS=30
+PROOF_RETENTION_DAYS=90   # proof-of-delivery photos (retention register, #85)
 # Weekly restore check (#62): reads the backup bucket only, from its own Environment.
 RESTORE_CHECK_SA_ID="dropi-db-restore-check"
 RESTORE_CHECK_ENVIRONMENT="restore-check"   # GitHub Environment of .github/workflows/restore-check.yml
@@ -62,6 +63,7 @@ REQUIRED_APIS=(
   pubsub.googleapis.com
   cloudscheduler.googleapis.com        # scheduled functions: outbox relay, retention, reconciliation (#114)
   storage.googleapis.com
+  firebasestorage.googleapis.com       # deny-all Storage rules (ADR 0019, #105)
   logging.googleapis.com
   monitoring.googleapis.com           # uptime check and alert policies (#61)
   cloudbilling.googleapis.com
@@ -494,6 +496,36 @@ ensure_sa "$RESTORE_CHECK_SA_ID" "Weekly backup restore check (GitHub Actions)"
 "${GC[@]}" storage buckets add-iam-policy-binding "$BACKUP_BUCKET" \
   --member="serviceAccount:$RESTORE_CHECK_SA" --role=roles/storage.objectViewer >/dev/null
 ok "roles/storage.objectViewer on $BACKUP_BUCKET only -> $RESTORE_CHECK_SA (read, never write or delete)"
+
+# --- 4g. File buckets (ADR 0019, #105) -----------------------------------------
+# Proof photos and courier documents. Private: EU, uniform access, public access
+# prevented. Files move only through the API; the runtime SA may create and read
+# objects in these two buckets and nowhere else. It can't delete or overwrite:
+# purging is the lifecycle rule or a scheduled job (#115) with its own review. The
+# deployer gets no Storage data role.
+PROOFS_BUCKET="gs://$PROJECT_ID-proofs"
+DOCS_BUCKET="gs://$PROJECT_ID-courier-docs"
+log "Ensuring the file buckets $PROOFS_BUCKET and $DOCS_BUCKET"
+for bucket in "$PROOFS_BUCKET" "$DOCS_BUCKET"; do
+  if ! "${GC[@]}" storage buckets describe "$bucket" >/dev/null 2>&1; then
+    "${GC[@]}" storage buckets create "$bucket" --location="$BACKUP_LOCATION"       --uniform-bucket-level-access --public-access-prevention >/dev/null
+    ok "created $bucket in $BACKUP_LOCATION"
+  fi
+  "${GC[@]}" storage buckets update "$bucket" --uniform-bucket-level-access --public-access-prevention >/dev/null
+  for role in roles/storage.objectCreator roles/storage.objectViewer; do
+    "${GC[@]}" storage buckets add-iam-policy-binding "$bucket"       --member="serviceAccount:$RUNTIME_SA" --role="$role" >/dev/null
+  done
+  ok "$bucket: private, objectCreator + objectViewer on this bucket only -> $RUNTIME_SA"
+done
+lifecycle_file="$(mktemp)"
+printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":%d}}]}
+' "$PROOF_RETENTION_DAYS" >"$lifecycle_file"
+"${GC[@]}" storage buckets update "$PROOFS_BUCKET" --lifecycle-file="$lifecycle_file" >/dev/null
+rm -f "$lifecycle_file"
+ok "$PROOFS_BUCKET: objects deleted after $PROOF_RETENTION_DAYS days"
+# No lifecycle on the documents bucket: its retention period is still Open in the
+# register (docs/privacy/retention.md). Do not collect documents before it is decided.
+warn "$DOCS_BUCKET has no lifecycle rule: courier document retention is not decided yet (#85)"
 
 # --- 5. Workload Identity Federation -----------------------------------------
 log "Ensuring Workload Identity Pool '$POOL_ID'"
