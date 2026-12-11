@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, Loading, PageTitle } from "@workspace/ui";
-import { Link, Redirect } from "wouter";
+import { Link, Redirect, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
@@ -64,6 +64,19 @@ export function OrderPage({ id }: { id: string }) {
   return <OrderDetail order={order.data} events={events.data?.items} eventsFailed={events.isError} back={back} />;
 }
 
+/** Shown once, right after booking (#151): the code and what happens next. */
+function BookedNotice() {
+  const t = useT();
+  const booked = new URLSearchParams(useSearch()).get("booked") === "1";
+  if (!booked) return null;
+  return (
+    <Alert tone="status">
+      <span className="block font-bold">{t("book.done.title")}</span>
+      <span className="block">{t("book.done.next")}</span>
+    </Alert>
+  );
+}
+
 function OrderDetail({
   order,
   events,
@@ -80,6 +93,7 @@ function OrderDetail({
   const when = (iso: string, options?: Intl.DateTimeFormatOptions) => ltr(formatDateTime(new Date(iso), lang, options));
   return (
     <section className="space-y-6">
+      <BookedNotice />
       {back}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>

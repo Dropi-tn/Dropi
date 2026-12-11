@@ -1,0 +1,225 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { catalogs, message, signIn } from "./session";
+
+// Booking flow (#151): addresses -> size -> slot -> price -> COD -> confirm. Sign-in
+// and the app are real; the booking API answers are stubbed (prices and slots are
+// ops data, and other specs activate price tables in parallel). The order endpoint
+// answers slowly so a double tap lands while the first request is in flight.
+
+const ADDR = (id: string, label: string, zoneCode: string | null) => ({
+  id,
+  label,
+  governorate: "Tunis",
+  delegation: null,
+  area: "Lac 2",
+  landmark: "Près de la mosquée",
+  street: null,
+  pin: null,
+  zoneCode,
+  recipientName: label === "Maison" ? "Moi" : "Amira",
+  recipientPhoneE164: "+21620123456",
+  createdAt: "2026-12-01T09:00:00Z",
+  updatedAt: "2026-12-01T09:00:00Z",
+});
+const HOME = ADDR("aaaaaaaa-0000-4000-8000-000000000001", "Maison", "e2e-nord");
+const SHOP = ADDR("aaaaaaaa-0000-4000-8000-000000000002", "Boutique", "e2e-sud");
+const FAR = ADDR("aaaaaaaa-0000-4000-8000-000000000003", "Loin", null);
+const PRICES = { small: 7000, medium: 9000, large: 12000 } as const;
+const SLOT_FREE = {
+  id: "bbbbbbbb-0000-4000-8000-000000000001",
+  startsAt: "2030-01-01T08:00:00Z",
+  endsAt: "2030-01-01T10:00:00Z",
+  remaining: 2,
+};
+const SLOT_FULL = {
+  id: "bbbbbbbb-0000-4000-8000-000000000002",
+  startsAt: "2030-01-01T10:00:00Z",
+  endsAt: "2030-01-01T12:00:00Z",
+  remaining: 0,
+};
+const ORDER_ID = "cccccccc-0000-4000-8000-000000000001";
+
+/** Users tap the card (the label); the radio itself is visually hidden. */
+async function pick(radio: Locator) {
+  await radio.locator("xpath=ancestor::label[1]").click();
+  await expect(radio).toBeChecked();
+}
+
+async function stubBooking(page: Page) {
+  const posted: { key: string | null; body: Record<string, unknown> }[] = [];
+  await page.route("**/api/v1/config", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), booking: true, maxCodMillimes: 500000 } });
+  });
+  await page.route(/\/api\/v1\/addresses(\?.*)?$/, (route) =>
+    route.fulfill({ json: { items: [HOME, SHOP, FAR], nextCursor: null } }),
+  );
+  await page.route("**/api/v1/quotes", (route) => {
+    const body = route.request().postDataJSON() as {
+      size: keyof typeof PRICES;
+      pickupAddressId: string;
+      deliveryAddressId: string;
+    };
+    return route.fulfill({
+      status: 201,
+      json: {
+        id: `q-${body.size}`,
+        pickupZoneCode: "e2e-nord",
+        deliveryZoneCode: "e2e-sud",
+        pickupAddressId: body.pickupAddressId,
+        deliveryAddressId: body.deliveryAddressId,
+        size: body.size,
+        slotId: null,
+        lines: [{ kind: "base", amountMillimes: PRICES[body.size] }],
+        totalMillimes: PRICES[body.size],
+        expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+        createdAt: new Date().toISOString(),
+      },
+    });
+  });
+  await page.route(/\/api\/v1\/slots\?/, (route) => route.fulfill({ json: { items: [SLOT_FREE, SLOT_FULL] } }));
+  const order = {
+    id: ORDER_ID,
+    publicCode: "DRP-BOOK01",
+    status: "booked",
+    version: 1,
+    pickupZoneCode: "e2e-nord",
+    deliveryZoneCode: "e2e-sud",
+    pickup: { ...HOME, lat: null, lng: null },
+    delivery: { ...SHOP, lat: null, lng: null },
+    slot: { id: SLOT_FREE.id, startsAt: SLOT_FREE.startsAt, endsAt: SLOT_FREE.endsAt },
+    size: "medium",
+    priceMillimes: PRICES.medium,
+    codMillimes: 85500,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, async (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: { items: [order], nextCursor: null } });
+    posted.push({ key: route.request().headers()["idempotency-key"] ?? null, body: route.request().postDataJSON() });
+    await new Promise((r) => setTimeout(r, 800));
+    return route.fulfill({ status: 201, json: order });
+  });
+  await page.route(/\/api\/v1\/orders\/[^/?]+(\/events)?$/, (route) =>
+    route.fulfill({
+      json: route.request().url().endsWith("/events")
+        ? { items: [{ seq: 1, fromStatus: null, toStatus: "booked", actorRole: "customer", reason: null, at: order.createdAt }] }
+        : order,
+    }),
+  );
+  return posted;
+}
+
+test("booking: full journey, one order on a double tap", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  const posted = await stubBooking(page);
+  await signIn(page, lang);
+  await page.getByRole("link", { name: t("book.cta") }).click();
+  await expect(page).toHaveURL(/\/app\/book$/);
+  const next = page.getByRole("button", { name: t("book.next") });
+
+  // Addresses: an address without a zone can't be chosen; the same address twice is refused.
+  await expect(page.getByRole("heading", { name: t("book.from") })).toBeFocused();
+  const from = page.getByRole("radiogroup", { name: t("book.from") });
+  const to = page.getByRole("radiogroup", { name: t("book.to") });
+  await expect(from.getByRole("radio")).toHaveCount(3);
+  await expect(from.getByRole("radio").nth(2)).toBeDisabled();
+  await expect(next).toBeDisabled();
+  await pick(from.getByRole("radio").nth(0));
+  await pick(to.getByRole("radio").nth(0));
+  await expect(page.getByRole("alert")).toHaveText(t("book.sameAddress"));
+  await expect(next).toBeDisabled();
+  await pick(to.getByRole("radio").nth(1));
+  await next.click();
+
+  // Size: every card shows its server price.
+  await expect(page.getByRole("radio")).toHaveCount(3);
+  await expect(page.getByText(/9[.,]000/)).toBeVisible();
+  await pick(page.getByRole("radio").nth(1));
+  await next.click();
+
+  // Slot: the full one is disabled; the free one shows how few places are left.
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expect(page.getByRole("radio").nth(1)).toBeDisabled();
+  await expect(page.getByText(t("book.slot.fewLeft", { n: 2 }))).toBeVisible();
+  await expect(next).toBeDisabled();
+  await pick(page.getByRole("radio").nth(0));
+  await next.click();
+
+  // Price, then cash on delivery (a bad amount blocks).
+  await expect(page.getByRole("heading", { name: t("book.step.price") })).toBeFocused();
+  await next.click();
+  await page.getByRole("button", { name: t("book.cod.yes") }).click();
+  await page.getByLabel(t("book.cod.amount")).fill("abc");
+  await expect(next).toBeDisabled();
+  await page.getByLabel(t("book.cod.amount")).fill("85,5");
+  await next.click();
+
+  // Confirm: terms required; a double tap posts once.
+  const confirm = page.getByRole("button", { name: t("book.confirm") });
+  await expect(confirm).toBeDisabled();
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-book-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
+  const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id);
+  expect(blocking).toEqual([]);
+  await page.getByRole("checkbox").check();
+  await confirm.dblclick();
+  await expect(page).toHaveURL(new RegExp(`/app/orders/${ORDER_ID}\\?booked=1$`));
+  await expect(page.getByText(t("book.done.title"))).toBeVisible();
+  expect(posted).toHaveLength(1);
+  expect(posted[0].key).toMatch(/^[0-9a-f-]{36}$/);
+  expect(posted[0].body).toMatchObject({
+    quoteId: "q-medium",
+    pickupAddressId: HOME.id,
+    deliveryAddressId: SHOP.id,
+    slotId: SLOT_FREE.id,
+    codMillimes: 85500,
+  });
+  expect(typeof posted[0].body.termsVersion).toBe("string");
+});
+
+test("booking: a full slot sends back to the slots", async ({ page, lang, pageErrors: _ }) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  const posted = await stubBooking(page);
+  await page.route(/\/api\/v1\/orders$/, (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 409, json: { code: "conflict", message: "Full.", details: { reason: "slot_full" } } })
+      : route.fallback(),
+  );
+  await signIn(page, lang);
+  await page.goto("/app/book");
+  const next = page.getByRole("button", { name: t("book.next") });
+  await pick(
+    page
+      .getByRole("radiogroup", { name: t("book.from") })
+      .getByRole("radio")
+      .nth(0),
+  );
+  await pick(
+    page
+      .getByRole("radiogroup", { name: t("book.to") })
+      .getByRole("radio")
+      .nth(1),
+  );
+  await next.click();
+  await pick(page.getByRole("radio").nth(0));
+  await next.click();
+  await pick(page.getByRole("radio").nth(0));
+  await next.click();
+  await next.click();
+  await next.click();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: t("book.confirm") }).click();
+  await expect(page.getByRole("alert")).toHaveText(t("book.slot.justFull"));
+  await expect(page.getByRole("heading", { name: t("book.step.slot") })).toBeFocused();
+  expect(posted).toHaveLength(0);
+});
+
+test("booking: hidden while the booking flag is off", async ({ page, lang, pageErrors: _ }) => {
+  await signIn(page, lang);
+  await expect(page.getByRole("link", { name: catalogs[lang]["app.book.cta"] })).toHaveCount(0);
+  await page.goto("/app/book");
+  await expect(page).toHaveURL(/\/app\/?$/);
+});
