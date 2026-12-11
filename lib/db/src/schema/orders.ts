@@ -1,0 +1,151 @@
+import { sql } from "drizzle-orm";
+import { bigint, bigserial, check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+import { couriersTable } from "./couriers";
+import { priceTablesTable } from "./price-tables";
+import type { ParcelSize } from "./prices";
+import { quotesTable } from "./quotes";
+import { slotsTable } from "./slots";
+import { usersTable } from "./users";
+import { zonesTable } from "./zones";
+
+// Orders and their append-only history (#101, epic #12).
+//
+// Lifecycle (#12): booked → assigned → picked_up → in_transit → delivered, plus
+// cancelled, failed_attempt and returned. `status` is plain text validated in
+// TypeScript (as outbox and audit_events), so a new status needs no contract
+// migration; the allowed transitions live in code (#143). Every change bumps
+// `version` (optimistic locking: UPDATE … WHERE version = $v) and appends an
+// `order_events` row in the same transaction.
+//
+// An order copies what it was booked with: the pickup and drop-off addresses
+// (snapshots, so editing or deleting an address never changes it) and the price
+// (integer millimes from the quote and its price table, so editing prices never
+// changes it either).
+//
+// Personal data: the two address snapshots (names, phones, addresses). Orders are
+// kept for accounting and disputes; anonymisation replaces the snapshots instead
+// of deleting the row (retention register, #165).
+export const ORDER_STATUSES = [
+  "booked",
+  "assigned",
+  "picked_up",
+  "in_transit",
+  "delivered",
+  "failed_attempt",
+  "returned",
+  "cancelled",
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/** An address as it was when the order was booked (copied from `addresses`). */
+export type AddressSnapshot = {
+  governorate: string;
+  delegation: string | null;
+  area: string | null;
+  landmark: string;
+  street: string | null;
+  lat: number | null;
+  lng: number | null;
+  recipientName: string;
+  recipientPhoneE164: string;
+};
+
+export const ordersTable = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Short code people read on the phone and on the parcel ("DRP-7K3M9Q"); made by the app (#147).
+    publicCode: text("public_code").notNull(),
+    status: text("status").$type<OrderStatus>().notNull().default("booked"),
+    version: integer("version").notNull().default(0),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => usersTable.id),
+    // Shops arrive with #28: no foreign key until then (as user_roles.shop_id).
+    shopId: uuid("shop_id"),
+    courierId: uuid("courier_id").references(() => couriersTable.id),
+    pickupZoneId: uuid("pickup_zone_id")
+      .notNull()
+      .references(() => zonesTable.id),
+    dropoffZoneId: uuid("dropoff_zone_id")
+      .notNull()
+      .references(() => zonesTable.id),
+    pickup: jsonb("pickup").$type<AddressSnapshot>().notNull(),
+    dropoff: jsonb("dropoff").$type<AddressSnapshot>().notNull(),
+    slotId: bigint("slot_id", { mode: "number" }).references(() => slotsTable.id),
+    size: text("size").$type<ParcelSize>().notNull(),
+    // The quote the customer accepted (#146); kept when quotes are purged.
+    quoteId: uuid("quote_id").references(() => quotesTable.id, { onDelete: "set null" }),
+    priceTableId: uuid("price_table_id")
+      .notNull()
+      .references(() => priceTablesTable.id),
+    priceMillimes: integer("price_millimes").notNull(),
+    // Cash the courier collects from the recipient for the sender (0 = none).
+    codMillimes: integer("cod_millimes").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("orders_public_code_unique").on(table.publicCode),
+    // A customer's orders, newest first.
+    index("orders_customer_created_idx").on(table.customerId, table.createdAt),
+    // Ops list by status, and its "changed since" polling cursor (#156).
+    index("orders_status_updated_idx").on(table.status, table.updatedAt),
+    index("orders_updated_idx").on(table.updatedAt),
+    // A courier's current jobs.
+    index("orders_courier_status_idx")
+      .on(table.courierId, table.status)
+      .where(sql`${table.courierId} is not null`),
+    check("orders_public_code_format", sql`${table.publicCode} ~ '^[A-Z0-9-]{6,20}$'`),
+    check("orders_status_format", sql`${table.status} ~ '^[a-z_]{1,30}$'`),
+    check("orders_size_format", sql`${table.size} ~ '^[a-z0-9_]{1,20}$'`),
+    check("orders_version_non_negative", sql`${table.version} >= 0`),
+    check("orders_amounts_range", sql`${table.priceMillimes} >= 0 and ${table.codMillimes} between 0 and 10000000`),
+    check(
+      "orders_snapshots_are_objects",
+      sql`jsonb_typeof(${table.pickup}) = 'object' and jsonb_typeof(${table.dropoff}) = 'object'`,
+    ),
+  ],
+);
+
+// One row per status change, never updated or deleted (the runtime role has
+// INSERT and SELECT only, and a trigger refuses changes, as for audit_events).
+// `seq` numbers the events of an order from 1; (order_id, seq) is unique, so two
+// concurrent writers cannot both append the same step.
+export const orderEventsTable = pgTable(
+  "order_events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => ordersTable.id),
+    seq: integer("seq").notNull(),
+    // Null for the first event (booking).
+    fromStatus: text("from_status").$type<OrderStatus>(),
+    toStatus: text("to_status").$type<OrderStatus>().notNull(),
+    // The user who acted; null for the system (jobs). Kept when a user is purged.
+    actorId: uuid("actor_id").references(() => usersTable.id, { onDelete: "set null" }),
+    actorRole: text("actor_role").notNull(),
+    // A short code (e.g. "recipient_absent"), never free text with personal data.
+    reason: text("reason"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("order_events_order_seq_unique").on(table.orderId, table.seq),
+    check("order_events_seq_positive", sql`${table.seq} >= 1`),
+    check("order_events_first_has_no_from", sql`(${table.seq} = 1) = (${table.fromStatus} is null)`),
+    check("order_events_reason_format", sql`${table.reason} ~ '^[a-z0-9_]{1,40}$'`),
+  ],
+);
+
+export const insertOrderSchema = createInsertSchema(ordersTable).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  version: true,
+});
+export type InsertOrder = z.infer<typeof insertOrderSchema>;
+export type Order = typeof ordersTable.$inferSelect;
+export type OrderEvent = typeof orderEventsTable.$inferSelect;
