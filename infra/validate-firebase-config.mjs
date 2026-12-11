@@ -72,8 +72,9 @@ function checkOpsHeaders(hostingConfig) {
   const problems = [];
   if (headers.get("cache-control") !== "no-store") problems.push("Cache-Control: no-store");
   if (!/\bnoindex\b/.test(headers.get("x-robots-tag") ?? "")) problems.push("X-Robots-Tag: noindex");
-  if (!headers.has("content-security-policy") && !headers.has("content-security-policy-report-only")) {
-    problems.push("a Content-Security-Policy(-Report-Only)");
+  // Enforced, not Report-Only (#359).
+  if (!headers.has("content-security-policy")) {
+    problems.push("an enforcing Content-Security-Policy");
   }
   if (problems.length > 0) fail(`/ops{,/**} must send ${problems.join(", ")} (ADR 0013)`);
   else ok("/ops is no-store, noindex and has a CSP (ADR 0013)");
@@ -87,9 +88,9 @@ function checkCsp(hostingConfig, html) {
   const csp = (hostingConfig.headers ?? [])
     .filter((h) => h.source === "**")
     .flatMap((h) => h.headers ?? [])
-    .find((h) => /^Content-Security-Policy(-Report-Only)?$/i.test(h.key));
+    .find((h) => /^Content-Security-Policy$/i.test(h.key)); // enforced, not Report-Only (#359)
   if (!csp) {
-    fail('firebase.json: no Content-Security-Policy(-Report-Only) header on source "**"');
+    fail('firebase.json: no enforcing Content-Security-Policy header on source "**"');
     return;
   }
   const directives = new Map(

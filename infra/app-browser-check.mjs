@@ -129,7 +129,7 @@ try {
   await send("Runtime.enable");
   await send("Network.enable");
   await send("Page.enable");
-  // CSP violations, Report-Only included (#79), kept in sessionStorage across navigations.
+  // CSP violations (#79; enforced since #359), kept in sessionStorage across navigations.
   await send("Page.addScriptToEvaluateOnNewDocument", {
     source: `document.addEventListener("securitypolicyviolation", (e) => {
     const all = JSON.parse(sessionStorage.getItem("cspViolations") || "[]");
@@ -314,7 +314,7 @@ try {
   const csp = (await evalJs(`JSON.parse(sessionStorage.getItem("cspViolations") || "[]")`)).filter(
     (v) => !/\/\/(127\.0\.0\.1|localhost)[:/]/.test(v),
   );
-  check("no CSP violations on /app (Report-Only policy)", csp.length === 0, JSON.stringify(csp));
+  check("no CSP violations on /app", csp.length === 0, JSON.stringify(csp));
 } catch (err) {
   check("flow completed", false, String(err.message ?? err));
 }

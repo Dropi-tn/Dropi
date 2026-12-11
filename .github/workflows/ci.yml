@@ -130,7 +130,9 @@ jobs:
         # Offline ("demo-" project); the function reads DATABASE_URL from .secret.local.
         run: |
           printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/.secret.local
-          firebase emulators:exec --project demo-dropi --only auth,hosting,functions \
+          # firebase.json with the Auth emulator origin allowed, so the enforcing CSP (#359) runs unchanged.
+          node infra/emulator-firebase-config.mjs
+          firebase --config firebase.emulator.json emulators:exec --project demo-dropi --only auth,hosting,functions \
             "bash infra/emulator-test.sh && pnpm --filter @workspace/e2e exec playwright test && node infra/app-browser-check.mjs http://127.0.0.1:5000"
 
       - name: Upload Playwright report and traces (on failure)

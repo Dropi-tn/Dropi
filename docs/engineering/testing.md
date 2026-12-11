@@ -51,7 +51,8 @@ pnpm --filter @workspace/api-server run build:firebase
 npm install --omit=dev --prefix artifacts/api-server/dist-firebase
 node infra/validate-firebase-config.mjs
 printf 'DATABASE_URL=%s\n' "$DATABASE_URL" > artifacts/api-server/dist-firebase/.secret.local
-firebase emulators:exec --project demo-dropi --only auth,hosting,functions \
+node infra/emulator-firebase-config.mjs   # firebase.emulator.json: enforcing CSP + Auth emulator origin (#359)
+firebase --config firebase.emulator.json emulators:exec --project demo-dropi --only auth,hosting,functions \
   "bash infra/emulator-test.sh && pnpm --filter @workspace/e2e exec playwright test && node infra/app-browser-check.mjs http://127.0.0.1:5000"
 rm -f artifacts/api-server/dist-firebase/.secret.local
 pnpm run check:docs
@@ -61,7 +62,7 @@ pnpm run check:docs
 `e2e/` (`@workspace/e2e`) holds the Playwright suite. It always runs against the emulators, never production, using the installed Google Chrome (`channel: "chrome"`), so no browser is downloaded.
 - Projects: `fr`, `ar`, `en` (desktop) and `mobile-fr` (Pixel 7). A test reads its language from the `lang` fixture.
 - The fixtures in `e2e/tests/fixtures.ts` fail a test on any uncaught page error. Each test gets its own `X-Forwarded-For` address, so the waitlist's per-IP limit doesn't couple tests together. `cspViolations(page)` returns the CSP violations seen so far.
-- Run it with `firebase emulators:exec --project demo-dropi --only auth,hosting,functions "pnpm --filter @workspace/e2e exec playwright test"` (after the build steps above). `E2E_BASE_URL` overrides `http://127.0.0.1:5000`.
+- Run it with `node infra/emulator-firebase-config.mjs && firebase --config firebase.emulator.json emulators:exec --project demo-dropi --only auth,hosting,functions "pnpm --filter @workspace/e2e exec playwright test"` (after the build steps above). `E2E_BASE_URL` overrides `http://127.0.0.1:5000`.
 - On failure, CI uploads `playwright-report/` and `test-results/` (traces and screenshots) as the `playwright-report` artifact for 7 days.
 - Accessibility (#72): `a11y.spec.ts` runs axe on each public screen. Serious and critical violations fail unless they are listed in `BASELINE` with a tracking issue; the baseline was empty on 2026-12-10. Each report is attached to the test (`axe-<screen>-<lang>.json`).
 - Visual baselines (#73): `visual.spec.ts` compares full-page screenshots with the committed PNGs (at most 0.2 % of pixels may differ). They are rendered by the CI runner, so the test is skipped elsewhere unless `E2E_VISUAL=1`. **An intentional visual change updates them in the same PR:** run CI, download the `playwright-report` artifact, and copy each `test-results/**/*-actual.png` over `visual.spec.ts-snapshots/landing-<width>-<lang>-linux.png`.

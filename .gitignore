@@ -62,3 +62,4 @@ ui-debug.log
 *-debug.log
 artifacts/api-server/dist-firebase/
 .secret.local
+firebase.emulator.json
