@@ -1006,6 +1006,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/ops/anomalies:
+    get:
+      operationId: getAnomalyReport
+      tags: [ops]
+      summary: Courier and cash anomalies of a period, for fraud review (#108)
+      description: >-
+        Signals for a human to review, never automatic sanctions: an order with repeated failed
+        attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a
+        large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to
+        collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a
+        day later (`cash_not_collected`). The thresholds in force are in the answer. Business days
+        `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day (Tunis), YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: to
+          in: query
+          required: true
+          description: Last day (Tunis), YYYY-MM-DD; at most 31 days after `from`.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The anomalies, most serious kinds first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnomalyReport"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/ops/cash-report:
     get:
       operationId: getCashReport
@@ -2799,6 +2843,66 @@ components:
           pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
         owedAfterMillimes:
           type: integer
+    AnomalyType:
+      type: string
+      enum: [cash_shortfall, cash_not_collected, courier_failure_rate, repeated_failed_attempts]
+    Anomaly:
+      type: object
+      additionalProperties: false
+      required: [type, courierId, courierName, orderId, orderCode, count, amountMillimes, at]
+      properties:
+        type:
+          $ref: "#/components/schemas/AnomalyType"
+        courierId:
+          type: [string, "null"]
+          format: uuid
+        courierName:
+          type: [string, "null"]
+        orderId:
+          type: [string, "null"]
+          format: uuid
+        orderCode:
+          type: [string, "null"]
+        count:
+          type: [integer, "null"]
+          description: Failed attempts (of the order, or of the courier in the period).
+        amountMillimes:
+          type: [integer, "null"]
+          description: Missing cash (shortfall, or the whole amount not collected).
+        at:
+          type: string
+          format: date-time
+          description: When it was last seen (the latest event or the collection).
+    AnomalyThresholds:
+      type: object
+      additionalProperties: false
+      required: [orderFailedAttempts, courierFailedAttempts, courierFailurePercent, uncollectedAfterHours]
+      properties:
+        orderFailedAttempts:
+          type: integer
+        courierFailedAttempts:
+          type: integer
+        courierFailurePercent:
+          type: integer
+        uncollectedAfterHours:
+          type: integer
+    AnomalyReport:
+      type: object
+      additionalProperties: false
+      required: [from, to, thresholds, items]
+      properties:
+        from:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        to:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        thresholds:
+          $ref: "#/components/schemas/AnomalyThresholds"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Anomaly"
     OrderEvent:
       type: object
       additionalProperties: false

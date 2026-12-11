@@ -755,6 +755,45 @@ export const RecordShopPayoutResponse = zod.object({
 
 
 /**
+ * Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+ * @summary Courier and cash anomalies of a period, for fraud review (#108)
+ */
+export const getAnomalyReportQueryFromRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const getAnomalyReportQueryToRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const GetAnomalyReportQueryParams = zod.object({
+  "from": zod.coerce.string().regex(getAnomalyReportQueryFromRegExp).describe('First day (Tunis), YYYY-MM-DD.'),
+  "to": zod.coerce.string().regex(getAnomalyReportQueryToRegExp).describe('Last day (Tunis), YYYY-MM-DD; at most 31 days after `from`.')
+})
+
+export const getAnomalyReportResponseFromRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const getAnomalyReportResponseToRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const GetAnomalyReportResponse = zod.object({
+  "from": zod.string().regex(getAnomalyReportResponseFromRegExp),
+  "to": zod.string().regex(getAnomalyReportResponseToRegExp),
+  "thresholds": zod.object({
+  "orderFailedAttempts": zod.int(),
+  "courierFailedAttempts": zod.int(),
+  "courierFailurePercent": zod.int(),
+  "uncollectedAfterHours": zod.int()
+}),
+  "items": zod.array(zod.object({
+  "type": zod.enum(['cash_shortfall', 'cash_not_collected', 'courier_failure_rate', 'repeated_failed_attempts']),
+  "courierId": zod.uuid().nullable(),
+  "courierName": zod.string().nullable(),
+  "orderId": zod.uuid().nullable(),
+  "orderCode": zod.string().nullable(),
+  "count": zod.int().nullable().describe('Failed attempts (of the order, or of the courier in the period).'),
+  "amountMillimes": zod.int().nullable().describe('Missing cash (shortfall, or the whole amount not collected).'),
+  "at": zod.coerce.date().describe('When it was last seen (the latest event or the collection).')
+}))
+})
+
+
+/**
  * Collections recorded on one day in Tunis time, grouped per courier and per sender, with the delivery fees kept, the amounts due to senders and what was already remitted. The totals are the sums of the recorded collections. Roles `ops`, `admin`.
  * @summary Daily cash report per courier and per sender (#169)
  */

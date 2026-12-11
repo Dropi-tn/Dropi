@@ -1038,6 +1038,56 @@ export interface ShopPayout {
   owedAfterMillimes: number;
 }
 
+export type AnomalyType = typeof AnomalyType[keyof typeof AnomalyType];
+
+
+export const AnomalyType = {
+  cash_shortfall: 'cash_shortfall',
+  cash_not_collected: 'cash_not_collected',
+  courier_failure_rate: 'courier_failure_rate',
+  repeated_failed_attempts: 'repeated_failed_attempts',
+} as const;
+
+export interface Anomaly {
+  type: AnomalyType;
+  /** @nullable */
+  courierId: string | null;
+  /** @nullable */
+  courierName: string | null;
+  /** @nullable */
+  orderId: string | null;
+  /** @nullable */
+  orderCode: string | null;
+  /**
+     * Failed attempts (of the order, or of the courier in the period).
+     * @nullable
+     */
+  count: number | null;
+  /**
+     * Missing cash (shortfall, or the whole amount not collected).
+     * @nullable
+     */
+  amountMillimes: number | null;
+  /** When it was last seen (the latest event or the collection). */
+  at: string;
+}
+
+export interface AnomalyThresholds {
+  orderFailedAttempts: number;
+  courierFailedAttempts: number;
+  courierFailurePercent: number;
+  uncollectedAfterHours: number;
+}
+
+export interface AnomalyReport {
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  from: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  to: string;
+  thresholds: AnomalyThresholds;
+  items: Anomaly[];
+}
+
 export interface OrderEvent {
   seq: number;
   fromStatus: OrderStatus | null;
@@ -1206,6 +1256,19 @@ export type ExportShopStatementParams = {
   from: string;
   /**
    * Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  to: string;
+};
+
+export type GetAnomalyReportParams = {
+  /**
+   * First day (Tunis), YYYY-MM-DD.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  from: string;
+  /**
+   * Last day (Tunis), YYYY-MM-DD; at most 31 days after `from`.
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */
   to: string;
