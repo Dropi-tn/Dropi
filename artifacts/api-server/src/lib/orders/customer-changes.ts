@@ -75,7 +75,10 @@ export async function rescheduleOwnOrder(customerId: string, input: RescheduleIn
     const invalidSlot = () => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: ["slotId"] });
     if (order.slotId === newSlotId) throw invalidSlot();
 
-    // Claim a place in the new slot: pickup zone only, before it starts, below capacity.
+    // The new slot must leave the customer the same chance to change their mind: it
+    // starts after the cutoff, otherwise the order would be frozen at once (review #391).
+    const earliest = new Date(now.getTime() + flags.change_cutoff_minutes * 60_000);
+    // Claim a place in the new slot: pickup zone only, after the cutoff, below capacity.
     const [claimed] = await tx
       .update(slotsTable)
       .set({ booked: sql`${slotsTable.booked} + 1` })
@@ -83,7 +86,7 @@ export async function rescheduleOwnOrder(customerId: string, input: RescheduleIn
         and(
           eq(slotsTable.id, newSlotId),
           eq(slotsTable.zoneId, order.pickupZoneId),
-          gt(slotsTable.startsAt, now),
+          gt(slotsTable.startsAt, earliest),
           lt(slotsTable.booked, slotsTable.capacity),
         ),
       )
@@ -94,6 +97,13 @@ export async function rescheduleOwnOrder(customerId: string, input: RescheduleIn
         .from(slotsTable)
         .where(eq(slotsTable.id, newSlotId));
       if (!slot || slot.zoneId !== order.pickupZoneId || slot.startsAt <= now) throw invalidSlot();
+      if (slot.startsAt <= earliest) {
+        throw new ApiHttpError(400, "validation_failed", "This slot starts too soon. Please choose a later one.", {
+          invalid: ["slotId"],
+          reason: "slot_too_soon",
+          cutoffMinutes: flags.change_cutoff_minutes,
+        });
+      }
       throw conflict("slot_full", "This pickup slot is full. Please choose another one.");
     }
     if (order.slotId !== null) {

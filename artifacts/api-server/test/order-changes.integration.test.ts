@@ -201,6 +201,10 @@ describe.skipIf(!hasDb)("cancel and reschedule before pickup (#153)", () => {
     expect(await reason(foreign)).toBe("400:slotId");
     expect(await reason(past)).toBe("400:slotId");
     expect(await reason(from)).toBe("400:slotId");
+    // Inside the cutoff (default 120 minutes): refused, or the order would be frozen at once.
+    const tooSoon = await reschedule("customer", orderId, { version: 0, slotId: await slot(hoursFromNow(1)) });
+    expect(tooSoon.status).toBe(400);
+    expect(tooSoon.body.details).toMatchObject({ invalid: ["slotId"], reason: "slot_too_soon", cutoffMinutes: 120 });
     expect(await reason("999999999999")).toBe("400:slotId");
     expect([await booked(from), await booked(full), await booked(foreign)]).toEqual([1, 0, 0]);
 
