@@ -85,6 +85,12 @@ describe.skipIf(!hasDb)("orders schema (#101)", () => {
     expect(await violated(insertOrder(`${run}-D`, { pickup: ["not", "an", "object"] }))).toBe("orders_snapshots_are_objects");
   });
 
+  it("stores the accepted terms version as a date, null for older orders (#150)", async () => {
+    expect((await insertOrder(`${run}-TV1`)).termsVersion).toBeNull();
+    expect((await insertOrder(`${run}-TV2`, { termsVersion: "2026-12-11" })).termsVersion).toBe("2026-12-11");
+    expect(await violated(insertOrder(`${run}-TV3`, { termsVersion: "v1" }))).toBe("orders_terms_version_format");
+  });
+
   it("supports optimistic locking on version: a stale writer changes nothing", async () => {
     const order = await insertOrder(`${run}-L`);
     const move = (version: number) =>

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { TERMS_VERSION } from "../src/lib/terms";
 
 // POST /api/v1/orders (#147) on the real app and a migrated throwaway Postgres. Only
 // Firebase token verification is faked. Orders and their events are append-only
@@ -60,6 +61,7 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     pickupAddressId: address.aliceA,
     deliveryAddressId: address.aliceB,
     slotId: slot.open,
+    termsVersion: TERMS_VERSION,
     ...overrides,
   });
   const booked = async (id: string) =>
@@ -194,6 +196,36 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     expect(res.body).toMatchObject({ details: { reason: "cod_too_high", maxCodMillimes: 500_000 } });
     expect(await booked(slot.open)).toBe(before); // nothing claimed
     expect((await book("alice", { ...(await order()), codMillimes: 500_000 })).status).toBe(201);
+  });
+
+  describe("terms of service acceptance (#150)", () => {
+    it("stores the accepted terms version on the order", async () => {
+      const res = await book("alice", await order());
+      expect(res.status).toBe(201);
+      const { rows } = await q<{ terms_version: string }>("select terms_version from orders where id = $1", [res.body.id]);
+      expect(rows[0].terms_version).toBe(TERMS_VERSION);
+    });
+
+    it("refuses a booking without an accepted terms version, claiming nothing", async () => {
+      const before = await booked(slot.open);
+      const { termsVersion: _, ...withoutTerms } = await order();
+      const res = await book("alice", withoutTerms);
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({ code: "validation_failed", details: { invalid: ["termsVersion"] } });
+      expect(await booked(slot.open)).toBe(before);
+    });
+
+    it("refuses an outdated terms version with 409 terms_outdated and the current version", async () => {
+      const before = await booked(slot.open);
+      const res = await book("alice", await order({ termsVersion: "2020-01-01" }));
+      expect(res.status).toBe(409);
+      expect(res.body.details).toEqual({ reason: "terms_outdated", termsVersion: TERMS_VERSION });
+      expect(await booked(slot.open)).toBe(before); // nothing claimed
+    });
+
+    it("tells clients the current version in GET /v1/config", async () => {
+      expect((await request(app).get("/api/v1/config")).body).toMatchObject({ termsVersion: TERMS_VERSION });
+    });
   });
 
   it("requires an Idempotency-Key", async () => {

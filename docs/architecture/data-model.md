@@ -197,6 +197,7 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `cod_millimes` | integer 0–10 000 000, default 0 | cash to collect from the recipient |
 | `cash_collected_millimes`, `cash_collected_at`, `cash_collected_by` | integer 0–10 000 000, timestamptz, FK `users`; all nullable | pilot cash on delivery (#169): what the courier actually collected, set by ops through `lib/cash`, every change audited; amount and time are set together (CHECK). Index on `cash_collected_at` (daily report) |
 | `cash_remitted_at`, `cash_remitted_by`, `cash_remittance_ref` | timestamptz, FK `users`, text `^[A-Za-z0-9._/-]{1,64}$`; nullable | Dropi paid the sender (collected minus the delivery fee); only after a collection; time and reference set together |
+| `terms_version` | text `YYYY-MM-DD`, nullable | the terms of service version the customer accepted when booking (#150, [docs/legal/terms.md](../legal/terms.md)); set by every booking since migration `0020`, null only for older orders |
 | `delivery_code_hash` | text, nullable, length 20–255 | the recipient's delivery code as a **salted slow hash** (the code is short, so a plain digest would be reversible); never stored in clear (#102, #103) |
 | `delivery_code_attempts` | integer ≥ 0, default 0 | wrong codes entered; the limit is enforced by #103 |
 | `delivery_code_locked_at` | timestamptz, nullable | set when the attempt limit is reached; ops unlocks |

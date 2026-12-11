@@ -24,4 +24,9 @@ export interface CreateOrderInput {
      * @maximum 10000000
      */
   codMillimes?: number;
+  /**
+     * The terms of service version (`termsVersion` of GET /v1/config, text at /terms) the customer accepted for this booking; stored on the order (#150). Another version answers 409 `terms_outdated`.
+     * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+     */
+  termsVersion: string;
 }

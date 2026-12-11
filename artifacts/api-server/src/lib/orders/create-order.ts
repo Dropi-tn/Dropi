@@ -16,6 +16,7 @@ import type { Flags } from "../flags";
 import { enqueueOutbox } from "../outbox";
 import { smsOutbox } from "../sms";
 import { getValidQuote } from "../quotes";
+import { TERMS_VERSION } from "../terms";
 import { toOrderView } from "./view";
 
 // Booking (#147, epic #11): turns the customer's quote into an order in ONE
@@ -23,6 +24,8 @@ import { toOrderView } from "./view";
 // from the client; the slot place is claimed with a guarded UPDATE, so a slot can
 // never be overbooked; the addresses are copied, so later edits never change the
 // order. The route requires an Idempotency-Key: a retried request gets the same order.
+// The customer must have accepted the current terms of service (#150): the version is
+// stored on the order, and an outdated one is refused before anything is reserved.
 
 export type CreateOrderFields = {
   quoteId: string;
@@ -30,6 +33,7 @@ export type CreateOrderFields = {
   deliveryAddressId: string;
   slotId: string;
   codMillimes?: number;
+  termsVersion: string;
 };
 
 const conflict = (reason: string, message: string) => new ApiHttpError(409, "conflict", message, { reason });
@@ -63,6 +67,12 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
       invalid: ["codMillimes"],
       reason: "cod_too_high",
       maxCodMillimes: flags.max_cod_millimes,
+    });
+  }
+  if (input.termsVersion !== TERMS_VERSION) {
+    throw new ApiHttpError(409, "conflict", "The terms of service have changed. Please read and accept them again.", {
+      reason: "terms_outdated",
+      termsVersion: TERMS_VERSION,
     });
   }
   const quote = await getValidQuote(userId, input.quoteId, now);
@@ -135,6 +145,7 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
               priceTableId: quote.priceTableId,
               priceMillimes: quote.totalMillimes,
               codMillimes: input.codMillimes ?? 0,
+              termsVersion: input.termsVersion,
               createdAt: now,
               updatedAt: now,
             })

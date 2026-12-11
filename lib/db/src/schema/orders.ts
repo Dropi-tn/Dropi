@@ -116,6 +116,9 @@ export const ordersTable = pgTable(
     cashRemittedBy: uuid("cash_remitted_by").references(() => usersTable.id),
     // The bank transfer or receipt reference of the remittance.
     cashRemittanceRef: text("cash_remittance_ref"),
+    // The terms of service version the customer accepted when booking (#150), e.g.
+    // "2026-12-11". Null only for orders booked before acceptance was recorded.
+    termsVersion: text("terms_version"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -142,6 +145,10 @@ export const ordersTable = pgTable(
     check("orders_status_format", sql`${table.status} ~ '^[a-z_]{1,30}$'`),
     check("orders_size_format", sql`${table.size} ~ '^[a-z0-9_]{1,20}$'`),
     check("orders_version_non_negative", sql`${table.version} >= 0`),
+    check(
+      "orders_terms_version_format",
+      sql`${table.termsVersion} is null or ${table.termsVersion} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`,
+    ),
     check(
       "orders_external_ref_format",
       sql`${table.externalRef} is null or (${table.shopId} is not null and ${table.externalRef} ~ '^[A-Za-z0-9._:/#-]{1,64}$')`,
