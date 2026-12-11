@@ -42,3 +42,15 @@ export async function cspViolations(page: Page): Promise<string[]> {
 }
 
 export { expect };
+
+/**
+ * Forces the `booking` flag the app reads from /api/v1/config, for this page only. The
+ * server's own flag may be on (the booking journey turns it on in the database, #155),
+ * so tests about the "off" state stub it off instead of relying on the default.
+ */
+export async function setBookingFlag(page: Page, booking: boolean) {
+  await page.route("**/api/v1/config", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), booking } });
+  });
+}

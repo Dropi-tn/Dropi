@@ -35,3 +35,43 @@ export function seedZones() {
     await pool.end();`;
   apiServer(["tsx", "--input-type=module", "-e", script], {});
 }
+
+/**
+ * Everything a real booking needs (#155), idempotent, safe to run from every project
+ * in parallel: the E2E zones open for booking (`booking` on, both zones in
+ * `pilot_cities`), a small-parcel price between them in the active price table (the
+ * same amounts the ops price-table spec saves, so a table it activates in parallel
+ * prices the route the same) and pickup slots in the north zone for the next 7 days.
+ * Throwaway database only: this turns `booking` on for the whole run.
+ */
+export function seedBooking() {
+  seedZones();
+  const script = `
+    import { pool } from "@workspace/db";
+    const q = (text, values = []) => pool.query(text, values);
+    const zone = async (code) => (await q("select id from zones where code = $1", [code])).rows[0].id;
+    const [north, south] = [await zone("e2e-nord"), await zone("e2e-sud")];
+    let active = (await q("select id from price_tables where status = 'active'")).rows[0]?.id;
+    if (!active) {
+      await q("insert into price_tables (name, status, activated_at) values ('E2E booking', 'active', now()) on conflict do nothing");
+      active = (await q("select id from price_tables where status = 'active'")).rows[0].id;
+    }
+    await q(
+      "insert into prices (price_table_id, from_zone_id, to_zone_id, size, amount_millimes) values ($1, $2, $3, 'small', 7500), ($1, $3, $2, 'small', 8000) on conflict do nothing",
+      [active, north, south],
+    );
+    await q("insert into runtime_config (key, value, updated_by) values ('booking', 'true', 'e2e') on conflict (key) do update set value = 'true'");
+    const cities = (await q("select value from runtime_config where key = 'pilot_cities'")).rows[0]?.value ?? [];
+    const open = JSON.stringify([...new Set([...cities, "e2e-nord", "e2e-sud"])]);
+    await q("insert into runtime_config (key, value, updated_by) values ('pilot_cities', $1, 'e2e') on conflict (key) do update set value = $1", [open]);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
+    for (let i = 1; i <= 7; i++) {
+      const day = new Date(Date.parse(today + "T12:00:00Z") + i * 86400000).toISOString().slice(0, 10);
+      await q(
+        "insert into slots (zone_id, starts_at, ends_at, capacity) values ($1, $2, $3, 100000) on conflict (zone_id, starts_at) do update set capacity = greatest(slots.capacity, 100000)",
+        [north, day + "T09:00:00+01:00", day + "T11:00:00+01:00"],
+      );
+    }
+    await pool.end();`;
+  apiServer(["tsx", "--input-type=module", "-e", script], {});
+}
