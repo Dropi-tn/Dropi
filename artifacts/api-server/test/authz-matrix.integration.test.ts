@@ -38,7 +38,7 @@ const SIGNED_IN: Caller[] = ["customer", "courier", "support", "ops", "admin"];
 type Rule = { public: true } | { allowed: Caller[] };
 const PUBLIC: Rule = { public: true };
 const ANY_USER: Rule = { allowed: SIGNED_IN }; // ownership is checked inside (404 for others' objects)
-const PRICE_EDITORS: Rule = { allowed: ["ops", "admin"] };
+const PRICE_EDITORS: Rule = { allowed: ["ops", "admin"] }; // also cash (#169)
 const STAFF: Rule = { allowed: ["support", "ops", "admin"] };
 
 const MATRIX: Record<string, Rule> = {
@@ -73,6 +73,9 @@ const MATRIX: Record<string, Rule> = {
   "PUT /v1/ops/price-tables/{id}/prices": PRICE_EDITORS,
   "POST /v1/ops/price-tables/{id}/activate": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/contact-reveal": STAFF,
+  "POST /v1/ops/orders/{id}/cash-collection": PRICE_EDITORS,
+  "POST /v1/ops/orders/{id}/cash-remittance": PRICE_EDITORS,
+  "GET /v1/ops/cash-report": PRICE_EDITORS,
 };
 
 type Operation = { method: string; path: string; key: string };

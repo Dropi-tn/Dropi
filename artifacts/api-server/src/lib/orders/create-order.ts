@@ -56,6 +56,14 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
   if (!flags.booking) {
     throw new ApiHttpError(503, "unavailable", "Booking is not open yet.", { reason: "booking_disabled" });
   }
+  // Cash-on-delivery cap (decision #52 item 7, setting `max_cod_millimes`).
+  if ((input.codMillimes ?? 0) > flags.max_cod_millimes) {
+    throw new ApiHttpError(400, "validation_failed", "The cash-on-delivery amount is above the limit.", {
+      invalid: ["codMillimes"],
+      reason: "cod_too_high",
+      maxCodMillimes: flags.max_cod_millimes,
+    });
+  }
   const quote = await getValidQuote(userId, input.quoteId, now);
   if (!quote) throw notFound();
 

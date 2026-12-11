@@ -150,6 +150,9 @@ export const UpdateMeResponse = zod.object({
  */
 export const getConfigResponseMinVersionRegExpOne = new RegExp('^[0-9]+\\.[0-9]+\\.[0-9]+$');
 export const getConfigResponseLatestVersionRegExpOne = new RegExp('^[0-9]+\\.[0-9]+\\.[0-9]+$');
+export const getConfigResponseMaxCodMillimesMin = 0;
+export const getConfigResponseMaxCodMillimesMax = 10000000;
+
 
 
 export const GetConfigResponse = zod.object({
@@ -161,7 +164,8 @@ export const GetConfigResponse = zod.object({
   "supportPhone": zod.string().nullable().describe('Support contact in E.164 (+216…), or null when none is configured.'),
   "supportWhatsapp": zod.boolean().describe('The support number also answers on WhatsApp.'),
   "minVersion": zod.record(zod.string(), zod.string().regex(getConfigResponseMinVersionRegExpOne)).describe('Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.'),
-  "latestVersion": zod.record(zod.string(), zod.string().regex(getConfigResponseLatestVersionRegExpOne)).describe('Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.')
+  "latestVersion": zod.record(zod.string(), zod.string().regex(getConfigResponseLatestVersionRegExpOne)).describe('Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.'),
+  "maxCodMillimes": zod.int().min(getConfigResponseMaxCodMillimesMin).max(getConfigResponseMaxCodMillimesMax).describe('Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).')
 })
 
 
@@ -429,6 +433,114 @@ export const RevealOrderContactResponse = zod.object({
   "recipientName": zod.string(),
   "recipientPhoneE164": zod.string()
 }).describe('An address as it was when the order was booked.')
+})
+
+
+/**
+ * Pilot cash on delivery (decision #52 item 7). Records what the courier actually collected (it may differ from `codMillimes`). Calling it again is a correction: it needs a `reason` code and is refused once the sender was paid (409 `already_remitted`). Delivered orders only (409 `not_delivered`). Audited (`order.cash_collected` / `order.cash_corrected`). Roles `ops`, `admin`.
+ * @summary Record the cash collected for a delivered order (#169)
+ */
+export const RecordCashCollectionParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RecordCashCollectionHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const recordCashCollectionBodyAmountMillimesMin = 0;
+export const recordCashCollectionBodyAmountMillimesMax = 10000000;
+
+export const recordCashCollectionBodyReasonRegExp = new RegExp('^[a-z0-9_]{1,40}$');
+
+
+export const RecordCashCollectionBody = zod.object({
+  "amountMillimes": zod.int().min(recordCashCollectionBodyAmountMillimesMin).max(recordCashCollectionBodyAmountMillimesMax).describe('Cash actually collected from the recipient, in millimes.'),
+  "reason": zod.string().regex(recordCashCollectionBodyReasonRegExp).optional().describe('Required for a correction (a code, e.g. `courier_miscounted`).')
+})
+
+export const RecordCashCollectionResponse = zod.object({
+  "orderId": zod.uuid(),
+  "publicCode": zod.string(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "codMillimes": zod.int(),
+  "feeMillimes": zod.int().describe('The delivery price, kept by Dropi from the collected cash.'),
+  "cashCollectedMillimes": zod.int().nullable(),
+  "collectedAt": zod.coerce.date().nullable(),
+  "dueToSenderMillimes": zod.int().nullable().describe('Collected minus fee; negative when the sender owes Dropi.'),
+  "remittedAt": zod.coerce.date().nullable(),
+  "remittanceRef": zod.string().nullable()
+})
+
+
+/**
+ * Once per order, after the collection (409 `not_collected` / `already_remitted`). The amount due is the collected cash minus the delivery fee. Audited (`order.cash_remitted`). Roles `ops`, `admin`.
+ * @summary Record that Dropi paid the sender (#169)
+ */
+export const RecordCashRemittanceParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RecordCashRemittanceHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const recordCashRemittanceBodyReferenceRegExp = new RegExp('^[A-Za-z0-9._/-]{1,64}$');
+
+
+export const RecordCashRemittanceBody = zod.object({
+  "reference": zod.string().regex(recordCashRemittanceBodyReferenceRegExp).describe('Bank transfer or receipt reference.')
+})
+
+export const RecordCashRemittanceResponse = zod.object({
+  "orderId": zod.uuid(),
+  "publicCode": zod.string(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "codMillimes": zod.int(),
+  "feeMillimes": zod.int().describe('The delivery price, kept by Dropi from the collected cash.'),
+  "cashCollectedMillimes": zod.int().nullable(),
+  "collectedAt": zod.coerce.date().nullable(),
+  "dueToSenderMillimes": zod.int().nullable().describe('Collected minus fee; negative when the sender owes Dropi.'),
+  "remittedAt": zod.coerce.date().nullable(),
+  "remittanceRef": zod.string().nullable()
+})
+
+
+/**
+ * Collections recorded on one day in Tunis time, grouped per courier and per sender, with the delivery fees kept, the amounts due to senders and what was already remitted. The totals are the sums of the recorded collections. Roles `ops`, `admin`.
+ * @summary Daily cash report per courier and per sender (#169)
+ */
+export const getCashReportQueryDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const GetCashReportQueryParams = zod.object({
+  "date": zod.coerce.string().regex(getCashReportQueryDateRegExp).describe('The day in Tunis, YYYY-MM-DD.')
+})
+
+export const GetCashReportResponse = zod.object({
+  "date": zod.string(),
+  "totals": zod.object({
+  "orders": zod.int(),
+  "collectedMillimes": zod.int(),
+  "feeMillimes": zod.int(),
+  "dueMillimes": zod.int(),
+  "remittedMillimes": zod.int()
+}),
+  "byCourier": zod.array(zod.object({
+  "courierId": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "orders": zod.int(),
+  "collectedMillimes": zod.int()
+})),
+  "bySender": zod.array(zod.object({
+  "customerId": zod.string(),
+  "shopId": zod.string().nullable(),
+  "orders": zod.int(),
+  "collectedMillimes": zod.int(),
+  "feeMillimes": zod.int(),
+  "dueMillimes": zod.int(),
+  "remittedMillimes": zod.int()
+}))
 })
 
 

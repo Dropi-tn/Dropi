@@ -434,12 +434,14 @@ The job connects as `dropi_app` (Environment secret `DATABASE_URL`). It writes t
 ### Turning a feature flag on or off (#75)
 
 Flags live in the `runtime_config` table (ADR 0012); a missing row means the default (every flag off, no pilot city). Use **Actions → Set a feature flag — production** (`set-config.yml`), run by a user in `PROD_DEPLOYERS`, typing `production`:
-- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `pilot_cities`, `support_phone`, `support_whatsapp`, `staff_mfa_required`, `client_min_version` or `client_latest_version`;
+- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `pilot_cities`, `support_phone`, `support_whatsapp`, `staff_mfa_required`, `pilot_cash`, `max_cod_millimes`, `client_min_version` or `client_latest_version`;
 - **value**: JSON (`true`, `false`, `["tunis","ariana"]`, `"+21671000000"`), or `default` to delete the row.
 
 The support contact (#167) is `support_phone`, a Tunisian number in E.164 (JSON string, with the quotes). Set `support_whatsapp` to `true` if that number answers on WhatsApp. The customer app shows the contact in its footer and next to errors, and shows nothing while it is unset.
 
 **Native app versions (#181, ADR 0014 §9):** `client_min_version` and `client_latest_version` map an app name to a version, for example `{"courier":"1.4.0"}` (the whole map is replaced). Requests from an app below `client_min_version` get **426** and the app asks for an update; `client_latest_version` only suggests one. **Never raise the minimum during a shift (E3):** raise it between shifts, after the new version is on the couriers' phones. Queued actions (with `Idempotency-Key`) are still accepted, so nothing done offline is lost. **Rollback: lower the minimum** (or `default` to remove it).
+
+**Pilot cash (#169):** `pilot_cash` set to `true` opens the ops cash endpoints (collection, remittance, daily report); `max_cod_millimes` (default `500000` = 500 TND) caps cash on delivery at booking.
 
 **Staff MFA (#104):** `staff_mfa_required` set to `true` makes the API refuse `ops`, `support` and `admin` routes (`403 mfa_required`) unless the person signed in with their authenticator app. Turn it on only after TOTP is enabled (§3 D) and every staff member has enrolled: the ops console guides them (`/ops` shows *Authenticator app*), and `/app/sign-in` then asks for the 6-digit code. **Rollback:** set it to `false`. A staff member who loses their phone: an Owner removes the second factor in Firebase console → Authentication → Users (the person then enrolls again).
 

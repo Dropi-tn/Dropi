@@ -106,6 +106,16 @@ export const ordersTable = pgTable(
     deliveryCodeHash: text("delivery_code_hash"),
     deliveryCodeAttempts: integer("delivery_code_attempts").notNull().default(0),
     deliveryCodeLockedAt: timestamp("delivery_code_locked_at", { withTimezone: true }),
+    // Pilot cash on delivery (#169, decision #52 item 7): what the courier actually
+    // collected, and when Dropi paid the sender (collected minus the delivery fee).
+    // Set only by ops through lib/cash, every change audited; never edited silently.
+    cashCollectedMillimes: integer("cash_collected_millimes"),
+    cashCollectedAt: timestamp("cash_collected_at", { withTimezone: true }),
+    cashCollectedBy: uuid("cash_collected_by").references(() => usersTable.id),
+    cashRemittedAt: timestamp("cash_remitted_at", { withTimezone: true }),
+    cashRemittedBy: uuid("cash_remitted_by").references(() => usersTable.id),
+    // The bank transfer or receipt reference of the remittance.
+    cashRemittanceRef: text("cash_remittance_ref"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -136,6 +146,22 @@ export const ordersTable = pgTable(
       "orders_external_ref_format",
       sql`${table.externalRef} is null or (${table.shopId} is not null and ${table.externalRef} ~ '^[A-Za-z0-9._:/#-]{1,64}$')`,
     ),
+    check(
+      "orders_cash_collected_consistent",
+      sql`(${table.cashCollectedMillimes} is null) = (${table.cashCollectedAt} is null) and (${table.cashCollectedMillimes} is null or ${table.cashCollectedMillimes} between 0 and 10000000)`,
+    ),
+    check(
+      "orders_cash_remitted_consistent",
+      sql`(${table.cashRemittedAt} is null) = (${table.cashRemittanceRef} is null) and (${table.cashRemittedAt} is null or ${table.cashCollectedAt} is not null)`,
+    ),
+    check(
+      "orders_cash_remittance_ref_format",
+      sql`${table.cashRemittanceRef} is null or ${table.cashRemittanceRef} ~ '^[A-Za-z0-9._/-]{1,64}$'`,
+    ),
+    // The daily cash report (#169): collections of a day.
+    index("orders_cash_collected_at_idx")
+      .on(table.cashCollectedAt)
+      .where(sql`${table.cashCollectedAt} is not null`),
     check("orders_delivery_code_attempts_non_negative", sql`${table.deliveryCodeAttempts} >= 0`),
     check("orders_delivery_code_hash_length", sql`length(${table.deliveryCodeHash}) between 20 and 255`),
     check("orders_amounts_range", sql`${table.priceMillimes} >= 0 and ${table.codMillimes} between 0 and 10000000`),

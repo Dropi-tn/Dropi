@@ -62,6 +62,12 @@ export interface ClientConfig {
   supportWhatsapp: boolean;
   minVersion: ClientVersions;
   latestVersion: ClientVersions;
+  /**
+     * Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).
+     * @minimum 0
+     * @maximum 10000000
+     */
+  maxCodMillimes: number;
 }
 
 /**
@@ -592,6 +598,28 @@ export interface RevealedContact {
   delivery: AddressSnapshot;
 }
 
+export interface CashCollectionInput {
+  /**
+     * Cash actually collected from the recipient, in millimes.
+     * @minimum 0
+     * @maximum 10000000
+     */
+  amountMillimes: number;
+  /**
+     * Required for a correction (a code, e.g. `courier_miscounted`).
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason?: string;
+}
+
+export interface CashRemittanceInput {
+  /**
+     * Bank transfer or receipt reference.
+     * @pattern ^[A-Za-z0-9._/-]{1,64}$
+     */
+  reference: string;
+}
+
 export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
 
 
@@ -605,6 +633,63 @@ export const OrderStatus = {
   returned: 'returned',
   cancelled: 'cancelled',
 } as const;
+
+export interface OrderCash {
+  orderId: string;
+  publicCode: string;
+  status: OrderStatus;
+  codMillimes: number;
+  /** The delivery price, kept by Dropi from the collected cash. */
+  feeMillimes: number;
+  /** @nullable */
+  cashCollectedMillimes: number | null;
+  /** @nullable */
+  collectedAt: string | null;
+  /**
+     * Collected minus fee; negative when the sender owes Dropi.
+     * @nullable
+     */
+  dueToSenderMillimes: number | null;
+  /** @nullable */
+  remittedAt: string | null;
+  /** @nullable */
+  remittanceRef: string | null;
+}
+
+export type CashReportTotals = {
+  orders: number;
+  collectedMillimes: number;
+  feeMillimes: number;
+  dueMillimes: number;
+  remittedMillimes: number;
+};
+
+export type CashReportByCourierItem = {
+  /** @nullable */
+  courierId: string | null;
+  /** @nullable */
+  courierName: string | null;
+  orders: number;
+  collectedMillimes: number;
+};
+
+export type CashReportBySenderItem = {
+  customerId: string;
+  /** @nullable */
+  shopId: string | null;
+  orders: number;
+  collectedMillimes: number;
+  feeMillimes: number;
+  dueMillimes: number;
+  remittedMillimes: number;
+};
+
+export interface CashReport {
+  date: string;
+  totals: CashReportTotals;
+  byCourier: CashReportByCourierItem[];
+  bySender: CashReportBySenderItem[];
+}
 
 export interface TrackingLookupInput {
   /**
@@ -781,6 +866,14 @@ export type ListPriceTablesParams = {
   limit?: LimitParameter;
   /** Opaque cursor from a previous page's `nextCursor`. */
   cursor?: CursorParameter;
+};
+
+export type GetCashReportParams = {
+  /**
+   * The day in Tunis, YYYY-MM-DD.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  date: string;
 };
 
 export type ListAddressesParams = {
