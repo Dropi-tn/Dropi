@@ -17,6 +17,7 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-11
+- **Added:** `POST /api/client-errors` (#197): log-only reports of uncaught browser errors from the landing page, `/app` and `/ops`; 204, 30/hour per IP. Outside `/v1` (no App Check) by decision in #197.
 - **Changed (E1, approval requested in #150):** `POST /api/v1/orders` requires `termsVersion`, the terms of service version the customer accepted (text at `/terms`); it is stored on the order. Missing: 400 `validation_failed` (`details.invalid = ["termsVersion"]`); not the current version: 409 `terms_outdated` with `details.termsVersion`. No client books yet (booking UI #151; `booking` off until go-live).
 - **Added:** `termsVersion` in `GET /api/v1/config`: the current terms of service version (#150).
 - **Added:** pilot cash on delivery (#169), roles `ops`/`admin`, behind the `pilot_cash` setting (503 `cash_disabled` when off): `POST /api/v1/ops/orders/{id}/cash-collection` (delivered orders; a correction needs a `reason`; 409 once remitted), `POST /api/v1/ops/orders/{id}/cash-remittance` (once), `GET /api/v1/ops/cash-report?date=` (per courier and per sender, Tunis day). All writes audited. Schemas `CashCollectionInput`, `CashRemittanceInput`, `OrderCash`, `CashReport`.

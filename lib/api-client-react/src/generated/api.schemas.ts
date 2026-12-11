@@ -252,6 +252,61 @@ export interface WaitlistSignupInput {
   website?: string;
 }
 
+export type ClientErrorReportKind = typeof ClientErrorReportKind[keyof typeof ClientErrorReportKind];
+
+
+export const ClientErrorReportKind = {
+  error: 'error',
+  unhandledrejection: 'unhandledrejection',
+} as const;
+
+export type ClientErrorReportSurface = typeof ClientErrorReportSurface[keyof typeof ClientErrorReportSurface];
+
+
+export const ClientErrorReportSurface = {
+  landing: 'landing',
+  app: 'app',
+  ops: 'ops',
+} as const;
+
+export type ClientErrorReportLang = typeof ClientErrorReportLang[keyof typeof ClientErrorReportLang];
+
+
+export const ClientErrorReportLang = {
+  fr: 'fr',
+  ar: 'ar',
+  en: 'en',
+} as const;
+
+/**
+ * One uncaught error. No form values, no URLs with query strings, no user data: only the error text, where it was thrown and which page and language.
+ */
+export interface ClientErrorReport {
+  kind: ClientErrorReportKind;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  message: string;
+  /**
+     * Path of the script that threw (e.g. `/assets/index-abc.js`), without origin or query.
+     * @maxLength 300
+     */
+  source?: string;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  line?: number;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  column?: number;
+  surface: ClientErrorReportSurface;
+  lang?: ClientErrorReportLang;
+}
+
 export interface WaitlistSignupResponse {
   success: boolean;
   message: string;

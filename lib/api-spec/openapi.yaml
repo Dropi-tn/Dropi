@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: waitlist
     description: Dropi waitlist signups and seller guide
+  - name: monitoring
+    description: Browser error reports from the landing page and the web apps (#197)
   - name: me
     description: The signed-in user (ADR 0007)
   - name: config
@@ -95,6 +97,42 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "500":
           description: Signup could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /client-errors:
+    post:
+      operationId: reportClientError
+      tags: [monitoring]
+      summary: Report an uncaught JavaScript error from one of our pages
+      description: >-
+        Sent by the landing page, `/app` and `/ops` on `error` and `unhandledrejection` (#197).
+        Outside `/v1` on purpose: the landing page has no App Check, and App Check stays
+        complete on `/v1` (decision of 2026-12-11 in #197). Log-only: nothing is stored. The
+        server drops reports whose `source` is not one of our own scripts (browser extensions,
+        opaque "Script error."), removes emails, long numbers and token-like strings from
+        `message`, and logs the rest at ERROR so the error alert fires (#61). Always 204, also
+        for a dropped report.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientErrorReport"
+      responses:
+        "204":
+          description: Report received (logged or dropped)
+        "400":
+          description: "Invalid report (`code: validation_failed`)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: >-
+            More than 30 reports an hour from one IP address. `code: rate_limited`, with a
+            `Retry-After` header.
           content:
             application/json:
               schema:
@@ -1311,6 +1349,39 @@ components:
           type: string
           maxLength: 80
           description: The sender's city, as typed.
+    ClientErrorReport:
+      type: object
+      additionalProperties: false
+      description: >-
+        One uncaught error. No form values, no URLs with query strings, no user data: only the
+        error text, where it was thrown and which page and language.
+      required: [kind, message, surface]
+      properties:
+        kind:
+          type: string
+          enum: [error, unhandledrejection]
+        message:
+          type: string
+          minLength: 1
+          maxLength: 500
+        source:
+          type: string
+          maxLength: 300
+          description: Path of the script that threw (e.g. `/assets/index-abc.js`), without origin or query.
+        line:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+        column:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+        surface:
+          type: string
+          enum: [landing, app, ops]
+        lang:
+          type: string
+          enum: [fr, ar, en]
     WaitlistSignupResponse:
       type: object
       properties:

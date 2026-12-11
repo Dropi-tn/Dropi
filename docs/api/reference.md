@@ -46,6 +46,22 @@ Request body (`application/json`, required): [WaitlistSignupInput](#waitlistsign
 | 429 | Too many signups (#120): more than 10 per hour from one IP address, or more than 5 per day for one email. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
 | 500 | Signup could not be saved | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/client-errors`
+
+Report an uncaught JavaScript error from one of our pages.
+
+Sent by the landing page, `/app` and `/ops` on `error` and `unhandledrejection` (#197). Outside `/v1` on purpose: the landing page has no App Check, and App Check stays complete on `/v1` (decision of 2026-12-11 in #197). Log-only: nothing is stored. The server drops reports whose `source` is not one of our own scripts (browser extensions, opaque "Script error."), removes emails, long numbers and token-like strings from `message`, and logs the rest at ERROR so the error alert fires (#61). Always 204, also for a dropped report.
+
+- Operation: `reportClientError` · Tag: monitoring · Auth: none
+
+Request body (`application/json`, required): [ClientErrorReport](#clienterrorreport)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 204 | Report received (logged or dropped) | — |
+| 400 | Invalid report (`code: validation_failed`) | [ApiError](#apierror) (`application/json`) |
+| 429 | More than 30 reports an hour from one IP address. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/seller-guide.pdf` **(deprecated)**
 
 Download the anti-returns guide as a PDF.
@@ -700,6 +716,20 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 | `latestVersion` | [ClientVersions](#clientversions) | yes |  |
 | `maxCodMillimes` | integer | yes | Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).; min `0`, max `10000000` |
 | `termsVersion` | string | yes | Current terms of service version (text at /terms). The booking flow shows the terms and sends this value as `termsVersion` in POST /v1/orders (#150).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+
+### ClientErrorReport
+
+One uncaught error. No form values, no URLs with query strings, no user data: only the error text, where it was thrown and which page and language.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `kind` | `error`, `unhandledrejection` | yes |  |
+| `message` | string | yes | min length `1`, max length `500` |
+| `source` | string | no | Path of the script that threw (e.g. `/assets/index-abc.js`), without origin or query.; max length `300` |
+| `line` | integer | no | min `0`, max `10000000` |
+| `column` | integer | no | min `0`, max `10000000` |
+| `surface` | `landing`, `app`, `ops` | yes |  |
+| `lang` | `fr`, `ar`, `en` | no |  |
 
 ### ClientVersions
 
