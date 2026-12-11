@@ -12,7 +12,7 @@ on:
       key:
         description: Flag or setting.
         type: choice
-        options: [booking, online_payment, shop_cod, auto_dispatch, live_map, email, sms, sms_daily_cap, webhooks, pilot_cities, support_phone, support_whatsapp, staff_mfa_required, pilot_cash, max_cod_millimes, change_cutoff_minutes, client_min_version, client_latest_version]
+        options: [booking, online_payment, shop_cod, auto_dispatch, live_map, email, sms, sms_daily_cap, webhooks, shop_payouts, pilot_cities, support_phone, support_whatsapp, staff_mfa_required, pilot_cash, max_cod_millimes, change_cutoff_minutes, client_min_version, client_latest_version]
         required: true
       value:
         description: 'JSON value (true, false, ["tunis","ariana"], "+21671000000") or "default".'

@@ -848,6 +848,208 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/ops/shop-statement:
+    get:
+      operationId: getShopStatement
+      tags: [ops]
+      summary: A shop's cash-on-delivery statement for a period, from the ledger (#192)
+      description: >-
+        What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`):
+        the amount owed before `from`, one line per ledger journal of the period (cash collected
+        for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`.
+        Amounts are millimes; a positive line increases what is owed. The totals are the ledger
+        sums. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: true
+          description: First business day (Tunis), YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: to
+          in: query
+          required: true
+          description: Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The statement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopStatement"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/shop-statement/export:
+    get:
+      operationId: exportShopStatement
+      tags: [ops]
+      summary: The same statement as CSV (#192)
+      description: >-
+        CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement:
+        `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts
+        in dinars with 3 decimals. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: true
+          description: First business day (Tunis), YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: to
+          in: query
+          required: true
+          description: Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The statement as CSV
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/shops/{shopId}/payouts:
+    post:
+      operationId: recordShopPayout
+      tags: [ops]
+      summary: Record a payout made to a shop (#192)
+      description: >-
+        Records money paid to the shop outside the app (bank transfer or cash) as a ledger journal
+        (`shop_payout`: debit `payable:shop:<shopId>`, credit `cash:dropi`) on today's business
+        day in Tunis, audited. Never more than what is owed now (409 `amount_above_balance`, with
+        `details.owedMillimes`), and not on a closed day (409 `day_closed`). Requires an
+        `Idempotency-Key`. 503 `unavailable` (`details.reason = payouts_disabled`) while the
+        `shop_payouts` setting is off. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; repeats return the stored response (ADR 0006).
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShopPayoutInput"
+      responses:
+        "201":
+          description: The recorded payout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopPayout"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: Payouts are not open (`unavailable`, `details.reason = payouts_disabled`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/anomalies:
+    get:
+      operationId: getAnomalyReport
+      tags: [ops]
+      summary: Courier and cash anomalies of a period, for fraud review (#108)
+      description: >-
+        Signals for a human to review, never automatic sanctions: an order with repeated failed
+        attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a
+        large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to
+        collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a
+        day later (`cash_not_collected`). The thresholds in force are in the answer. Business days
+        `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day (Tunis), YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: to
+          in: query
+          required: true
+          description: Last day (Tunis), YYYY-MM-DD; at most 31 days after `from`.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The anomalies, most serious kinds first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnomalyReport"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/ops/cash-report:
     get:
       operationId: getCashReport
@@ -1357,7 +1559,7 @@ paths:
       description: >-
         Allowed while the order is `booked` (not yet given to a courier) and until
         `changeCutoffMinutes` before its current slot starts. The new slot must be in the pickup
-        zone and in the future (400 `validation_failed`, `details.invalid = ["slotId"]`). The
+        zone and start after the cutoff too (400 `validation_failed`, `details.invalid = ["slotId"]`; `details.reason = slot_too_soon` when it starts within `changeCutoffMinutes`). The
         place moves from the old slot to the new one in one transaction. 409 `conflict` with
         `details.reason`: `cutoff_passed`, `not_reschedulable` (assigned or later), `slot_full`,
         `stale_version`.
@@ -2677,6 +2879,147 @@ components:
           type: string
           pattern: "^[0-9]{1,15}$"
           description: The new pickup slot, in the pickup zone (from `GET /v1/slots`).
+    ShopStatementLine:
+      type: object
+      additionalProperties: false
+      required: [journalId, businessDate, kind, orderId, orderCode, amountMillimes]
+      properties:
+        journalId:
+          type: string
+        businessDate:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        kind:
+          type: string
+          description: Ledger journal kind, e.g. `cod_collected`, `shop_payout`, `reversal`.
+        orderId:
+          type: [string, "null"]
+          format: uuid
+        orderCode:
+          type: [string, "null"]
+        amountMillimes:
+          type: integer
+          description: Change of what is owed to the shop (positive = owed more, negative = paid).
+    ShopStatement:
+      type: object
+      additionalProperties: false
+      required: [shopId, from, to, openingMillimes, lines, creditedMillimes, paidMillimes, closingMillimes]
+      properties:
+        shopId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        to:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        openingMillimes:
+          type: integer
+          description: Owed to the shop at the start of `from`.
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopStatementLine"
+        creditedMillimes:
+          type: integer
+          description: Sum of the positive lines.
+        paidMillimes:
+          type: integer
+          description: Sum of the negative lines, as a positive number.
+        closingMillimes:
+          type: integer
+          description: Owed to the shop at the end of `to` (opening + credited - paid).
+    ShopPayoutInput:
+      type: object
+      additionalProperties: false
+      required: [amountMillimes, reference]
+      properties:
+        amountMillimes:
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+        reference:
+          type: string
+          description: Bank transfer or receipt reference (letters, digits, `-`, `_`, `/`, `.`; no personal data).
+          pattern: "^[A-Za-z0-9._/-]{1,64}$"
+    ShopPayout:
+      type: object
+      additionalProperties: false
+      required: [journalId, shopId, amountMillimes, businessDate, owedAfterMillimes]
+      properties:
+        journalId:
+          type: string
+        shopId:
+          type: string
+          format: uuid
+        amountMillimes:
+          type: integer
+        businessDate:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        owedAfterMillimes:
+          type: integer
+    AnomalyType:
+      type: string
+      enum: [cash_shortfall, cash_not_collected, courier_failure_rate, repeated_failed_attempts]
+    Anomaly:
+      type: object
+      additionalProperties: false
+      required: [type, courierId, courierName, orderId, orderCode, count, amountMillimes, at]
+      properties:
+        type:
+          $ref: "#/components/schemas/AnomalyType"
+        courierId:
+          type: [string, "null"]
+          format: uuid
+        courierName:
+          type: [string, "null"]
+        orderId:
+          type: [string, "null"]
+          format: uuid
+        orderCode:
+          type: [string, "null"]
+        count:
+          type: [integer, "null"]
+          description: Failed attempts (of the order, or of the courier in the period).
+        amountMillimes:
+          type: [integer, "null"]
+          description: Missing cash (shortfall, or the whole amount not collected).
+        at:
+          type: string
+          format: date-time
+          description: When it was last seen (the latest event or the collection).
+    AnomalyThresholds:
+      type: object
+      additionalProperties: false
+      required: [orderFailedAttempts, courierFailedAttempts, courierFailurePercent, uncollectedAfterHours]
+      properties:
+        orderFailedAttempts:
+          type: integer
+        courierFailedAttempts:
+          type: integer
+        courierFailurePercent:
+          type: integer
+        uncollectedAfterHours:
+          type: integer
+    AnomalyReport:
+      type: object
+      additionalProperties: false
+      required: [from, to, thresholds, items]
+      properties:
+        from:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        to:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        thresholds:
+          $ref: "#/components/schemas/AnomalyThresholds"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Anomaly"
     OrderEvent:
       type: object
       additionalProperties: false
