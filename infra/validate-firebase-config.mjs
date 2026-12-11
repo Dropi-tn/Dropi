@@ -280,6 +280,30 @@ if (!firestore || Array.isArray(firestore)) {
   else if (indexes) ok(`${firestore.indexes} valid`);
 }
 
+// --- Storage rules: deny-all (ADR 0019, #105) ----------------------------
+// Files go through the API into private buckets; no client may use the Storage SDK.
+const storage = config.storage;
+if (!storage || Array.isArray(storage)) {
+  fail("firebase.json: expected a single `storage` object with deny-all rules (ADR 0019, #105)");
+} else {
+  const storageRules = path.join(root, storage.rules ?? "");
+  if (!storage.rules || !existsSync(storageRules)) {
+    fail(`storage.rules file ${storage.rules ?? "(not set)"} is missing`);
+  } else {
+    const source = readFileSync(storageRules, "utf8").replace(/\/\/.*$/gm, "");
+    const allows = [...source.matchAll(/\ballow\b[^;]*;/g)].map((m) => m[0].replace(/\s+/g, " "));
+    if (!/rules_version\s*=\s*'2'/.test(source)) {
+      fail(`${storage.rules} must declare rules_version = '2'`);
+    } else if (allows.length === 0) {
+      fail(`${storage.rules} has no allow statement (expected an explicit deny-all: allow read, write: if false;)`);
+    } else if (allows.some((a) => !/:\s*if\s+false\s*;$/.test(a))) {
+      fail(
+        `${storage.rules} grants client access (${allows.filter((a) => !/:\s*if\s+false\s*;$/.test(a)).join(" | ")}); only "if false" is allowed (ADR 0019)`,
+      );
+    } else ok(`${storage.rules} present, deny-all`);
+  }
+}
+
 // --- No environment-specific values committed ----------------------------
 if (existsSync(path.join(root, ".firebaserc"))) {
   const rc = readJson(".firebaserc");
