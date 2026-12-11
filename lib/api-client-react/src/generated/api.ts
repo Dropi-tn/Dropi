@@ -24,6 +24,7 @@ import type {
   AddressList,
   ApiError,
   AppVersionUnsupportedResponse,
+  AssignCourierInput,
   CashCollectionInput,
   CashRemittanceInput,
   CashReport,
@@ -43,6 +44,9 @@ import type {
   ListSlotsParams,
   Me,
   NotFoundResponse,
+  OpsCourierList,
+  OpsOrderChange,
+  OpsStatusInput,
   Order,
   OrderCash,
   OrderEventList,
@@ -2212,6 +2216,238 @@ export function useGetCashReport<TData = Awaited<ReturnType<typeof getCashReport
 
 
 
+
+export const getListOpsCouriersUrl = () => {
+
+
+
+
+  return `/api/v1/ops/couriers`
+}
+
+/**
+ * The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the ops console. Phones are not listed (ops call couriers from their own contacts). Roles `ops`, `admin`.
+ * @summary Active couriers ops can assign orders to (#158)
+ */
+export const listOpsCouriers = async ( options?: Parameters<typeof customFetch>[1]): Promise<OpsCourierList> => {
+
+  return customFetch<OpsCourierList>(getListOpsCouriersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOpsCouriersQueryKey = () => {
+    return [
+    `/api/v1/ops/couriers`
+    ] as const;
+    }
+
+
+export const getListOpsCouriersQueryOptions = <TData = Awaited<ReturnType<typeof listOpsCouriers>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOpsCouriers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpsCouriersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpsCouriers>>> = ({ signal }) => listOpsCouriers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpsCouriers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOpsCouriersQueryResult = NonNullable<Awaited<ReturnType<typeof listOpsCouriers>>>
+export type ListOpsCouriersQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the ops console. Phones are not listed (ops call couriers from their own contacts). Roles `ops`, `admin`.
+ * @summary Active couriers ops can assign orders to (#158)
+ */
+export function useListOpsCouriers<TData = Awaited<ReturnType<typeof listOpsCouriers>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOpsCouriers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOpsCouriersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAssignOrderCourierUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/orders/${id}/assignment`
+}
+
+/**
+ * A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet) moves to the other courier and keeps its status. Send the `version` you read: if the order changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
+ * @summary Assign or reassign an order's courier, audited (#158)
+ */
+export const assignOrderCourier = async (id: string,
+    assignCourierInput: AssignCourierInput, options?: Parameters<typeof customFetch>[1]): Promise<OpsOrderChange> => {
+
+  return customFetch<OpsOrderChange>(getAssignOrderCourierUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(assignCourierInput)
+  }
+);}
+
+
+
+
+
+export const getAssignOrderCourierMutationKey = () => ['assignOrderCourier'] as const;
+
+export const getAssignOrderCourierMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignOrderCourier>>, TError,AssignOrderCourierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignOrderCourier>>, TError,AssignOrderCourierMutationVariables, TContext> => {
+
+const mutationKey = getAssignOrderCourierMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignOrderCourier>>, AssignOrderCourierMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  assignOrderCourier(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignOrderCourierMutationResult = NonNullable<Awaited<ReturnType<typeof assignOrderCourier>>>
+    export type AssignOrderCourierMutationBody = BodyType<AssignCourierInput>
+    export type AssignOrderCourierMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type AssignOrderCourierMutationVariables = {id: string;data: BodyType<AssignCourierInput>}
+
+    /**
+ * A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet) moves to the other courier and keeps its status. Send the `version` you read: if the order changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
+ * @summary Assign or reassign an order's courier, audited (#158)
+ */
+export const useAssignOrderCourier = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignOrderCourier>>, TError,AssignOrderCourierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof assignOrderCourier>>,
+        TError,
+        AssignOrderCourierMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAssignOrderCourierMutationOptions(options));
+    }
+
+export const getSetOrderStatusAsOpsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/orders/${id}/status`
+}
+
+/**
+ * For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+ * @summary Change an order's status on a courier's or customer's behalf, audited (#158)
+ */
+export const setOrderStatusAsOps = async (id: string,
+    opsStatusInput: OpsStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<OpsOrderChange> => {
+
+  return customFetch<OpsOrderChange>(getSetOrderStatusAsOpsUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(opsStatusInput)
+  }
+);}
+
+
+
+
+
+export const getSetOrderStatusAsOpsMutationKey = () => ['setOrderStatusAsOps'] as const;
+
+export const getSetOrderStatusAsOpsMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setOrderStatusAsOps>>, TError,SetOrderStatusAsOpsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setOrderStatusAsOps>>, TError,SetOrderStatusAsOpsMutationVariables, TContext> => {
+
+const mutationKey = getSetOrderStatusAsOpsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setOrderStatusAsOps>>, SetOrderStatusAsOpsMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setOrderStatusAsOps(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetOrderStatusAsOpsMutationResult = NonNullable<Awaited<ReturnType<typeof setOrderStatusAsOps>>>
+    export type SetOrderStatusAsOpsMutationBody = BodyType<OpsStatusInput>
+    export type SetOrderStatusAsOpsMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type SetOrderStatusAsOpsMutationVariables = {id: string;data: BodyType<OpsStatusInput>}
+
+    /**
+ * For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+ * @summary Change an order's status on a courier's or customer's behalf, audited (#158)
+ */
+export const useSetOrderStatusAsOps = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setOrderStatusAsOps>>, TError,SetOrderStatusAsOpsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setOrderStatusAsOps>>,
+        TError,
+        SetOrderStatusAsOpsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetOrderStatusAsOpsMutationOptions(options));
+    }
 
 export const getListAddressesUrl = (params?: ListAddressesParams,) => {
   const normalizedParams = new URLSearchParams();

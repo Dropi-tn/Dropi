@@ -23,6 +23,10 @@ artifacts/api-server/
   src/lib/pagination.ts     encodeCursor / decodeCursor for newest-first cursor pages (ADR 0006 §6)
   src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
   src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)
+  src/routes/v1/ops-order-actions.ts  GET /v1/ops/couriers, POST /v1/ops/orders/{id}/assignment and /status:
+                            ops/admin act on the courier's behalf (#158)
+  src/lib/orders/ops-actions.ts assignCourier (assign via applyTransition, or reassign under the version lock,
+                            audited `order.reassign`), setStatusAsOps, listActiveCouriers (#158)
   src/routes/v1/ops-contact-reveal.ts  POST /v1/ops/orders/{id}/contact-reveal: audited reveal for staff (#104)
   src/lib/privacy/          mask.ts: maskPhone/maskName/maskAddress for staff screens (lists show masked data by
                             default, #104); reveal.ts: revealOrderContact(), read + audit in one transaction

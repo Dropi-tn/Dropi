@@ -2,7 +2,7 @@
 
 The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so ops run every step by phone and in the ops console (`/ops`) on the courier's behalf. This runbook is the daily procedure. For outages use [firebase-deployment.md §8](../firebase-deployment.md#8-manual-deployments-and-rollback); for anything touching security or personal data use [incident.md](incident.md).
 
-> **Status (2026-12-11).** The order lifecycle, cash recording (#169) and tracking are in the API. The ops console screens for orders, assignment and status changes (#158 API, #159 UI) are **not merged yet**: the pilot cannot start before they are (go-live gate #172). Do not work around a missing screen by editing the database by hand: it skips the audit trail (E2).
+> **Status (2026-12-11).** The order lifecycle, cash recording (#169) and tracking are in the API. Assignment and status changes on the courier's behalf are in the API (#158: `POST /api/v1/ops/orders/{id}/assignment` and `/status`, `GET /api/v1/ops/couriers`); the console screens for them (#159 UI) are **not merged yet**: the pilot cannot start before they are (go-live gate #172). Do not work around a missing screen by editing the database by hand: it skips the audit trail (E2).
 >
 > Items marked **(proposed)** are policy choices this runbook suggests; the team confirms them in #198 before go-live.
 
@@ -26,7 +26,7 @@ The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so op
 1. Assign by **zone first**: a courier works one or two neighbouring zones per window. Avoid crossing the city for one parcel.
 2. Then by **pickup window**: orders sharing a pickup address and window go to the same courier.
 3. **Load cap (proposed):** at most 12 parcels per courier per half day, and at most **1 000 TND of cash on delivery** in a courier's hands at once (cap per order: 500 TND, setting `max_cod_millimes`).
-4. Call the courier before assigning; assign only once they confirm. Reassign (`assigned` → `booked` → `assigned`) if they cannot make the window, and tell the sender if the window moves.
+4. Call the courier before assigning; assign only once they confirm. Reassign (assign the other courier directly; the order stays `assigned`, audited as `order.reassign`) if they cannot make the window, and tell the sender if the window moves.
 5. A courier must have a **vetted, active profile** (§7) and an open shift.
 
 ## 3. Courier shifts

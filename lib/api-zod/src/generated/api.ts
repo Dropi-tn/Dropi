@@ -703,6 +703,83 @@ export const GetCashReportResponse = zod.object({
 
 
 /**
+ * The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the ops console. Phones are not listed (ops call couriers from their own contacts). Roles `ops`, `admin`.
+ * @summary Active couriers ops can assign orders to (#158)
+ */
+export const ListOpsCouriersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "zoneCode": zod.string().nullable().describe('The courier\'s home zone, if any.')
+}))
+})
+
+
+/**
+ * A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet) moves to the other courier and keeps its status. Send the `version` you read: if the order changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
+ * @summary Assign or reassign an order's courier, audited (#158)
+ */
+export const AssignOrderCourierParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const AssignOrderCourierHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const assignOrderCourierBodyVersionMin = 0;
+
+export const assignOrderCourierBodyReasonRegExp = new RegExp('^[a-z0-9_]{1,40}$');
+
+
+export const AssignOrderCourierBody = zod.object({
+  "courierId": zod.uuid(),
+  "version": zod.int().min(assignOrderCourierBodyVersionMin).describe('The order version you read.'),
+  "reason": zod.string().regex(assignOrderCourierBodyReasonRegExp).optional().describe('Optional code, e.g. `courier_sick` for a reassignment.')
+})
+
+export const AssignOrderCourierResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int(),
+  "courierId": zod.uuid().nullable(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+ * @summary Change an order's status on a courier's or customer's behalf, audited (#158)
+ */
+export const SetOrderStatusAsOpsParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const SetOrderStatusAsOpsHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const setOrderStatusAsOpsBodyVersionMin = 0;
+
+export const setOrderStatusAsOpsBodyReasonRegExp = new RegExp('^[a-z0-9_]{1,40}$');
+
+
+export const SetOrderStatusAsOpsBody = zod.object({
+  "to": zod.enum(['booked', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int().min(setOrderStatusAsOpsBodyVersionMin).describe('The order version you read.'),
+  "reason": zod.string().regex(setOrderStatusAsOpsBodyReasonRegExp).describe('A code, never free text (e.g. `courier_called`, `recipient_absent`).')
+})
+
+export const SetOrderStatusAsOpsResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int(),
+  "courierId": zod.uuid().nullable(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * @summary The signed-in user's addresses, newest first (#136)
  */
 export const listAddressesQueryLimitDefault = 20;
