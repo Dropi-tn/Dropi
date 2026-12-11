@@ -23,6 +23,8 @@ export const FLAG_REGISTRY = {
   sms: { schema: z.boolean(), default: false, clientVisible: false, apiName: "sms" },
   // Shop webhooks (#194, ADR 0021): order events are enqueued for shop subscriptions only when on.
   webhooks: { schema: z.boolean(), default: false, clientVisible: false, apiName: "webhooks" },
+  // Shop payouts (#192): ops may record payouts to shops in the ledger. Off until the E2 sign-off (#52).
+  shop_payouts: { schema: z.boolean(), default: false, clientVisible: false, apiName: "shopPayouts" },
   // Budget guard: at most this many SMS per Tunis day; the rest wait for the next day.
   sms_daily_cap: { schema: z.number().int().min(0).max(100_000), default: 200, clientVisible: false, apiName: "smsDailyCap" },
   // Zone or city codes open for booking (#99); deduplicated, lowercase.

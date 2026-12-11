@@ -67,9 +67,17 @@ function SignedIn() {
         <PageTitle>{t("welcomeTitle")}</PageTitle>
         {phone && <p>{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>}
         {config?.booking && (
-          <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
-            {t("addresses")}
-          </Link>
+          <>
+            <Link href="/book" className={buttonClass("primary", "no-underline")}>
+              {t("book.cta")}
+            </Link>
+            <Link href="/orders" className={buttonClass("secondary", "no-underline")}>
+              {t("orders")}
+            </Link>
+            <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
+              {t("addresses")}
+            </Link>
+          </>
         )}
         {canOpenOpsConsole(me.data) && (
           // Another entry (ADR 0013): a full page load, not a client-side route.

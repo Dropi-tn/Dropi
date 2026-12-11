@@ -49,7 +49,7 @@ Lifecycle: `in_transit` → `failed_attempt` → `in_transit` (retry) or `return
 Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; Dropi keeps the **delivery fee** from it and pays the rest to the sender.
 
 1. **At the door:** the courier collects **exactly** the amount shown when ops confirm the delivery by phone. No partial payment, no change of amount without calling ops first.
-2. **Delivery confirmation:** ops ask the courier for the recipient's **delivery code** (sent to the recipient by SMS) before recording `delivered`. Five wrong codes lock the order: escalate to the ops lead.
+2. **Delivery confirmation:** record `delivered` only after the courier confirms the recipient gave them the **delivery code** (sent to the recipient by SMS). The ops status action (`POST /api/v1/ops/orders/{id}/status`, #158) does **not** check the code: the code is stored hashed, so ops cannot verify it. The courier app will check it and lock the order after five wrong codes (#177, PR #396, not merged yet); a locked code goes to the ops lead.
 3. **End-of-day handover:** each courier hands over all the cash to the ops lead, **counted together**, order by order, against the courier's list of delivered orders.
 4. **Recording:** for each order, record the amount actually handed over: `POST /api/v1/ops/orders/{id}/cash-collection` (setting `pilot_cash` must be on).
 5. **Differences:** if the cash does not match `codMillimes`, record what was actually handed over, note the difference in the daily log and ask the courier for an explanation. A later fix is a **correction** with a reason code (`courier_miscounted`, `recipient_paid_less`, …); it is audited with the previous amount.
@@ -61,6 +61,7 @@ Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; D
 2. **The total collected must equal the cash counted in the box.** If not, stop and reconcile before paying anyone.
 3. **Paying senders (proposed):** once a week per sender, by bank transfer, for the orders collected and not yet paid. Record each paid order with the transfer reference: `POST /api/v1/ops/orders/{id}/cash-remittance`. A paid order cannot be changed any more.
 4. A **negative** amount due (the fee is more than the cash, e.g. after a partial payment) is netted against the sender's next payment.
+5. **Weekly fraud review (#108):** `GET /api/v1/ops/anomalies?from=YYYY-MM-DD&to=YYYY-MM-DD` (up to 31 Tunis days) lists cash recorded below the amount to collect, delivered cash-on-delivery orders with no cash recorded after 24 h, couriers with at least 3 failed attempts making up at least 30 % of their attempts, and orders with 2 or more failed attempts. These are **signals to check with the courier and the recipient, never a sanction by themselves**; note the outcome in the escalation log (§8). The thresholds are proposals for the pilot, to tune with real data.
 
 ## 7. Courier vetting checklist (decision #52 item 16)
 Before a courier's first shift:
