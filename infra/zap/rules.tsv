@@ -1,0 +1,1 @@
+# ZAP baseline rules (#183): <rule id>\t<IGNORE|WARN|FAIL>\t<reason>. Every IGNORE needs a reason.
