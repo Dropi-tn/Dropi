@@ -23,6 +23,10 @@ artifacts/api-server/
   src/lib/pagination.ts     encodeCursor / decodeCursor for newest-first cursor pages (ADR 0006 §6)
   src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
   src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)
+  src/lib/orders/           transitions.ts: the order lifecycle map (role × from → to, #143); apply-transition.ts:
+                            applyTransition() — optimistic locking on orders.version, order_events row, outbox
+                            messages and (staff) audit in one transaction; 409 `transition_not_allowed` /
+                            `stale_version` / `courier_unavailable`, 404 when the customer/courier isn't theirs
   src/lib/api-error.ts      ApiHttpError + unauthenticated() / forbidden() / notFound() (ADR 0006 bodies)
   src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres;
                             sessions.ts: revokeSessions, banUser/unbanUser, grantRole/removeRole (audited, #97)
