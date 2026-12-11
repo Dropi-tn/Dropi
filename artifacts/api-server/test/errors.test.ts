@@ -16,7 +16,7 @@ describe("JSON error responses", () => {
 
     expect(res.status).toBe(400);
     expect(res.headers["content-type"]).toContain("application/json");
-    expect(res.body).toEqual({ error: "Invalid JSON body." });
+    expect(res.body).toEqual({ error: "Invalid JSON body.", code: "invalid_json", requestId: expect.any(String) });
   });
 
   it("answers an oversized JSON body with 413 JSON", async () => {
@@ -26,7 +26,7 @@ describe("JSON error responses", () => {
       .send(JSON.stringify({ email: "a@exemple.tn", tag: "waitlist", pad: "x".repeat(200_000) }));
 
     expect(res.status).toBe(413);
-    expect(res.body).toEqual({ error: "Request body too large." });
+    expect(res.body).toEqual({ error: "Request body too large.", code: "payload_too_large", requestId: expect.any(String) });
   });
 
   it("answers unknown /api paths with 404 JSON", async () => {
@@ -34,7 +34,9 @@ describe("JSON error responses", () => {
 
     expect(res.status).toBe(404);
     expect(res.headers["content-type"]).toContain("application/json");
-    expect(res.body).toEqual({ error: "Not found." });
+    expect(res.body).toEqual({ error: "Not found.", code: "not_found", requestId: expect.any(String) });
+    // The same id as the X-Request-Id header and the logs (#60), so support can find them.
+    expect(res.body.requestId).toBe(res.headers["x-request-id"]);
   });
 
   it("answers unexpected errors with 500, a request id and no stack", async () => {
@@ -49,6 +51,7 @@ describe("JSON error responses", () => {
 
     expect(res.status).toBe(500);
     expect(res.body.error).toBe("Internal server error.");
+    expect(res.body.code).toBe("internal");
     expect(typeof res.body.requestId).toBe("string");
     expect(JSON.stringify(res.body)).not.toContain("secret internal detail");
   });

@@ -18,6 +18,7 @@ Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, *
 
 ## 2026-12-11
 - **Added:** `GET/POST /api/v1/addresses` and `GET/PATCH/DELETE /api/v1/addresses/{id}`: the signed-in user's own addresses (another user's id answers 404), at most 50, soft delete (#136).
+- **Changed:** every `/api` error body now includes `code` and `requestId`, legacy routes included; their `error` strings and statuses are unchanged (#77).
 - **Deprecated:** `GET /api/seller-guide.pdf` and the `seller-guide` value of `POST /api/waitlist` `tag` (#126). Both still work and each use is logged. No sunset date yet: that comes with the E1 approval to remove them.
 - **Added:** `/api/v1/ops/price-tables`: list, create (optionally copied), get, replace cells, activate. For roles `ops` and `admin` only (#140).
 - **Added:** `Conflict` (409) response component; schemas `PriceTable`, `PriceTableSummary`, `PriceTableList`, `PriceCell`, `ParcelSize`, `CreatePriceTableInput`, `ReplacePricesInput` (#140).
