@@ -162,6 +162,13 @@
       "when": 1796998773826,
       "tag": "0022_shop_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797004732871,
+      "tag": "0023_cash_ledger",
+      "breakpoints": true
     }
   ]
 }

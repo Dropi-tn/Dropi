@@ -291,8 +291,25 @@ At most 5 active (unrevoked) keys per shop, enforced by the API under a lock on 
 ### `webhook_deliveries` — same file
 One row per delivery attempt: `subscription_id` (FK), `event_id` (`evt_<order event id>`), `attempt`, `status_code` or `error` (`timeout`, `unsafe_destination`, `network`), `duration_ms`, `outbox_id`, `created_at`. No request or response bodies. Kept 30 days (retention register).
 
+### Cash ledger — `lib/db/src/schema/ledger.ts` (#107, E2)
+Append-only double-entry bookkeeping in integer millimes. Logic in `artifacts/api-server/src/lib/ledger`; posting the business events (cash collections #180, shop payouts #192, Stripe #210) is done by those issues.
+
+| Table | Columns | Notes |
+|---|---|---|
+| `ledger_accounts` | `id` uuid, `code` (unique, e.g. `cash:courier:<uuid>`), `kind` (`asset`, `liability`, `revenue`, `expense`, `equity`), `created_at` | created on first use; a code keeps its kind |
+| `ledger_journals` | `id` bigserial, `idem_key` (unique), `business_date` (Tunis day), `kind` (short code), `order_id` (nullable FK), `reversal_of` (nullable FK, unique), `created_by` (nullable FK `users`, set null on purge), `created_at` | one business event |
+| `ledger_entries` | `id`, `journal_id` FK, `account_id` FK, `amount_millimes` bigint (debit positive, credit negative; non-zero, at most 10¹² in absolute value) | |
+| `ledger_closed_days` | `business_date` PK, `closed_at`, `closed_by` | a closed day takes no new journal |
+
+Enforced by Postgres (migration 0023), for every role:
+- each journal has entries summing to **zero**, checked at **COMMIT** (deferred constraint triggers);
+- **no UPDATE, DELETE or TRUNCATE** (not granted to `dropi_app`, and rejected by triggers). The only exception is the foreign keys' own `SET NULL` of `created_by`/`closed_by` when a user is purged;
+- entries can only be inserted in the transaction that created their journal (`created_at = now()`, forced on insert);
+- no journal on a closed day;
+- a correction is a **reversal**: `reversal_of` points to the original, the entries must be its exact mirror, each journal is reversed at most once, and a reversal is never reversed (post a new journal instead).
+
 ## Planned (see the roadmap #53)
-Ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
+Payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 
 ## Known inconsistencies
 - `lib/db` (drizzle-zod, `zod/v4` import) and the generated `lib/api-zod` (Orval `version: 4`) both use zod 4 (`catalog: zod ^4.6.7`). API payloads are validated with `lib/api-zod`; `lib/db` insert schemas are for database-level use.
