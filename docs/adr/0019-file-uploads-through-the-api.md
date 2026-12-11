@@ -1,6 +1,6 @@
 # ADR 0019: Proof photos and courier documents: uploaded through the API to private Cloud Storage buckets, deny-all Storage rules
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-11
 Issue: #105 (Storage infrastructure); related: #106 (upload safety), #178 (proof capture in the courier app), #177 (pickup/deliver endpoints), #85 (retention)
 

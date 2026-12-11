@@ -32,5 +32,6 @@ Write an ADR for decisions that are expensive to reverse or that every contribut
 | [0016](0016-google-and-email-sign-in.md) | Google and email/password sign-in, with a phone number verified once | Accepted |
 | [0017](0017-sms-provider-and-sender-id.md) | SMS: Twilio, automatic in the pilot, sender ID registered via Twilio's Tunisia process | Accepted |
 | [0018](0018-email-provider-and-sender-domain.md) | Email: Brevo SMTP relay (SES as scale-up path); sending domain to be bought later | Accepted |
+| [0019](0019-file-uploads-through-the-api.md) | Proof photos and courier documents: uploaded through the API to private Cloud Storage buckets, deny-all Storage rules | Accepted |
 
 Pending ADRs are tracked as issues: see [../architecture/README.md](../architecture/README.md#pending-decisions).
