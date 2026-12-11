@@ -44,6 +44,7 @@ describe("address form (#138)", () => {
   it("refuses a number that is not 8 Tunisian digits, and text over the API limits", () => {
     expect(validate({ ...filled, recipientPhone: "1234" })).toEqual({ recipientPhone: "addressPhoneInvalid" });
     expect(validate({ ...filled, recipientPhone: "+33 6 12 34 56 78" })).toEqual({ recipientPhone: "addressPhoneInvalid" });
+    expect(validate({ ...filled, recipientPhone: "11 111 111" })).toEqual({ recipientPhone: "addressPhoneInvalid" }); // starts 2-9
     expect(validate({ ...filled, landmark: "x".repeat(201) })).toEqual({ landmark: "fieldTooLong" });
   });
 

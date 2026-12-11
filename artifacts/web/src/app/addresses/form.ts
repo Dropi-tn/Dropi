@@ -78,7 +78,7 @@ export function validate(v: AddressFormValues): FieldErrors {
     }
   }
   if (!payload.recipientPhone) errors.recipientPhone = "fieldRequired";
-  else if (!nationalDigits(payload.recipientPhone)) errors.recipientPhone = "addressPhoneInvalid";
+  else if (!/^[2-9]/.test(nationalDigits(payload.recipientPhone) ?? "")) errors.recipientPhone = "addressPhoneInvalid";
   return errors;
 }
 

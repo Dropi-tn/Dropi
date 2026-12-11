@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
+import { useClientConfig } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
 import { errorMessageId } from "../messages";
 import { END_SESSION } from "../finish-sign-in";
@@ -40,6 +41,7 @@ function SignedIn() {
   const { signOut } = useAuth();
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
+  const config = useClientConfig(); // the address book is behind `booking` (#138)
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
   const provision = useProvisionMe({
     mutation: { onSuccess: (data) => queryClient.setQueryData(getGetMeQueryKey(), data) },
@@ -63,9 +65,11 @@ function SignedIn() {
       <section className="space-y-6">
         <PageTitle>{t("welcomeTitle")}</PageTitle>
         {phone && <p>{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>}
-        <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
-          {t("addresses")}
-        </Link>
+        {config?.booking && (
+          <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
+            {t("addresses")}
+          </Link>
+        )}
         <Notice>{t("comingSoon")}</Notice>
         <button type="button" onClick={() => void signOut()} className={buttonClass("secondary")}>
           {t("signOut")}

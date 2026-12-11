@@ -26,6 +26,14 @@ async function smsCode(e164: string): Promise<string> {
   throw new Error(`no verification code for ${e164}`);
 }
 
+/** The address book is behind the `booking` flag (default off): turn it on for this page only. */
+async function enableBooking(page: Page) {
+  await page.route("**/api/v1/config", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), booking: true } });
+  });
+}
+
 async function signIn(page: Page, lang: Lang) {
   await page.goto("/");
   await page.locator(`[data-lang="${lang}"]`).first().click(); // the app opens in this language
@@ -35,12 +43,13 @@ async function signIn(page: Page, lang: Lang) {
   await page.locator("form button[type=submit]").click();
   await expect(page.locator("#code")).toBeVisible();
   await page.locator("#code").fill(await smsCode(`+216${national}`)); // six digits submit by themselves
-  await expect(page.locator('a[href="/app/addresses"]')).toBeVisible();
+  await expect(page.getByRole("button", { name: catalogs[lang]["app.signOut"] })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
 }
 
 test("address book: create, validate, edit and delete", async ({ page, lang, pageErrors: _ }, testInfo) => {
   const m = (id: string) => catalogs[lang][`app.${id}`];
+  await enableBooking(page);
   await signIn(page, lang);
 
   await page.locator('a[href="/app/addresses"]').click();
@@ -97,7 +106,15 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
   await expect(page.getByText(m("addressesEmpty"))).toBeVisible();
 });
 
+test("address book: hidden while the booking flag is off", async ({ page, lang, pageErrors: _ }) => {
+  await signIn(page, lang);
+  await expect(page.locator('a[href="/app/addresses"]')).toHaveCount(0);
+  await page.goto("/app/addresses/new");
+  await expect(page).toHaveURL(/\/app\/?$/);
+});
+
 test("address book: signed out goes to sign-in", async ({ page, pageErrors: _ }) => {
+  await enableBooking(page);
   await page.goto("/app/addresses/new");
   await expect(page).toHaveURL(/\/app\/sign-in$/);
 });

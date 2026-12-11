@@ -10,7 +10,11 @@ import { errorMessageId } from "../messages";
 import { formatPhone, ltr } from "../phone";
 import { governorateMessage } from "./governorates";
 
-/** A user keeps at most 50 addresses (API, #136): one page holds them all. */
+/**
+ * A user keeps at most 50 addresses (MAX_ADDRESSES_PER_USER in the API's
+ * lib/addresses, #136), so one page holds them all. If that cap ever grows past
+ * 50, page with `nextCursor` here (the API allows `limit` up to 100).
+ */
 export const LIST_PARAMS = { limit: 50 } as const;
 
 /** Account not provisioned yet, or the session must end: Home handles both. */

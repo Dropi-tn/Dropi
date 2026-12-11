@@ -21,7 +21,7 @@
     "firebase": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-hook-form": "^7.92.0",
+    "react-hook-form": "catalog:",
     "wouter": "catalog:"
   },
   "devDependencies": {
