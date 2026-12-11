@@ -69,7 +69,7 @@ Machine-to-machine API for shops' own systems. Authentication **only** with a sh
 - **Signatures** follow [Standard Webhooks](https://www.standardwebhooks.com/): `webhook-id` (the event id, the same on every retry; receivers dedupe on it), `webhook-timestamp`, `webhook-signature: v1,<sig>` (two signatures during a rotation). Checked against the specification's test vector in `test/webhooks.test.ts`.
 - **Enqueue:** `applyTransition()` writes one outbox row (kind `webhook`, dedupe key `webhook:<subscription>:<order event id>`) per active subscription of the order's shop, in the same transaction, only while the `webhooks` flag is on. The payload holds ids, codes and statuses: no names, phones, addresses or amounts.
 - **Delivery:** `runWebhookBatch()` sends through `safeDeliver()` (10 s timeout, 64 kB cap, URL and DNS checked again each time). 2xx = sent. Anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h, 12 h, 24 h (8 attempts), then `failed`. `410` disables the subscription at once; 3 days of failures disable it too. Every attempt is logged in `webhook_deliveries`.
-- **Not running yet:** the scheduled `outboxRelay` that calls `runWebhookBatch()`, and binding `WEBHOOK_SIGNING_KEY` to the functions, ship with #368 after the Owner bootstrap run creates the secret; binding it earlier would make every deploy fail.
+- **Relay:** the scheduled `outboxRelay` function (every 2 minutes, one instance) runs the SMS batch and `runWebhookBatch()` separately (#368). `WEBHOOK_SIGNING_KEY` is bound to `api` and `outboxRelay`; the deploy checks it has a value.
 
 Clients call `POST /v1/me` right after every sign-in, then use the returned roles and language.
 

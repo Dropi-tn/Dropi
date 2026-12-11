@@ -252,7 +252,7 @@ jobs:
       - name: Check every function secret has a value (else firebase deploy fails late)
         run: |
           missing=()
-          for name in DATABASE_URL TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_SENDER; do
+          for name in DATABASE_URL TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_SENDER WEBHOOK_SIGNING_KEY; do
             if [[ -z "$(gcloud secrets versions list "$name" --project "$GCP_PROJECT_ID" --filter='state=ENABLED' --format='value(name)' --limit=1 2>/dev/null)" ]]; then
               missing+=("$name")
             fi

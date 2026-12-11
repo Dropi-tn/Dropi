@@ -9,7 +9,7 @@ artifacts/api-server/
   src/app.ts                Express app: pino-http logging, cors, JSON body, mounts router at /api
   src/index.ts              local server entry (requires PORT)
   src/function.ts           Cloud Function entries: `api` (region, runtime SA, secrets, maxInstances) and the
-                            scheduled `smsRelay` (every 2 min, Africa/Tunis, TWILIO_* secrets; #164)
+                            scheduled `outboxRelay` (every 2 min, Africa/Tunis: SMS #164, shop webhooks #194)
   src/routes/index.ts       mounts domain routers
   src/routes/health.ts      GET /healthz (no DB) and GET /readyz (SELECT 1)
   src/routes/waitlist/      POST /waitlist, GET /seller-guide.pdf

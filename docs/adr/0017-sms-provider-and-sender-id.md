@@ -57,7 +57,7 @@ Facts gathered on 2026-12-07 from public pages. They come mostly from vendor and
 - The provider key is added to `FUNCTION_SECRETS` in `infra/bootstrap.sh` (a project Owner must run it) and to the GitHub Environment secrets (ADR 0008).
 - A daily cap and a per-order dedupe key protect the budget (#164).
 
-*Implementation note (#164, 2026-12-11):* adapter, templates and worker in `artifacts/api-server/src/lib/sms`; scheduled function `smsRelay` (every 2 minutes, Africa/Tunis, one instance, no platform retry); secrets `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SENDER` in `FUNCTION_SECRETS` and synced from GitHub by the deploy. Settings `sms` (off) and `sms_daily_cap`. Delivery reports use **polling** (`fetchDeliveryReport`, run by `smsRelay` for SMS sent 2 min to 24 h ago without a final status): a webhook would need a public route outside App Check, which every `/v1` route requires.
+*Implementation note (#164, 2026-12-11):* adapter, templates and worker in `artifacts/api-server/src/lib/sms`; scheduled function `outboxRelay` (every 2 minutes, Africa/Tunis, one instance, no platform retry); secrets `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SENDER` in `FUNCTION_SECRETS` and synced from GitHub by the deploy. Settings `sms` (off) and `sms_daily_cap`. Delivery reports use **polling** (`fetchDeliveryReport`, run by `outboxRelay` for SMS sent 2 min to 24 h ago without a final status): a webhook would need a public route outside App Check, which every `/v1` route requires.
 
 ## Affected components
 `infra/bootstrap.sh` (`FUNCTION_SECRETS`), `artifacts/api-server/src/lib/` (future SMS adapter, #164), `docs/architecture/integrations.md` (move SMS from Planned to Live when implemented).
