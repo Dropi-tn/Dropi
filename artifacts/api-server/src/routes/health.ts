@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { HealthCheckResponse, ReadinessCheckResponse } from "@workspace/api-zod";
 import { pool } from "@workspace/db";
+import { ApiHttpError, sendApiError } from "../lib/api-error";
 
 const router: IRouter = Router();
 
@@ -18,7 +19,7 @@ router.get("/readyz", async (req, res): Promise<void> => {
     res.json(ReadinessCheckResponse.parse({ status: "ok" }));
   } catch (error) {
     req.log.error({ err: error }, "Readiness check failed");
-    res.status(503).json({ error: "Datastore unavailable." });
+    sendApiError(req, res, new ApiHttpError(503, "unavailable", "Datastore unavailable."));
   }
 });
 

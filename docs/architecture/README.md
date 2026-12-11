@@ -15,6 +15,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [../engineering/README.md](../engineering/README.md) | Workflow, coding standards, testing |
 | [../firebase-deployment.md](../firebase-deployment.md) | Deployment runbook (setup, rollback, troubleshooting) |
 | [../runbooks/secret-rotation.md](../runbooks/secret-rotation.md) | Rotating the database credentials |
+| [../runbooks/incident.md](../runbooks/incident.md) | Security incidents and personal-data breaches: severity, containment, notification, drills |
 | [../privacy/retention.md](../privacy/retention.md) | Data retention register (personal data, purpose, retention, removal) |
 
 ## Accepted decisions
