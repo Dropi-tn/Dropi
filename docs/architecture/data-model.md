@@ -232,6 +232,17 @@ Indexes: `order_id`; `expires_at` where set (purge). Migration `0016_tracking_to
 - Expand-only migrations per release; contract steps later with the `E4-contract-migration` label.
 - Every personal-data column is listed in the [retention register](../privacy/retention.md).
 
+### Courier onboarding — `courier_applications`, `courier_documents`, `shifts` (#175, epics #18/#19)
+`lib/db/src/schema/courier-applications.ts`, `courier-documents.ts`, `shifts.ts`; migration `0017_courier_onboarding.sql`.
+
+| Table | Columns | Rules |
+|---|---|---|
+| `courier_applications` | `id`, `user_id` (FK `users`), `name`, `phone_e164`, `zone_id` (FK `zones`, nullable), `vehicle` (code), `status` (`submitted` · `approved` · `rejected` · `withdrawn`), `reviewed_by` (FK `users`), `reviewed_at`, `rejection_reason` (code), `courier_id` (FK `couriers`, set on approval), `created_at`, `updated_at` | one `submitted` application per user (partial unique); a reviewed application names reviewer and time; `approved` requires `courier_id`; review queue index `(status, created_at)` |
+| `courier_documents` | `id`, `application_id` (FK), `courier_id` (FK), `type` (`national_id` · `driving_licence` only, #52 item 16), `storage_path` (unique), `status` (`pending` · `accepted` · `rejected`), `reviewed_by`, `reviewed_at`, `created_at`, `deleted_at` | owned by an application or a courier; the path is relative, safe characters only, no `..`, at most 300 characters; the file lives in the private bucket (#105), never in Postgres. **Collect nothing until the retention period is decided** (retention register) |
+| `shifts` | `id` bigserial, `courier_id` (FK `couriers`), `started_at`, `ended_at` | at most one open shift per courier (partial unique where `ended_at` is null); `ended_at > started_at` |
+
+Personal data: applications (`name`, `phone_e164`) and the documents. Statuses and codes are validated in code, as for orders.
+
 ## Planned (see the roadmap #53)
 Ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 
