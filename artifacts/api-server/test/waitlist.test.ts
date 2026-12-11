@@ -53,8 +53,14 @@ describe("POST /api/waitlist abuse protection (#120)", () => {
   });
 
   it("checks one IP limit and one email limit per request", async () => {
-    await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist" });
-    expect(execute).toHaveBeenCalledTimes(2);
+    // No opportunistic clean-up of expired counters (2 % of requests) in this count.
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.99);
+    try {
+      await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist" });
+      expect(execute).toHaveBeenCalledTimes(2);
+    } finally {
+      random.mockRestore();
+    }
   });
 
   it("a counter failure does not block signups (fails open)", async () => {

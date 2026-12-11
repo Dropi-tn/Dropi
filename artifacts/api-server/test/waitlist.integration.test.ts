@@ -120,6 +120,13 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
     // Documentation ranges (RFC 5737); a counter from a random start keeps them distinct within a run.
     const nets = ["192.0.2", "198.51.100", "203.0.113"];
     let next = Math.floor(Math.random() * 700);
+    // CI runs this suite twice on one database within the hour: clear every address of
+    // the pool first, so a reused address never starts with last run's count.
+    beforeAll(async () => {
+      const { hashKey } = await import("../src/lib/rate-limit");
+      const all = Array.from({ length: 762 }, (_, n) => `waitlist-ip:${nets[Math.floor(n / 254)]}.${(n % 254) + 1}`);
+      await dbModule.pool.query("DELETE FROM rate_limits WHERE key = ANY($1)", [all.map(hashKey)]);
+    });
     const ip = () => {
       const n = next++ % 762;
       return `${nets[Math.floor(n / 254)]}.${(n % 254) + 1}`;
