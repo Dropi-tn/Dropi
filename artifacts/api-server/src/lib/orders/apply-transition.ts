@@ -4,7 +4,8 @@ import { couriersTable, db, orderEventsTable, ordersTable, type Order, type Orde
 import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { enqueueOutbox, type EnqueueOutboxInput } from "../outbox";
-import { canTransition, type TransitionRole } from "./transitions";
+import { expireTrackingTokens } from "../tracking";
+import { canTransition, FINAL_STATUSES, type TransitionRole } from "./transitions";
 
 // Applies one status change (#143): checks the transition map and who the actor is
 // for this order, then in ONE transaction updates the order only if it still has the
@@ -85,6 +86,8 @@ export async function applyTransition(input: TransitionInput, req?: Pick<Request
     });
 
     for (const message of input.outbox ?? []) await enqueueOutbox(tx, message);
+    // Final status: tracking links keep working TRACKING_TTL_DAYS more, then stop (#103).
+    if (FINAL_STATUSES.includes(to)) await expireTrackingTokens(tx, orderId);
     // Staff changing a status on someone's behalf is a sensitive action (#98).
     if (STAFF_ROLES.includes(actor.role)) {
       await recordAuditEvent(

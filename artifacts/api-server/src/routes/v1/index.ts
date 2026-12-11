@@ -10,6 +10,7 @@ import meRouter from "./me";
 import opsPriceTablesRouter from "./ops-price-tables";
 import ordersRouter from "./orders";
 import quotesRouter from "./quotes";
+import trackingRouter from "./tracking";
 
 // /api/v1 (ADR 0006). Private by default (ADR 0007, #96): every route is mounted
 // in one of three groups, and only the first is reachable without a token.
@@ -32,7 +33,9 @@ export type V1Routes = {
 export const V1_ROUTES: V1Routes = {
   // GET /config: client-visible flags, needed before sign-in (ADR 0012 §6, #75).
   // GET /zones, GET /slots: public reference data for booking, no personal data (#139).
-  publicRoutes: [configRouter, catalogRouter],
+  // POST /tracking: recipients have no account; the 128-bit link token is the credential,
+  // the answer is the agreed minimum (no names, phones, addresses) and rate-limited (#103).
+  publicRoutes: [configRouter, catalogRouter, trackingRouter],
   // /me: POST provisions the user, so it must run before requireUser (#129).
   signedInRoutes: [meRouter],
   // Own addresses (#136), quotes (#146) and orders (#147), ownership in every query.

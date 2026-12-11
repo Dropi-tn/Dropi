@@ -26,6 +26,8 @@ tags:
     description: Prices computed by the server before booking (#146)
   - name: orders
     description: Booked deliveries and their history (#147, #148)
+  - name: tracking
+    description: Public parcel tracking for recipients, by link token (#103)
 paths:
   /healthz:
     get:
@@ -787,6 +789,47 @@ paths:
           $ref: "#/components/responses/NotFound"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/tracking:
+    post:
+      operationId: trackParcel
+      tags: [tracking]
+      summary: Follow a parcel with the token from the recipient's SMS link
+      description: >-
+        Public (no sign-in; App Check still applies in production). The token travels in the
+        body, not the URL, so request logs never hold it. Answers the agreed minimum: code,
+        status, zones, pickup slot and the status timeline; never names, phones or addresses.
+        An unknown, malformed or expired token (links stop working 7 days after the final
+        status) answers 404. Rate-limited per IP address.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackingLookupInput"
+      responses:
+        "200":
+          description: The tracked parcel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackedParcel"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: >-
+            Too many lookups (#103): more than 30 per 10 minutes from one IP address.
+            `code: rate_limited`, with a `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   securitySchemes:
     bearerAuth:
@@ -1422,6 +1465,49 @@ components:
     OrderStatus:
       type: string
       enum: [booked, assigned, picked_up, in_transit, delivered, failed_attempt, returned, cancelled]
+    TrackingLookupInput:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The token from the tracking link (22 characters, base64url).
+    TrackedParcel:
+      type: object
+      additionalProperties: false
+      required: [publicCode, status, pickupZoneCode, deliveryZoneCode, slot, timeline, updatedAt]
+      properties:
+        publicCode:
+          type: string
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        pickupZoneCode:
+          type: string
+        deliveryZoneCode:
+          type: string
+        slot:
+          oneOf:
+            - $ref: "#/components/schemas/OrderSlot"
+            - type: "null"
+        timeline:
+          type: array
+          description: Status changes, oldest first (no actors, no reasons).
+          items:
+            type: object
+            additionalProperties: false
+            required: [status, at]
+            properties:
+              status:
+                $ref: "#/components/schemas/OrderStatus"
+              at:
+                type: string
+                format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     OrderSlot:
       type: object
       additionalProperties: false

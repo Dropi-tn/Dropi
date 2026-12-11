@@ -17,6 +17,7 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-11
+- **Added:** `POST /api/v1/tracking` (public, tag `tracking`): a recipient follows a parcel with the token from the SMS link, sent in the body so logs never hold it. Answers code, status, zones, slot and the status timeline only (no names, phones or addresses). Unknown, malformed or expired tokens answer 404; 429 above 30 lookups per 10 minutes per IP. Schemas `TrackingLookupInput`, `TrackedParcel` (#103).
 - **Added:** `GET /api/v1/orders` (own orders, newest first, cursor), `GET /api/v1/orders/{id}` and `GET /api/v1/orders/{id}/events` (timeline with the actor's role, never their identity); another user's order answers 404. Schemas `OrderList`, `OrderEvent`, `OrderEventList`, parameter `OrderId` (#148).
 - **Added:** `POST /api/v1/orders`: book a delivery from a quote, in one transaction (slot place claimed, addresses copied, price from the quote, first event, SMS queued). Requires `Idempotency-Key`; 409 `quote_expired` / `quote_used` / `quote_mismatch` / `slot_full`, 503 `booking_disabled`. Schemas `Order`, `OrderStatus`, `OrderSlot`, `AddressSnapshot`, `CreateOrderInput` (#147).
 - **Added:** `staffMfa` in the `Me` response of `GET/POST/PATCH /api/v1/me`, and the `403` reason `mfa_required` on staff routes when the `staff_mfa_required` flag is on and the session has no second factor (#104).
