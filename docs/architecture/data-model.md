@@ -265,13 +265,31 @@ Personal data: applications (`name`, `phone_e164`) and the documents. Statuses a
 | `name` | text | 1–60 characters, the shop's own label |
 | `key_prefix` | text | `dsk_live_` + 12 characters, for display; not secret |
 | `key_hash` | text, unique | SHA-256 (hex) of the whole key; the key itself is never stored |
-| `scopes` | text[] | non-empty subset of `orders:read`, `orders:write` (CHECK) |
+| `scopes` | text[] | non-empty subset of `orders:read`, `orders:write`, `webhooks:manage` (CHECK; `webhooks:manage` added in 0022, #194) |
 | `created_by` | uuid, FK `users` | |
 | `created_at` | timestamptz | |
 | `last_used_at` | timestamptz, nullable | updated at most once a minute |
 | `revoked_at`, `revoked_by` | timestamptz / uuid FK `users`, nullable | both or neither (CHECK); rows are never deleted |
 
 At most 5 active (unrevoked) keys per shop, enforced by the API under a lock on the shop row. Partial index on `shop_id` for active keys.
+
+### `webhook_subscriptions` — `lib/db/src/schema/webhooks.ts` (#194, ADR 0021)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `shop_id` | uuid, FK `shops` | |
+| `url` | text | https, at most 2048 characters (CHECK); public address checked by the API |
+| `events` | text[] | non-empty subset of `order.status_changed` (CHECK) |
+| `secret_version` | integer ≥ 1 | the secret is derived from `WEBHOOK_SIGNING_KEY`, this id and this version; never stored |
+| `previous_secret_valid_until` | timestamptz, nullable | end of the 24-hour rotation overlap |
+| `active` | boolean | false after deletion or when the worker disabled it |
+| `disabled_reason` | text, nullable | `gone` or `failing` (CHECK) |
+| `failing_since` | timestamptz, nullable | first failure of the current run of failures |
+| `created_by_key` | uuid, FK `shop_api_keys` | |
+| `created_at`, `deleted_at` | timestamptz | soft delete; at most 5 undeleted per shop, enforced by the API under a lock on the shop row |
+
+### `webhook_deliveries` — same file
+One row per delivery attempt: `subscription_id` (FK), `event_id` (`evt_<order event id>`), `attempt`, `status_code` or `error` (`timeout`, `unsafe_destination`, `network`), `duration_ms`, `outbox_id`, `created_at`. No request or response bodies. Kept 30 days (retention register).
 
 ## Planned (see the roadmap #53)
 Ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.

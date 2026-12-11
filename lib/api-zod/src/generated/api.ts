@@ -124,7 +124,122 @@ export const DownloadSellerGuideResponse = zod.unknown()
 export const GetShopApiCallerResponse = zod.object({
   "shopId": zod.uuid(),
   "shopName": zod.string(),
-  "scopes": zod.array(zod.enum(['orders:read', 'orders:write']))
+  "scopes": zod.array(zod.enum(['orders:read', 'orders:write', 'webhooks:manage']))
+})
+
+
+/**
+ * Needs the `webhooks:manage` scope. Deleted subscriptions are not listed.
+ * @summary The shop's webhook subscriptions (#194)
+ */
+export const ListWebhookSubscriptionsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "url": zod.string(),
+  "events": zod.array(zod.enum(['order.status_changed'])),
+  "active": zod.boolean(),
+  "disabledReason": zod.union([zod.literal('gone'),zod.literal('failing'),zod.literal(null)]).nullable().describe('Why deliveries stopped: `gone` (the receiver answered 410) or `failing` (3 days of failures).'),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * Needs the `webhooks:manage` scope. The URL must be https on a public address (checked now and before every delivery). At most 5 subscriptions per shop (409 `conflict`). The signing secret is returned once; deliveries are signed with Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`).
+ * @summary Subscribe an https URL to order events (#194, ADR 0021)
+ */
+export const createWebhookSubscriptionBodyUrlMax = 2048;
+
+export const createWebhookSubscriptionBodyEventsMin = 1;
+
+
+
+export const CreateWebhookSubscriptionBody = zod.object({
+  "url": zod.string().max(createWebhookSubscriptionBodyUrlMax).describe('https URL on a public address; no credentials in it.'),
+  "events": zod.array(zod.enum(['order.status_changed'])).min(createWebhookSubscriptionBodyEventsMin)
+})
+
+export const CreateWebhookSubscriptionResponse = zod.object({
+  "subscription": zod.object({
+  "id": zod.uuid(),
+  "url": zod.string(),
+  "events": zod.array(zod.enum(['order.status_changed'])),
+  "active": zod.boolean(),
+  "disabledReason": zod.union([zod.literal('gone'),zod.literal('failing'),zod.literal(null)]).nullable().describe('Why deliveries stopped: `gone` (the receiver answered 410) or `failing` (3 days of failures).'),
+  "createdAt": zod.coerce.date()
+}),
+  "secret": zod.string().describe('Signing secret (`whsec_` + base64, Standard Webhooks). Shown only here.')
+})
+
+
+/**
+ * Needs the `webhooks:manage` scope. Pending deliveries are dropped. 404 for another shop's subscription.
+ * @summary Remove a subscription (#194)
+ */
+export const DeleteWebhookSubscriptionParams = zod.object({
+  "webhookId": zod.uuid()
+})
+
+export const DeleteWebhookSubscriptionResponse = zod.void()
+
+
+/**
+ * Needs the `webhooks:manage` scope. For 24 hours deliveries carry signatures from both the previous and the new secret, so the receiver can switch without losing events.
+ * @summary Issue a new signing secret (#194)
+ */
+export const RotateWebhookSecretParams = zod.object({
+  "webhookId": zod.uuid()
+})
+
+export const RotateWebhookSecretResponse = zod.object({
+  "subscription": zod.object({
+  "id": zod.uuid(),
+  "url": zod.string(),
+  "events": zod.array(zod.enum(['order.status_changed'])),
+  "active": zod.boolean(),
+  "disabledReason": zod.union([zod.literal('gone'),zod.literal('failing'),zod.literal(null)]).nullable().describe('Why deliveries stopped: `gone` (the receiver answered 410) or `failing` (3 days of failures).'),
+  "createdAt": zod.coerce.date()
+}),
+  "secret": zod.string().describe('The new signing secret. Shown only here.'),
+  "previousSecretValidUntil": zod.coerce.date().describe('Until then deliveries are also signed with the previous secret.')
+})
+
+
+/**
+ * Needs the `webhooks:manage` scope. Deliveries stop after a `410 Gone` answer or 3 days of failures (`disabledReason`); this turns them back on for new events.
+ * @summary Re-enable a subscription the delivery worker disabled (#194)
+ */
+export const EnableWebhookSubscriptionParams = zod.object({
+  "webhookId": zod.uuid()
+})
+
+export const EnableWebhookSubscriptionResponse = zod.object({
+  "id": zod.uuid(),
+  "url": zod.string(),
+  "events": zod.array(zod.enum(['order.status_changed'])),
+  "active": zod.boolean(),
+  "disabledReason": zod.union([zod.literal('gone'),zod.literal('failing'),zod.literal(null)]).nullable().describe('Why deliveries stopped: `gone` (the receiver answered 410) or `failing` (3 days of failures).'),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * Needs the `webhooks:manage` scope. Metadata only, no bodies. At most the latest 100.
+ * @summary Delivery attempts of the last 30 days, newest first (#194)
+ */
+export const ListWebhookDeliveriesParams = zod.object({
+  "webhookId": zod.uuid()
+})
+
+export const ListWebhookDeliveriesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "eventId": zod.string(),
+  "attempt": zod.int(),
+  "statusCode": zod.int().nullable().describe('The receiver\'s HTTP status; null when it didn\'t answer.'),
+  "error": zod.string().nullable().describe('Why there was no answer: `timeout`, `unsafe_destination` or `network`.'),
+  "durationMs": zod.int(),
+  "createdAt": zod.coerce.date()
+}))
 })
 
 
@@ -855,7 +970,7 @@ export const ListShopApiKeysResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "prefix": zod.string().describe('First characters of the key (`dsk_live_` + 12), safe to display.'),
-  "scopes": zod.array(zod.enum(['orders:read', 'orders:write'])),
+  "scopes": zod.array(zod.enum(['orders:read', 'orders:write', 'webhooks:manage'])),
   "createdAt": zod.coerce.date(),
   "lastUsedAt": zod.coerce.date().nullable().describe('Last successful use, updated at most once a minute.'),
   "revokedAt": zod.coerce.date().nullable()
@@ -881,7 +996,7 @@ export const createShopApiKeyBodyScopesMax = 2;
 
 export const CreateShopApiKeyBody = zod.object({
   "name": zod.string().min(createShopApiKeyBodyNameMin).max(createShopApiKeyBodyNameMax).describe('A label for the shop\'s own use, e.g. "WooCommerce".'),
-  "scopes": zod.array(zod.enum(['orders:read', 'orders:write'])).min(createShopApiKeyBodyScopesMin).max(createShopApiKeyBodyScopesMax)
+  "scopes": zod.array(zod.enum(['orders:read', 'orders:write', 'webhooks:manage'])).min(createShopApiKeyBodyScopesMin).max(createShopApiKeyBodyScopesMax)
 })
 
 export const CreateShopApiKeyResponse = zod.object({
@@ -889,7 +1004,7 @@ export const CreateShopApiKeyResponse = zod.object({
   "id": zod.uuid(),
   "name": zod.string(),
   "prefix": zod.string().describe('First characters of the key (`dsk_live_` + 12), safe to display.'),
-  "scopes": zod.array(zod.enum(['orders:read', 'orders:write'])),
+  "scopes": zod.array(zod.enum(['orders:read', 'orders:write', 'webhooks:manage'])),
   "createdAt": zod.coerce.date(),
   "lastUsedAt": zod.coerce.date().nullable().describe('Last successful use, updated at most once a minute.'),
   "revokedAt": zod.coerce.date().nullable()

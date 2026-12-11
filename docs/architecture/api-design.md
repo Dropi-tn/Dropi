@@ -56,7 +56,20 @@ Machine-to-machine API for shops' own systems. Authentication **only** with a sh
 
 | Endpoint | Scope | Notes |
 |---|---|---|
-| `GET /shop-api/v1/shop` | any key | `{ shopId, shopName, scopes }`: proves the key works (#193). Order endpoints come with #190 and #194. |
+| `GET /shop-api/v1/shop` | any key | `{ shopId, shopName, scopes }`: proves the key works (#193). Order endpoints come with #190. |
+| `GET`, `POST /shop-api/v1/webhooks` | `webhooks:manage` | list; subscribe an https URL on a public address to `order.status_changed`; at most 5 per shop (409). The signing secret is in the 201 only (#194). |
+| `DELETE /shop-api/v1/webhooks/{webhookId}` | `webhooks:manage` | remove; pending deliveries are dropped |
+| `POST /shop-api/v1/webhooks/{webhookId}/rotate-secret` | `webhooks:manage` | new secret, shown once; the previous one also signs for 24 hours |
+| `POST /shop-api/v1/webhooks/{webhookId}/enable` | `webhooks:manage` | after the worker disabled it (`410 Gone`, or 3 days of failures) |
+| `GET /shop-api/v1/webhooks/{webhookId}/deliveries` | `webhooks:manage` | the last 100 attempts within 30 days: status or error class, duration; no bodies |
+
+### Shop webhooks (ADR 0021, #194)
+- Logic in `src/lib/webhooks`. Every management call answers 503 `unavailable` while the deployment has no `WEBHOOK_SIGNING_KEY`.
+- **Secrets** are derived, never stored: `whsec_` + base64(HMAC-SHA256(`WEBHOOK_SIGNING_KEY`, `<subscription id>.<secret version>`)).
+- **Signatures** follow [Standard Webhooks](https://www.standardwebhooks.com/): `webhook-id` (the event id, the same on every retry; receivers dedupe on it), `webhook-timestamp`, `webhook-signature: v1,<sig>` (two signatures during a rotation). Checked against the specification's test vector in `test/webhooks.test.ts`.
+- **Enqueue:** `applyTransition()` writes one outbox row (kind `webhook`, dedupe key `webhook:<subscription>:<order event id>`) per active subscription of the order's shop, in the same transaction, only while the `webhooks` flag is on. The payload holds ids, codes and statuses: no names, phones, addresses or amounts.
+- **Delivery:** `runWebhookBatch()` sends through `safeDeliver()` (10 s timeout, 64 kB cap, URL and DNS checked again each time). 2xx = sent. Anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h, 12 h, 24 h (8 attempts), then `failed`. `410` disables the subscription at once; 3 days of failures disable it too. Every attempt is logged in `webhook_deliveries`.
+- **Not running yet:** the scheduled `outboxRelay` that calls `runWebhookBatch()`, and binding `WEBHOOK_SIGNING_KEY` to the functions, ship with #368 after the Owner bootstrap run creates the secret; binding it earlier would make every deploy fail.
 
 Clients call `POST /v1/me` right after every sign-in, then use the returned roles and language.
 

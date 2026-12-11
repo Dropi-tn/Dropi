@@ -12,4 +12,5 @@ export type ShopApiScope = typeof ShopApiScope[keyof typeof ShopApiScope];
 export const ShopApiScope = {
   'orders:read': 'orders:read',
   'orders:write': 'orders:write',
+  'webhooks:manage': 'webhooks:manage',
 } as const;

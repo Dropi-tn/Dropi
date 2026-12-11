@@ -88,6 +88,126 @@ Proves a key works. 401 `unauthenticated` (one generic message) for a missing, m
 | 401 | Missing, malformed, unknown or revoked key, or an inactive shop | [ApiError](#apierror) (`application/json`) |
 | 429 | Too many requests for this key, or too many failed keys from one IP address | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/shop-api/v1/webhooks`
+
+The shop's webhook subscriptions (#194).
+
+Needs the `webhooks:manage` scope. Deleted subscriptions are not listed.
+
+- Operation: `listWebhookSubscriptions` · Tag: shop-api · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The subscriptions | [WebhookSubscriptionList](#webhooksubscriptionlist) (`application/json`) |
+| 401 | Missing, malformed, unknown or revoked key, or an inactive shop | [ApiError](#apierror) (`application/json`) |
+| 403 | The key lacks the scope this operation needs (`forbidden`, `details.scope`) | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many requests for this key, or too many failed keys from one IP address | [ApiError](#apierror) (`application/json`) |
+| 503 | Webhooks are not configured on this deployment yet (`unavailable`) | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/shop-api/v1/webhooks`
+
+Subscribe an https URL to order events (#194, ADR 0021).
+
+Needs the `webhooks:manage` scope. The URL must be https on a public address (checked now and before every delivery). At most 5 subscriptions per shop (409 `conflict`). The signing secret is returned once; deliveries are signed with Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`).
+
+- Operation: `createWebhookSubscription` · Tag: shop-api · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+Request body (`application/json`, required): [WebhookSubscriptionInput](#webhooksubscriptioninput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | Created; the secret is shown only here | [WebhookSubscriptionCreated](#webhooksubscriptioncreated) (`application/json`) |
+| 400 | Invalid body or URL (`validation_failed`, `details.invalid`) | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, malformed, unknown or revoked key, or an inactive shop | [ApiError](#apierror) (`application/json`) |
+| 403 | The key lacks the scope this operation needs (`forbidden`, `details.scope`) | [ApiError](#apierror) (`application/json`) |
+| 409 | The shop already has 5 subscriptions | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many requests for this key, or too many failed keys from one IP address | [ApiError](#apierror) (`application/json`) |
+| 503 | Webhooks are not configured on this deployment yet (`unavailable`) | [ApiError](#apierror) (`application/json`) |
+
+### `DELETE /api/shop-api/v1/webhooks/{webhookId}`
+
+Remove a subscription (#194).
+
+Needs the `webhooks:manage` scope. Pending deliveries are dropped. 404 for another shop's subscription.
+
+- Operation: `deleteWebhookSubscription` · Tag: shop-api · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `webhookId` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 204 | Removed | — |
+| 401 | Missing, malformed, unknown or revoked key, or an inactive shop | [ApiError](#apierror) (`application/json`) |
+| 403 | The key lacks the scope this operation needs (`forbidden`, `details.scope`) | [ApiError](#apierror) (`application/json`) |
+| 404 | No such object for this shop | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many requests for this key, or too many failed keys from one IP address | [ApiError](#apierror) (`application/json`) |
+| 503 | Webhooks are not configured on this deployment yet (`unavailable`) | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/shop-api/v1/webhooks/{webhookId}/rotate-secret`
+
+Issue a new signing secret (#194).
+
+Needs the `webhooks:manage` scope. For 24 hours deliveries carry signatures from both the previous and the new secret, so the receiver can switch without losing events.
+
+- Operation: `rotateWebhookSecret` · Tag: shop-api · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `webhookId` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The new secret, shown only here | [WebhookSecretRotated](#webhooksecretrotated) (`application/json`) |
+| 401 | Missing, malformed, unknown or revoked key, or an inactive shop | [ApiError](#apierror) (`application/json`) |
+| 403 | The key lacks the scope this operation needs (`forbidden`, `details.scope`) | [ApiError](#apierror) (`application/json`) |
+| 404 | No such object for this shop | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many requests for this key, or too many failed keys from one IP address | [ApiError](#apierror) (`application/json`) |
+| 503 | Webhooks are not configured on this deployment yet (`unavailable`) | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/shop-api/v1/webhooks/{webhookId}/enable`
+
+Re-enable a subscription the delivery worker disabled (#194).
+
+Needs the `webhooks:manage` scope. Deliveries stop after a `410 Gone` answer or 3 days of failures (`disabledReason`); this turns them back on for new events.
+
+- Operation: `enableWebhookSubscription` · Tag: shop-api · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `webhookId` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The subscription, active again | [WebhookSubscription](#webhooksubscription) (`application/json`) |
+| 401 | Missing, malformed, unknown or revoked key, or an inactive shop | [ApiError](#apierror) (`application/json`) |
+| 403 | The key lacks the scope this operation needs (`forbidden`, `details.scope`) | [ApiError](#apierror) (`application/json`) |
+| 404 | No such object for this shop | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many requests for this key, or too many failed keys from one IP address | [ApiError](#apierror) (`application/json`) |
+| 503 | Webhooks are not configured on this deployment yet (`unavailable`) | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/shop-api/v1/webhooks/{webhookId}/deliveries`
+
+Delivery attempts of the last 30 days, newest first (#194).
+
+Needs the `webhooks:manage` scope. Metadata only, no bodies. At most the latest 100.
+
+- Operation: `listWebhookDeliveries` · Tag: shop-api · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `webhookId` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The attempts | [WebhookDeliveryList](#webhookdeliverylist) (`application/json`) |
+| 401 | Missing, malformed, unknown or revoked key, or an inactive shop | [ApiError](#apierror) (`application/json`) |
+| 403 | The key lacks the scope this operation needs (`forbidden`, `details.scope`) | [ApiError](#apierror) (`application/json`) |
+| 404 | No such object for this shop | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many requests for this key, or too many failed keys from one IP address | [ApiError](#apierror) (`application/json`) |
+| 503 | Webhooks are not configured on this deployment yet (`unavailable`) | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/me`
 
 The signed-in user, with roles from the database.
@@ -959,6 +1079,18 @@ Type: `fr`, `ar`, `en`.
 
 Type: `booked`, `assigned`, `picked_up`, `in_transit`, `delivered`, `failed_attempt`, `returned`, `cancelled`.
 
+### OrderStatusChangedEvent
+
+Body of an `order.status_changed` delivery (ADR 0021). No personal data: read the order through the shop API with `orders:read`. Dedupe on `id` (also in the `webhook-id` header).
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes | Event id, `evt_` + digits; the same on every retry. |
+| `type` | `order.status_changed` | yes |  |
+| `apiVersion` | `2026-12-11` | yes |  |
+| `createdAt` | string (date-time) | yes |  |
+| `data` | object | yes |  |
+
 ### ParcelSize
 
 Type: `small`, `medium`, `large`.
@@ -1103,7 +1235,7 @@ Type: `customer`, `courier`, `ops`, `support`, `admin`, `shop_member`.
 
 ### ShopApiScope
 
-Type: `orders:read`, `orders:write`.
+Type: `orders:read`, `orders:write`, `webhooks:manage`.
 
 ### Slot
 
@@ -1178,6 +1310,66 @@ Type: `orders:read`, `orders:write`.
 |---|---|---|---|
 | `success` | boolean | yes |  |
 | `message` | string | yes |  |
+
+### WebhookDelivery
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `eventId` | string | yes |  |
+| `attempt` | integer | yes |  |
+| `statusCode` | integer \| null | yes | The receiver's HTTP status; null when it didn't answer. |
+| `error` | string \| null | yes | Why there was no answer: `timeout`, `unsafe_destination` or `network`. |
+| `durationMs` | integer | yes |  |
+| `createdAt` | string (date-time) | yes |  |
+
+### WebhookDeliveryList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [WebhookDelivery](#webhookdelivery)[] | yes |  |
+
+### WebhookEventType
+
+Type: `order.status_changed`.
+
+### WebhookSecretRotated
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `subscription` | [WebhookSubscription](#webhooksubscription) | yes |  |
+| `secret` | string | yes | The new signing secret. Shown only here. |
+| `previousSecretValidUntil` | string (date-time) | yes | Until then deliveries are also signed with the previous secret. |
+
+### WebhookSubscription
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `url` | string | yes |  |
+| `events` | [WebhookEventType](#webhookeventtype)[] | yes |  |
+| `active` | boolean | yes |  |
+| `disabledReason` | `gone`, `failing`, `null` | yes | Why deliveries stopped: `gone` (the receiver answered 410) or `failing` (3 days of failures). |
+| `createdAt` | string (date-time) | yes |  |
+
+### WebhookSubscriptionCreated
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `subscription` | [WebhookSubscription](#webhooksubscription) | yes |  |
+| `secret` | string | yes | Signing secret (`whsec_` + base64, Standard Webhooks). Shown only here. |
+
+### WebhookSubscriptionInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `url` | string | yes | https URL on a public address; no credentials in it.; max length `2048` |
+| `events` | [WebhookEventType](#webhookeventtype)[] | yes |  |
+
+### WebhookSubscriptionList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [WebhookSubscription](#webhooksubscription)[] | yes |  |
 
 ### Zone
 

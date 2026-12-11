@@ -155,6 +155,13 @@
       "when": 1796995426368,
       "tag": "0021_shop_api_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796998773826,
+      "tag": "0022_shop_webhooks",
+      "breakpoints": true
     }
   ]
 }

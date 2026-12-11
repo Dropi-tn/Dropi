@@ -39,3 +39,4 @@ export * from "./courier-documents";
 export * from "./shifts";
 export * from "./shops";
 export * from "./shop-api-keys";
+export * from "./webhooks";

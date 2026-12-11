@@ -5,6 +5,8 @@ import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { enqueueOutbox, type EnqueueOutboxInput } from "../outbox";
 import { expireTrackingTokens } from "../tracking";
+import { flags } from "../flags";
+import { enqueueOrderStatusChanged } from "../webhooks";
 import { canTransition, FINAL_STATUSES, type TransitionRole } from "./transitions";
 
 // Applies one status change (#143): checks the transition map and who the actor is
@@ -39,6 +41,9 @@ export async function applyTransition(input: TransitionInput, req?: Pick<Request
   const { orderId, expectedVersion, to, actor } = input;
   if (actor.role !== "system" && actor.userId === null) throw new Error("applyTransition: a user actor needs a userId");
 
+  // Read before the transaction: on a cache miss the flag reader needs its own pool
+  // connection, which must never be awaited while this transaction holds one.
+  const currentFlags = await flags.get();
   return db.transaction(async (tx) => {
     const [current] = await tx.select().from(ordersTable).where(eq(ordersTable.id, orderId));
     if (!current) throw notFound();
@@ -75,16 +80,30 @@ export async function applyTransition(input: TransitionInput, req?: Pick<Request
       .select({ next: sql<number>`coalesce(max(${orderEventsTable.seq}), 0) + 1` })
       .from(orderEventsTable)
       .where(eq(orderEventsTable.orderId, orderId));
-    await tx.insert(orderEventsTable).values({
-      orderId,
-      seq: Number(next),
-      fromStatus: current.status,
-      toStatus: to,
-      actorId: actor.userId,
-      actorRole: actor.role,
-      reason: input.reason ?? null,
-    });
+    const [event] = await tx
+      .insert(orderEventsTable)
+      .values({
+        orderId,
+        seq: Number(next),
+        fromStatus: current.status,
+        toStatus: to,
+        actorId: actor.userId,
+        actorRole: actor.role,
+        reason: input.reason ?? null,
+      })
+      .returning({ id: orderEventsTable.id, at: orderEventsTable.at });
 
+    // Shop webhooks (#194, ADR 0021 §5): enqueued only if this change commits.
+    await enqueueOrderStatusChanged(
+      tx,
+      {
+        order: updated,
+        previousStatus: current.status,
+        orderEventId: event.id,
+        occurredAt: event.at,
+      },
+      { flags: currentFlags },
+    );
     for (const message of input.outbox ?? []) await enqueueOutbox(tx, message);
     // Final status: tracking links keep working TRACKING_TTL_DAYS more, then stop (#103).
     if (FINAL_STATUSES.includes(to)) await expireTrackingTokens(tx, orderId);

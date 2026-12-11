@@ -104,6 +104,9 @@ MAIL_TTL_FIELD="delivery.expireAt"
 # prompted for (hidden) when the secret has no version yet; never pass them as
 # arguments or commit them.
 FUNCTION_SECRETS=(DATABASE_URL)
+# Secrets whose value is random, generated here (never typed or shown): 32 bytes, base64.
+# WEBHOOK_SIGNING_KEY: master key the shop webhook secrets are derived from (#194, ADR 0021).
+GENERATED_SECRETS=(WEBHOOK_SIGNING_KEY)
 
 usage() {
   sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
@@ -160,6 +163,7 @@ die()  { printf '\n\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 [[ "$GITHUB_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--github-repo must look like OWNER/NAME"
 command -v gcloud >/dev/null || die "gcloud CLI not found (use Google Cloud Shell)"
 command -v curl   >/dev/null || die "curl not found"
+command -v openssl >/dev/null || die "openssl not found (generates WEBHOOK_SIGNING_KEY)"
 
 GC=(gcloud --quiet --project "$PROJECT_ID")
 
@@ -283,17 +287,21 @@ grant_project_role "serviceAccount:$COMPUTE_SA" roles/cloudbuild.builds.builder
 
 # --- 4b. Function secrets (Secret Manager) -------------------------------------
 log "Ensuring function secrets in Secret Manager"
-for secret in "${FUNCTION_SECRETS[@]}"; do
+for secret in "${FUNCTION_SECRETS[@]}" "${GENERATED_SECRETS[@]}"; do
   if ! "${GC[@]}" secrets describe "$secret" >/dev/null 2>&1; then
     "${GC[@]}" secrets create "$secret" --replication-policy=user-managed --locations=europe-west1 >/dev/null
     ok "created secret $secret"
   fi
   if [[ -z "$("${GC[@]}" secrets versions list "$secret" --filter='state=ENABLED' --format='value(name)' --limit=1)" ]]; then
-    [[ -t 0 ]] || die "Secret $secret has no value and stdin is not a terminal. Re-run interactively."
-    read -rsp "    Value for $secret (input hidden): " value; echo
-    [[ -n "$value" ]] || die "Empty value for $secret"
-    printf %s "$value" | "${GC[@]}" secrets versions add "$secret" --data-file=- >/dev/null
-    unset value
+    if [[ " ${GENERATED_SECRETS[*]} " == *" $secret "* ]]; then
+      openssl rand -base64 32 | tr -d '\n' | "${GC[@]}" secrets versions add "$secret" --data-file=- >/dev/null
+    else
+      [[ -t 0 ]] || die "Secret $secret has no value and stdin is not a terminal. Re-run interactively."
+      read -rsp "    Value for $secret (input hidden): " value; echo
+      [[ -n "$value" ]] || die "Empty value for $secret"
+      printf %s "$value" | "${GC[@]}" secrets versions add "$secret" --data-file=- >/dev/null
+      unset value
+    fi
     ok "stored a version of $secret"
   else
     ok "$secret has a value (to rotate: gcloud secrets versions add $secret --data-file=- --project $PROJECT_ID, then redeploy)"

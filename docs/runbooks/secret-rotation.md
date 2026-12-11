@@ -29,6 +29,12 @@ Rotate immediately when a credential is exposed (chat, logs, screenshots, a lapt
 2. `printf %s 'postgresql://neondb_owner:<password>@<endpoint>.<region>.aws.neon.tech/neondb?sslmode=require&channel_binding=require' | gh secret set DATABASE_URL_DIRECT --env production -R Dropi-tn/Dropi`
 3. Verify the old password is refused (`28P01 password authentication failed`) and run the deploy workflow manually: *Apply database migrations* must succeed.
 
+## `WEBHOOK_SIGNING_KEY` (shop webhooks, #194) — only if it leaked
+Every shop's webhook signing secret is derived from this key (ADR 0021 §2), so rotating it changes them all at once, with no overlap: receivers reject deliveries until each shop rotates its subscription's secret (`POST /shop-api/v1/webhooks/{id}/rotate-secret`) and stores the new one.
+1. Tell the shops with active subscriptions first (`select distinct shop_id from webhook_subscriptions where deleted_at is null`).
+2. `openssl rand -base64 32 | tr -d '\n' | gcloud secrets versions add WEBHOOK_SIGNING_KEY --data-file=- --project dropi-tn`, then redeploy and disable the old version.
+3. Each shop calls rotate-secret. Undelivered events keep retrying for about 2 days.
+
 ## Rollback
 - `dropi_app`: set the previous password again (`ALTER ROLE`) and the previous GitHub secret value, redeploy; or `gcloud secrets versions enable <N>` + redeploy.
 - Owner: reset the password in the Neon console and update `DATABASE_URL_DIRECT`.

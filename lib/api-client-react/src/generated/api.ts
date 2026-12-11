@@ -58,6 +58,10 @@ import type {
   ShopApiKeyCreated,
   ShopApiKeyInput,
   ShopApiKeyList,
+  ShopApiMissingScopeResponse,
+  ShopApiNotFoundResponse,
+  ShopApiRateLimitedResponse,
+  ShopApiUnauthenticatedResponse,
   SlotList,
   TrackedParcel,
   TrackingLookupInput,
@@ -67,6 +71,13 @@ import type {
   ValidationFailedResponse,
   WaitlistSignupInput,
   WaitlistSignupResponse,
+  WebhookDeliveryList,
+  WebhookSecretRotated,
+  WebhookSubscription,
+  WebhookSubscriptionCreated,
+  WebhookSubscriptionInput,
+  WebhookSubscriptionList,
+  WebhooksUnavailableResponse,
   ZoneList
 } from './api.schemas';
 
@@ -567,6 +578,466 @@ export function useGetShopApiCaller<TData = Awaited<ReturnType<typeof getShopApi
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetShopApiCallerQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListWebhookSubscriptionsUrl = () => {
+
+
+
+
+  return `/api/shop-api/v1/webhooks`
+}
+
+/**
+ * Needs the `webhooks:manage` scope. Deleted subscriptions are not listed.
+ * @summary The shop's webhook subscriptions (#194)
+ */
+export const listWebhookSubscriptions = async ( options?: Parameters<typeof customFetch>[1]): Promise<WebhookSubscriptionList> => {
+
+  return customFetch<WebhookSubscriptionList>(getListWebhookSubscriptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWebhookSubscriptionsQueryKey = () => {
+    return [
+    `/api/shop-api/v1/webhooks`
+    ] as const;
+    }
+
+
+export const getListWebhookSubscriptionsQueryOptions = <TData = Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWebhookSubscriptionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWebhookSubscriptions>>> = ({ signal }) => listWebhookSubscriptions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListWebhookSubscriptionsQueryResult = NonNullable<Awaited<ReturnType<typeof listWebhookSubscriptions>>>
+export type ListWebhookSubscriptionsQueryError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>
+
+
+/**
+ * Needs the `webhooks:manage` scope. Deleted subscriptions are not listed.
+ * @summary The shop's webhook subscriptions (#194)
+ */
+export function useListWebhookSubscriptions<TData = Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListWebhookSubscriptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateWebhookSubscriptionUrl = () => {
+
+
+
+
+  return `/api/shop-api/v1/webhooks`
+}
+
+/**
+ * Needs the `webhooks:manage` scope. The URL must be https on a public address (checked now and before every delivery). At most 5 subscriptions per shop (409 `conflict`). The signing secret is returned once; deliveries are signed with Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`).
+ * @summary Subscribe an https URL to order events (#194, ADR 0021)
+ */
+export const createWebhookSubscription = async (webhookSubscriptionInput: WebhookSubscriptionInput, options?: Parameters<typeof customFetch>[1]): Promise<WebhookSubscriptionCreated> => {
+
+  return customFetch<WebhookSubscriptionCreated>(getCreateWebhookSubscriptionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(webhookSubscriptionInput)
+  }
+);}
+
+
+
+
+
+export const getCreateWebhookSubscriptionMutationKey = () => ['createWebhookSubscription'] as const;
+
+export const getCreateWebhookSubscriptionMutationOptions = <TError = ErrorType<ApiError | ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWebhookSubscription>>, TError,CreateWebhookSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createWebhookSubscription>>, TError,CreateWebhookSubscriptionMutationVariables, TContext> => {
+
+const mutationKey = getCreateWebhookSubscriptionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createWebhookSubscription>>, CreateWebhookSubscriptionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createWebhookSubscription(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateWebhookSubscriptionMutationResult = NonNullable<Awaited<ReturnType<typeof createWebhookSubscription>>>
+    export type CreateWebhookSubscriptionMutationBody = BodyType<WebhookSubscriptionInput>
+    export type CreateWebhookSubscriptionMutationError = ErrorType<ApiError | ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>
+    export type CreateWebhookSubscriptionMutationVariables = {data: BodyType<WebhookSubscriptionInput>}
+
+    /**
+ * Needs the `webhooks:manage` scope. The URL must be https on a public address (checked now and before every delivery). At most 5 subscriptions per shop (409 `conflict`). The signing secret is returned once; deliveries are signed with Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`).
+ * @summary Subscribe an https URL to order events (#194, ADR 0021)
+ */
+export const useCreateWebhookSubscription = <TError = ErrorType<ApiError | ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWebhookSubscription>>, TError,CreateWebhookSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createWebhookSubscription>>,
+        TError,
+        CreateWebhookSubscriptionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateWebhookSubscriptionMutationOptions(options));
+    }
+
+export const getDeleteWebhookSubscriptionUrl = (webhookId: string,) => {
+
+
+
+
+  return `/api/shop-api/v1/webhooks/${webhookId}`
+}
+
+/**
+ * Needs the `webhooks:manage` scope. Pending deliveries are dropped. 404 for another shop's subscription.
+ * @summary Remove a subscription (#194)
+ */
+export const deleteWebhookSubscription = async (webhookId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteWebhookSubscriptionUrl(webhookId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteWebhookSubscriptionMutationKey = () => ['deleteWebhookSubscription'] as const;
+
+export const getDeleteWebhookSubscriptionMutationOptions = <TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWebhookSubscription>>, TError,DeleteWebhookSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteWebhookSubscription>>, TError,DeleteWebhookSubscriptionMutationVariables, TContext> => {
+
+const mutationKey = getDeleteWebhookSubscriptionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteWebhookSubscription>>, DeleteWebhookSubscriptionMutationVariables> = (props) => {
+          const {webhookId} = props ?? {};
+
+          return  deleteWebhookSubscription(webhookId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteWebhookSubscriptionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteWebhookSubscription>>>
+
+    export type DeleteWebhookSubscriptionMutationError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>
+    export type DeleteWebhookSubscriptionMutationVariables = {webhookId: string}
+
+    /**
+ * Needs the `webhooks:manage` scope. Pending deliveries are dropped. 404 for another shop's subscription.
+ * @summary Remove a subscription (#194)
+ */
+export const useDeleteWebhookSubscription = <TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWebhookSubscription>>, TError,DeleteWebhookSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteWebhookSubscription>>,
+        TError,
+        DeleteWebhookSubscriptionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteWebhookSubscriptionMutationOptions(options));
+    }
+
+export const getRotateWebhookSecretUrl = (webhookId: string,) => {
+
+
+
+
+  return `/api/shop-api/v1/webhooks/${webhookId}/rotate-secret`
+}
+
+/**
+ * Needs the `webhooks:manage` scope. For 24 hours deliveries carry signatures from both the previous and the new secret, so the receiver can switch without losing events.
+ * @summary Issue a new signing secret (#194)
+ */
+export const rotateWebhookSecret = async (webhookId: string, options?: Parameters<typeof customFetch>[1]): Promise<WebhookSecretRotated> => {
+
+  return customFetch<WebhookSecretRotated>(getRotateWebhookSecretUrl(webhookId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRotateWebhookSecretMutationKey = () => ['rotateWebhookSecret'] as const;
+
+export const getRotateWebhookSecretMutationOptions = <TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rotateWebhookSecret>>, TError,RotateWebhookSecretMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rotateWebhookSecret>>, TError,RotateWebhookSecretMutationVariables, TContext> => {
+
+const mutationKey = getRotateWebhookSecretMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rotateWebhookSecret>>, RotateWebhookSecretMutationVariables> = (props) => {
+          const {webhookId} = props ?? {};
+
+          return  rotateWebhookSecret(webhookId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RotateWebhookSecretMutationResult = NonNullable<Awaited<ReturnType<typeof rotateWebhookSecret>>>
+
+    export type RotateWebhookSecretMutationError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>
+    export type RotateWebhookSecretMutationVariables = {webhookId: string}
+
+    /**
+ * Needs the `webhooks:manage` scope. For 24 hours deliveries carry signatures from both the previous and the new secret, so the receiver can switch without losing events.
+ * @summary Issue a new signing secret (#194)
+ */
+export const useRotateWebhookSecret = <TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rotateWebhookSecret>>, TError,RotateWebhookSecretMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rotateWebhookSecret>>,
+        TError,
+        RotateWebhookSecretMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRotateWebhookSecretMutationOptions(options));
+    }
+
+export const getEnableWebhookSubscriptionUrl = (webhookId: string,) => {
+
+
+
+
+  return `/api/shop-api/v1/webhooks/${webhookId}/enable`
+}
+
+/**
+ * Needs the `webhooks:manage` scope. Deliveries stop after a `410 Gone` answer or 3 days of failures (`disabledReason`); this turns them back on for new events.
+ * @summary Re-enable a subscription the delivery worker disabled (#194)
+ */
+export const enableWebhookSubscription = async (webhookId: string, options?: Parameters<typeof customFetch>[1]): Promise<WebhookSubscription> => {
+
+  return customFetch<WebhookSubscription>(getEnableWebhookSubscriptionUrl(webhookId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEnableWebhookSubscriptionMutationKey = () => ['enableWebhookSubscription'] as const;
+
+export const getEnableWebhookSubscriptionMutationOptions = <TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enableWebhookSubscription>>, TError,EnableWebhookSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enableWebhookSubscription>>, TError,EnableWebhookSubscriptionMutationVariables, TContext> => {
+
+const mutationKey = getEnableWebhookSubscriptionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enableWebhookSubscription>>, EnableWebhookSubscriptionMutationVariables> = (props) => {
+          const {webhookId} = props ?? {};
+
+          return  enableWebhookSubscription(webhookId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnableWebhookSubscriptionMutationResult = NonNullable<Awaited<ReturnType<typeof enableWebhookSubscription>>>
+
+    export type EnableWebhookSubscriptionMutationError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>
+    export type EnableWebhookSubscriptionMutationVariables = {webhookId: string}
+
+    /**
+ * Needs the `webhooks:manage` scope. Deliveries stop after a `410 Gone` answer or 3 days of failures (`disabledReason`); this turns them back on for new events.
+ * @summary Re-enable a subscription the delivery worker disabled (#194)
+ */
+export const useEnableWebhookSubscription = <TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enableWebhookSubscription>>, TError,EnableWebhookSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof enableWebhookSubscription>>,
+        TError,
+        EnableWebhookSubscriptionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEnableWebhookSubscriptionMutationOptions(options));
+    }
+
+export const getListWebhookDeliveriesUrl = (webhookId: string,) => {
+
+
+
+
+  return `/api/shop-api/v1/webhooks/${webhookId}/deliveries`
+}
+
+/**
+ * Needs the `webhooks:manage` scope. Metadata only, no bodies. At most the latest 100.
+ * @summary Delivery attempts of the last 30 days, newest first (#194)
+ */
+export const listWebhookDeliveries = async (webhookId: string, options?: Parameters<typeof customFetch>[1]): Promise<WebhookDeliveryList> => {
+
+  return customFetch<WebhookDeliveryList>(getListWebhookDeliveriesUrl(webhookId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWebhookDeliveriesQueryKey = (webhookId: string,) => {
+    return [
+    `/api/shop-api/v1/webhooks/${webhookId}/deliveries`
+    ] as const;
+    }
+
+
+export const getListWebhookDeliveriesQueryOptions = <TData = Awaited<ReturnType<typeof listWebhookDeliveries>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(webhookId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWebhookDeliveriesQueryKey(webhookId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWebhookDeliveries>>> = ({ signal }) => listWebhookDeliveries(webhookId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: webhookId !== null && webhookId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListWebhookDeliveriesQueryResult = NonNullable<Awaited<ReturnType<typeof listWebhookDeliveries>>>
+export type ListWebhookDeliveriesQueryError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>
+
+
+/**
+ * Needs the `webhooks:manage` scope. Metadata only, no bodies. At most the latest 100.
+ * @summary Delivery attempts of the last 30 days, newest first (#194)
+ */
+export function useListWebhookDeliveries<TData = Awaited<ReturnType<typeof listWebhookDeliveries>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(
+ webhookId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListWebhookDeliveriesQueryOptions(webhookId,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

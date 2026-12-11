@@ -127,8 +127,10 @@ describe.skipIf(!hasDb)("SMS worker (#164)", () => {
     const [customer, recipient] = sent;
     expect(customer!.body).toBe(`Dropi: commande ${order.public_code} confirmée. Enlèvement le 12/12 09:00.`);
     expect(recipient!.to).toBe("+21620000099");
+    // The public code embeds Date.now() (e.g. SM1797000…), which can itself contain "7000": strip it first.
     for (const s of sent)
-      for (const secret of ["Salma", "pharmacie", "Tunis", "7000", "7,000"]) expect(s.body).not.toContain(secret);
+      for (const secret of ["Salma", "pharmacie", "Tunis", "7000", "7,000"])
+        expect(s.body.replaceAll(order.public_code, "")).not.toContain(secret);
     const token = recipient!.body.match(/\/t\/([A-Za-z0-9_-]{22})$/)![1]!;
     expect((await tracking.findTrackedOrder(token))?.id).toBe(order.id);
 
