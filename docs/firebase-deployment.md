@@ -248,6 +248,7 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 | | | `roles/run.admin` | 2nd-gen functions are Cloud Run services; making `api` publicly invokable sets Run IAM |
 | | | `roles/artifactregistry.admin` | function images; `--force` sets the image cleanup policy |
 | | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules`, #224); Cloud Storage rules later. No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
+| | | `roles/cloudscheduler.admin` | create, update and delete the Cloud Scheduler job of each scheduled function (`onSchedule`, #114). The job calls the function with an OIDC token of `dropi-api-runtime`, which the deployer may already act as |
 | | | `roles/secretmanager.admin` **on secret `DATABASE_URL` only** | the CLI verifies/grants the runtime SA's access on every deploy |
 | | | `roles/serviceusage.serviceUsageAdmin` | the CLI calls `generateServiceIdentity` for 2nd-gen functions; the workflow re-enables required APIs |
 | | | `roles/browser` | read project metadata, billing state (Blaze check) and IAM policy (CLI pre-checks) |
@@ -394,7 +395,7 @@ gh run watch -R Dropi-tn/Dropi
 Rolling back by redeploying a commit restores the Hosting files and the function code
 together. The migrate step is a no-op on rollback (migrations are never undone), which is
 why every migration must be expand-only: old code must keep working on the newer schema.
-**Warning:** `--force` deletes functions that don't exist in the redeployed commit. To find the last good commit, see
+**Warning:** `--force` deletes functions that don't exist in the redeployed commit, including **scheduled functions and their Cloud Scheduler jobs** (#114, #44 R1): rolling back past the commit that added a job stops that job until main is redeployed. To find the last good commit, see
 `git log origin/main` or the summaries of past successful runs.
 
 **Instant Hosting-only rollback** (seconds, no build): Firebase console →
@@ -505,7 +506,7 @@ functions and data.
 | Cloud Storage | Add `"storage": {"rules": "storage.rules"}` to `firebase.json` and commit `storage.rules`. Add `firebasestorage.googleapis.com` to `REQUIRED_APIS`. Grant the deployer `roles/firebasestorage.admin` in the bootstrap and re-run it. Add `storage` to `--only` in `_deploy.yml`. |
 | Authentication | Done for phone sign-in: see [§3 D](#d-firebase-authentication-console-only-128). Another provider: enable it in the console (the Identity Toolkit config isn't deployable via the Firebase CLI) and record it in §3 D. |
 | Secrets for the function | Add the name to `FUNCTION_SECRETS` in `infra/bootstrap.sh` and re-run it (it creates the secret, prompts for the value and sets IAM). Use `defineSecret("NAME")` and `secrets: [...]` in `src/function.ts`. |
-| Scheduled functions | Add `cloudscheduler.googleapis.com` and grant `roles/cloudscheduler.admin` to the deployer. |
+| Scheduled functions | Enabled (#114): `cloudscheduler.googleapis.com` and `roles/cloudscheduler.admin` are in the bootstrap. Export `onSchedule({ schedule, timeZone: "Africa/Tunis", secrets: [databaseUrl] }, …)` from `src/function.ts`; the region comes from `setGlobalOptions`. The validator fails a scheduled function outside `europe-west1`, without `timeZone` or without the `DATABASE_URL` secret. Check after the deploy: `gcloud scheduler jobs list --location europe-west1 --project dropi-tn`. Each new function is a rollback risk, see the `--force` warning in §8. |
 | A database table/column | Change `lib/db/src/schema`, run `pnpm --filter @workspace/db run generate`, commit the migration. Expand-only; drops/renames ship a release later (ADR 0002). |
 
 In every case, update `infra/bootstrap.sh`, re-run it once as Owner, and commit
