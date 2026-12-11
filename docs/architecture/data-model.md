@@ -181,7 +181,7 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 |---|---|---|
 | `id` | uuid PK | |
 | `public_code` | text, **unique** | short code read on the phone and printed on the parcel, `^[A-Z0-9-]{6,20}$`; made by the app (#147) |
-| `status` | text, default `booked` | `ORDER_STATUSES`: `booked`, `assigned`, `picked_up`, `in_transit`, `delivered`, `failed_attempt`, `returned`, `cancelled`; validated in code, allowed transitions in #143 |
+| `status` | text, default `booked` | `ORDER_STATUSES`: `booked`, `assigned`, `picked_up`, `in_transit`, `delivered`, `failed_attempt`, `returned`, `cancelled`; validated in code. Changed **only** through `applyTransition()` (`artifacts/api-server/src/lib/orders`, #143), which follows the transition map |
 | `version` | integer ≥ 0, default 0 | optimistic locking: every change is `UPDATE … WHERE id = $1 AND version = $v` and bumps it (409 when no row matches) |
 | `customer_id` | uuid, FK `users` | the sender; blocks deleting the user (accounts are anonymised, #165) |
 | `shop_id` | uuid, nullable | no FK until shops exist (#28) |

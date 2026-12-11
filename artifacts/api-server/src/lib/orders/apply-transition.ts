@@ -1,0 +1,130 @@
+import type { Request } from "express";
+import { and, eq, sql } from "drizzle-orm";
+import { couriersTable, db, orderEventsTable, ordersTable, type Order, type OrderStatus } from "@workspace/db";
+import { ApiHttpError, notFound } from "../api-error";
+import { recordAuditEvent } from "../audit";
+import { enqueueOutbox, type EnqueueOutboxInput } from "../outbox";
+import { canTransition, type TransitionRole } from "./transitions";
+
+// Applies one status change (#143): checks the transition map and who the actor is
+// for this order, then in ONE transaction updates the order only if it still has the
+// status and version the caller saw (optimistic locking), appends the order_events
+// row, enqueues the caller's messages in the outbox and, for staff acting on someone
+// else's order, writes an audit event. Two concurrent changes: exactly one wins; the
+// other gets 409 (`stale_version`) and nothing of it is written.
+
+export type TransitionActor = { role: TransitionRole; userId: string | null };
+
+export type TransitionInput = {
+  orderId: string;
+  /** The version the caller read (from GET); a different current version is a 409. */
+  expectedVersion: number;
+  to: OrderStatus;
+  actor: TransitionActor;
+  /** Required when moving to `assigned`: the courier, who must exist and be active. */
+  courierId?: string;
+  /** A code such as `recipient_absent` (no free text: order_events holds no personal data). */
+  reason?: string;
+  /** Messages to send if and only if the change commits (dedupe keys are the caller's). */
+  outbox?: EnqueueOutboxInput[];
+};
+
+const conflict = (reason: string, details: Record<string, unknown> = {}) =>
+  new ApiHttpError(409, "conflict", "This order has changed or cannot move to that status.", { reason, ...details });
+
+const STAFF_ROLES: readonly TransitionRole[] = ["ops", "admin"];
+
+export async function applyTransition(input: TransitionInput, req?: Pick<Request, "id">): Promise<Order> {
+  const { orderId, expectedVersion, to, actor } = input;
+  if (actor.role !== "system" && actor.userId === null) throw new Error("applyTransition: a user actor needs a userId");
+
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+    if (!current) throw notFound();
+    await assertActorMayAct(tx, current, actor);
+    if (!canTransition(current.status, to, actor.role)) {
+      throw conflict("transition_not_allowed", { from: current.status, to });
+    }
+    if (to === "assigned") {
+      if (!input.courierId) throw new Error("applyTransition: moving to `assigned` needs a courierId");
+      const [courier] = await tx
+        .select({ active: couriersTable.active })
+        .from(couriersTable)
+        .where(eq(couriersTable.id, input.courierId));
+      if (!courier?.active) throw conflict("courier_unavailable");
+    }
+
+    const [updated] = await tx
+      .update(ordersTable)
+      .set({
+        status: to,
+        version: sql`${ordersTable.version} + 1`,
+        updatedAt: new Date(),
+        // Assigning sets the courier; back to `booked` (unassign) frees it.
+        ...(to === "assigned" ? { courierId: input.courierId } : {}),
+        ...(to === "booked" ? { courierId: null } : {}),
+      })
+      .where(and(eq(ordersTable.id, orderId), eq(ordersTable.status, current.status), eq(ordersTable.version, expectedVersion)))
+      .returning();
+    if (!updated) throw conflict("stale_version", { version: current.version });
+
+    // The winner of the version check is the only writer of this order now, so the
+    // next seq is free; the unique (order_id, seq) still guards against bugs.
+    const [{ next }] = await tx
+      .select({ next: sql<number>`coalesce(max(${orderEventsTable.seq}), 0) + 1` })
+      .from(orderEventsTable)
+      .where(eq(orderEventsTable.orderId, orderId));
+    await tx.insert(orderEventsTable).values({
+      orderId,
+      seq: Number(next),
+      fromStatus: current.status,
+      toStatus: to,
+      actorId: actor.userId,
+      actorRole: actor.role,
+      reason: input.reason ?? null,
+    });
+
+    for (const message of input.outbox ?? []) await enqueueOutbox(tx, message);
+    // Staff changing a status on someone's behalf is a sensitive action (#98).
+    if (STAFF_ROLES.includes(actor.role)) {
+      await recordAuditEvent(
+        tx,
+        {
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: "order.status",
+          entityType: "order",
+          entityId: orderId,
+          summary: {
+            from: current.status,
+            to,
+            reason: input.reason ?? null,
+            version: updated.version,
+            ...(to === "assigned" ? { courierId: input.courierId } : {}),
+          },
+        },
+        req,
+      );
+    }
+    return updated;
+  });
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * The customer must own the order and the courier must be the one assigned to it.
+ * Anything else answers 404, like an order that does not exist (ADR 0006/0007).
+ * Staff and system act on any order; their role itself is checked by the route.
+ */
+async function assertActorMayAct(tx: Tx, order: Order, actor: TransitionActor): Promise<void> {
+  if (actor.role === "customer" && order.customerId !== actor.userId) throw notFound();
+  if (actor.role === "courier") {
+    if (!order.courierId || !actor.userId) throw notFound();
+    const [courier] = await tx
+      .select({ id: couriersTable.id })
+      .from(couriersTable)
+      .where(and(eq(couriersTable.id, order.courierId), eq(couriersTable.userId, actor.userId)));
+    if (!courier) throw notFound();
+  }
+}
