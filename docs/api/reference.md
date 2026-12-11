@@ -387,6 +387,25 @@ Request body (`application/json`, required): [CreateQuoteInput](#createquoteinpu
 | 429 | Too many quotes (`rate_limited`, with `Retry-After`) | [ApiError](#apierror) (`application/json`) |
 | 503 | No active price table (`unavailable`) | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/orders`
+
+The signed-in user's orders, newest first (#148).
+
+- Operation: `listOrders` · Tag: orders · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `limit` | query | integer | no | Page size for cursor pagination (ADR 0006).; min `1`, max `100`, default `20` |
+| `cursor` | query | string | no | Opaque cursor from a previous page's `nextCursor`. |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | A page of orders | [OrderList](#orderlist) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
 ### `POST /api/v1/orders`
 
 Book a delivery from a quote (#147).
@@ -411,6 +430,44 @@ Request body (`application/json`, required): [CreateOrderInput](#createorderinpu
 | 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 503 | Booking is not open (`unavailable`, `details.reason = booking_disabled`) | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/orders/{id}`
+
+One of the signed-in user's orders (#148).
+
+Another user's order answers 404, like a missing one.
+
+- Operation: `getOrder` · Tag: orders · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The order | [Order](#order) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/orders/{id}/events`
+
+The status history of one of the signed-in user's orders, oldest first (#148).
+
+- Operation: `listOrderEvents` · Tag: orders · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The timeline | [OrderEventList](#ordereventlist) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
 ## Schemas
 
@@ -600,6 +657,30 @@ Type: `fr`, `ar`, `en`.
 | `codMillimes` | integer | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
+
+### OrderEvent
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `seq` | integer | yes |  |
+| `fromStatus` | [OrderStatus](#orderstatus) \| null | yes |  |
+| `toStatus` | [OrderStatus](#orderstatus) | yes |  |
+| `actorRole` | string | yes | Who made the change (`customer`, `courier`, `ops`, `admin`, `system`); never a person's identity. |
+| `reason` | string \| null | yes | A code such as `recipient_absent`. |
+| `at` | string (date-time) | yes |  |
+
+### OrderEventList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OrderEvent](#orderevent)[] | yes |  |
+
+### OrderList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [Order](#order)[] | yes |  |
+| `nextCursor` | string \| null | yes |  |
 
 ### OrderSlot
 

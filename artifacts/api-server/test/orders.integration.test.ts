@@ -225,4 +225,63 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     expect(res.status).toBe(409);
     expect(res.body.details).toEqual({ reason: "quote_expired" });
   });
+
+  describe("GET /v1/orders, /orders/{id}, /orders/{id}/events (#148)", () => {
+    const get = (who: Who, path: string) => request(app).get(`/api/v1${path}`).set("Authorization", as(who));
+
+    it("lists only the caller's orders, newest first, with stable cursor pages", async () => {
+      const mine: string[] = [];
+      for (let i = 0; i < 5; i++) mine.unshift((await book("alice", await order())).body.id);
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const res = await get("alice", `/orders?limit=2${cursor ? `&cursor=${cursor}` : ""}`);
+        expect(res.status).toBe(200);
+        expect(res.body.items.length).toBeLessThanOrEqual(2);
+        seen.push(...res.body.items.map((o: { id: string }) => o.id));
+        cursor = res.body.nextCursor;
+      } while (cursor);
+      expect(new Set(seen).size).toBe(seen.length); // no duplicates across pages
+      expect(seen.slice(0, 5)).toEqual(mine); // newest first
+      expect((await get("bob", "/orders")).body).toEqual({ items: [], nextCursor: null });
+      expect((await get("alice", "/orders?cursor=garbage")).status).toBe(400);
+    });
+
+    it("returns one order and its timeline to the owner, 404 to anyone else (no IDOR)", async () => {
+      const created = (await book("alice", await order())).body;
+      const one = await get("alice", `/orders/${created.id}`);
+      expect(one.status).toBe(200);
+      expect(one.body).toEqual(created);
+
+      const { applyTransition } = await import("../src/lib/orders/apply-transition");
+      await applyTransition({
+        orderId: created.id,
+        expectedVersion: 0,
+        to: "cancelled",
+        reason: "customer_request",
+        actor: { role: "customer", userId: userId.alice },
+      });
+      const events = await get("alice", `/orders/${created.id}/events`);
+      expect(events.status).toBe(200);
+      expect(
+        events.body.items.map((e: { seq: number; toStatus: string; reason: string | null }) => [e.seq, e.toStatus, e.reason]),
+      ).toEqual([
+        [1, "booked", null],
+        [2, "cancelled", "customer_request"],
+      ]);
+      expect(events.body.items[0]).not.toHaveProperty("actorId");
+      expect((await get("alice", `/orders/${created.id}`)).body).toMatchObject({ status: "cancelled", version: 1 });
+
+      for (const path of [`/orders/${created.id}`, `/orders/${created.id}/events`]) {
+        const foreign = await get("bob", path);
+        const missing = await get("bob", path.replace(created.id, randomUUID()));
+        expect(foreign.status).toBe(404);
+        expect({ code: foreign.body.code, error: foreign.body.error }).toEqual({
+          code: missing.body.code,
+          error: missing.body.error,
+        });
+      }
+      expect((await get("alice", "/orders/not-a-uuid")).status).toBe(404);
+    });
+  });
 });
