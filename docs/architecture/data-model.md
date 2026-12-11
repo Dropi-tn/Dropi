@@ -176,6 +176,43 @@ The assignment endpoint (#158) must refuse inactive couriers.
 
 Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No personal data of its own.
 
+### `orders` — `lib/db/src/schema/orders.ts` (#101, epic #12)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `public_code` | text, **unique** | short code read on the phone and printed on the parcel, `^[A-Z0-9-]{6,20}$`; made by the app (#147) |
+| `status` | text, default `booked` | `ORDER_STATUSES`: `booked`, `assigned`, `picked_up`, `in_transit`, `delivered`, `failed_attempt`, `returned`, `cancelled`; validated in code, allowed transitions in #143 |
+| `version` | integer ≥ 0, default 0 | optimistic locking: every change is `UPDATE … WHERE id = $1 AND version = $v` and bumps it (409 when no row matches) |
+| `customer_id` | uuid, FK `users` | the sender; blocks deleting the user (accounts are anonymised, #165) |
+| `shop_id` | uuid, nullable | no FK until shops exist (#28) |
+| `courier_id` | uuid, nullable, FK `couriers` | assigned courier (#158) |
+| `pickup_zone_id`, `dropoff_zone_id` | uuid, FK `zones` | for ops filters and pricing |
+| `pickup`, `dropoff` | jsonb objects | `AddressSnapshot`: the address and recipient **copied** at booking |
+| `slot_id` | bigint, nullable, FK `slots` | booked pickup slot |
+| `size` | text | `ParcelSize` |
+| `quote_id` | uuid, nullable, FK `quotes` **on delete set null** | the accepted quote; **unique** when set (a quote books one order); the quote purge never blocks |
+| `price_table_id` | uuid, FK `price_tables` | where the price came from |
+| `price_millimes` | integer ≥ 0 | the delivery price, copied from the quote |
+| `cod_millimes` | integer 0–10 000 000, default 0 | cash to collect from the recipient |
+| `created_at`, `updated_at` | timestamptz | `updated_at` drives the ops polling cursor (#156) |
+
+Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, updated_at)`, `(updated_at)`, `(courier_id, status)` where a courier is set.
+
+### `order_events` — same file (#101)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial PK | |
+| `order_id` | uuid, FK `orders` | |
+| `seq` | integer ≥ 1 | 1, 2, 3… per order; `(order_id, seq)` **unique**, so two concurrent writers cannot both append the same step |
+| `from_status` | text, nullable | null exactly for `seq = 1` (the booking) |
+| `to_status` | text | |
+| `actor_id` | uuid, nullable, FK `users` **on delete set null** | null for system jobs |
+| `actor_role` | text | e.g. `customer`, `ops`, `courier`, `system` |
+| `reason` | text, nullable | a code, `^[a-z0-9_]{1,40}$` (e.g. `recipient_absent`); never free text |
+| `at` | timestamptz | |
+
+**Append-only**, as `audit_events`: `dropi_app` has INSERT and SELECT only, and triggers reject UPDATE, DELETE and TRUNCATE for every role (migration `0015_orders.sql`). An order with events therefore cannot be deleted: retention anonymises its snapshots instead (#115, #165).
+
 ## Conventions
 - One file per table; export the table, a `createInsertSchema` insert schema and inferred types.
 - Integer minor units for money (millimes), never floats; `timestamptz` for time.
@@ -183,7 +220,7 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 - Every personal-data column is listed in the [retention register](../privacy/retention.md).
 
 ## Planned (see the roadmap #53)
-Orders and order events (#101), tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
+Tracking tokens (#102), ledger (#107), payments (#110). The Firestore `(default)` database (eur3) in project `dropi-tn` holds no application data: it is only the email delivery queue (`mail`, `mail_templates`; ADR 0011, #224), deny-all for clients, with a 7-day TTL on queued mail.
 
 ## Known inconsistencies
 - `lib/db` (drizzle-zod, `zod/v4` import) and the generated `lib/api-zod` (Orval `version: 4`) both use zod 4 (`catalog: zod ^4.6.7`). API payloads are validated with `lib/api-zod`; `lib/db` insert schemas are for database-level use.
