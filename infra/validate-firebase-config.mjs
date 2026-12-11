@@ -149,6 +149,17 @@ for (const [name, ep] of exportedEndpoints) {
   if (!ep.serviceAccountEmail) {
     fail(`function ${name}: no dedicated serviceAccount set (would run as the default compute SA)`);
   }
+  // Scheduled functions (#114): Cloud Scheduler jobs need a region next to the data
+  // and a time zone (otherwise UTC silently), and the secrets they read must be declared.
+  if (ep.scheduleTrigger) {
+    if (!ep.region?.length) fail(`scheduled function ${name}: no region set`);
+    if (!ep.scheduleTrigger.timeZone) fail(`scheduled function ${name}: no timeZone set (it would run in UTC)`);
+    const secretNames = (ep.secretEnvironmentVariables ?? []).map((v) => v.key);
+    if (!secretNames.includes("DATABASE_URL")) {
+      fail(`scheduled function ${name}: DATABASE_URL must be declared in \`secrets\` (declared: ${secretNames.join(", ") || "none"})`);
+    }
+    ok(`scheduled function ${name} (${ep.scheduleTrigger.schedule}, ${ep.region?.join(", ")}) declares region, time zone and secrets`);
+  }
 }
 
 // --- Rewrites ↔ functions consistency -----------------------------------

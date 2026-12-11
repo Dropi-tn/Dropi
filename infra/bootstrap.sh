@@ -49,6 +49,7 @@ REQUIRED_APIS=(
   artifactregistry.googleapis.com
   eventarc.googleapis.com
   pubsub.googleapis.com
+  cloudscheduler.googleapis.com        # scheduled functions: outbox relay, retention, reconciliation (#114)
   storage.googleapis.com
   logging.googleapis.com
   cloudbilling.googleapis.com
@@ -63,6 +64,7 @@ REQUIRED_APIS=(
 DEPLOYER_PROJECT_ROLES=(
   roles/firebasehosting.admin           # upload + release Hosting versions
   roles/cloudfunctions.admin            # create/update functions, set invoker IAM
+  roles/cloudscheduler.admin            # scheduled functions create Cloud Scheduler jobs (#114)
   roles/run.admin                       # 2nd-gen functions are Cloud Run services (public invoker)
   roles/artifactregistry.admin          # function images + cleanup policy (--force)
   roles/firebaserules.admin             # Firestore security rules (deny-all, #224); Cloud Storage later

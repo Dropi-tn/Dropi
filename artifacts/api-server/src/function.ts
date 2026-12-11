@@ -4,6 +4,7 @@
 import { setGlobalOptions } from "firebase-functions/v2";
 import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import app from "./app";
 
 // Neon connection string (pooled URL), stored in Google Secret Manager and
@@ -32,3 +33,14 @@ setGlobalOptions({
 });
 
 export const api = onRequest({ invoker: "public", secrets: [databaseUrl] }, app);
+
+// No-op scheduled function (#114): proves Cloud Scheduler is enabled and permitted
+// for the deployer. Real jobs (outbox relay #226, retention #115) replace it and
+// follow the same shape: region from the global options, timeZone, declared secrets
+// (checked by infra/validate-firebase-config.mjs). It touches no data.
+export const schedulerHeartbeat = onSchedule(
+  { schedule: "every day 03:00", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0 },
+  async () => {
+    console.log(JSON.stringify({ severity: "INFO", message: "scheduler heartbeat" }));
+  },
+);
