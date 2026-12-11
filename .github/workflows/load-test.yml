@@ -1,14 +1,17 @@
-name: Load test (k6, emulators)
+name: Load test (k6)
 
 # k6 load test of the pilot paths (#182): waitlist, quote + book, tracking and the
-# public reference data, through the Firebase emulators (Hosting -> /api -> function)
-# to a throwaway Postgres 18 seeded with infra/load/seed.sql. Never production, never
-# Neon (decision of 2026-12-08 in #182). Pass: p95 < 800 ms, < 1 % failed requests,
-# > 99 % checks; the runtime role's Postgres connections stay within the production
-# budget (maxInstances 5 x PG_POOL_MAX 2 = 10).
+# public reference data, against ONE local instance of the API (the built Express app
+# the Cloud Function wraps, production pool size) and the Auth emulator, on a throwaway
+# Postgres 18 seeded with infra/load/seed.sql. Not through the Functions emulator: it
+# saturates first, so it would measure the emulator. Never production, never Neon
+# (decision of 2026-12-08 in #182). Pass: p95 < 800 ms, < 1 % failed requests, > 99 %
+# checks; the runtime role never uses more than one instance's pool (PG_POOL_MAX 2;
+# production runs at most 5 instances, so 10 connections in all).
 #
-# The emulated function runs on a shared GitHub runner: absolute times are only a
-# trend; compare runs of this workflow, not with production.
+# The API runs on a shared GitHub runner: absolute times are only a trend; compare
+# runs of this workflow, not with production.
+
 on:
   workflow_dispatch:
     inputs:
@@ -28,7 +31,7 @@ concurrency:
 
 jobs:
   load:
-    name: k6 against the emulators
+    name: k6 against one API instance
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -65,15 +68,8 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE dropi_app LOGIN PASSWORD 'load-throwaway'"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f infra/load/seed.sql
 
-      - name: Build the hosting site and the functions bundle
-        env:
-          NODE_ENV: production
-          PORT: "5173"
-          BASE_PATH: /
-        run: |
-          pnpm run build
-          pnpm --filter @workspace/api-server run build:firebase
-          npm ci --omit=dev --no-audit --no-fund --prefix artifacts/api-server/dist-firebase
+      - name: Build the API
+        run: pnpm --filter @workspace/api-server run build
 
       - name: Setup Firebase CLI
         uses: ./.github/actions/setup-firebase-cli
@@ -83,13 +79,9 @@ jobs:
         with:
           k6-version: "2.4.0"
 
-      - name: Run k6 through the emulators
+      - name: Run k6 against one API instance
         run: |
           set -euo pipefail
-          # The function connects as the restricted runtime role, as in production.
-          printf 'DATABASE_URL=%s\n' "postgres://dropi_app:load-throwaway@localhost:5432/dropi_load" \
-            > artifacts/api-server/dist-firebase/.secret.local
-          node infra/emulator-firebase-config.mjs
           # Sample the runtime role's connections every second during the run.
           ( while true; do
               psql "$DATABASE_URL" -Atc "select count(*) from pg_stat_activity where usename = 'dropi_app'" >> "$RUNNER_TEMP/connections.txt" || true
@@ -97,13 +89,14 @@ jobs:
             done ) &
           sampler=$!
           status=0
-          firebase --config firebase.emulator.json emulators:exec --project demo-dropi --only auth,hosting,functions \
-            "k6 run --summary-export=$RUNNER_TEMP/k6-summary.json -e DURATION=$DURATION infra/load/pilot.js" || status=$?
+          # The API connects as the restricted runtime role, as in production.
+          DATABASE_URL="postgres://dropi_app:load-throwaway@localhost:5432/dropi_load" SUMMARY="$RUNNER_TEMP/k6-summary.json" \
+            firebase emulators:exec --project demo-dropi --only auth "bash infra/load/run.sh" || status=$?
           kill "$sampler" || true
           max=$(sort -n "$RUNNER_TEMP/connections.txt" | tail -1)
-          echo "Max Postgres connections of dropi_app during the run: ${max:-0} (budget 10)"
+          echo "Max Postgres connections of dropi_app during the run: ${max:-0} (pool 2 per instance)"
           {
-            echo "## Load test (k6, emulators)"
+            echo "## Load test (k6, one API instance)"
             echo
             echo "| Metric | Value |"
             echo "|---|---|"
@@ -111,7 +104,8 @@ jobs:
                    "| p95 duration | \(.metrics.http_req_duration["p(95)"] | floor) ms |",
                    "| Failed requests | \((.metrics.http_req_failed.value * 10000 | floor) / 100) % |",
                    "| Checks passing | \((.metrics.checks.value * 10000 | floor) / 100) % |"' "$RUNNER_TEMP/k6-summary.json" || true
-            echo "| Max dropi_app connections | ${max:-0} (budget 10) |"
+            echo "| Max dropi_app connections | ${max:-0} (pool 2 per instance) |"
           } >> "$GITHUB_STEP_SUMMARY"
-          (( ${max:-0} <= 10 )) || { echo "::error::dropi_app used ${max} connections, more than the production budget of 10"; status=1; }
+          # One instance may use at most PG_POOL_MAX (2) connections; production runs up to 5 instances (10).
+          (( ${max:-0} <= 2 )) || { echo "::error::dropi_app used ${max} connections, more than one instance's pool (2)"; status=1; }
           exit "$status"

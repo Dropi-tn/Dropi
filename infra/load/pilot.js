@@ -1,9 +1,10 @@
 // k6 load test of the pilot paths (#182): waitlist, quote + book, tracking, and the
-// public reference data, through Firebase Hosting -> /api -> the Cloud Function ->
-// Postgres. Runs ONLY against the Firebase emulators and a throwaway Postgres seeded
-// with infra/load/seed.sql (decision of 2026-12-08 in #182), never production.
+// public reference data, against ONE API instance (infra/load/run.sh starts the built
+// Express app with the production pool size) and the Auth emulator. Runs ONLY on a
+// throwaway Postgres seeded with infra/load/seed.sql (decision of 2026-12-08 in #182),
+// never production:
 //
-//   k6 run -e BASE_URL=http://127.0.0.1:5000 -e AUTH_EMULATOR=http://127.0.0.1:9099 infra/load/pilot.js
+//   firebase emulators:exec --project demo-dropi --only auth "bash infra/load/run.sh"
 //
 // Target load (pilot): about 10 requests per second in total for 2 minutes, well above
 // the expected pilot traffic (a few hundred bookings a day). Pass: p95 < 800 ms,
@@ -16,7 +17,7 @@
 import http from "k6/http";
 import { check, fail } from "k6";
 
-const BASE = __ENV.BASE_URL || "http://127.0.0.1:5000";
+const BASE = __ENV.BASE_URL || "http://127.0.0.1:8787";
 const AUTH = __ENV.AUTH_EMULATOR || "http://127.0.0.1:9099";
 const USERS = Number(__ENV.USERS || 20);
 const DURATION = __ENV.DURATION || "2m";
