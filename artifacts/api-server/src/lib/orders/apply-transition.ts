@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { and, eq, sql } from "drizzle-orm";
-import { couriersTable, db, orderEventsTable, ordersTable, type Order, type OrderStatus } from "@workspace/db";
+import { couriersTable, db, orderEventsTable, ordersTable, slotsTable, type Order, type OrderStatus } from "@workspace/db";
 import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { enqueueOutbox, type EnqueueOutboxInput } from "../outbox";
@@ -12,8 +12,9 @@ import { canTransition, FINAL_STATUSES, type TransitionRole } from "./transition
 // Applies one status change (#143): checks the transition map and who the actor is
 // for this order, then in ONE transaction updates the order only if it still has the
 // status and version the caller saw (optimistic locking), appends the order_events
-// row, enqueues the caller's messages in the outbox and, for staff acting on someone
-// else's order, writes an audit event. Two concurrent changes: exactly one wins; the
+// row, enqueues the caller's messages in the outbox, releases the slot place of a
+// cancelled order (#153) and, for staff acting on someone else's order, writes an
+// audit event. Two concurrent changes: exactly one wins; the
 // other gets 409 (`stale_version`) and nothing of it is written.
 
 export type TransitionActor = { role: TransitionRole; userId: string | null };
@@ -105,6 +106,14 @@ export async function applyTransition(input: TransitionInput, req?: Pick<Request
       { flags: currentFlags },
     );
     for (const message of input.outbox ?? []) await enqueueOutbox(tx, message);
+    // A cancelled order gives its pickup slot place back (#153), whoever cancels it.
+    // Cancelling is only possible before pickup, so the place is still counted.
+    if (to === "cancelled" && current.slotId !== null) {
+      await tx
+        .update(slotsTable)
+        .set({ booked: sql`${slotsTable.booked} - 1` })
+        .where(and(eq(slotsTable.id, current.slotId), sql`${slotsTable.booked} > 0`));
+    }
     // Final status: tracking links keep working TRACKING_TTL_DAYS more, then stop (#103).
     if (FINAL_STATUSES.includes(to)) await expireTrackingTokens(tx, orderId);
     // Staff changing a status on someone's behalf is a sensitive action (#98).

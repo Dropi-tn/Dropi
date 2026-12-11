@@ -90,6 +90,8 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/courier/shift/end": { allowed: ["courier"] },
   "GET /v1/courier/jobs": { allowed: ["courier"] },
   "POST /v1/courier/jobs/{id}/status": { allowed: ["courier"] },
+  "POST /v1/orders/{id}/cancel": ANY_USER,
+  "POST /v1/orders/{id}/reschedule": ANY_USER,
   // Staff.
   "GET /v1/ops/price-tables": PRICE_EDITORS,
   "POST /v1/ops/price-tables": PRICE_EDITORS,
