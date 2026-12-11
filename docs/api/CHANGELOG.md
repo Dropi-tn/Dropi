@@ -17,6 +17,7 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-11
+- **Added:** `POST /api/v1/orders`: book a delivery from a quote, in one transaction (slot place claimed, addresses copied, price from the quote, first event, SMS queued). Requires `Idempotency-Key`; 409 `quote_expired` / `quote_used` / `quote_mismatch` / `slot_full`, 503 `booking_disabled`. Schemas `Order`, `OrderStatus`, `OrderSlot`, `AddressSnapshot`, `CreateOrderInput` (#147).
 - **Added:** `staffMfa` in the `Me` response of `GET/POST/PATCH /api/v1/me`, and the `403` reason `mfa_required` on staff routes when the `staff_mfa_required` flag is on and the session has no second factor (#104).
 - **Added:** `POST /api/v1/quotes`: server-side price from the active price table, stored as a quote valid 30 minutes; new error code `out_of_area` (#146).
 - **Added:** `GET/POST /api/v1/addresses` and `GET/PATCH/DELETE /api/v1/addresses/{id}`: the signed-in user's own addresses (another user's id answers 404), at most 50, soft delete (#136).
