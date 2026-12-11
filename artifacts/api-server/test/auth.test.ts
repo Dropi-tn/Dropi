@@ -268,11 +268,11 @@ describe("private by default", () => {
     expect(res.status).toBe(200);
   });
 
-  it("sends a code for invalid JSON on /v1 but keeps the legacy body elsewhere", async () => {
+  it("sends the invalid_json code on /v1 and on legacy routes, keeping the legacy message", async () => {
     const v1 = await request(realApp).post("/api/v1/me").set("Content-Type", "application/json").send("{");
     expect(v1.status).toBe(400);
     expect(v1.body).toMatchObject({ error: "Invalid JSON body.", code: "invalid_json" });
     const legacy = await request(realApp).post("/api/waitlist").set("Content-Type", "application/json").send("{");
-    expect(legacy.body).toEqual({ error: "Invalid JSON body." });
+    expect(legacy.body).toEqual({ error: "Invalid JSON body.", code: "invalid_json", requestId: expect.any(String) });
   });
 });

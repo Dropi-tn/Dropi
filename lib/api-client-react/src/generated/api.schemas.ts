@@ -260,7 +260,7 @@ export const ErrorCode = {
 } as const;
 
 /**
- * Error body for every endpoint (ADR 0006). Legacy routes send `error` only; /v1 routes always send `code`.
+ * Error body for every endpoint (ADR 0006). Every error sends `error`, `code` and `requestId` (#77); legacy routes keep their original `error` strings.
  */
 export interface ApiError {
   /** Human-readable, user-safe message (English). Clients translate using `code`. */

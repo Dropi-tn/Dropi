@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { CreateWaitlistSignupBody, CreateWaitlistSignupResponse } from "@workspace/api-zod";
 import { db, waitlistSignupsTable } from "@workspace/db";
+import { ApiHttpError, sendApiError } from "../../lib/api-error";
 import { buildSellerGuidePdf } from "../../lib/seller-guide-pdf";
 import { rateLimit } from "../../middlewares/rate-limit";
 
@@ -62,7 +63,7 @@ router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
   });
 
   if (!parsed.success) {
-    res.status(400).json({ error: "Please check your signup details." });
+    sendApiError(req, res, new ApiHttpError(400, "validation_failed", "Please check your signup details."));
     return;
   }
 
@@ -75,7 +76,7 @@ router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
   if (signup.tag === "time-calculator") {
     const report = CalculatorReport.safeParse(body.report);
     if (!report.success) {
-      res.status(400).json({ error: "Please check your signup details." });
+      sendApiError(req, res, new ApiHttpError(400, "validation_failed", "Please check your signup details."));
       return;
     }
     const { hoursPerYear: _ignored, city, ...answers } = report.data;
@@ -87,7 +88,7 @@ router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
   }
 
   if ((signup.tag === "seller-guide" || signup.tag === "time-calculator") && !firstName) {
-    res.status(400).json({ error: "Please enter your first name." });
+    sendApiError(req, res, new ApiHttpError(400, "validation_failed", "Please enter your first name."));
     return;
   }
 
@@ -116,7 +117,7 @@ router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
     res.status(201).json(saved());
   } catch (error) {
     req.log.error({ err: error }, "Failed to save waitlist signup");
-    res.status(500).json({ error: "Signup could not be saved." });
+    sendApiError(req, res, new ApiHttpError(500, "internal", "Signup could not be saved."));
   }
 });
 
