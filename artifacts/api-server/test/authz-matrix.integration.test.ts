@@ -94,6 +94,7 @@ const MATRIX: Record<string, Rule> = {
   "GET /v1/ops/couriers": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/assignment": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/status": PRICE_EDITORS,
+  "GET /v1/ops/orders": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/contact-reveal": STAFF,
   "POST /v1/ops/orders/{id}/cash-collection": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/cash-remittance": PRICE_EDITORS,

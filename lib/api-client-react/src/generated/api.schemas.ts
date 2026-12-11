@@ -985,68 +985,49 @@ export interface OrderList {
   nextCursor: string | null;
 }
 
-export interface OpsCourier {
+/**
+ * What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.
+ */
+export interface MaskedAddress {
+  governorate: string;
+  /** @nullable */
+  delegation: string | null;
+  /** @nullable */
+  area: string | null;
+  /** Initials only, e.g. `L. B. A.` */
+  recipientName: string;
+  /** Country code and the last 3 digits, e.g. `+216 •• ••• 432`. */
+  recipientPhone: string;
+}
+
+export interface OpsOrder {
   id: string;
-  name: string;
-  /**
-     * The courier's home zone, if any.
-     * @nullable
-     */
-  zoneCode: string | null;
-}
-
-export interface OpsCourierList {
-  items: OpsCourier[];
-}
-
-export interface AssignCourierInput {
-  courierId: string;
-  /**
-     * The order version you read.
-     * @minimum 0
-     */
-  version: number;
-  /**
-     * Optional code, e.g. `courier_sick` for a reassignment.
-     * @pattern ^[a-z0-9_]{1,40}$
-     */
-  reason?: string;
-}
-
-export type OpsStatusInputTo = typeof OpsStatusInputTo[keyof typeof OpsStatusInputTo];
-
-
-export const OpsStatusInputTo = {
-  booked: 'booked',
-  picked_up: 'picked_up',
-  in_transit: 'in_transit',
-  delivered: 'delivered',
-  failed_attempt: 'failed_attempt',
-  returned: 'returned',
-  cancelled: 'cancelled',
-} as const;
-
-export interface OpsStatusInput {
-  to: OpsStatusInputTo;
-  /**
-     * The order version you read.
-     * @minimum 0
-     */
-  version: number;
-  /**
-     * A code, never free text (e.g. `courier_called`, `recipient_absent`).
-     * @pattern ^[a-z0-9_]{1,40}$
-     */
-  reason: string;
-}
-
-export interface OpsOrderChange {
-  id: string;
+  publicCode: string;
   status: OrderStatus;
   version: number;
-  /** @nullable */
+  /**
+     * The assigned courier, if any.
+     * @nullable
+     */
   courierId: string | null;
+  pickupZoneCode: string;
+  deliveryZoneCode: string;
+  pickup: MaskedAddress;
+  delivery: MaskedAddress;
+  slot: OrderSlot | null;
+  size: ParcelSize;
+  priceMillimes: number;
+  codMillimes: number;
+  createdAt: string;
   updatedAt: string;
+}
+
+export interface OpsOrderList {
+  items: OpsOrder[];
+  /** @nullable */
+  nextCursor: string | null;
+  /** Send as `updatedSince` on the next poll (already includes a safety overlap). */
+  asOf: string;
 }
 
 export interface ShopStatementLine {
@@ -1150,6 +1131,70 @@ export interface AnomalyReport {
   to: string;
   thresholds: AnomalyThresholds;
   items: Anomaly[];
+}
+
+export interface OpsCourier {
+  id: string;
+  name: string;
+  /**
+     * The courier's home zone, if any.
+     * @nullable
+     */
+  zoneCode: string | null;
+}
+
+export interface OpsCourierList {
+  items: OpsCourier[];
+}
+
+export interface AssignCourierInput {
+  courierId: string;
+  /**
+     * The order version you read.
+     * @minimum 0
+     */
+  version: number;
+  /**
+     * Optional code, e.g. `courier_sick` for a reassignment.
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason?: string;
+}
+
+export type OpsStatusInputTo = typeof OpsStatusInputTo[keyof typeof OpsStatusInputTo];
+
+
+export const OpsStatusInputTo = {
+  booked: 'booked',
+  picked_up: 'picked_up',
+  in_transit: 'in_transit',
+  delivered: 'delivered',
+  failed_attempt: 'failed_attempt',
+  returned: 'returned',
+  cancelled: 'cancelled',
+} as const;
+
+export interface OpsStatusInput {
+  to: OpsStatusInputTo;
+  /**
+     * The order version you read.
+     * @minimum 0
+     */
+  version: number;
+  /**
+     * A code, never free text (e.g. `courier_called`, `recipient_absent`).
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason: string;
+}
+
+export interface OpsOrderChange {
+  id: string;
+  status: OrderStatus;
+  version: number;
+  /** @nullable */
+  courierId: string | null;
+  updatedAt: string;
 }
 
 export interface OrderEvent {
@@ -1344,6 +1389,30 @@ export type GetCashReportParams = {
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */
   date: string;
+};
+
+export type ListOpsOrdersParams = {
+  status?: OrderStatus;
+  /**
+   * A zone code; matches orders picked up or delivered in that zone.
+   * @pattern ^[A-Za-z0-9_-]{1,40}$
+   */
+  zone?: string;
+  /**
+   * A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  date?: string;
+  /** Only orders changed at or after this time (the `asOf` of a previous list). */
+  updatedSince?: string;
+  /**
+   * Page size for cursor pagination (ADR 0006).
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /** Opaque cursor from a previous page's `nextCursor`. */
+  cursor?: CursorParameter;
 };
 
 export type ListAddressesParams = {

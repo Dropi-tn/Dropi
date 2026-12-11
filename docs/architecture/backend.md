@@ -27,6 +27,9 @@ artifacts/api-server/
                             ops/admin act on the courier's behalf (#158)
   src/lib/orders/ops-actions.ts assignCourier (assign via applyTransition, or reassign under the version lock,
                             audited `order.reassign`), setStatusAsOps, listActiveCouriers (#158)
+  src/routes/v1/ops-orders.ts  GET /v1/ops/orders: ops/admin order list, filters, masked contacts (#156)
+  src/lib/orders/ops-list.ts listOpsOrders(): newest change first, (updated_at, id) cursor, `asOf` with a 30 s
+                            overlap for `updatedSince` polling (#156)
   src/routes/v1/ops-contact-reveal.ts  POST /v1/ops/orders/{id}/contact-reveal: audited reveal for staff (#104)
   src/lib/privacy/          mask.ts: maskPhone/maskName/maskAddress for staff screens (lists show masked data by
                             default, #104); reveal.ts: revealOrderContact(), read + audit in one transaction
