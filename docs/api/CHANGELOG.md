@@ -1,0 +1,39 @@
+# API changelog
+
+Changes to the HTTP API (`/api`) that clients can see, newest first. The contract is [`lib/api-spec/openapi.yaml`](../../lib/api-spec/openapi.yaml), and the generated [reference](reference.md) is built from it. Every PR that changes the contract adds a line here, in the same PR.
+
+## Compatibility and deprecation policy
+Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-design](../architecture/api-design.md):
+
+1. **Additive changes ship any time.** Examples: a new endpoint, a new optional request field, a new response field, a new enum value in a response, or a new error status on an existing endpoint, documented in the spec. Clients must ignore unknown response fields.
+2. **Breaking changes need the `E1-breaking-api` label and explicit approval.** Examples: removing or renaming a path or field, making a field required, changing a status code or a body, or removing an enum value. On `/v1` they ship as `/v2` next to `/v1`, never in place.
+3. **Retiring an endpoint or a value** takes these steps:
+   1. mark it `deprecated: true` in the spec (codegen then marks the generated hooks `@deprecated`), and add a **Deprecated** entry here;
+   2. log each use so the remaining traffic can be measured (`event: "deprecated_use"`, see #126);
+   3. once the removal is approved, announce a date with a `Sunset` response header ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)) and in this file, **at least 90 days ahead** (30 days if the logs show no use for 30 days). These periods are *proposed in #195* and need team confirmation;
+   4. remove it only after that date, in a PR labelled `E1-breaking-api`, with a **Removed** entry here.
+4. **Native apps:** before a change that old app versions can't handle, raise `client_min_version` (426 below it, #181), between shifts (E3).
+
+Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
+
+## 2026-12-11
+- **Deprecated:** `GET /api/seller-guide.pdf` and the `seller-guide` value of `POST /api/waitlist` `tag` (#126). Both still work and each use is logged. No sunset date yet: that comes with the E1 approval to remove them.
+- **Added:** `/api/v1/ops/price-tables`: list, create (optionally copied), get, replace cells, activate. For roles `ops` and `admin` only (#140).
+- **Added:** `Conflict` (409) response component; schemas `PriceTable`, `PriceTableSummary`, `PriceTableList`, `PriceCell`, `ParcelSize`, `CreatePriceTableInput`, `ReplacePricesInput` (#140).
+
+## 2026-12-10
+- **Added:** `minVersion` and `latestVersion` in `GET /api/v1/config`. Native apps that send `X-Dropi-Client` below the minimum get **426 `app_version_unsupported`** on `/v1`, except on `/v1/config` and on replays that carry an `Idempotency-Key` (#181).
+- **Added:** `POST /api/waitlist` accepts the time-calculator payload: `tag: time-calculator`, `lang`, `sendReport`, `report`; the server computes `hoursPerYear` (#122).
+- **Added:** `POST /api/waitlist` answers **429 `rate_limited`** with `Retry-After` above 10 requests per hour per IP or 5 per day per email, and ignores bots that fill the honeypot field `website` (#120).
+- **Added:** public `GET /api/v1/zones` and `GET /api/v1/slots?zone=&date=` (#139).
+- **Added:** `supportPhone` and `supportWhatsapp` in `GET /api/v1/config` (#167).
+- **Added:** public `GET /api/v1/config`, the client-visible feature flags (#75).
+
+## 2026-12-09
+- **Added:** `GET`, `POST` and `PATCH /api/v1/me`, with lazy provisioning of the signed-in user (#129).
+
+## 2026-12-06
+- **Added:** API conventions for `/v1` (ADR 0006): the `ApiError` body with `code` and `requestId`, the `ErrorCode` enum, `Idempotency-Key`, and the `limit`/`cursor` pagination parameters (#76).
+
+## 2026-12-05 and before
+- **Added:** `GET /api/healthz`, `GET /api/readyz`, `POST /api/waitlist` and `GET /api/seller-guide.pdf`. Their paths, status codes and bodies are pinned by `artifacts/api-server/test/waitlist.test.ts`.

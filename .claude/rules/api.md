@@ -9,7 +9,7 @@ paths:
 
 Details: [docs/architecture/api-design.md](../../docs/architecture/api-design.md), [docs/architecture/backend.md](../../docs/architecture/backend.md).
 
-1. **Contract first.** Change `lib/api-spec/openapi.yaml`, run `pnpm --filter @workspace/api-spec run codegen`, commit the generated output in the same PR. CI fails on drift. Never edit `src/generated/**` by hand. Keep the spec `info.title` as `Api` (import paths depend on it).
+1. **Contract first.** Change `lib/api-spec/openapi.yaml`, run `pnpm --filter @workspace/api-spec run codegen` and `pnpm run docs:api`, commit the generated output in the same PR, and add a line to `docs/api/CHANGELOG.md`. CI fails on drift. Never edit `src/generated/**` by hand. Keep the spec `info.title` as `Api` (import paths depend on it).
 2. **Validate with generated schemas** from `@workspace/api-zod` (e.g. `CreateWaitlistSignupBody.safeParse`, `HealthCheckResponse.parse`) — the pattern in `artifacts/api-server/src/routes/waitlist/index.ts`.
 3. **Conventions are fixed by [ADR 0006](../../docs/adr/0006-api-conventions.md):** new endpoints under `/v1`, errors as `ApiError` with an `ErrorCode` (`/v1` always sends `code`), `Idempotency-Key` for retried side effects, cursor pagination with the shared `Limit`/`Cursor` parameters, money as integer minor units without `format: int64`. Legacy routes keep their exact `{ "error" }` strings.
 4. **Backward compatibility (E1).** Existing paths, status codes and response bodies are pinned by `artifacts/api-server/test/waitlist.test.ts`. Changes must be additive; a breaking change needs the `E1-breaking-api` label and explicit approval.
