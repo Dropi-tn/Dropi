@@ -7,6 +7,7 @@ import addressesRouter from "./addresses";
 import catalogRouter from "./catalog";
 import configRouter from "./config";
 import meRouter from "./me";
+import meDataRouter from "./me-data";
 import opsCashRouter from "./ops-cash";
 import opsContactRevealRouter from "./ops-contact-reveal";
 import opsPriceTablesRouter from "./ops-price-tables";
@@ -44,7 +45,9 @@ export const V1_ROUTES: V1Routes = {
   // Own addresses (#136), quotes (#146) and orders (#147), ownership in every query.
   // Ops: price tables (#140), audited contact reveal (#104), pilot cash (#169); roles checked inside with requireRole().
   // Shop API keys (#193): shop members of that shop and admins.
+  // Own data export and account deletion (#165).
   userRoutes: [
+    meDataRouter,
     addressesRouter,
     quotesRouter,
     ordersRouter,

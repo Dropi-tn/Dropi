@@ -985,6 +985,35 @@ export interface OrderList {
   nextCursor: string | null;
 }
 
+export interface AccountDeletionInput {
+  /** The user confirmed the deletion in the app. */
+  confirm: true;
+}
+
+export interface AccountDeletion {
+  deletedAt: string;
+  /** When the personal data is anonymised (end of the grace period). */
+  anonymiseAfter: string;
+}
+
+export type AccountExportAccount = {
+  id: string;
+  /** @nullable */
+  phoneE164: string | null;
+  /** @nullable */
+  lang: string | null;
+  roles: string[];
+  createdAt: string;
+};
+
+export type AccountExportQuotesItem = {
+  id: string;
+  size: ParcelSize;
+  totalMillimes: number;
+  expiresAt: string;
+  createdAt: string;
+};
+
 export interface OrderEvent {
   seq: number;
   fromStatus: OrderStatus | null;
@@ -997,6 +1026,43 @@ export interface OrderEvent {
      */
   reason: string | null;
   at: string;
+}
+
+export type AccountExportOrdersItem = {
+  order: Order;
+  events: OrderEvent[];
+};
+
+export interface ExportedAddress {
+  id: string;
+  /** @nullable */
+  label: string | null;
+  governorate: string;
+  /** @nullable */
+  delegation: string | null;
+  /** @nullable */
+  area: string | null;
+  landmark: string;
+  /** @nullable */
+  street: string | null;
+  /** @nullable */
+  lat: number | null;
+  /** @nullable */
+  lng: number | null;
+  recipientName: string;
+  recipientPhoneE164: string;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  deletedAt: string | null;
+}
+
+export interface AccountExport {
+  exportedAt: string;
+  account: AccountExportAccount;
+  addresses: ExportedAddress[];
+  quotes: AccountExportQuotesItem[];
+  orders: AccountExportOrdersItem[];
 }
 
 export interface OrderEventList {
