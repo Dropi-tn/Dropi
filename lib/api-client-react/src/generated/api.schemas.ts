@@ -985,122 +985,49 @@ export interface OrderList {
   nextCursor: string | null;
 }
 
-export interface AccountDeletionInput {
-  /** The user confirmed the deletion in the app. */
-  confirm: true;
-}
-
-export interface AccountDeletion {
-  deletedAt: string;
-  /** When the personal data is anonymised (end of the grace period). */
-  anonymiseAfter: string;
-}
-
-export type AccountExportAccount = {
-  id: string;
-  /** @nullable */
-  phoneE164: string | null;
-  /** @nullable */
-  lang: string | null;
-  roles: string[];
-  createdAt: string;
-};
-
-export type AccountExportQuotesItem = {
-  id: string;
-  size: ParcelSize;
-  totalMillimes: number;
-  expiresAt: string;
-  createdAt: string;
-};
-
-export interface OrderEvent {
-  seq: number;
-  fromStatus: OrderStatus | null;
-  toStatus: OrderStatus;
-  /** Who made the change (`customer`, `courier`, `ops`, `admin`, `system`); never a person's identity. */
-  actorRole: string;
-  /**
-     * A code such as `recipient_absent`.
-     * @nullable
-     */
-  reason: string | null;
-  at: string;
-}
-
-export type AccountExportOrdersItem = {
-  order: Order;
-  events: OrderEvent[];
-};
-
-export type AccountExportPaymentCustomersItem = {
-  provider: string;
-  customerId: string;
-  createdAt: string;
-};
-
-export type AccountExportCourierApplicationsItemDocumentsItem = {
-  id: string;
-  type: string;
-  status: string;
-  createdAt: string;
-  /** @nullable */
-  reviewedAt: string | null;
-  /** @nullable */
-  deletedAt: string | null;
-};
-
-export type AccountExportCourierApplicationsItem = {
-  id: string;
-  name: string;
-  phoneE164: string;
-  /** @nullable */
-  zoneCode: string | null;
-  vehicle: string;
-  status: string;
-  /** @nullable */
-  rejectionReason: string | null;
-  /** @nullable */
-  reviewedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-  documents: AccountExportCourierApplicationsItemDocumentsItem[];
-};
-
-export interface ExportedAddress {
-  id: string;
-  /** @nullable */
-  label: string | null;
+/**
+ * What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.
+ */
+export interface MaskedAddress {
   governorate: string;
   /** @nullable */
   delegation: string | null;
   /** @nullable */
   area: string | null;
-  landmark: string;
-  /** @nullable */
-  street: string | null;
-  /** @nullable */
-  lat: number | null;
-  /** @nullable */
-  lng: number | null;
+  /** Initials only, e.g. `L. B. A.` */
   recipientName: string;
-  recipientPhoneE164: string;
-  createdAt: string;
-  updatedAt: string;
-  /** @nullable */
-  deletedAt: string | null;
+  /** Country code and the last 3 digits, e.g. `+216 •• ••• 432`. */
+  recipientPhone: string;
 }
 
-export interface AccountExport {
-  exportedAt: string;
-  account: AccountExportAccount;
-  addresses: ExportedAddress[];
-  quotes: AccountExportQuotesItem[];
-  orders: AccountExportOrdersItem[];
-  /** The user's customer id at the payment provider (#110). */
-  paymentCustomers: AccountExportPaymentCustomersItem[];
-  /** Courier applications, with the metadata of their documents (never the files). */
-  courierApplications: AccountExportCourierApplicationsItem[];
+export interface OpsOrder {
+  id: string;
+  publicCode: string;
+  status: OrderStatus;
+  version: number;
+  /**
+     * The assigned courier, if any.
+     * @nullable
+     */
+  courierId: string | null;
+  pickupZoneCode: string;
+  deliveryZoneCode: string;
+  pickup: MaskedAddress;
+  delivery: MaskedAddress;
+  slot: OrderSlot | null;
+  size: ParcelSize;
+  priceMillimes: number;
+  codMillimes: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OpsOrderList {
+  items: OpsOrder[];
+  /** @nullable */
+  nextCursor: string | null;
+  /** Send as `updatedSince` on the next poll (already includes a safety overlap). */
+  asOf: string;
 }
 
 export interface ShopStatementLine {
@@ -1206,6 +1133,20 @@ export interface AnomalyReport {
   items: Anomaly[];
 }
 
+export interface OrderEvent {
+  seq: number;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  /** Who made the change (`customer`, `courier`, `ops`, `admin`, `system`); never a person's identity. */
+  actorRole: string;
+  /**
+     * A code such as `recipient_absent`.
+     * @nullable
+     */
+  reason: string | null;
+  at: string;
+}
+
 export interface OrderEventList {
   items: OrderEvent[];
 }
@@ -1241,6 +1182,110 @@ export interface Quote {
   totalMillimes: number;
   expiresAt: string;
   createdAt: string;
+}
+
+export interface AccountDeletionInput {
+  /** The user confirmed the deletion in the app. */
+  confirm: true;
+}
+
+export interface AccountDeletion {
+  deletedAt: string;
+  /** When the personal data is anonymised (end of the grace period). */
+  anonymiseAfter: string;
+}
+
+export type AccountExportAccount = {
+  id: string;
+  /** @nullable */
+  phoneE164: string | null;
+  /** @nullable */
+  lang: string | null;
+  roles: string[];
+  createdAt: string;
+};
+
+export type AccountExportQuotesItem = {
+  id: string;
+  size: ParcelSize;
+  totalMillimes: number;
+  expiresAt: string;
+  createdAt: string;
+};
+
+export type AccountExportOrdersItem = {
+  order: Order;
+  events: OrderEvent[];
+};
+
+export type AccountExportPaymentCustomersItem = {
+  provider: string;
+  customerId: string;
+  createdAt: string;
+};
+
+export type AccountExportCourierApplicationsItemDocumentsItem = {
+  id: string;
+  type: string;
+  status: string;
+  createdAt: string;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  deletedAt: string | null;
+};
+
+export type AccountExportCourierApplicationsItem = {
+  id: string;
+  name: string;
+  phoneE164: string;
+  /** @nullable */
+  zoneCode: string | null;
+  vehicle: string;
+  status: string;
+  /** @nullable */
+  rejectionReason: string | null;
+  /** @nullable */
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  documents: AccountExportCourierApplicationsItemDocumentsItem[];
+};
+
+export interface ExportedAddress {
+  id: string;
+  /** @nullable */
+  label: string | null;
+  governorate: string;
+  /** @nullable */
+  delegation: string | null;
+  /** @nullable */
+  area: string | null;
+  landmark: string;
+  /** @nullable */
+  street: string | null;
+  /** @nullable */
+  lat: number | null;
+  /** @nullable */
+  lng: number | null;
+  recipientName: string;
+  recipientPhoneE164: string;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  deletedAt: string | null;
+}
+
+export interface AccountExport {
+  exportedAt: string;
+  account: AccountExportAccount;
+  addresses: ExportedAddress[];
+  quotes: AccountExportQuotesItem[];
+  orders: AccountExportOrdersItem[];
+  /** The user's customer id at the payment provider (#110). */
+  paymentCustomers: AccountExportPaymentCustomersItem[];
+  /** Courier applications, with the metadata of their documents (never the files). */
+  courierApplications: AccountExportCourierApplicationsItem[];
 }
 
 /**
@@ -1384,6 +1429,30 @@ export type GetCashReportParams = {
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */
   date: string;
+};
+
+export type ListOpsOrdersParams = {
+  status?: OrderStatus;
+  /**
+   * A zone code; matches orders picked up or delivered in that zone.
+   * @pattern ^[A-Za-z0-9_-]{1,40}$
+   */
+  zone?: string;
+  /**
+   * A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  date?: string;
+  /** Only orders changed at or after this time (the `asOf` of a previous list). */
+  updatedSince?: string;
+  /**
+   * Page size for cursor pagination (ADR 0006).
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /** Opaque cursor from a previous page's `nextCursor`. */
+  cursor?: CursorParameter;
 };
 
 export type ListAddressesParams = {
