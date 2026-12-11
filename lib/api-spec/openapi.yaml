@@ -35,6 +35,8 @@ tags:
     description: Prices computed by the server before booking (#146)
   - name: orders
     description: Booked deliveries and their history (#147, #148)
+  - name: courier
+    description: The courier app (#177)
   - name: tracking
     description: Public parcel tracking for recipients, by link token (#103)
 paths:
@@ -888,6 +890,155 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/courier/shift/start:
+    post:
+      operationId: startCourierShift
+      tags: [courier]
+      summary: Start the signed-in courier's shift (#177)
+      description: >-
+        Role `courier`, linked to an active courier profile (403 `courier_profile_missing`
+        otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: The new shift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierShift"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/courier/shift/end:
+    post:
+      operationId: endCourierShift
+      tags: [courier]
+      summary: End the signed-in courier's open shift (#177)
+      description: 409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The ended shift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierShift"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/courier/jobs:
+    get:
+      operationId: listCourierJobs
+      tags: [courier]
+      summary: The signed-in courier's current jobs and shift (#177)
+      description: >-
+        Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`,
+        `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details
+        (names, phones, landmarks) to do the job, so they are not masked; they disappear from
+        this list once the order is finished. Role `courier`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The current jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierJobList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/courier/jobs/{id}/status:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: setCourierJobStatus
+      tags: [courier]
+      summary: Record a pickup, departure, delivery, failed attempt or return (#177)
+      description: >-
+        Follows the order lifecycle (#143) for the courier assigned to the order (any other order
+        answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's
+        `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code`
+        with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try
+        answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one.
+        `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409
+        `stale_version`). The `Idempotency-Key` makes offline replays safe.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourierStatusInput"
+      responses:
+        "200":
+          description: The job after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierJob"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          description: The delivery code is locked after 5 wrong tries (`details.reason = delivery_code_locked`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/addresses:
     get:
       operationId: listAddresses
@@ -2560,6 +2711,81 @@ components:
             $ref: "#/components/schemas/Order"
         nextCursor:
           type: [string, "null"]
+    CourierShift:
+      type: object
+      additionalProperties: false
+      required: [id, startedAt, endedAt]
+      properties:
+        id:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: [string, "null"]
+          format: date-time
+    CourierJob:
+      type: object
+      additionalProperties: false
+      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode]
+      properties:
+        id:
+          type: string
+          format: uuid
+        publicCode:
+          type: string
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        version:
+          type: integer
+        pickup:
+          $ref: "#/components/schemas/AddressSnapshot"
+        delivery:
+          $ref: "#/components/schemas/AddressSnapshot"
+        slot:
+          oneOf:
+            - $ref: "#/components/schemas/OrderSlot"
+            - type: "null"
+        size:
+          $ref: "#/components/schemas/ParcelSize"
+        codMillimes:
+          type: integer
+          description: Cash to collect from the recipient (0 = none).
+        needsDeliveryCode:
+          type: boolean
+          description: Delivering needs the recipient's code.
+    CourierJobList:
+      type: object
+      additionalProperties: false
+      required: [shift, items]
+      properties:
+        shift:
+          oneOf:
+            - $ref: "#/components/schemas/CourierShift"
+            - type: "null"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourierJob"
+    CourierStatusInput:
+      type: object
+      additionalProperties: false
+      required: [to, version]
+      properties:
+        to:
+          type: string
+          enum: [picked_up, in_transit, delivered, failed_attempt, returned]
+        version:
+          type: integer
+          minimum: 0
+        deliveryCode:
+          type: string
+          pattern: "^[0-9]{6}$"
+          description: The recipient's 6-digit code, for `delivered`.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: A code, required for `failed_attempt` and `returned` (e.g. `recipient_absent`).
     OrderEvent:
       type: object
       additionalProperties: false

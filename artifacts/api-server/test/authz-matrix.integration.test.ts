@@ -85,6 +85,11 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/orders": ANY_USER,
   "GET /v1/orders/{id}": ANY_USER,
   "GET /v1/orders/{id}/events": ANY_USER,
+  // Courier app (#177): the courier caller has a courier profile (beforeAll).
+  "POST /v1/courier/shift/start": { allowed: ["courier"] },
+  "POST /v1/courier/shift/end": { allowed: ["courier"] },
+  "GET /v1/courier/jobs": { allowed: ["courier"] },
+  "POST /v1/courier/jobs/{id}/status": { allowed: ["courier"] },
   // Staff.
   "GET /v1/ops/price-tables": PRICE_EDITORS,
   "POST /v1/ops/price-tables": PRICE_EDITORS,
@@ -125,6 +130,12 @@ describe.skipIf(!hasDb)("authorization matrix (#171)", () => {
       if (caller !== "customer") {
         await dbModule.pool.query("insert into user_roles (user_id, role) values ($1, $2)", [rows[0].id, caller]);
       }
+      if (caller === "courier") {
+        await dbModule.pool.query("insert into couriers (name, phone_e164, user_id) values ('Matrix', $1, $2)", [
+          `+2165${String(Date.now()).slice(-7)}`,
+          rows[0].id,
+        ]);
+      }
     }
   });
 
@@ -132,6 +143,7 @@ describe.skipIf(!hasDb)("authorization matrix (#171)", () => {
     const users = "select id from users where firebase_uid like $1";
     await dbModule.pool.query(`delete from user_roles where user_id in (${users})`, [`${run}-%`]);
     await dbModule.pool.query(`delete from idempotency_keys where user_id in (${users})`, [`${run}-%`]);
+    await dbModule.pool.query(`update couriers set active = false where user_id in (${users})`, [`${run}-%`]);
     await dbModule?.pool.end();
   });
 
