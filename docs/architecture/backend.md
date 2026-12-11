@@ -55,12 +55,15 @@ artifacts/api-server/
                             codes (6 digits, scrypt-salted; 5 wrong → locked, 429, audited, ERROR log) (#103).
                             The SMS sender (#164) calls issueTrackingToken()/issueDeliveryCode() right before sending
   src/routes/v1/orders.ts   POST /v1/orders: book from a quote, Idempotency-Key required (#147); GET /v1/orders,
-                            /orders/{id}, /orders/{id}/events: own orders only, 404 otherwise (#148)
+                            /orders/{id}, /orders/{id}/events: own orders only, 404 otherwise (#148);
+                            POST /orders/{id}/cancel, /orders/{id}/reschedule before the cutoff (#153)
   src/lib/orders/           create-order.ts: booking in one transaction (slot claim, snapshots, quote price, first
                             event, outbox; #147); read.ts: owner-scoped list/get/timeline (#148); view.ts: the API `Order` shape; transitions.ts: the order lifecycle map (role × from → to, #143); apply-transition.ts:
                             applyTransition() — optimistic locking on orders.version, order_events row, outbox
                             messages and (staff) audit in one transaction; 409 `transition_not_allowed` /
-                            `stale_version` / `courier_unavailable`, 404 when the customer/courier isn't theirs
+                            `stale_version` / `courier_unavailable`, 404 when the customer/courier isn't theirs;
+                            a cancel gives the slot place back (#153); customer-changes.ts: cancel and reschedule
+                            until `change_cutoff_minutes` before the slot, place moved in one transaction (#153)
   src/lib/db-errors.ts      isUniqueViolation(): Postgres unique violations behind Drizzle errors
   src/lib/api-error.ts      ApiHttpError + unauthenticated() / forbidden() / notFound() (ADR 0006 bodies)
   src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres;

@@ -309,6 +309,9 @@ export const getConfigResponseLatestVersionRegExpOne = new RegExp('^[0-9]+\\.[0-
 export const getConfigResponseMaxCodMillimesMin = 0;
 export const getConfigResponseMaxCodMillimesMax = 10000000;
 
+export const getConfigResponseChangeCutoffMinutesMin = 0;
+export const getConfigResponseChangeCutoffMinutesMax = 2880;
+
 export const getConfigResponseTermsVersionRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 
 
@@ -323,6 +326,7 @@ export const GetConfigResponse = zod.object({
   "minVersion": zod.record(zod.string(), zod.string().regex(getConfigResponseMinVersionRegExpOne)).describe('Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.'),
   "latestVersion": zod.record(zod.string(), zod.string().regex(getConfigResponseLatestVersionRegExpOne)).describe('Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`, requests from an older version get 426 `app_version_unsupported`; in `latestVersion`, the app may suggest an update. An app missing from the map has no constraint.'),
   "maxCodMillimes": zod.int().min(getConfigResponseMaxCodMillimesMin).max(getConfigResponseMaxCodMillimesMax).describe('Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).'),
+  "changeCutoffMinutes": zod.int().min(getConfigResponseChangeCutoffMinutesMin).max(getConfigResponseChangeCutoffMinutesMax).describe('Customers can cancel or reschedule an order until this many minutes before its pickup slot starts (#153; 120 by default).'),
   "termsVersion": zod.string().regex(getConfigResponseTermsVersionRegExp).describe('Current terms of service version (text at /terms). The booking flow shows the terms and sends this value as `termsVersion` in POST /v1/orders (#150).')
 })
 
@@ -1392,6 +1396,134 @@ export const GetOrderParams = zod.object({
 })
 
 export const GetOrderResponse = zod.object({
+  "id": zod.uuid(),
+  "publicCode": zod.string().describe('Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`).'),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int().describe('Changes with every status change; send it back with a change (optimistic locking,'),
+  "pickupZoneCode": zod.string(),
+  "deliveryZoneCode": zod.string(),
+  "pickup": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "delivery": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "slot": zod.union([zod.object({
+  "id": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date()
+}),zod.null()]),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
+  "codMillimes": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Allowed while the order is `booked` or `assigned` and until `changeCutoffMinutes` (from `/v1/config`) before its pickup slot starts. The slot place is released in the same transaction. Send the `version` you read. 409 `conflict` with `details.reason`: `cutoff_passed`, `transition_not_allowed` (picked up or final), `stale_version`.
+ * @summary Cancel one's own order before pickup (#153)
+ */
+export const CancelOrderParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CancelOrderHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const cancelOrderBodyVersionMin = 0;
+
+export const cancelOrderBodyReasonRegExp = new RegExp('^[a-z0-9_]{1,40}$');
+
+
+export const CancelOrderBody = zod.object({
+  "version": zod.int().min(cancelOrderBodyVersionMin).describe('The order version you read.'),
+  "reason": zod.string().regex(cancelOrderBodyReasonRegExp).optional().describe('Optional code, e.g. `changed_mind` (`customer_cancelled` if omitted).')
+})
+
+export const CancelOrderResponse = zod.object({
+  "id": zod.uuid(),
+  "publicCode": zod.string().describe('Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`).'),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int().describe('Changes with every status change; send it back with a change (optimistic locking,'),
+  "pickupZoneCode": zod.string(),
+  "deliveryZoneCode": zod.string(),
+  "pickup": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "delivery": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "slot": zod.union([zod.object({
+  "id": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date()
+}),zod.null()]),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
+  "codMillimes": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Allowed while the order is `booked` (not yet given to a courier) and until `changeCutoffMinutes` before its current slot starts. The new slot must be in the pickup zone and start after the cutoff too (400 `validation_failed`, `details.invalid = ["slotId"]`; `details.reason = slot_too_soon` when it starts within `changeCutoffMinutes`). The place moves from the old slot to the new one in one transaction. 409 `conflict` with `details.reason`: `cutoff_passed`, `not_reschedulable` (assigned or later), `slot_full`, `stale_version`.
+ * @summary Move one's own order to another pickup slot (#153)
+ */
+export const RescheduleOrderParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RescheduleOrderHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const rescheduleOrderBodyVersionMin = 0;
+
+export const rescheduleOrderBodySlotIdRegExp = new RegExp('^[0-9]{1,15}$');
+
+
+export const RescheduleOrderBody = zod.object({
+  "version": zod.int().min(rescheduleOrderBodyVersionMin).describe('The order version you read.'),
+  "slotId": zod.string().regex(rescheduleOrderBodySlotIdRegExp).describe('The new pickup slot, in the pickup zone (from `GET /v1/slots`).')
+})
+
+export const RescheduleOrderResponse = zod.object({
   "id": zod.uuid(),
   "publicCode": zod.string().describe('Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`).'),
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
