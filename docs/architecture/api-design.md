@@ -26,7 +26,7 @@
 ## `/api/v1` endpoints (implemented)
 | Endpoint | Auth | Notes |
 |---|---|---|
-| `POST /v1/me` | token (user may not exist) | For an existing user whose Firebase phone number changed, stores the new number and ends the older sessions (#97). Creates the user on first sign-in: phone from the verified token (never the body), role `customer`, optional `lang`. 201 created, 200 already existed (idempotent, also under concurrency), 403 `phone_required` without a phone identity, 403 `phone_country_not_supported` for a non-Tunisian number, 409 when the number still belongs to another account. |
+| `POST /v1/me` | token (user may not exist) | For an existing user whose Firebase phone number changed, stores the new number and ends the older sessions (#97). Creates the user on first sign-in: phone from the verified token (never the body), role `customer`, optional `lang`. 201 created, 200 already existed (idempotent, also under concurrency), 403 `phone_required` without a phone identity, 403 `phone_country_not_supported` for a non-Tunisian number, 409 when the number still belongs to another account, 429 `rate_limited` above 30 calls per hour per IP address (#130). |
 | `GET /v1/me` | user | `{ id, phoneE164, lang, roles: [{ role, shopId }], createdAt }`; roles from Postgres. |
 | `PATCH /v1/me` | user | `{ lang }` (`fr`, `ar`, `en`). |
 | `GET /v1/config` | public (App Check) | Client-visible flags and settings (ADR 0012, #75); values up to 60 s old. |
