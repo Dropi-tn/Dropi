@@ -28,7 +28,7 @@ No **high**-severity finding is open.
 | F4 | The deployer service account still has escalation paths | known | #92 |
 | F5 | ASVS level-1 review and a ZAP baseline scan | **done** (below) | #183 |
 | F6 | Email/password sign-up: the 8-character minimum is checked only in the browser; Firebase accepts 6 through its REST API, and common passwords aren't rejected (ASVS 6.2.1, 6.2.4) | medium | #374 (Owner: Firebase password policy) |
-| F7 | No `Cross-Origin-Resource-Policy` header (ZAP 90004) | low | #375 |
+| F7 | No `Cross-Origin-Resource-Policy` header (ZAP 90004) | low, **fixed** | #375: `same-origin` on every response, required by the validator |
 | F8 | No `Cross-Origin-Embedder-Policy`; `/app` sends COOP `same-origin-allow-popups` (ZAP 90004) | low, **accepted** | COEP `require-corp` would block the Firebase Auth and Google sign-in frames; the popup value is needed for Google sign-in (ADR 0016) |
 
 ## OWASP ASVS 5.0 level 1 (2026-12-11, #183)

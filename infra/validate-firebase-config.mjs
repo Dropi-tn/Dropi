@@ -63,6 +63,19 @@ if (!hosting || Array.isArray(hosting)) {
   }
   if (rewriteIndex(hosting, "**") !== (hosting.rewrites ?? []).length - 1) fail("the catch-all ** rewrite must be the last one");
   checkOpsHeaders(hosting);
+  checkCorp(hosting);
+}
+
+// --- Cross-Origin-Resource-Policy (#375, ZAP 90004) ---------------------------
+// No other site may embed our scripts, styles, images or API answers. Navigations
+// (the Google sign-in popup) are not affected by CORP.
+function checkCorp(hostingConfig) {
+  const value = (hostingConfig.headers ?? [])
+    .filter((h) => h.source === "**")
+    .flatMap((h) => h.headers ?? [])
+    .find((h) => h.key.toLowerCase() === "cross-origin-resource-policy")?.value;
+  if (value === "same-origin") ok("every response sends Cross-Origin-Resource-Policy: same-origin");
+  else fail(`the ** headers must send Cross-Origin-Resource-Policy: same-origin (got ${value ?? "none"}, #375)`);
 }
 
 // --- Ops console (/ops, ADR 0013, #141) ------------------------------------
