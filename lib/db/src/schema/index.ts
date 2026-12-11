@@ -37,3 +37,4 @@ export * from "./tracking";
 export * from "./courier-applications";
 export * from "./courier-documents";
 export * from "./shifts";
+export * from "./shops";
