@@ -25,6 +25,7 @@ import type {
   AnomalyReport,
   ApiError,
   AppVersionUnsupportedResponse,
+  CancelOrderInput,
   CashCollectionInput,
   CashRemittanceInput,
   CashReport,
@@ -61,6 +62,7 @@ import type {
   ProvisionMeInput,
   Quote,
   ReplacePricesInput,
+  RescheduleOrderInput,
   RevealContactInput,
   RevealedContact,
   SearchSupportOrdersParams,
@@ -3968,6 +3970,160 @@ export function useGetOrder<TData = Awaited<ReturnType<typeof getOrder>>, TError
 
 
 
+
+export const getCancelOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}/cancel`
+}
+
+/**
+ * Allowed while the order is `booked` or `assigned` and until `changeCutoffMinutes` (from `/v1/config`) before its pickup slot starts. The slot place is released in the same transaction. Send the `version` you read. 409 `conflict` with `details.reason`: `cutoff_passed`, `transition_not_allowed` (picked up or final), `stale_version`.
+ * @summary Cancel one's own order before pickup (#153)
+ */
+export const cancelOrder = async (id: string,
+    cancelOrderInput: CancelOrderInput, options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
+
+  return customFetch<Order>(getCancelOrderUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cancelOrderInput)
+  }
+);}
+
+
+
+
+
+export const getCancelOrderMutationKey = () => ['cancelOrder'] as const;
+
+export const getCancelOrderMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelOrder>>, TError,CancelOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelOrder>>, TError,CancelOrderMutationVariables, TContext> => {
+
+const mutationKey = getCancelOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelOrder>>, CancelOrderMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  cancelOrder(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelOrderMutationResult = NonNullable<Awaited<ReturnType<typeof cancelOrder>>>
+    export type CancelOrderMutationBody = BodyType<CancelOrderInput>
+    export type CancelOrderMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type CancelOrderMutationVariables = {id: string;data: BodyType<CancelOrderInput>}
+
+    /**
+ * Allowed while the order is `booked` or `assigned` and until `changeCutoffMinutes` (from `/v1/config`) before its pickup slot starts. The slot place is released in the same transaction. Send the `version` you read. 409 `conflict` with `details.reason`: `cutoff_passed`, `transition_not_allowed` (picked up or final), `stale_version`.
+ * @summary Cancel one's own order before pickup (#153)
+ */
+export const useCancelOrder = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelOrder>>, TError,CancelOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelOrder>>,
+        TError,
+        CancelOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelOrderMutationOptions(options));
+    }
+
+export const getRescheduleOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}/reschedule`
+}
+
+/**
+ * Allowed while the order is `booked` (not yet given to a courier) and until `changeCutoffMinutes` before its current slot starts. The new slot must be in the pickup zone and start after the cutoff too (400 `validation_failed`, `details.invalid = ["slotId"]`; `details.reason = slot_too_soon` when it starts within `changeCutoffMinutes`). The place moves from the old slot to the new one in one transaction. 409 `conflict` with `details.reason`: `cutoff_passed`, `not_reschedulable` (assigned or later), `slot_full`, `stale_version`.
+ * @summary Move one's own order to another pickup slot (#153)
+ */
+export const rescheduleOrder = async (id: string,
+    rescheduleOrderInput: RescheduleOrderInput, options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
+
+  return customFetch<Order>(getRescheduleOrderUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rescheduleOrderInput)
+  }
+);}
+
+
+
+
+
+export const getRescheduleOrderMutationKey = () => ['rescheduleOrder'] as const;
+
+export const getRescheduleOrderMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rescheduleOrder>>, TError,RescheduleOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rescheduleOrder>>, TError,RescheduleOrderMutationVariables, TContext> => {
+
+const mutationKey = getRescheduleOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rescheduleOrder>>, RescheduleOrderMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rescheduleOrder(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RescheduleOrderMutationResult = NonNullable<Awaited<ReturnType<typeof rescheduleOrder>>>
+    export type RescheduleOrderMutationBody = BodyType<RescheduleOrderInput>
+    export type RescheduleOrderMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type RescheduleOrderMutationVariables = {id: string;data: BodyType<RescheduleOrderInput>}
+
+    /**
+ * Allowed while the order is `booked` (not yet given to a courier) and until `changeCutoffMinutes` before its current slot starts. The new slot must be in the pickup zone and start after the cutoff too (400 `validation_failed`, `details.invalid = ["slotId"]`; `details.reason = slot_too_soon` when it starts within `changeCutoffMinutes`). The place moves from the old slot to the new one in one transaction. 409 `conflict` with `details.reason`: `cutoff_passed`, `not_reschedulable` (assigned or later), `slot_full`, `stale_version`.
+ * @summary Move one's own order to another pickup slot (#153)
+ */
+export const useRescheduleOrder = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rescheduleOrder>>, TError,RescheduleOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rescheduleOrder>>,
+        TError,
+        RescheduleOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRescheduleOrderMutationOptions(options));
+    }
 
 export const getListOrderEventsUrl = (id: string,) => {
 
