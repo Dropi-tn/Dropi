@@ -1030,6 +1030,67 @@ export interface OpsOrderList {
   asOf: string;
 }
 
+export interface SupportOrderSearch {
+  /** @maxItems 50 */
+  items: OpsOrder[];
+}
+
+export interface OrderNoteInput {
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  body: string;
+}
+
+export interface OrderNote {
+  id: string;
+  body: string;
+  /** The author's staff role (`support`, `ops`, `admin`); never their identity. */
+  authorRole: string;
+  createdAt: string;
+}
+
+export interface OrderNoteList {
+  items: OrderNote[];
+}
+
+export type SmsResendInputAudience = typeof SmsResendInputAudience[keyof typeof SmsResendInputAudience];
+
+
+export const SmsResendInputAudience = {
+  customer: 'customer',
+  recipient: 'recipient',
+} as const;
+
+export interface SmsResendInput {
+  audience: SmsResendInputAudience;
+}
+
+export type SmsResendEvent = typeof SmsResendEvent[keyof typeof SmsResendEvent];
+
+
+export const SmsResendEvent = {
+  booked: 'booked',
+  in_transit: 'in_transit',
+  delivered: 'delivered',
+  failed_attempt: 'failed_attempt',
+  returned: 'returned',
+} as const;
+
+export type SmsResendAudience = typeof SmsResendAudience[keyof typeof SmsResendAudience];
+
+
+export const SmsResendAudience = {
+  customer: 'customer',
+  recipient: 'recipient',
+} as const;
+
+export interface SmsResend {
+  event: SmsResendEvent;
+  audience: SmsResendAudience;
+}
+
 export interface ShopStatementLine {
   journalId: string;
   /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
@@ -1349,6 +1410,13 @@ export type ListOpsOrdersParams = {
   limit?: LimitParameter;
   /** Opaque cursor from a previous page's `nextCursor`. */
   cursor?: CursorParameter;
+};
+
+export type SearchSupportOrdersParams = {
+  /** @maxLength 20 */
+  phone?: string;
+  /** @pattern ^[A-Za-z0-9-]{6,20}$ */
+  code?: string;
 };
 
 export type ListAddressesParams = {

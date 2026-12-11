@@ -50,6 +50,8 @@ artifacts/api-server/
                             order:<id>:<event>:<audience>); runSmsBatch() claims due rows (SKIP LOCKED, claim committed
                             before the provider call), never resends an unknown outcome, retries refusals with backoff,
                             daily cap; templates.ts (FR/EN GSM-7, AR, no address/name); provider.ts (Twilio adapter)
+  src/routes/v1/support.ts  /v1/support/*: search by phone or code (masked), timeline, internal notes, SMS resend (#185)
+  src/lib/support/          searchOrders (phone expression indexes, migration 0025), listNotes/addNote, resendSms (audited)
   src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103)
   src/lib/tracking/         link tokens (128-bit, SHA-256 stored, expire 7 days after the final status), delivery
                             codes (6 digits, scrypt-salted; 5 wrong → locked, 429, audited, ERROR log) (#103).

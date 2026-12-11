@@ -92,6 +92,12 @@ const MATRIX: Record<string, Rule> = {
   "PUT /v1/ops/price-tables/{id}/prices": PRICE_EDITORS,
   "POST /v1/ops/price-tables/{id}/activate": PRICE_EDITORS,
   "GET /v1/ops/orders": PRICE_EDITORS,
+  // Support tools (#185).
+  "GET /v1/support/orders": { allowed: ["support", "admin"] },
+  "GET /v1/support/orders/{id}/events": { allowed: ["support", "admin"] },
+  "GET /v1/support/orders/{id}/notes": { allowed: ["support", "admin"] },
+  "POST /v1/support/orders/{id}/notes": { allowed: ["support", "admin"] },
+  "POST /v1/support/orders/{id}/sms-resend": { allowed: ["support", "admin"] },
   "POST /v1/ops/orders/{id}/contact-reveal": STAFF,
   "POST /v1/ops/orders/{id}/cash-collection": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/cash-remittance": PRICE_EDITORS,

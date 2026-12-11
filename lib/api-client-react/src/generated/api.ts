@@ -53,6 +53,9 @@ import type {
   OrderCash,
   OrderEventList,
   OrderList,
+  OrderNote,
+  OrderNoteInput,
+  OrderNoteList,
   PriceTable,
   PriceTableList,
   ProvisionMeInput,
@@ -60,6 +63,7 @@ import type {
   ReplacePricesInput,
   RevealContactInput,
   RevealedContact,
+  SearchSupportOrdersParams,
   ShopApiCaller,
   ShopApiKeyCreated,
   ShopApiKeyInput,
@@ -72,6 +76,9 @@ import type {
   ShopPayoutInput,
   ShopStatement,
   SlotList,
+  SmsResend,
+  SmsResendInput,
+  SupportOrderSearch,
   TrackedParcel,
   TrackingLookupInput,
   UnauthenticatedResponse,
@@ -2638,6 +2645,401 @@ export function useListOpsOrders<TData = Awaited<ReturnType<typeof listOpsOrders
 
 
 
+
+export const getSearchSupportOrdersUrl = (params?: SearchSupportOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/support/orders?${stringifiedParams}` : `/api/v1/support/orders`
+}
+
+/**
+ * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
+ * @summary Find orders by phone number or order code, contacts masked (#185)
+ */
+export const searchSupportOrders = async (params?: SearchSupportOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<SupportOrderSearch> => {
+
+  return customFetch<SupportOrderSearch>(getSearchSupportOrdersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchSupportOrdersQueryKey = (params?: SearchSupportOrdersParams,) => {
+    return [
+    `/api/v1/support/orders`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchSupportOrdersQueryOptions = <TData = Awaited<ReturnType<typeof searchSupportOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: SearchSupportOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchSupportOrdersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchSupportOrders>>> = ({ signal }) => searchSupportOrders(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type SearchSupportOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof searchSupportOrders>>>
+export type SearchSupportOrdersQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
+ * @summary Find orders by phone number or order code, contacts masked (#185)
+ */
+export function useSearchSupportOrders<TData = Awaited<ReturnType<typeof searchSupportOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: SearchSupportOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getSearchSupportOrdersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListSupportOrderEventsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/support/orders/${id}/events`
+}
+
+/**
+ * Roles `support`, `admin`.
+ * @summary An order's status timeline, for support (#185)
+ */
+export const listSupportOrderEvents = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderEventList> => {
+
+  return customFetch<OrderEventList>(getListSupportOrderEventsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSupportOrderEventsQueryKey = (id: string,) => {
+    return [
+    `/api/v1/support/orders/${id}/events`
+    ] as const;
+    }
+
+
+export const getListSupportOrderEventsQueryOptions = <TData = Awaited<ReturnType<typeof listSupportOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSupportOrderEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSupportOrderEventsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSupportOrderEvents>>> = ({ signal }) => listSupportOrderEvents(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSupportOrderEvents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSupportOrderEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listSupportOrderEvents>>>
+export type ListSupportOrderEventsQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Roles `support`, `admin`.
+ * @summary An order's status timeline, for support (#185)
+ */
+export function useListSupportOrderEvents<TData = Awaited<ReturnType<typeof listSupportOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSupportOrderEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSupportOrderEventsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListOrderNotesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/support/orders/${id}/notes`
+}
+
+/**
+ * Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+ * @summary Internal notes on an order, oldest first (#185)
+ */
+export const listOrderNotes = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderNoteList> => {
+
+  return customFetch<OrderNoteList>(getListOrderNotesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOrderNotesQueryKey = (id: string,) => {
+    return [
+    `/api/v1/support/orders/${id}/notes`
+    ] as const;
+    }
+
+
+export const getListOrderNotesQueryOptions = <TData = Awaited<ReturnType<typeof listOrderNotes>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrderNotes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOrderNotesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOrderNotes>>> = ({ signal }) => listOrderNotes(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrderNotes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOrderNotesQueryResult = NonNullable<Awaited<ReturnType<typeof listOrderNotes>>>
+export type ListOrderNotesQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+ * @summary Internal notes on an order, oldest first (#185)
+ */
+export function useListOrderNotes<TData = Awaited<ReturnType<typeof listOrderNotes>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrderNotes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOrderNotesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddOrderNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/support/orders/${id}/notes`
+}
+
+/**
+ * Notes cannot be edited or deleted (write a new one to correct). Write the minimum personal data. Roles `support`, `admin`.
+ * @summary Add an internal note to an order (#185)
+ */
+export const addOrderNote = async (id: string,
+    orderNoteInput: OrderNoteInput, options?: Parameters<typeof customFetch>[1]): Promise<OrderNote> => {
+
+  return customFetch<OrderNote>(getAddOrderNoteUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(orderNoteInput)
+  }
+);}
+
+
+
+
+
+export const getAddOrderNoteMutationKey = () => ['addOrderNote'] as const;
+
+export const getAddOrderNoteMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addOrderNote>>, TError,AddOrderNoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addOrderNote>>, TError,AddOrderNoteMutationVariables, TContext> => {
+
+const mutationKey = getAddOrderNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addOrderNote>>, AddOrderNoteMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addOrderNote(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddOrderNoteMutationResult = NonNullable<Awaited<ReturnType<typeof addOrderNote>>>
+    export type AddOrderNoteMutationBody = BodyType<OrderNoteInput>
+    export type AddOrderNoteMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+    export type AddOrderNoteMutationVariables = {id: string;data: BodyType<OrderNoteInput>}
+
+    /**
+ * Notes cannot be edited or deleted (write a new one to correct). Write the minimum personal data. Roles `support`, `admin`.
+ * @summary Add an internal note to an order (#185)
+ */
+export const useAddOrderNote = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addOrderNote>>, TError,AddOrderNoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addOrderNote>>,
+        TError,
+        AddOrderNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddOrderNoteMutationOptions(options));
+    }
+
+export const getResendOrderSmsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/support/orders/${id}/sms-resend`
+}
+
+/**
+ * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+ * @summary Send the SMS of the order's current status again, audited (#185)
+ */
+export const resendOrderSms = async (id: string,
+    smsResendInput: SmsResendInput, options?: Parameters<typeof customFetch>[1]): Promise<SmsResend> => {
+
+  return customFetch<SmsResend>(getResendOrderSmsUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(smsResendInput)
+  }
+);}
+
+
+
+
+
+export const getResendOrderSmsMutationKey = () => ['resendOrderSms'] as const;
+
+export const getResendOrderSmsMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendOrderSms>>, TError,ResendOrderSmsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendOrderSms>>, TError,ResendOrderSmsMutationVariables, TContext> => {
+
+const mutationKey = getResendOrderSmsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendOrderSms>>, ResendOrderSmsMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resendOrderSms(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendOrderSmsMutationResult = NonNullable<Awaited<ReturnType<typeof resendOrderSms>>>
+    export type ResendOrderSmsMutationBody = BodyType<SmsResendInput>
+    export type ResendOrderSmsMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type ResendOrderSmsMutationVariables = {id: string;data: BodyType<SmsResendInput>}
+
+    /**
+ * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+ * @summary Send the SMS of the order's current status again, audited (#185)
+ */
+export const useResendOrderSms = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendOrderSms>>, TError,ResendOrderSmsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resendOrderSms>>,
+        TError,
+        ResendOrderSmsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendOrderSmsMutationOptions(options));
+    }
 
 export const getListAddressesUrl = (params?: ListAddressesParams,) => {
   const normalizedParams = new URLSearchParams();

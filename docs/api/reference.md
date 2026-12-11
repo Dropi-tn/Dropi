@@ -627,6 +627,115 @@ Every customer's orders, most recently changed first (`updatedAt`, then `id`), f
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/support/orders`
+
+Find orders by phone number or order code, contacts masked (#185).
+
+Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
+
+- Operation: `searchSupportOrders` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `phone` | query | string | no | max length `20` |
+| `code` | query | string | no | pattern `^[A-Za-z0-9-]{6,20}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The matching orders | [SupportOrderSearch](#supportordersearch) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/support/orders/{id}/events`
+
+An order's status timeline, for support (#185).
+
+Roles `support`, `admin`.
+
+- Operation: `listSupportOrderEvents` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The timeline, oldest first | [OrderEventList](#ordereventlist) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/support/orders/{id}/notes`
+
+Internal notes on an order, oldest first (#185).
+
+Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+
+- Operation: `listOrderNotes` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The notes | [OrderNoteList](#ordernotelist) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/support/orders/{id}/notes`
+
+Add an internal note to an order (#185).
+
+Notes cannot be edited or deleted (write a new one to correct). Write the minimum personal data. Roles `support`, `admin`.
+
+- Operation: `addOrderNote` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [OrderNoteInput](#ordernoteinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | The new note | [OrderNote](#ordernote) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/support/orders/{id}/sms-resend`
+
+Send the SMS of the order's current status again, audited (#185).
+
+Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+
+- Operation: `resendOrderSms` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [SmsResendInput](#smsresendinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 202 | The message is queued | [SmsResend](#smsresend) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | More than 3 resends for this order in an hour. `code: rate_limited`. | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/addresses`
 
 The signed-in user's addresses, newest first (#136).
@@ -1260,6 +1369,27 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `items` | [Order](#order)[] | yes |  |
 | `nextCursor` | string \| null | yes |  |
 
+### OrderNote
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `body` | string | yes |  |
+| `authorRole` | string | yes | The author's staff role (`support`, `ops`, `admin`); never their identity. |
+| `createdAt` | string (date-time) | yes |  |
+
+### OrderNoteInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `body` | string | yes | min length `1`, max length `1000` |
+
+### OrderNoteList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OrderNote](#ordernote)[] | yes |  |
+
 ### OrderSlot
 
 | Field | Type | Required | Notes |
@@ -1485,6 +1615,25 @@ Type: `orders:read`, `orders:write`, `webhooks:manage`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `items` | [Slot](#slot)[] | yes |  |
+
+### SmsResend
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `event` | `booked`, `in_transit`, `delivered`, `failed_attempt`, `returned` | yes |  |
+| `audience` | `customer`, `recipient` | yes |  |
+
+### SmsResendInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `audience` | `customer`, `recipient` | yes |  |
+
+### SupportOrderSearch
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OpsOrder](#opsorder)[] | yes | max items `50` |
 
 ### TrackedParcel
 
