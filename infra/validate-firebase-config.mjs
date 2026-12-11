@@ -159,6 +159,29 @@ for (const [name, ep] of exportedEndpoints) {
   }
 }
 
+// --- Scheduled functions (#114) -------------------------------------------
+// Cloud Scheduler jobs are created by the deploy for every onSchedule export. They
+// must run in the same region as the API (data and logs stay in europe-west1), state
+// their time zone (the default is UTC, an hour off Tunisia) and declare the Postgres
+// secret: every planned job (outbox relay, retention, reconciliation) reads Postgres,
+// and a job without it fails only at run time, in production.
+const FUNCTION_REGION = "europe-west1";
+for (const [name, ep] of exportedEndpoints) {
+  if (!ep.scheduleTrigger) continue;
+  const problems = [];
+  if (ep.region?.length !== 1 || ep.region[0] !== FUNCTION_REGION) {
+    problems.push(`must deploy to ${FUNCTION_REGION} only (got ${ep.region?.join(", ") ?? "the default us-central1"})`);
+  }
+  if (!ep.scheduleTrigger.timeZone) problems.push('must set timeZone (e.g. "Africa/Tunis"); the default is UTC');
+  const secrets = (ep.secretEnvironmentVariables ?? []).map((s) => s.key);
+  if (!secrets.includes("DATABASE_URL")) problems.push("must declare secrets: [DATABASE_URL]");
+  if (problems.length > 0) for (const p of problems) fail(`scheduled function ${name}: ${p}`);
+  else
+    ok(
+      `scheduled function ${name}: ${ep.scheduleTrigger.schedule} (${ep.scheduleTrigger.timeZone}), ${FUNCTION_REGION}, secrets declared`,
+    );
+}
+
 // --- Rewrites ↔ functions consistency -----------------------------------
 for (const rewrite of hosting?.rewrites ?? []) {
   const target = typeof rewrite.function === "string" ? { functionId: rewrite.function } : rewrite.function;

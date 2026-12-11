@@ -1,0 +1,126 @@
+name: Nightly database backup
+
+# Logical backup of the production Postgres (Neon) to a private Cloud Storage bucket
+# (#57). Neon's point-in-time history on our plan covers hours; this keeps one dump per
+# day for 30 days, outside Neon. Runbook (setup, restore): docs/runbooks/backup.md.
+#
+# Least privilege: the job runs in its own GitHub Environment `backup` (main only), reads
+# the database as the read-only role `dropi_backup`, and impersonates `dropi-db-backup`,
+# which may only create objects in the backup bucket (no read, list or delete).
+# The dump holds personal data: it is never uploaded as a workflow artifact or logged.
+on:
+  schedule:
+    - cron: "17 1 * * *" # 02:17 in Tunisia (UTC+1), off-peak
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Dump and upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: backup
+    permissions:
+      id-token: write
+    env:
+      BUCKET: ${{ vars.BACKUP_BUCKET }}
+      # Same major version as the server (ADR 0003): pg_dump refuses newer servers.
+      PG_IMAGE: postgres:18
+    steps:
+      - name: Check configuration
+        env:
+          HAS_URL: ${{ secrets.DATABASE_URL_BACKUP != '' }}
+        run: |
+          [[ -n "$BUCKET" ]] || { echo "::error::Environment variable BACKUP_BUCKET is not set (docs/runbooks/backup.md)"; exit 1; }
+          [[ "$HAS_URL" == "true" ]] || { echo "::error::Environment secret DATABASE_URL_BACKUP is not set (docs/runbooks/backup.md)"; exit 1; }
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_BACKUP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+
+      - name: Dump the database (read-only role)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_BACKUP }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/backup"
+          # The URL reaches the container as an environment variable, never on a command line.
+          docker run --rm -e DATABASE_URL -v "$RUNNER_TEMP/backup:/out" "$PG_IMAGE" \
+            sh -ec 'pg_dump --format=custom --compress=6 --dbname="$DATABASE_URL" --file=/out/dropi.dump
+                    pg_restore --list /out/dropi.dump > /out/toc.txt'
+          # Sanity checks: the archive is readable and holds the core tables' data.
+          for table in users __drizzle_migrations; do
+            grep -q "TABLE DATA public $table " "$RUNNER_TEMP/backup/toc.txt" \
+              || { echo "::error::The dump has no data for table $table"; exit 1; }
+          done
+          echo "tables=$(grep -c 'TABLE DATA public ' "$RUNNER_TEMP/backup/toc.txt")" >> "$GITHUB_ENV"
+
+      - name: Upload to Cloud Storage
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/backup/dropi.dump"
+          object="$(date -u +%Y/%m/%d)/dropi-$(date -u +%Y%m%dT%H%M%SZ).dump"
+          size=$(stat -c %s "$file")
+          sha=$(sha256sum "$file" | cut -d' ' -f1)
+          # JSON API upload: works with objectCreator alone; ifGenerationMatch=0 never overwrites.
+          curl --fail-with-body -sS -o "$RUNNER_TEMP/backup/upload.json" -X POST --upload-file "$file" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" \
+            "https://storage.googleapis.com/upload/storage/v1/b/$BUCKET/o?uploadType=media&ifGenerationMatch=0&name=$(jq -rn --arg n "$object" '$n|@uri')"
+          stored=$(jq -r '.size' "$RUNNER_TEMP/backup/upload.json")
+          [[ "$stored" == "$size" ]] || { echo "::error::Uploaded size $stored differs from local size $size"; exit 1; }
+          {
+            echo "## Database backup"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Object | \`gs://$BUCKET/$object\` |"
+            echo "| Size | $size bytes |"
+            echo "| SHA-256 | \`$sha\` |"
+            echo "| Tables with data | $tables |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the local dump
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/backup"
+
+  failure-issue:
+    name: Open an issue on failure
+    needs: backup
+    if: failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TITLE: Nightly database backup failed
+    steps:
+      - name: Open or update the backup failure issue
+        run: |
+          set -euo pipefail
+          # One open issue for all failures: later failures add a comment.
+          number=$(gh issue list -R "$REPO" --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          body="The nightly database backup failed: $RUN_URL
+
+          Earlier dumps are still in the bucket (kept 30 days). Check the run log, fix the cause and re-run the workflow (Actions → Nightly database backup → Run workflow). Runbook: docs/runbooks/backup.md. Close this issue after a green run."
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" -R "$REPO" --body "Failed again: $RUN_URL"
+          else
+            gh issue create -R "$REPO" --title "$TITLE" --body "$body"
+          fi
