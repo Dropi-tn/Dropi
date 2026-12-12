@@ -1054,6 +1054,48 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/cash/orders:
+    get:
+      operationId: listCashOrders
+      tags: [ops]
+      summary: Cash-on-delivery orders delivered on a day, with their cash state (#449)
+      description: >-
+        The orders with cash on delivery delivered on one Tunis day (their latest `delivered`
+        event), with what was recorded and paid (`OrderCash`), the courier and the delivery time;
+        ordered by courier, then delivery time. For the console's cash page: what is still to
+        record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`,
+        `admin`; behind the `pilot_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day in Tunis, YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The day's orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashOrderDay"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/ops/cash-report:
     get:
       operationId: getCashReport
@@ -1090,6 +1132,173 @@ paths:
           $ref: "#/components/responses/AppVersionUnsupported"
         "503":
           description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/cash/closes:
+    get:
+      operationId: listCashCloses
+      tags: [ops]
+      summary: Couriers' cash closes for a day (#180)
+      description: >-
+        Every courier holding cash at the end of the day (from the ledger, before that day's
+        handover) or with a close for it, with the close: declared amount, whether it is
+        confirmed, the expected amount and the discrepancy (expected minus counted; positive =
+        cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day in Tunis, YYYY-MM-DD (today or earlier).
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The day's closes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashCloseDay"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/cash/closes/{courierId}/{date}/declaration:
+    parameters:
+      - name: courierId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: date
+        in: path
+        required: true
+        description: The day in Tunis, YYYY-MM-DD (today or earlier).
+        schema:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    post:
+      operationId: declareCashClose
+      tags: [ops]
+      summary: Declare a courier's handed-over cash on their behalf (#180)
+      description: >-
+        For couriers without the app (pilot): ops declare the counted cash for the courier's day.
+        Until confirmed, declaring again replaces it (409 `already_confirmed` afterwards). The
+        declarer cannot confirm. Audited (`cash.close_declared`). Roles `ops`, `admin`; behind
+        the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashCountInput"
+      responses:
+        "200":
+          description: The close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashClose"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/cash/closes/{courierId}/{date}/confirmation:
+    parameters:
+      - name: courierId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: date
+        in: path
+        required: true
+        description: The day in Tunis, YYYY-MM-DD (today or earlier).
+        schema:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    post:
+      operationId: confirmCashClose
+      tags: [ops]
+      summary: Confirm a courier's close with a second count (#180)
+      description: >-
+        Dual confirmation: a second person (never the declarer, 409 `same_person`) counts again
+        and sends the same amount (409 `counts_differ` otherwise; nothing declared: 409
+        `not_declared`). Fixes the expected amount (the courier's ledger balance up to that day)
+        and the discrepancy, and posts the `cash_handover` journal. Final: confirming again with
+        the same amount returns the same close; another amount answers 409 `already_confirmed`.
+        A discrepancy is audited as `cash.close_discrepancy` and raises the error alert. A
+        refused ledger posting answers 409 `ledger_day_closed`. Roles `ops`, `admin`; behind the
+        `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashCountInput"
+      responses:
+        "200":
+          description: The confirmed close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashClose"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
           content:
             application/json:
               schema:
@@ -2121,6 +2330,112 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/courier/jobs/{id}/cash-collection:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: recordCourierCashCollection
+      tags: [courier]
+      summary: Record the cash the courier collected for a delivered order (#180)
+      description: >-
+        The courier's own delivered order with cash on delivery (any other order answers 404; 409
+        `not_delivered`, `no_cod`). Once: the same amount again returns the record, another
+        amount answers 409 `already_recorded` (ops correct it). Posts the `cod_collected` ledger
+        journal (the courier now holds the cash; the fee is Dropi's; the rest is owed to the
+        sender). Audited (`order.cash_collected`). Role `courier`; behind the `courier_cash`
+        setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourierCashCollectionInput"
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/courier/cash/close:
+    post:
+      operationId: declareCourierCashClose
+      tags: [courier]
+      summary: Declare the cash handed over at the end of today (#180)
+      description: >-
+        The courier declares the cash they hand over for today (Tunis). Until a second person
+        confirms it, declaring again replaces the amount; after that it answers 409
+        `already_confirmed` (the same amount returns the close). Audited
+        (`cash.close_declared`). Role `courier`; behind the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashCountInput"
+      responses:
+        "200":
+          description: The day's close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashClose"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/support/orders/search:
     post:
       operationId: searchSupportOrders
@@ -3265,6 +3580,81 @@ components:
           type: string
           pattern: "^[a-z0-9_]{1,40}$"
           description: Required for a correction (a code, e.g. `courier_miscounted`).
+    CourierCashCollectionInput:
+      type: object
+      additionalProperties: false
+      required: [amountMillimes]
+      properties:
+        amountMillimes:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+          description: Cash actually collected from the recipient, in millimes.
+    CashCountInput:
+      type: object
+      additionalProperties: false
+      required: [countedMillimes]
+      properties:
+        countedMillimes:
+          type: integer
+          minimum: 0
+          maximum: 100000000
+          description: The cash counted, in millimes.
+    CashClose:
+      type: object
+      additionalProperties: false
+      required: [courierId, businessDate, declaredMillimes, declaredAt, declaredByRole, confirmed, confirmedAt, expectedMillimes, discrepancyMillimes]
+      properties:
+        courierId:
+          type: string
+          format: uuid
+        businessDate:
+          type: string
+        declaredMillimes:
+          type: integer
+        declaredAt:
+          type: string
+          format: date-time
+        declaredByRole:
+          type: string
+          enum: [courier, staff]
+        confirmed:
+          type: boolean
+        confirmedAt:
+          type: [string, "null"]
+          format: date-time
+        expectedMillimes:
+          type: [integer, "null"]
+          description: What the ledger expected the courier to hand over; set at confirmation.
+        discrepancyMillimes:
+          type: [integer, "null"]
+          description: Expected minus counted; positive = cash missing. Set at confirmation.
+    CashCloseDay:
+      type: object
+      additionalProperties: false
+      required: [date, items]
+      properties:
+        date:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [courierId, courierName, holdingMillimes, close]
+            properties:
+              courierId:
+                type: string
+                format: uuid
+              courierName:
+                type: string
+              holdingMillimes:
+                type: integer
+                description: Cash the courier holds at the end of the day, before that day's handover.
+              close:
+                oneOf:
+                  - $ref: "#/components/schemas/CashClose"
+                  - type: "null"
     CashRemittanceInput:
       type: object
       additionalProperties: false
@@ -3304,6 +3694,30 @@ components:
           format: date-time
         remittanceRef:
           type: [string, "null"]
+    CashOrderDay:
+      type: object
+      additionalProperties: false
+      required: [date, items]
+      properties:
+        date:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [order, courierId, courierName, deliveredAt]
+            properties:
+              order:
+                $ref: "#/components/schemas/OrderCash"
+              courierId:
+                type: [string, "null"]
+                format: uuid
+              courierName:
+                type: [string, "null"]
+              deliveredAt:
+                type: string
+                format: date-time
     CashReport:
       type: object
       additionalProperties: false

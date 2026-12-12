@@ -61,12 +61,12 @@ Each order row has an **Actions** button (keyboard: Tab to it, Enter). The dialo
 - If someone else changed the order meanwhile, the dialog says so and the table refreshes: check the new status, then act again. Nothing was changed.
 - Contacts in the table are masked; reveal one only through the audited contact reveal (§4 step 1).
 
-## 4c. Support calls (#185)
-For `support` (and `admin`) staff answering a customer, sender or recipient on the phone:
-1. **Find the order** by the caller's phone number or the order code (`POST /api/v1/support/orders/search`). Results are masked; at most 50, newest first. Searches are limited to 60 per hour per person and each one is audited (never the number), so search only for the caller on the line.
+## 4c. Support calls (#185, console page #186)
+For `support` (and `admin`) staff answering a customer, sender or recipient on the phone. In the console: **`/ops/support`** (a support-only account lands there; ops pages are hidden for it).
+1. **Find the order** by the caller's phone number or the order code: type it as the caller says it (`98 765 432`, `+216…`, or the code in any case) and press Enter; a code opens the order at once (`POST /api/v1/support/orders/search`). Results are masked; at most 50, newest first. Searches are limited to 60 per hour per person and each one is audited (never the number), so search only for the caller on the line.
 2. **Read the timeline** to see where the parcel is, and the **internal notes** left by colleagues. Add a note for anything promised or agreed; notes cannot be edited, so correct with a new note, and write the minimum personal data.
-3. **Lost tracking link or delivery code:** resend the SMS of the current status to the customer or the recipient (3 per order and 30 per person per hour, audited). Only while the `sms` setting is on.
-4. **Full contact details** only when you are about to call: use the audited contact reveal with the right reason.
+3. **Lost tracking link or delivery code:** there are no notification SMS in the pilot (ADR 0024), so ask the **sender** to tap **Share with recipient** again in their order; that sends a new link and a new code by WhatsApp. (The API's SMS resend exists for later and only queues messages while the `sms` setting is on; the console does not offer it.)
+4. **Full contact details** only when you are about to call: **Show full contact details**, pick the reason, then call by tapping the number. Every reveal is logged with your name and the reason.
 
 ## 5. Cash on delivery: collection, handover and counting
 Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; Dropi keeps the **delivery fee** from it and pays the rest to the sender.
@@ -74,15 +74,33 @@ Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; D
 1. **At the door:** the courier collects **exactly** the amount shown when ops confirm the delivery by phone. No partial payment, no change of amount without calling ops first.
 2. **Delivery confirmation (ops marking `delivered` on a courier's behalf):** ops may record `delivered` only (a) during the pilot, while couriers have no app, (b) on a call with the courier who has the parcel, and (c) once the courier confirms the recipient read them the **delivery code** sent by SMS. The ops status action (`POST /api/v1/ops/orders/{id}/status`, #158) does **not** check the code: it is stored hashed, so ops cannot verify it. Every such change is **audited** (`order.status` with the ops user, the reason code and the time), so use the reason `courier_confirmed_code`; a delivery recorded without that confirmation is a policy breach reviewed in the weekly fraud review (§6 step 5). Once couriers use the app, delivery goes through it, which checks the code and locks the order after five wrong codes (#177, PR #396); a locked code goes to the ops lead.
 3. **End-of-day handover:** each courier hands over all the cash to the ops lead, **counted together**, order by order, against the courier's list of delivered orders.
-4. **Recording:** for each order, record the amount actually handed over: `POST /api/v1/ops/orders/{id}/cash-collection` (setting `pilot_cash` must be on).
+4. **Recording:** for each order, record the amount actually handed over. In the console: **Cash** (`/ops/cash`), pick the delivery day, then **Record** on each order (API: `POST /api/v1/ops/orders/{id}/cash-collection`; setting `pilot_cash` must be on).
 5. **Differences:** if the cash does not match `codMillimes`, record what was actually handed over, note the difference in the daily log and ask the courier for an explanation. A later fix is a **correction** with a reason code (`courier_miscounted`, `recipient_paid_less`, …); it is audited with the previous amount.
 6. **Safekeeping:** cash is kept in the locked box at the end of the day and banked the next working day; two people count it when it leaves the box.
 7. Repeated shortfalls from the same courier go to the ops lead; the courier is paused until it is explained.
 
+## 5a. Daily close per courier (#180)
+With the `courier_cash` setting on, every recorded collection also goes into the ledger, and each courier's day is closed by **two people**.
+
+1. **During the day:**
+   - A courier with the app records the cash of each delivered order (`POST /api/v1/courier/jobs/{id}/cash-collection`).
+   - Otherwise, ops record it as in §5 step 4.
+   - Corrections stay with ops (§5 step 5). In the ledger, a correction reverses the first record and posts the new one.
+2. **Declare:** at the handover, the courier declares the amount handed over (`POST /api/v1/courier/cash/close`). Without the app, the ops lead declares it for them in the console: **Cash** page, **Daily close** section, **Declare** on the courier (API: `POST /api/v1/ops/cash/closes/{courierId}/{date}/declaration`).
+3. **Confirm:** a **second person** (ops or admin, never the one who declared) counts again, without looking at the declaration, and confirms with the same amount: **Confirm** on the courier in the same section (API: `…/confirmation`).
+   - If the two counts differ, the API refuses (`counts_differ`): count again together.
+   - Confirming posts the handover in the ledger. The close is then **final**; repeating the same confirmation changes nothing.
+4. **Discrepancy:** the confirmed close shows what the ledger expected and the difference (positive = cash missing).
+   - A difference is audited (`cash.close_discrepancy`) and raises the error alert by e-mail.
+   - The missing amount stays on the courier's account until it is explained. Settle it as in §5 step 7.
+5. **Check the day:** `GET /api/v1/ops/cash/closes?date=YYYY-MM-DD` lists every courier holding cash and their close.
+   - At 21:30 the evening check fails (alert) if a courier still holds cash without a confirmed close.
+   - Close them the same evening, or the next morning with the past date.
+
 ## 6. Daily report and paying senders
-1. `GET /api/v1/ops/cash-report?date=YYYY-MM-DD` (Tunis day): totals, per courier (compare with the handover count of §5) and per sender (collected, fees, due, already paid).
+1. The **Day report** at the bottom of the console's **Cash** page (API: `GET /api/v1/ops/cash-report?date=YYYY-MM-DD`, Tunis day): totals, per courier (compare with the handover count of §5) and per sender (collected, fees, due, already paid).
 2. **The total collected must equal the cash counted in the box.** If not, stop and reconcile before paying anyone.
-3. **Paying senders (proposed):** once a week per sender, by bank transfer, for the orders collected and not yet paid. Record each paid order with the transfer reference: `POST /api/v1/ops/orders/{id}/cash-remittance`. A paid order cannot be changed any more.
+3. **Paying senders (proposed):** once a week per sender, by bank transfer, for the orders collected and not yet paid. Record each paid order with the transfer reference: **Pay sender** on the order in the console's **Cash** page (API: `POST /api/v1/ops/orders/{id}/cash-remittance`). A paid order cannot be changed any more.
 4. A **negative** amount due (the fee is more than the cash, e.g. after a partial payment) is netted against the sender's next payment.
 5. **Weekly fraud review (#108):** `GET /api/v1/ops/anomalies?from=YYYY-MM-DD&to=YYYY-MM-DD` (up to 31 Tunis days) lists cash recorded below the amount to collect, delivered cash-on-delivery orders with no cash recorded after 24 h, couriers with at least 3 failed attempts making up at least 30 % of their attempts, and orders with 2 or more failed attempts. These are **signals to check with the courier and the recipient, never a sanction by themselves**; note the outcome in the escalation log (§8). The thresholds are proposals for the pilot, to tune with real data.
 

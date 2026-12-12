@@ -189,11 +189,50 @@ describe.skipIf(!hasDb)("pilot cash on delivery (#169)", () => {
     expect((await report("yesterday")).status).toBe(400);
   });
 
+  it("lists the COD orders delivered on a Tunis day with their cash state, for the console (#449)", async () => {
+    const delivered = async (at: Date, cod = 50_000) => {
+      const id = await order({ sender: "sender2", courier: ids.courierB, cod });
+      // A booking first (the first event has no previous status), then the delivery.
+      await q(
+        "insert into order_events (order_id, seq, from_status, to_status, actor_role, at) values ($1, 1, null, 'booked', 'customer', $2)",
+        [id, new Date(at.getTime() - 3_600_000)],
+      );
+      await q(
+        "insert into order_events (order_id, seq, from_status, to_status, actor_role, at) values ($1, 2, 'in_transit', 'delivered', 'ops', $2)",
+        [id, at],
+      );
+      return id;
+    };
+    const day = "2026-03-10";
+    const toRecord = await delivered(new Date("2026-03-10T08:00:00+01:00"));
+    const recorded = await delivered(new Date("2026-03-10T23:30:00+01:00"));
+    const nextDay = await delivered(new Date("2026-03-11T00:10:00+01:00")); // after midnight in Tunis
+    const prepaid = await delivered(new Date("2026-03-10T09:00:00+01:00"), 0);
+    expect((await collect(recorded, { amountMillimes: 50_000 })).status).toBe(200);
+
+    const list = (date: string, who: Who = "ops") =>
+      request(app).get(`/api/v1/ops/cash/orders?date=${date}`).set("Authorization", as(who));
+    const res = await list(day);
+    expect(res.status).toBe(200);
+    const mine = res.body.items.filter((i: { courierId: string }) => i.courierId === ids.courierB);
+    expect(mine.map((i: { order: { orderId: string } }) => i.order.orderId)).toEqual([toRecord, recorded]);
+    expect(mine[0]).toMatchObject({ courierName: `${run} Bilel`, order: { codMillimes: 50_000, cashCollectedMillimes: null } });
+    expect(mine[1].order).toMatchObject({ cashCollectedMillimes: 50_000, dueToSenderMillimes: 43_000 });
+    expect(JSON.stringify(res.body)).not.toContain(nextDay);
+    expect(JSON.stringify(res.body)).not.toContain(prepaid);
+
+    expect((await list("2026-02-30")).status).toBe(400);
+    expect((await list(day, "support")).status).toBe(403);
+  });
+
   it("is off unless the pilot_cash setting is on (503), and caps cash on delivery at booking", async () => {
     await setCash(false);
     const id = await order({ sender: "sender1", courier: ids.courierA });
     expect((await collect(id, { amountMillimes: 1000 })).body).toMatchObject({ details: { reason: "cash_disabled" } });
     expect((await report()).status).toBe(503);
+    expect((await request(app).get(`/api/v1/ops/cash/orders?date=${tunisToday()}`).set("Authorization", as("ops"))).status).toBe(
+      503,
+    );
     await setCash(true);
     expect((await request(app).get("/api/v1/config")).body).toMatchObject({ maxCodMillimes: 500_000 });
   });

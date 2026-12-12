@@ -92,6 +92,12 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/courier/shift/end": { allowed: ["courier"] },
   "GET /v1/courier/jobs": { allowed: ["courier"] },
   "POST /v1/courier/jobs/{id}/status": { allowed: ["courier"] },
+  // Cash in the ledger and daily closes (#180).
+  "POST /v1/courier/jobs/{id}/cash-collection": { allowed: ["courier"] },
+  "POST /v1/courier/cash/close": { allowed: ["courier"] },
+  "GET /v1/ops/cash/closes": PRICE_EDITORS,
+  "POST /v1/ops/cash/closes/{courierId}/{date}/declaration": PRICE_EDITORS,
+  "POST /v1/ops/cash/closes/{courierId}/{date}/confirmation": PRICE_EDITORS,
   "POST /v1/orders/{id}/cancel": ANY_USER,
   "POST /v1/orders/{id}/reschedule": ANY_USER,
   "POST /v1/orders/{id}/share": ANY_USER, // owner only: another user's order is 404 (ADR 0024)
@@ -115,6 +121,7 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/ops/orders/{id}/cash-collection": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/cash-remittance": PRICE_EDITORS,
   "GET /v1/ops/cash-report": PRICE_EDITORS,
+  "GET /v1/ops/cash/orders": PRICE_EDITORS,
   "GET /v1/ops/shop-statement": PRICE_EDITORS,
   "GET /v1/ops/shop-statement/export": PRICE_EDITORS,
   "POST /v1/ops/shops/{shopId}/payouts": PRICE_EDITORS,

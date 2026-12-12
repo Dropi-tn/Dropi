@@ -871,6 +871,66 @@ export interface CashCollectionInput {
   reason?: string;
 }
 
+export interface CourierCashCollectionInput {
+  /**
+     * Cash actually collected from the recipient, in millimes.
+     * @minimum 0
+     * @maximum 10000000
+     */
+  amountMillimes: number;
+}
+
+export interface CashCountInput {
+  /**
+     * The cash counted, in millimes.
+     * @minimum 0
+     * @maximum 100000000
+     */
+  countedMillimes: number;
+}
+
+export type CashCloseDeclaredByRole = typeof CashCloseDeclaredByRole[keyof typeof CashCloseDeclaredByRole];
+
+
+export const CashCloseDeclaredByRole = {
+  courier: 'courier',
+  staff: 'staff',
+} as const;
+
+export interface CashClose {
+  courierId: string;
+  businessDate: string;
+  declaredMillimes: number;
+  declaredAt: string;
+  declaredByRole: CashCloseDeclaredByRole;
+  confirmed: boolean;
+  /** @nullable */
+  confirmedAt: string | null;
+  /**
+     * What the ledger expected the courier to hand over; set at confirmation.
+     * @nullable
+     */
+  expectedMillimes: number | null;
+  /**
+     * Expected minus counted; positive = cash missing. Set at confirmation.
+     * @nullable
+     */
+  discrepancyMillimes: number | null;
+}
+
+export type CashCloseDayItemsItem = {
+  courierId: string;
+  courierName: string;
+  /** Cash the courier holds at the end of the day, before that day's handover. */
+  holdingMillimes: number;
+  close: CashClose | null;
+};
+
+export interface CashCloseDay {
+  date: string;
+  items: CashCloseDayItemsItem[];
+}
+
 export interface CashRemittanceInput {
   /**
      * Bank transfer or receipt reference.
@@ -899,6 +959,20 @@ export interface OrderCash {
   remittedAt: string | null;
   /** @nullable */
   remittanceRef: string | null;
+}
+
+export type CashOrderDayItemsItem = {
+  order: OrderCash;
+  /** @nullable */
+  courierId: string | null;
+  /** @nullable */
+  courierName: string | null;
+  deliveredAt: string;
+};
+
+export interface CashOrderDay {
+  date: string;
+  items: CashOrderDayItemsItem[];
 }
 
 export type CashReportTotals = {
@@ -1674,9 +1748,25 @@ export type GetAnomalyReportParams = {
   to: string;
 };
 
+export type ListCashOrdersParams = {
+  /**
+   * The day in Tunis, YYYY-MM-DD.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  date: string;
+};
+
 export type GetCashReportParams = {
   /**
    * The day in Tunis, YYYY-MM-DD.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  date: string;
+};
+
+export type ListCashClosesParams = {
+  /**
+   * The day in Tunis, YYYY-MM-DD (today or earlier).
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */
   date: string;
