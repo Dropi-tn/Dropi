@@ -21,6 +21,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [../runbooks/shop-payouts.md](../runbooks/shop-payouts.md) | Shop cash-on-delivery statements and recording payouts in the ledger (#192) |
 | [../runbooks/go-live.md](../runbooks/go-live.md) | Pilot go-live checklist, evidence and sign-off (#172) |
 | [../runbooks/incident.md](../runbooks/incident.md) | Security incidents and personal-data breaches: severity, containment, notification, drills |
+| [../runbooks/demo-data.md](../runbooks/demo-data.md) | Demo data for walking through every role: seed, refresh, take down (#441) |
 | [../privacy/retention.md](../privacy/retention.md) | Data retention register (personal data, purpose, retention, removal) |
 
 ## Accepted decisions
@@ -51,8 +52,10 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 |---|---|
 | Removing `roles/editor` from the default service accounts (deferred 2026-12-08) | #92 |
 | Pilot zones and prices (data from the team) | #142 |
-| Stripe go-live sign-off (after the pilot) | #220 |
+| Stripe go-live sign-off (after the pilot). **Decided 2026-12-12: the pilot is cash on delivery only**; Stripe accounts (#204) and the Stripe build (#188, #205–#219) wait until after the pilot, so don't start them meanwhile | #220 |
 | How proof photos and courier documents are uploaded and stored (Proposed [ADR 0019](../adr/0019-file-uploads-through-the-api.md)); blocks the Storage setup | #105 |
+
+Zero-cost pilot (2026-12-12, [ADR 0024](../adr/0024-zero-cost-pilot.md)): no automatic SMS (senders share link and code by WhatsApp), courier app via Firebase App Distribution, Brevo free from one sender address, cash on delivery only.
 
 Decided on 2026-12-08 (see #52): Identity Platform upgrade (#128), SMS provider **Twilio** (#163), email provider **Brevo** with the sending domain once a domain is bought (#117, #199), manual-only production deploys (#90), Stripe (ADR 0009).
 

@@ -94,6 +94,7 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/courier/jobs/{id}/status": { allowed: ["courier"] },
   "POST /v1/orders/{id}/cancel": ANY_USER,
   "POST /v1/orders/{id}/reschedule": ANY_USER,
+  "POST /v1/orders/{id}/share": ANY_USER, // owner only: another user's order is 404 (ADR 0024)
   // Staff.
   "GET /v1/ops/price-tables": PRICE_EDITORS,
   "POST /v1/ops/price-tables": PRICE_EDITORS,

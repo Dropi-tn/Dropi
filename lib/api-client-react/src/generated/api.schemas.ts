@@ -51,6 +51,8 @@ export interface ClientConfig {
   shopCod: boolean;
   /** Live courier position on the tracking page. */
   liveMap: boolean;
+  /** The courier Android app is open to couriers (#173). */
+  courierApp: boolean;
   /** Zone or city codes open for booking. */
   pilotCities: string[];
   /**
@@ -970,6 +972,16 @@ export interface TrackedParcel {
   /** Status changes, oldest first (no actors, no reasons). */
   timeline: TrackedParcelTimelineItem[];
   updatedAt: string;
+}
+
+export interface OrderShare {
+  /** Opaque token for the tracking page `/t/{trackingToken}` (the client builds the link on its own origin). */
+  trackingToken: string;
+  /**
+     * The recipient gives it to the courier at the door. Shown once; Dropi keeps only its hash.
+     * @pattern ^[0-9]{6}$
+     */
+  deliveryCode: string;
 }
 
 export interface Order {

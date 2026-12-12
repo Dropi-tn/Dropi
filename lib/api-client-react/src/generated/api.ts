@@ -73,6 +73,7 @@ import type {
   OrderNote,
   OrderNoteInput,
   OrderNoteList,
+  OrderShare,
   PriceTable,
   PriceTableList,
   ProvisionMeInput,
@@ -4672,6 +4673,82 @@ export const useCancelOrder = <TError = ErrorType<ValidationFailedResponse | Una
         TContext
       > => {
       return useMutation(getCancelOrderMutationOptions(options), queryClient);
+    }
+
+export const getShareOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}/share`
+}
+
+/**
+ * Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token and a **new** 6-digit delivery code: the previous code stops working and its attempt counter resets; earlier tracking links keep working. Allowed while the order is `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409 `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep the code in clear text; a retry simply issues a newer code. The response is shown once and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+ * @summary Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024)
+ */
+export const shareOrder = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderShare> => {
+
+  return customFetch<OrderShare>(getShareOrderUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getShareOrderMutationKey = () => ['shareOrder'] as const;
+
+export const getShareOrderMutationOptions = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareOrder>>, TError,ShareOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof shareOrder>>, TError,ShareOrderMutationVariables, TContext> => {
+
+const mutationKey = getShareOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shareOrder>>, ShareOrderMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  shareOrder(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShareOrderMutationResult = NonNullable<Awaited<ReturnType<typeof shareOrder>>>
+
+    export type ShareOrderMutationError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type ShareOrderMutationVariables = {id: string}
+
+    /**
+ * Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token and a **new** 6-digit delivery code: the previous code stops working and its attempt counter resets; earlier tracking links keep working. Allowed while the order is `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409 `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep the code in clear text; a retry simply issues a newer code. The response is shown once and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+ * @summary Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024)
+ */
+export const useShareOrder = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareOrder>>, TError,ShareOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof shareOrder>>,
+        TError,
+        ShareOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getShareOrderMutationOptions(options), queryClient);
     }
 
 export const getRescheduleOrderUrl = (id: string,) => {

@@ -320,6 +320,7 @@ export const GetConfigResponse = zod.object({
   "onlinePayment": zod.boolean().describe('Card payment (Stripe) is offered.'),
   "shopCod": zod.boolean().describe('Shop cash-on-delivery flows are open.'),
   "liveMap": zod.boolean().describe('Live courier position on the tracking page.'),
+  "courierApp": zod.boolean().describe('The courier Android app is open to couriers (#173).'),
   "pilotCities": zod.array(zod.string()).describe('Zone or city codes open for booking.'),
   "supportPhone": zod.string().nullable().describe('Support contact in E.164 (+216…), or null when none is configured.'),
   "supportWhatsapp": zod.boolean().describe('The support number also answers on WhatsApp.'),
@@ -1575,6 +1576,23 @@ export const CancelOrderResponse = zod.object({
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token and a **new** 6-digit delivery code: the previous code stops working and its attempt counter resets; earlier tracking links keep working. Allowed while the order is `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409 `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep the code in clear text; a retry simply issues a newer code. The response is shown once and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+ * @summary Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024)
+ */
+export const ShareOrderParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const shareOrderResponseDeliveryCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const ShareOrderResponse = zod.object({
+  "trackingToken": zod.string().describe('Opaque token for the tracking page `/t/{trackingToken}` (the client builds the link on its own origin).'),
+  "deliveryCode": zod.string().regex(shareOrderResponseDeliveryCodeRegExp).describe('The recipient gives it to the courier at the door. Shown once; Dropi keeps only its hash.')
 })
 
 
