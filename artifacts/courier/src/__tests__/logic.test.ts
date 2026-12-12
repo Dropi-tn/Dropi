@@ -51,4 +51,8 @@ describe("clientHeader (#181)", () => {
 describe("apiBaseUrl", () => {
   it("trims the trailing slash", () => expect(apiBaseUrl("https://dropi-tn.web.app/")).toBe("https://dropi-tn.web.app"));
   it("fails loudly when unset", () => expect(() => apiBaseUrl(undefined)).toThrow(/EXPO_PUBLIC_API_BASE_URL/));
+  it("refuses http outside dev builds (emulators only)", () => {
+    expect(() => apiBaseUrl("http://10.0.2.2:5000")).toThrow(/https/);
+    expect(apiBaseUrl("http://10.0.2.2:5000", { allowHttp: true })).toBe("http://10.0.2.2:5000");
+  });
 });

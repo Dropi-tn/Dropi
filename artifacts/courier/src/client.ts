@@ -10,10 +10,10 @@ export function clientHeader(version: string | null | undefined, build: string |
 }
 
 /** The API base URL: the deployed site (same-origin /api there) or the emulators. */
-export function apiBaseUrl(value: string | undefined): string {
+export function apiBaseUrl(value: string | undefined, { allowHttp = false } = {}): string {
   const url = (value ?? "").trim().replace(/\/+$/, "");
-  if (!/^https?:\/\/[^\s/]+/.test(url)) {
-    throw new Error("EXPO_PUBLIC_API_BASE_URL must be set, e.g. https://dropi-tn.web.app");
+  if (!(allowHttp ? /^https?:\/\/[^\s/]+/ : /^https:\/\/[^\s/]+/).test(url)) {
+    throw new Error("EXPO_PUBLIC_API_BASE_URL must be an https URL, e.g. https://dropi-tn.web.app (http only in dev builds)");
   }
   return url;
 }

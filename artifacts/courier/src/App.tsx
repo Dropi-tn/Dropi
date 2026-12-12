@@ -16,9 +16,9 @@ import { colors } from "./theme";
 import { Body, Button, Centered, Title } from "./ui";
 
 // Courier app shell (#173, ADR 0014). Base URL, client header and Firebase are set once.
-setBaseUrl(apiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL));
+setBaseUrl(apiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL, { allowHttp: __DEV__ }));
 setClientHeader(clientHeader(Application.nativeApplicationVersion, Application.nativeBuildVersion));
-setUpFirebase({ authEmulator: process.env.EXPO_PUBLIC_AUTH_EMULATOR, dev: __DEV__ });
+setUpFirebase({ authEmulator: __DEV__ ? process.env.EXPO_PUBLIC_AUTH_EMULATOR : undefined, dev: __DEV__ });
 
 const phoneSignIn: PhoneSignIn = {
   async start(phone) {
@@ -71,8 +71,16 @@ function Root() {
 
   useEffect(() => {
     if (user) void refresh();
-    else setState(null);
+    else {
+      setState(null);
+      void clearJobs(); // signed out by any path (token revoked, account deleted)
+    }
   }, [user, refresh]);
+
+  useEffect(() => {
+    // No longer a courier, or the app is closed: the cached recipients' details must go.
+    if (state?.kind === "notCourier" || state?.kind === "closed") void clearJobs();
+  }, [state]);
 
   const leave = useCallback(async () => {
     await clearJobs(); // recipients' details must not outlive the session

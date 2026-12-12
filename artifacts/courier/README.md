@@ -7,7 +7,8 @@ Android app for Dropi couriers (#173, [ADR 0014](../../docs/adr/0014-courier-app
 - **Gate** (`src/session.ts`): role `courier` (else "not a courier"), flag `courier_app` from `GET /api/v1/config` (else "not open yet"), 426 `app_version_unsupported` (update screen). The app sends `X-Dropi-Client: courier/<version>+<build>` (#181) through `setClientHeader`.
 - **Today's jobs**: `GET /api/v1/courier/jobs` (#177), saved to SQLite (`expo-sqlite`, `src/jobs/cache.ts`). Offline, or with the API down, the last saved list is shown with an "offline: list from …" banner. The cache holds recipients' names, phones and landmarks for the courier's unfinished jobs: it is replaced on every fetch and deleted on sign-out ([retention register](../../docs/privacy/retention.md)).
 - **Accessibility**: 48 dp targets (`src/theme.ts`), ink on paper and paper on green (WCAG AA pairs from `lib/ui`), TalkBack labels, French / Tunisian Arabic (right-to-left) / English from the phone's language.
-- Not in the shell: status actions, offline queue (#174), proof photos (#178), location.
+- Not in the shell: status actions, offline queue (#174), proof photos (#178), location, and **over-the-air updates** (ADR 0014 §9: `expo-updates` with a channel per native version), which is deferred to its own issue; until then every fix ships as a Play release.
+- Android Auto Backup is off (`allowBackup: false`), so the job cache never leaves the phone.
 
 ## Develop
 Development builds only (not Expo Go: the Firebase modules are native). You need the Android SDK and JDK 17–25 (`ANDROID_HOME` set).

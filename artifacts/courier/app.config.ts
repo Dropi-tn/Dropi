@@ -16,6 +16,9 @@ const config: ExpoConfig = {
   platforms: ["android"],
   android: {
     package: "tn.dropi.courier",
+    // The job cache holds recipients' names, phones and addresses: keep it out of Android
+    // Auto Backup (Google Drive), so it really ends at sign-out (retention register).
+    allowBackup: false,
     // Play needs a higher code for every upload: CI passes its run number (#173).
     versionCode: Number(process.env.DROPI_VERSION_CODE ?? 1),
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json",

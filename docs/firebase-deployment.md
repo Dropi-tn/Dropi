@@ -268,13 +268,13 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 - **Uptime and error alerts (#61)**: run `bash bootstrap.sh … --alert-email <team address>` once (the address is a flag, never committed). It creates an e-mail notification channel, an uptime check of `https://<project>.web.app/api/healthz` every 5 minutes with an alert when it fails from more than one region, and an alert on `severity>=ERROR` logs of the `api`, `smsrelay` and `retentionpurge` functions (at most one e-mail per 5 minutes). Check: `gcloud monitoring uptime list-configs --project dropi-tn`; trigger a test with an error report, `curl -X POST https://<project>.web.app/api/client-errors -H "Content-Type: application/json" -d '{"kind":"error","message":"alert test","surface":"landing"}'` (#197), and expect the e-mail within 10 minutes. Uncaught errors in the landing page, `/app` and `/ops` raise the same alert. The Neon usage alert is set in the Neon console (*Settings → Billing*).
 
 ### E. Courier Android app (#173)
-Console steps for the Owner, once the courier app ships to testers ([artifacts/courier/README.md](../artifacts/courier/README.md)). There is no `dropi-tn-dev` (see §6): the app is tested on `dropi-tn` with Firebase **test phone numbers** while the `courier_app` flag is off for everyone else.
+Console steps for the Owner, once the courier app ships to testers ([artifacts/courier/README.md](../artifacts/courier/README.md)). There is no `dropi-tn-dev` (see §6): the app is tested on `dropi-tn` with Firebase **test phone numbers**. Flags are global (ADR 0012): `courier_app` must be **on** for testers to get past the "not open yet" screen, and the `courier` role (granted only to testers) is what limits who gets in.
 1. **Firebase console → Project settings → Add app → Android**, package `tn.dropi.courier`. Download `google-services.json`; it goes into the GitHub Environment variable `COURIER_GOOGLE_SERVICES_JSON` (not the repository).
 2. Create the upload key offline (`keytool`, command in the README) and the GitHub Environment **`courier-release`** (branch `main` only, required reviewer) with the variables and secrets listed in the README.
 3. **Play Console**: create the app, opt in to Play App Signing, run *Courier app (Android)* with *release* on `main`, and upload the AAB to **Internal testing** by hand; add the testers.
 4. Add the **SHA-256** of the upload key and of Play's app signing key to the Firebase Android app (phone sign-in on Android and Play Integrity need them).
 5. **App Check → Apps → the Android app → Play Integrity**: register it (link the Play app in the Play Console's *App integrity* page).
-6. Grant `courier` to each tester (§8, *Granting staff and courier roles*), and turn on `courier_app` when the pilot starts (§8, *Turning a feature flag on or off*).
+6. Grant `courier` to each tester (§8, *Granting staff and courier roles*) and turn on `courier_app` (§8, *Turning a feature flag on or off*); only accounts with the role get past the sign-in.
 
 ## 4. Service accounts and IAM
 
