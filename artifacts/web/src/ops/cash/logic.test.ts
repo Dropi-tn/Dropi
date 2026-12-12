@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashState, isRemittanceRef, parseCollected } from "./logic";
+import { cashState, closeState, isRemittanceRef, parseCollected } from "./logic";
 
 describe("cash page logic (#449)", () => {
   it("tells what is left to do for an order", () => {
@@ -24,5 +24,11 @@ describe("cash page logic (#449)", () => {
     expect(isRemittanceRef("")).toBe(false);
     expect(isRemittanceRef("ref with spaces")).toBe(false);
     expect(isRemittanceRef("x".repeat(65))).toBe(false);
+  });
+
+  it("tells where a courier's daily close stands (#451)", () => {
+    expect(closeState(null)).toBe("open");
+    expect(closeState({ confirmed: false })).toBe("declared");
+    expect(closeState({ confirmed: true })).toBe("confirmed");
   });
 });

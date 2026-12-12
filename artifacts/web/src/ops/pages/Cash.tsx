@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetCashReportQueryKey,
+  getListCashClosesQueryKey,
   getListCashOrdersQueryKey,
   useGetCashReport,
   useListCashOrders,
@@ -13,6 +14,7 @@ import { useLocation, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useOpsT } from "../../shared/i18n";
 import { CashDialog, type CashAction } from "../cash/CashDialog";
+import { CloseSection } from "../cash/CloseSection";
 import { cashState, type CashState } from "../cash/logic";
 import { errorText } from "../errors";
 import { tunisToday } from "../orders/logic";
@@ -57,6 +59,8 @@ export default function CashPage() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: getListCashOrdersQueryKey({ date }) }),
       queryClient.invalidateQueries({ queryKey: getGetCashReportQueryKey({ date }) }),
+      // A recorded collection changes what the courier holds (daily close, #451).
+      queryClient.invalidateQueries({ queryKey: getListCashClosesQueryKey({ date }) }),
     ]);
   }
 
@@ -169,6 +173,8 @@ export default function CashPage() {
           </ul>
         )}
       </section>
+
+      <CloseSection date={date} />
 
       <section aria-labelledby="cash-report" className="space-y-3">
         <h2 id="cash-report" className="text-xl font-extrabold">

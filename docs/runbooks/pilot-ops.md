@@ -86,8 +86,8 @@ With the `courier_cash` setting on, every recorded collection also goes into the
    - A courier with the app records the cash of each delivered order (`POST /api/v1/courier/jobs/{id}/cash-collection`).
    - Otherwise, ops record it as in §5 step 4.
    - Corrections stay with ops (§5 step 5). In the ledger, a correction reverses the first record and posts the new one.
-2. **Declare:** at the handover, the courier declares the amount handed over (`POST /api/v1/courier/cash/close`). Without the app, the ops lead declares it for them (`POST /api/v1/ops/cash/closes/{courierId}/{date}/declaration` with `{"countedMillimes": …}`).
-3. **Confirm:** a **second person** (ops or admin, never the one who declared) counts again and confirms with the same amount (`…/confirmation`).
+2. **Declare:** at the handover, the courier declares the amount handed over (`POST /api/v1/courier/cash/close`). Without the app, the ops lead declares it for them in the console: **Cash** page, **Daily close** section, **Declare** on the courier (API: `POST /api/v1/ops/cash/closes/{courierId}/{date}/declaration`).
+3. **Confirm:** a **second person** (ops or admin, never the one who declared) counts again, without looking at the declaration, and confirms with the same amount: **Confirm** on the courier in the same section (API: `…/confirmation`).
    - If the two counts differ, the API refuses (`counts_differ`): count again together.
    - Confirming posts the handover in the ledger. The close is then **final**; repeating the same confirmation changes nothing.
 4. **Discrepancy:** the confirmed close shows what the ledger expected and the difference (positive = cash missing).

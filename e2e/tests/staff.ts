@@ -121,11 +121,12 @@ export function seedOpsOrder(tag: string): { code: string; courier: string; day:
 
 /**
  * Marks a seeded order (seedOpsOrder) delivered now by its courier, with the timeline event
- * a real delivery writes, and opens pilot cash recording (`pilot_cash`) for the whole run
+ * a real delivery writes, and opens pilot cash recording (`pilot_cash`, and with `ledger` the
+ * ledger and daily closes, `courier_cash`) for the whole run
  * (throwaway database). For the console's cash page (#449). The API reads settings
  * through a 60 s cache: wait for it after the first call.
  */
-export function deliverForCash(code: string, courier: string): void {
+export function deliverForCash(code: string, courier: string, opts: { ledger?: boolean } = {}): void {
   const script = `
     import { pool } from "@workspace/db";
     const q = (text, values = []) => pool.query(text, values);
@@ -136,6 +137,9 @@ export function deliverForCash(code: string, courier: string): void {
     )).rows[0].id;
     await q("insert into order_events (order_id, seq, from_status, to_status, actor_role) values ($1, 2, 'in_transit', 'delivered', 'ops')", [order]);
     await q("insert into runtime_config (key, value, updated_by) values ('pilot_cash', 'true', 'e2e') on conflict (key) do update set value = 'true'");
+    // The ledger and the daily closes (#180, #451) for the rest of the run, when asked.
+    if (process.env.LEDGER === "1")
+      await q("insert into runtime_config (key, value, updated_by) values ('courier_cash', 'true', 'e2e') on conflict (key) do update set value = 'true'");
     await pool.end();`;
-  apiServer(["tsx", "--input-type=module", "-e", script], { CODE: code, COURIER: courier });
+  apiServer(["tsx", "--input-type=module", "-e", script], { CODE: code, COURIER: courier, LEDGER: opts.ledger ? "1" : "0" });
 }
