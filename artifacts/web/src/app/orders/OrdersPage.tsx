@@ -81,6 +81,19 @@ export function useRouteLabel(order: Order): string {
   });
 }
 
+/** "Monday 14 December 2026, 10:00 – 12:00", in Tunis time and the user's language. */
+export function useSlotRange() {
+  const t = useT();
+  const { lang } = useLang();
+  const when = (iso: string, options: Intl.DateTimeFormatOptions) => ltr(formatDateTime(new Date(iso), lang, options));
+  return (slot: { startsAt: string; endsAt: string }) =>
+    t("orderSlotRange", {
+      date: when(slot.startsAt, { dateStyle: "full" }),
+      start: when(slot.startsAt, { timeStyle: "short" }),
+      end: when(slot.endsAt, { timeStyle: "short" }),
+    });
+}
+
 function OrderItem({ order }: { order: Order }) {
   const t = useT();
   const { lang } = useLang();

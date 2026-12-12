@@ -70,6 +70,8 @@ const MATRIX: Record<string, Rule> = {
   "GET /v1/me": ANY_USER,
   "POST /v1/me": ANY_USER,
   "PATCH /v1/me": ANY_USER,
+  "POST /v1/me/deletion": ANY_USER,
+  "GET /v1/me/export": ANY_USER,
   // Shop API keys (#193): shop members of that shop (not a matrix caller; see
   // shop-api-keys.integration.test.ts) and admins.
   "GET /v1/shops/{shopId}/api-keys": { allowed: ["admin"] },

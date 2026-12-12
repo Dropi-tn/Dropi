@@ -1616,6 +1616,134 @@ export const TrackParcelResponse = zod.object({
 
 
 /**
+ * Needs `{"confirm": true}`. Signs the user out everywhere at once and closes the account: from now on every call answers 401. Personal data is anonymised after a 14-day grace period (support can still restore the account until then): phone number, addresses and quotes are removed and the Firebase sign-in is deleted. Orders and cash records stay as the retention register requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for staff or courier accounts (`staff_account`: an admin removes those).
+ * @summary Delete the signed-in user's account (#165)
+ */
+export const DeleteMeBody = zod.object({
+  "confirm": zod.literal(true).describe('The user confirmed the deletion in the app.')
+})
+
+export const DeleteMeResponse = zod.object({
+  "deletedAt": zod.coerce.date(),
+  "anonymiseAfter": zod.coerce.date().describe('When the personal data is anonymised (end of the grace period).')
+})
+
+
+/**
+ * The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
+ * @summary Download everything Dropi stores about the signed-in user (#165)
+ */
+export const ExportMyDataResponse = zod.object({
+  "exportedAt": zod.coerce.date(),
+  "account": zod.object({
+  "id": zod.uuid(),
+  "phoneE164": zod.string().nullable(),
+  "lang": zod.string().nullable(),
+  "roles": zod.array(zod.string()),
+  "createdAt": zod.coerce.date()
+}),
+  "addresses": zod.array(zod.object({
+  "id": zod.uuid(),
+  "label": zod.string().nullable(),
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "deletedAt": zod.coerce.date().nullable()
+})),
+  "quotes": zod.array(zod.object({
+  "id": zod.uuid(),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "totalMillimes": zod.int(),
+  "expiresAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+})),
+  "orders": zod.array(zod.object({
+  "order": zod.object({
+  "id": zod.uuid(),
+  "publicCode": zod.string().describe('Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`).'),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int().describe('Changes with every status change; send it back with a change (optimistic locking,'),
+  "pickupZoneCode": zod.string(),
+  "deliveryZoneCode": zod.string(),
+  "pickup": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "delivery": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "slot": zod.union([zod.object({
+  "id": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date()
+}),zod.null()]),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
+  "codMillimes": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "events": zod.array(zod.object({
+  "seq": zod.int(),
+  "fromStatus": zod.union([zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),zod.null()]),
+  "toStatus": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "actorRole": zod.string().describe('Who made the change (`customer`, `courier`, `ops`, `admin`, `system`); never a person\'s identity.'),
+  "reason": zod.string().nullable().describe('A code such as `recipient_absent`.'),
+  "at": zod.coerce.date()
+}))
+})),
+  "paymentCustomers": zod.array(zod.object({
+  "provider": zod.string(),
+  "customerId": zod.string(),
+  "createdAt": zod.coerce.date()
+})).describe('The user\'s customer id at the payment provider (#110).'),
+  "courierApplications": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "phoneE164": zod.string(),
+  "zoneCode": zod.string().nullable(),
+  "vehicle": zod.string(),
+  "status": zod.string(),
+  "rejectionReason": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "documents": zod.array(zod.object({
+  "id": zod.uuid(),
+  "type": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "deletedAt": zod.coerce.date().nullable()
+}))
+})).describe('Courier applications, with the metadata of their documents (never the files).')
+})
+
+
+/**
  * Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
  * @summary Start the signed-in courier's shift (#177)
  */
