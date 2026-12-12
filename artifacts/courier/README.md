@@ -42,6 +42,24 @@ pnpm run typecheck && pnpm run test                      # Jest (jest-expo) + Re
 - Without a Firebase config, `node scripts/placeholder-google-services.mjs` writes a placeholder that compiles but can't sign in (what CI's debug build uses).
 - Strings live in `lib/i18n/catalogs/*.json` under `courier.*`; `scripts/compile-catalogs.mjs` compiles them into `src/i18n/messages.*.ts` (gitignored) before `start`, `android`, `typecheck` and `test`.
 
+### One command on a local emulator (GPU)
+
+`scripts/emulator.sh` runs the whole local stack and checks it (local testing; no Play Store needed):
+
+```bash
+artifacts/courier/scripts/emulator.sh               # emulator on the GPU + API :8787 + Metro :8081 + install, open, unit tests, smoke test
+artifacts/courier/scripts/emulator.sh --test-codes  # sign in through the Auth emulator instead of a real SMS
+artifacts/courier/scripts/emulator.sh link          # after the first sign-in: courier jobs and demo data for that account
+artifacts/courier/scripts/emulator.sh check         # smoke test again (API, Metro, app alive, no crash, screenshot)
+artifacts/courier/scripts/emulator.sh down          # stop what it started
+```
+
+- It reuses an emulator, API or Metro that is already running, and builds the debug APK only when it is missing (`--build` to rebuild after native changes, with a JDK 17 from `JAVA_HOME` or `~/.jdks`).
+- The database defaults to the local throwaway Postgres (`DATABASE_URL`, default `…localhost:55432/dropi_local`); the script refuses a Neon URL. It migrates it before starting the API.
+- GPU: `-gpu host -feature -Vulkan`, with `QT_QPA_PLATFORM=xcb` (the emulator crashes under Wayland otherwise). Override with `EMULATOR_GPU_FLAGS`, and the image with `AVD`.
+- Logs, PIDs, screenshots and emulator core dumps go to `~/.cache/dropi-courier-emulator`, never the repository.
+- Real SMS sign-in needs `android/app/google-services.json` and a debug keystore whose SHA is registered on the Firebase Android app; with neither, use `--test-codes`.
+
 ## Builds and signing (decision for #173)
 
 **Gradle on GitHub's runner, not EAS Build.** EAS's free tier is 30 Android builds a month with a queue, and anything above it is billed per build; it also needs an Expo account and a token in our secrets. A Gradle build on `ubuntu-24.04` uses Actions minutes we already have, and the upload key stays in a GitHub Environment. If build times become a problem, EAS can be revisited in its own PR.
