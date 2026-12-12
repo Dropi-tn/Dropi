@@ -1156,18 +1156,15 @@ Request body (`application/json`, required): [CourierStatusInput](#courierstatus
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 429 | The delivery code is locked after 5 wrong tries (`details.reason = delivery_code_locked`). | [ApiError](#apierror) (`application/json`) |
 
-### `GET /api/v1/support/orders`
+### `POST /api/v1/support/orders/search`
 
 Find orders by phone number or order code, contacts masked (#185).
 
-Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
+Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number travels in the body, so request logs never hold it (as for tracking tokens). At most 50 orders, newest first; older ones are not returned (search by code to reach them). Names and phones are masked; the full details come only from the audited `contact-reveal`. Every search is audited (`support.order_search`: whether by phone or code and how many results, never the number). At most 60 searches per hour per staff member. Roles `support`, `admin`.
 
 - Operation: `searchSupportOrders` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
 
-| Parameter | In | Type | Required | Notes |
-|---|---|---|---|---|
-| `phone` | query | string | no | max length `20` |
-| `code` | query | string | no | pattern `^[A-Za-z0-9-]{6,20}$` |
+Request body (`application/json`, required): [SupportSearchInput](#supportsearchinput)
 
 | Status | Meaning | Body |
 |---|---|---|
@@ -1176,6 +1173,7 @@ Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches t
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | More than 60 searches in an hour by one staff member. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
 
 ### `GET /api/v1/support/orders/{id}/events`
 
@@ -1244,13 +1242,14 @@ Request body (`application/json`, required): [OrderNoteInput](#ordernoteinput)
 
 Send the SMS of the order's current status again, audited (#185).
 
-Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour. Send an `Idempotency-Key` so a retried request never queues a second (paid) message. Sent only while the `sms` setting is on. Roles `support`, `admin`.
 
 - Operation: `resendOrderSms` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
 
 | Parameter | In | Type | Required | Notes |
 |---|---|---|---|---|
 | `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
 
 Request body (`application/json`, required): [SmsResendInput](#smsresendinput)
 
@@ -1263,7 +1262,7 @@ Request body (`application/json`, required): [SmsResendInput](#smsresendinput)
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
-| 429 | More than 3 resends for this order in an hour. `code: rate_limited`. | [ApiError](#apierror) (`application/json`) |
+| 429 | More than 3 resends for this order, or 30 by this staff member, in an hour. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
 
 ## Schemas
 
@@ -2018,6 +2017,15 @@ Type: `orders:read`, `orders:write`, `webhooks:manage`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `items` | [OpsOrder](#opsorder)[] | yes | max items `50` |
+
+### SupportSearchInput
+
+Exactly one of `phone` or `code`.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `phone` | string | no | max length `20` |
+| `code` | string | no | pattern `^[A-Za-z0-9-]{6,20}$` |
 
 ### TrackedParcel
 

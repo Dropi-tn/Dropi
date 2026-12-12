@@ -1456,6 +1456,16 @@ export interface CourierStatusInput {
   reason?: string;
 }
 
+/**
+ * Exactly one of `phone` or `code`.
+ */
+export interface SupportSearchInput {
+  /** @maxLength 20 */
+  phone?: string;
+  /** @pattern ^[A-Za-z0-9-]{6,20}$ */
+  code?: string;
+}
+
 export interface SupportOrderSearch {
   /** @maxItems 50 */
   items: OpsOrder[];
@@ -1704,12 +1714,5 @@ export type ListOrdersParams = {
   limit?: LimitParameter;
   /** Opaque cursor from a previous page's `nextCursor`. */
   cursor?: CursorParameter;
-};
-
-export type SearchSupportOrdersParams = {
-  /** @maxLength 20 */
-  phone?: string;
-  /** @pattern ^[A-Za-z0-9-]{6,20}$ */
-  code?: string;
 };
 

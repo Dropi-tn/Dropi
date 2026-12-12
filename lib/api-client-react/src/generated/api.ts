@@ -81,7 +81,6 @@ import type {
   RescheduleOrderInput,
   RevealContactInput,
   RevealedContact,
-  SearchSupportOrdersParams,
   ShopApiCaller,
   ShopApiKeyCreated,
   ShopApiKeyInput,
@@ -97,6 +96,7 @@ import type {
   SmsResend,
   SmsResendInput,
   SupportOrderSearch,
+  SupportSearchInput,
   TrackedParcel,
   TrackingLookupInput,
   UnauthenticatedResponse,
@@ -5461,33 +5461,26 @@ export const useSetCourierJobStatus = <TError = ErrorType<ValidationFailedRespon
       return useMutation(getSetCourierJobStatusMutationOptions(options), queryClient);
     }
 
-export const getSearchSupportOrdersUrl = (params?: SearchSupportOrdersParams,) => {
-  const normalizedParams = new URLSearchParams();
+export const getSearchSupportOrdersUrl = () => {
 
-  Object.entries(params || {}).forEach(([key, value]) => {
 
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
 
-  const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/v1/support/orders?${stringifiedParams}` : `/api/v1/support/orders`
+  return `/api/v1/support/orders/search`
 }
 
 /**
- * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
+ * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number travels in the body, so request logs never hold it (as for tracking tokens). At most 50 orders, newest first; older ones are not returned (search by code to reach them). Names and phones are masked; the full details come only from the audited `contact-reveal`. Every search is audited (`support.order_search`: whether by phone or code and how many results, never the number). At most 60 searches per hour per staff member. Roles `support`, `admin`.
  * @summary Find orders by phone number or order code, contacts masked (#185)
  */
-export const searchSupportOrders = async (params?: SearchSupportOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<SupportOrderSearch> => {
+export const searchSupportOrders = async (supportSearchInput: SupportSearchInput, options?: Parameters<typeof customFetch>[1]): Promise<SupportOrderSearch> => {
 
-  return customFetch<SupportOrderSearch>(getSearchSupportOrdersUrl(params),
+  return customFetch<SupportOrderSearch>(getSearchSupportOrdersUrl(),
   {
     ...options,
-    method: 'GET'
-
-
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(supportSearchInput)
   }
 );}
 
@@ -5495,92 +5488,54 @@ export const searchSupportOrders = async (params?: SearchSupportOrdersParams, op
 
 
 
-export const getSearchSupportOrdersQueryKey = (params?: SearchSupportOrdersParams,) => {
-    return [
-    `/api/v1/support/orders`, ...(params ? [params] : [])
-    ] as const;
+export const getSearchSupportOrdersMutationKey = () => ['searchSupportOrders'] as const;
+
+export const getSearchSupportOrdersMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError,SearchSupportOrdersMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError,SearchSupportOrdersMutationVariables, TContext> => {
+
+const mutationKey = getSearchSupportOrdersMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchSupportOrders>>, SearchSupportOrdersMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  searchSupportOrders(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SearchSupportOrdersMutationResult = NonNullable<Awaited<ReturnType<typeof searchSupportOrders>>>
+    export type SearchSupportOrdersMutationBody = BodyType<SupportSearchInput>
+    export type SearchSupportOrdersMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>
+    export type SearchSupportOrdersMutationVariables = {data: BodyType<SupportSearchInput>}
+
+    /**
+ * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number travels in the body, so request logs never hold it (as for tracking tokens). At most 50 orders, newest first; older ones are not returned (search by code to reach them). Names and phones are masked; the full details come only from the audited `contact-reveal`. Every search is audited (`support.order_search`: whether by phone or code and how many results, never the number). At most 60 searches per hour per staff member. Roles `support`, `admin`.
+ * @summary Find orders by phone number or order code, contacts masked (#185)
+ */
+export const useSearchSupportOrders = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError,SearchSupportOrdersMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof searchSupportOrders>>,
+        TError,
+        SearchSupportOrdersMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSearchSupportOrdersMutationOptions(options), queryClient);
     }
-
-
-export const getSearchSupportOrdersQueryOptions = <TData = Awaited<ReturnType<typeof searchSupportOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: SearchSupportOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getSearchSupportOrdersQueryKey(params);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchSupportOrders>>> = ({ signal }) => searchSupportOrders(params, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type SearchSupportOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof searchSupportOrders>>>
-export type SearchSupportOrdersQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
-
-
-/**
- * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
- * @summary Find orders by phone number or order code, contacts masked (#185)
- */
-export function useSearchSupportOrders<TData = Awaited<ReturnType<typeof searchSupportOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
- params: undefined |  SearchSupportOrdersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof searchSupportOrders>>,
-          TError,
-          Awaited<ReturnType<typeof searchSupportOrders>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
- * @summary Find orders by phone number or order code, contacts masked (#185)
- */
-export function useSearchSupportOrders<TData = Awaited<ReturnType<typeof searchSupportOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
- params?: SearchSupportOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof searchSupportOrders>>,
-          TError,
-          Awaited<ReturnType<typeof searchSupportOrders>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
- * @summary Find orders by phone number or order code, contacts masked (#185)
- */
-export function useSearchSupportOrders<TData = Awaited<ReturnType<typeof searchSupportOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
- params?: SearchSupportOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
- * @summary Find orders by phone number or order code, contacts masked (#185)
- */
-export function useSearchSupportOrders<TData = Awaited<ReturnType<typeof searchSupportOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
- params?: SearchSupportOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getSearchSupportOrdersQueryOptions(params,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
 
 export const getListSupportOrderEventsUrl = (id: string,) => {
 
@@ -5896,7 +5851,7 @@ export const getResendOrderSmsUrl = (id: string,) => {
 }
 
 /**
- * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+ * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour. Send an `Idempotency-Key` so a retried request never queues a second (paid) message. Sent only while the `sms` setting is on. Roles `support`, `admin`.
  * @summary Send the SMS of the order's current status again, audited (#185)
  */
 export const resendOrderSms = async (id: string,
@@ -5950,7 +5905,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ResendOrderSmsMutationVariables = {id: string;data: BodyType<SmsResendInput>}
 
     /**
- * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+ * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour. Send an `Idempotency-Key` so a retried request never queues a second (paid) message. Sent only while the `sms` setting is on. Roles `support`, `admin`.
  * @summary Send the SMS of the order's current status again, audited (#185)
  */
 export const useResendOrderSms = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,

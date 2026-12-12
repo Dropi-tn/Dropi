@@ -1952,18 +1952,18 @@ export const SetCourierJobStatusResponse = zod.object({
 
 
 /**
- * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
+ * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number travels in the body, so request logs never hold it (as for tracking tokens). At most 50 orders, newest first; older ones are not returned (search by code to reach them). Names and phones are masked; the full details come only from the audited `contact-reveal`. Every search is audited (`support.order_search`: whether by phone or code and how many results, never the number). At most 60 searches per hour per staff member. Roles `support`, `admin`.
  * @summary Find orders by phone number or order code, contacts masked (#185)
  */
-export const searchSupportOrdersQueryPhoneMax = 20;
+export const searchSupportOrdersBodyPhoneMax = 20;
 
-export const searchSupportOrdersQueryCodeRegExp = new RegExp('^[A-Za-z0-9-]{6,20}$');
+export const searchSupportOrdersBodyCodeRegExp = new RegExp('^[A-Za-z0-9-]{6,20}$');
 
 
-export const SearchSupportOrdersQueryParams = zod.object({
-  "phone": zod.coerce.string().max(searchSupportOrdersQueryPhoneMax).optional(),
-  "code": zod.coerce.string().regex(searchSupportOrdersQueryCodeRegExp).optional()
-})
+export const SearchSupportOrdersBody = zod.object({
+  "phone": zod.string().max(searchSupportOrdersBodyPhoneMax).optional(),
+  "code": zod.string().regex(searchSupportOrdersBodyCodeRegExp).optional()
+}).describe('Exactly one of `phone` or `code`.')
 
 export const searchSupportOrdersResponseItemsMax = 50;
 
@@ -2070,11 +2070,15 @@ export const AddOrderNoteResponse = zod.object({
 
 
 /**
- * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+ * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour. Send an `Idempotency-Key` so a retried request never queues a second (paid) message. Sent only while the `sms` setting is on. Roles `support`, `admin`.
  * @summary Send the SMS of the order's current status again, audited (#185)
  */
 export const ResendOrderSmsParams = zod.object({
   "id": zod.uuid()
+})
+
+export const ResendOrderSmsHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
 })
 
 export const ResendOrderSmsBody = zod.object({

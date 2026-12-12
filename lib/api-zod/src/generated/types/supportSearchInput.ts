@@ -6,9 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type SearchSupportOrdersParams = {
+/**
+ * Exactly one of `phone` or `code`.
+ */
+export interface SupportSearchInput {
   /** @maxLength 20 */
   phone?: string;
   /** @pattern ^[A-Za-z0-9-]{6,20}$ */
   code?: string;
-};
+}

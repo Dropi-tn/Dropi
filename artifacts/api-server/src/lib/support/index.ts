@@ -18,7 +18,7 @@ export const SEARCH_LIMIT = 50;
 const invalid = (paths: string[]) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: paths });
 
 /** Exactly one of `phone` (Tunisian in any usual form, or E.164) or `code`. */
-export async function searchOrders(query: { phone?: string; code?: string }) {
+export async function searchOrders(query: { phone?: string; code?: string }, actor: SupportActor, req?: Pick<Request, "id">) {
   if ((query.phone === undefined) === (query.code === undefined)) throw invalid(["phone", "code"]);
   const { query: base } = selectMaskedOrders();
   let where;
@@ -35,6 +35,19 @@ export async function searchOrders(query: { phone?: string; code?: string }) {
     where = eq(ordersTable.publicCode, query.code!.toUpperCase());
   }
   const rows = await base.where(where).orderBy(desc(ordersTable.createdAt), desc(ordersTable.id)).limit(SEARCH_LIMIT);
+  // Every lookup is recorded (who, how, how many), never the number or code searched.
+  await recordAuditEvent(
+    db,
+    {
+      actorId: actor.userId,
+      actorRole: actor.role,
+      action: "support.order_search",
+      entityType: "support",
+      entityId: actor.userId,
+      summary: { by: query.phone !== undefined ? "phone" : "code", results: rows.length },
+    },
+    req,
+  );
   return { items: rows.map(toOpsOrder) };
 }
 

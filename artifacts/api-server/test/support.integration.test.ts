@@ -51,7 +51,8 @@ describe.skipIf(!hasDb)("support tools (#185)", () => {
   const q = <T extends Record<string, unknown> = Record<string, unknown>>(text: string, values: unknown[] = []) =>
     dbModule.pool.query<T>(text, values);
   const as = (who: Who, r: request.Test) => r.set("Authorization", `Bearer tok-${run}-${who}`);
-  const search = (who: Who, query: Record<string, string>) => as(who, request(app).get("/api/v1/support/orders").query(query));
+  const search = (who: Who, body: Record<string, string>) =>
+    as(who, request(app).post("/api/v1/support/orders/search").send(body));
   const ids_ = (body: { items: { id: string }[] }) => body.items.map((i) => i.id);
   const order = async (customer: string, pickup: object, dropoff: object, status = "booked") => {
     const code = `SP-${(Date.now() + n++).toString(36).toUpperCase()}`;
@@ -169,6 +170,56 @@ describe.skipIf(!hasDb)("support tools (#185)", () => {
     expect((await resend({ audience: "everyone" }, ids.a)).status).toBe(400);
   });
 
+  it("audits every search without the number, and limits searches per staff member", async () => {
+    const before = await q<{ c: string }>(
+      "select count(*) c from audit_events where action = 'support.order_search' and actor_id = $1",
+      [userId.admin],
+    );
+    await search("admin", { phone: phones.sender });
+    await search("admin", { code: ids.codeA });
+    const rows = await q<{ actor_role: string; summary: Record<string, unknown> }>(
+      "select actor_role, summary from audit_events where action = 'support.order_search' and actor_id = $1 order by occurred_at, id",
+      [userId.admin],
+    );
+    expect(rows.rows.slice(Number(before.rows[0].c))).toEqual([
+      { actor_role: "admin", summary: { by: "phone", results: 1 } },
+      { actor_role: "admin", summary: { by: "code", results: 1 } },
+    ]);
+    const text = JSON.stringify(rows.rows);
+    expect(text).not.toContain(phones.sender.slice(4));
+    expect(text).not.toContain(ids.codeA);
+    // 60 per hour per staff member: every audited search so far counted; the rest pass, then 429.
+    const left = 60 - (Number(before.rows[0].c) + 2);
+    const statuses: number[] = [];
+    for (let i = 0; i <= left; i++) statuses.push((await search("admin", { code: "DRP-NOPE99" })).status);
+    expect(statuses.slice(0, left).every((s) => s === 200)).toBe(true);
+    expect(statuses[left]).toBe(429);
+  });
+
+  it("replays a resend retried with the same Idempotency-Key instead of queueing a second SMS", async () => {
+    const key = randomUUID();
+    const resend = () =>
+      as(
+        "admin",
+        request(app)
+          .post(`/api/v1/support/orders/${ids.a}/sms-resend`)
+          .set("Idempotency-Key", key)
+          .send({ audience: "recipient" }),
+      );
+    const first = await resend();
+    const again = await resend();
+    expect([first.status, again.status]).toEqual([202, 202]);
+    expect(again.body).toEqual(first.body);
+    const rows = await q("select 1 from outbox where kind = 'sms' and dedupe_key like $1", [
+      `order:${ids.a}:booked:recipient:resend:%`,
+    ]);
+    expect(rows.rowCount).toBe(1);
+    // A bad body is refused before the limits, so it never uses up the quota.
+    expect(
+      (await as("admin", request(app).post(`/api/v1/support/orders/${ids.a}/sms-resend`).send({ audience: "x" }))).status,
+    ).toBe(400);
+  });
+
   it("is for support and admin only", async () => {
     for (const who of ["ops", "customer"] as const) {
       expect((await search(who, { code: ids.codeA })).status).toBe(403);
@@ -177,17 +228,17 @@ describe.skipIf(!hasDb)("support tools (#185)", () => {
   });
 
   it(`answers a phone search within 300 ms on ${SEED} orders`, { timeout: 120_000 }, async () => {
-    // Seeded in SQL: random Tunisian numbers, 2 000 customers.
-    await q(`insert into users (firebase_uid) select $1 || '-seed-' || g from generate_series(1, 2000) g`, [run]);
+    // Seeded in SQL: random Tunisian numbers for senders and recipients, under the test's
+    // customer (seed users would make the clean-up slow: deleting a user checks orders).
+    const suffix = (Date.now() % 100000).toString(36).toUpperCase();
     await q(
       `insert into orders (public_code, customer_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes)
-       select 'SPS-' || upper(to_hex(g)) || $5, u.id, $2, $2,
+       select 'SPS-' || upper(to_hex(g)) || $5, $1, $2, $2,
               jsonb_build_object('governorate', 'Tunis', 'landmark', 'L', 'recipientName', 'S', 'recipientPhoneE164', '+2165' || lpad((g::bigint * 7919 % 10000000)::text, 7, '0')),
               jsonb_build_object('governorate', 'Tunis', 'landmark', 'L', 'recipientName', 'R', 'recipientPhoneE164', '+2169' || lpad((g::bigint * 104729 % 10000000)::text, 7, '0')),
               'small', $3, 7000
-       from generate_series(1, $4::int) g
-       join (select id, row_number() over () rn from users where firebase_uid like $1 || '-seed-%') u on u.rn = 1 + g % 2000`,
-      [run, ids.zone, ids.table, SEED, (Date.now() % 100000).toString(36).toUpperCase()],
+       from generate_series(1, $4::int) g`,
+      [userId.customer, ids.zone, ids.table, SEED, suffix],
     );
     await q("analyze orders");
     const target = (
@@ -203,6 +254,8 @@ describe.skipIf(!hasDb)("support tools (#185)", () => {
       times.push(performance.now() - started);
       expect(res.body.items.length).toBeGreaterThan(0);
     }
+    // Leave the shared test database as it was: the seed orders have no events or notes.
+    await q("delete from orders where public_code like $1", [`SPS-%${suffix}`]);
     times.sort((x, y) => x - y);
     expect(times[2], `median of ${times.map((t) => t.toFixed(0)).join(", ")} ms`).toBeLessThan(300);
   });

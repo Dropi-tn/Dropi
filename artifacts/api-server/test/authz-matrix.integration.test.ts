@@ -105,7 +105,7 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/ops/orders/{id}/status": PRICE_EDITORS,
   "GET /v1/ops/orders": PRICE_EDITORS,
   // Support tools (#185).
-  "GET /v1/support/orders": { allowed: ["support", "admin"] },
+  "POST /v1/support/orders/search": { allowed: ["support", "admin"] },
   "GET /v1/support/orders/{id}/events": { allowed: ["support", "admin"] },
   "GET /v1/support/orders/{id}/notes": { allowed: ["support", "admin"] },
   "POST /v1/support/orders/{id}/notes": { allowed: ["support", "admin"] },
