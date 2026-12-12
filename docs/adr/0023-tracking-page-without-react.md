@@ -1,6 +1,6 @@
 # ADR 0023: The tracking page is a framework-free entry of `artifacts/web`
 
-Status: Proposed
+Status: Accepted (2026-12-12, @Bouchiba43, on #416)
 Date: 2026-12-12
 Issue: #162
 
@@ -16,7 +16,7 @@ Measured on `main` (Vite production build, `gzip -9`, 2026-12-12):
 
 So a React tracking page cannot meet the budget, however small its own code is. The budget and ADR 0013 conflict.
 
-## Decision (proposed)
+## Decision
 1. **The tracking page is a framework-free TypeScript entry** (`artifacts/web/t/index.html` + `src/tracking/`), written like the landing page's `src/landing.ts`: plain DOM, no React, no router, no React Query. It is still an entry of the same Vite app, with the same Tailwind theme (`@workspace/ui/theme.css`), build, Hosting assembly and CSP as ADR 0013 says.
 2. **The API is still called only through the generated code (ADR 0004):** `lib/api-client-react` gets a second, React-free export, `@workspace/api-client-react/fetch`, which exposes `customFetch` and the URL helpers. The page uses the generated `TrackedParcel` and `TrackingLookupInput` types. Nothing is hand-written beyond one `customFetch` call.
 3. **Strings come from the same catalogs** (`lib/i18n/catalogs`, keys `track.*`) through `@lingui/core` without its React bindings. Only the visitor's language is loaded.
