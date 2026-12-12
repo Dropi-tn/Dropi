@@ -1855,7 +1855,10 @@ paths:
         Firebase sign-in is deleted. Orders and cash records stay as the retention register
         requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not
         finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for
-        staff or courier accounts (`staff_account`: an admin removes those).
+        staff or courier accounts (`staff_account`: an admin removes those). Needs a recent
+        sign-in (#417): a token whose `auth_time` is more than 5 minutes old answers 401
+        `unauthenticated` with `details.reason = reauth_required`; re-authenticate (SMS code),
+        refresh the ID token and retry.
       security:
         - bearerAuth: []
       requestBody:

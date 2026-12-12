@@ -1703,7 +1703,7 @@ export const TrackParcelResponse = zod.object({
 
 
 /**
- * Needs `{"confirm": true}`. Signs the user out everywhere at once and closes the account: from now on every call answers 401. Personal data is anonymised after a 14-day grace period (support can still restore the account until then): phone number, addresses and quotes are removed and the Firebase sign-in is deleted. Orders and cash records stay as the retention register requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for staff or courier accounts (`staff_account`: an admin removes those).
+ * Needs `{"confirm": true}`. Signs the user out everywhere at once and closes the account: from now on every call answers 401. Personal data is anonymised after a 14-day grace period (support can still restore the account until then): phone number, addresses and quotes are removed and the Firebase sign-in is deleted. Orders and cash records stay as the retention register requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for staff or courier accounts (`staff_account`: an admin removes those). Needs a recent sign-in (#417): a token whose `auth_time` is more than 5 minutes old answers 401 `unauthenticated` with `details.reason = reauth_required`; re-authenticate (SMS code), refresh the ID token and retry.
  * @summary Delete the signed-in user's account (#165)
  */
 export const DeleteMeBody = zod.object({

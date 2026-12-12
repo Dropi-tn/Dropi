@@ -24,6 +24,7 @@
   "app.account.langHint": "La langue de l’application et des SMS que Dropi vous envoie.",
   "app.account.langSaved": "Langue enregistrée.",
   "app.account.langTitle": "Langue",
+  "app.account.reauthExpired": "Pour votre sécurité, confirmez encore une fois avec le code reçu par SMS.",
   "app.account.reauthIntro": "Nous envoyons un code par SMS au numéro de votre compte.",
   "app.account.reauthTitle": "Confirmez que c’est bien vous",
   "app.account.title": "Mon compte",
