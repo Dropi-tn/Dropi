@@ -23,8 +23,8 @@ describe("catalogs (#134)", () => {
     }
   });
 
-  it("ids are namespaced by surface (app., landing., t., ops.)", () => {
-    for (const id of Object.keys(fr)) expect(id).toMatch(/^(app|landing|t|ops|common)\.[A-Za-z0-9.]+$/);
+  it("ids are namespaced by surface (app., landing., t., ops.); segments may mirror API snake_case codes", () => {
+    for (const id of Object.keys(fr)) expect(id).toMatch(/^(app|landing|t|ops|common)\.[A-Za-z0-9_.]+$/);
   });
 
   it("plain text survives compilation unchanged (apostrophes are not ICU escapes)", () => {
