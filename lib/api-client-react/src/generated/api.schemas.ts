@@ -1391,6 +1391,71 @@ export interface AccountExport {
   courierApplications: AccountExportCourierApplicationsItem[];
 }
 
+export interface CourierShift {
+  id: string;
+  startedAt: string;
+  /** @nullable */
+  endedAt: string | null;
+}
+
+export interface CourierJob {
+  id: string;
+  publicCode: string;
+  status: OrderStatus;
+  /** @minimum 0 */
+  version: number;
+  pickup: AddressSnapshot;
+  delivery: AddressSnapshot;
+  slot: OrderSlot | null;
+  size: ParcelSize;
+  /**
+     * Cash to collect from the recipient (0 = none).
+     * @minimum 0
+     */
+  codMillimes: number;
+  /** Delivering needs the recipient's code. */
+  needsDeliveryCode: boolean;
+}
+
+export interface CourierJobChange {
+  id: string;
+  status: OrderStatus;
+  /** @minimum 0 */
+  version: number;
+}
+
+export interface CourierJobList {
+  shift: CourierShift | null;
+  items: CourierJob[];
+}
+
+export type CourierStatusInputTo = typeof CourierStatusInputTo[keyof typeof CourierStatusInputTo];
+
+
+export const CourierStatusInputTo = {
+  picked_up: 'picked_up',
+  in_transit: 'in_transit',
+  delivered: 'delivered',
+  failed_attempt: 'failed_attempt',
+  returned: 'returned',
+} as const;
+
+export interface CourierStatusInput {
+  to: CourierStatusInputTo;
+  /** @minimum 0 */
+  version: number;
+  /**
+     * The recipient's 6-digit code, for `delivered`.
+     * @pattern ^[0-9]{6}$
+     */
+  deliveryCode?: string;
+  /**
+     * A code, required for `failed_attempt` and `returned` (e.g. `recipient_absent`).
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason?: string;
+}
+
 /**
  * Missing, malformed, unknown or revoked key, or an inactive shop
  */
