@@ -39,6 +39,7 @@ import type {
   CashCloseDay,
   CashCollectionInput,
   CashCountInput,
+  CashOrderDay,
   CashRemittanceInput,
   CashReport,
   ClientConfig,
@@ -61,6 +62,7 @@ import type {
   HealthStatus,
   ListAddressesParams,
   ListCashClosesParams,
+  ListCashOrdersParams,
   ListOpsOrdersParams,
   ListOrdersParams,
   ListPriceTablesParams,
@@ -3000,6 +3002,127 @@ export function useGetAnomalyReport<TData = Awaited<ReturnType<typeof getAnomaly
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnomalyReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListCashOrdersUrl = (params: ListCashOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/cash/orders?${stringifiedParams}` : `/api/v1/ops/cash/orders`
+}
+
+/**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export const listCashOrders = async (params: ListCashOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<CashOrderDay> => {
+
+  return customFetch<CashOrderDay>(getListCashOrdersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCashOrdersQueryKey = (params?: ListCashOrdersParams,) => {
+    return [
+    `/api/v1/ops/cash/orders`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCashOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listCashOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(params: ListCashOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCashOrdersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCashOrders>>> = ({ signal }) => listCashOrders(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCashOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listCashOrders>>>
+export type ListCashOrdersQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>
+
+
+/**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export function useListCashOrders<TData = Awaited<ReturnType<typeof listCashOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashOrdersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCashOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listCashOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export function useListCashOrders<TData = Awaited<ReturnType<typeof listCashOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCashOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listCashOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export function useListCashOrders<TData = Awaited<ReturnType<typeof listCashOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export function useListCashOrders<TData = Awaited<ReturnType<typeof listCashOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCashOrdersQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -1,5 +1,5 @@
 import { and, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
-import { couriersTable, db, ordersTable, type Order } from "@workspace/db";
+import { couriersTable, db, orderEventsTable, ordersTable, type Order } from "@workspace/db";
 import type { Request } from "express";
 import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
@@ -192,15 +192,48 @@ export type CashReport = {
   }[];
 };
 
-/** Collections recorded on one day in Tunis (UTC+1, no daylight saving), per courier and per sender. */
-export async function dailyCashReport(date: string): Promise<CashReport> {
+/** The bounds of a Tunis day (UTC+1, no daylight saving); 400 for a date that does not exist. */
+function tunisDay(date: string): { from: Date; to: Date } {
   // A real calendar date ("2026-02-30" would silently roll over to March).
   const calendar = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== date) {
     throw new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: ["date"] });
   }
   const from = new Date(`${date}T00:00:00+01:00`);
-  const to = new Date(from.getTime() + 24 * 60 * 60 * 1000);
+  return { from, to: new Date(from.getTime() + 24 * 60 * 60 * 1000) };
+}
+
+export type CashOrderLine = { order: OrderCash; courierId: string | null; courierName: string | null; deliveredAt: string };
+
+/**
+ * The cash-on-delivery orders delivered on a Tunis day, with their cash state, for the
+ * console's cash page (#449): what is still to record, recorded, or paid to the sender.
+ */
+export async function cashOrdersForDay(date: string): Promise<CashOrderLine[]> {
+  const { from, to } = tunisDay(date);
+  const deliveredAt = sql<Date>`max(${orderEventsTable.at})`;
+  const rows = await db
+    .select({ order: ordersTable, courierName: couriersTable.name, deliveredAt })
+    .from(ordersTable)
+    .innerJoin(orderEventsTable, eq(orderEventsTable.orderId, ordersTable.id))
+    .leftJoin(couriersTable, eq(couriersTable.id, ordersTable.courierId))
+    .where(
+      and(eq(ordersTable.status, "delivered"), sql`${ordersTable.codMillimes} > 0`, eq(orderEventsTable.toStatus, "delivered")),
+    )
+    .groupBy(ordersTable.id, couriersTable.name)
+    .having(and(gte(deliveredAt, from), lt(deliveredAt, to)))
+    .orderBy(couriersTable.name, deliveredAt);
+  return rows.map((r) => ({
+    order: toOrderCash(r.order),
+    courierId: r.order.courierId,
+    courierName: r.courierName,
+    deliveredAt: new Date(r.deliveredAt).toISOString(),
+  }));
+}
+
+/** Collections recorded on one day in Tunis (UTC+1, no daylight saving), per courier and per sender. */
+export async function dailyCashReport(date: string): Promise<CashReport> {
+  const { from, to } = tunisDay(date);
   const day = and(
     isNotNull(ordersTable.cashCollectedAt),
     gte(ordersTable.cashCollectedAt, from),

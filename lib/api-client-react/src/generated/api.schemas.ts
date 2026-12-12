@@ -961,6 +961,20 @@ export interface OrderCash {
   remittanceRef: string | null;
 }
 
+export type CashOrderDayItemsItem = {
+  order: OrderCash;
+  /** @nullable */
+  courierId: string | null;
+  /** @nullable */
+  courierName: string | null;
+  deliveredAt: string;
+};
+
+export interface CashOrderDay {
+  date: string;
+  items: CashOrderDayItemsItem[];
+}
+
 export type CashReportTotals = {
   orders: number;
   collectedMillimes: number;
@@ -1732,6 +1746,14 @@ export type GetAnomalyReportParams = {
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */
   to: string;
+};
+
+export type ListCashOrdersParams = {
+  /**
+   * The day in Tunis, YYYY-MM-DD.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  date: string;
 };
 
 export type GetCashReportParams = {

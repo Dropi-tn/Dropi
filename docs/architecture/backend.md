@@ -36,8 +36,9 @@ artifacts/api-server/
                             account.ts: exportAccountData, requestAccountDeletion (close + revoke at once),
                             purgeDeletedAccounts after a 14-day grace period (#165); CLI src/cli/purge-deleted-accounts.ts
   src/routes/v1/me-data.ts  GET /v1/me/export, POST /v1/me/deletion (#165)
-  src/routes/v1/ops-cash.ts POST /v1/ops/orders/{id}/cash-collection, /cash-remittance, GET /v1/ops/cash-report:
-                            pilot cash on delivery, ops/admin, `pilot_cash` setting (#169); GET /v1/ops/cash/closes,
+  src/routes/v1/ops-cash.ts POST /v1/ops/orders/{id}/cash-collection, /cash-remittance, GET /v1/ops/cash-report,
+                            GET /v1/ops/cash/orders (#449): pilot cash on delivery, ops/admin, `pilot_cash` setting
+                            (#169); GET /v1/ops/cash/closes,
                             POST /v1/ops/cash/closes/{courierId}/{date}/declaration|confirmation (#180, `courier_cash`)
   src/lib/cash/             recordCashCollection (corrections need a reason, frozen once remitted), recordRemittance,
                             dailyCashReport (Tunis day, per courier and per sender; fee deducted from the cash); audited.

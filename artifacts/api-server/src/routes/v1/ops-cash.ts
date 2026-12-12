@@ -9,6 +9,8 @@ import {
   ListCashClosesQueryParams,
   ListCashClosesResponse,
   GetCashReportResponse,
+  ListCashOrdersQueryParams,
+  ListCashOrdersResponse,
   RecordCashCollectionBody,
   RecordCashCollectionParams,
   RecordCashCollectionResponse,
@@ -17,7 +19,7 @@ import {
 } from "@workspace/api-zod";
 import { ApiHttpError, notFound } from "../../lib/api-error";
 import { hasRole } from "../../lib/auth/principal";
-import { dailyCashReport, recordCashCollection, recordRemittance, type CashActor } from "../../lib/cash";
+import { cashOrdersForDay, dailyCashReport, recordCashCollection, recordRemittance, type CashActor } from "../../lib/cash";
 import { closesForDay, confirmClose, declareClose } from "../../lib/cash/closes";
 import { flags } from "../../lib/flags";
 import { principalOf, requireRole } from "../../middlewares/auth";
@@ -28,11 +30,11 @@ import { idempotent } from "../../middlewares/idempotency";
 // the `pilot_cash` setting is on. Logic in lib/cash.
 const router: IRouter = Router();
 router.use(
-  ["/ops/orders/:id/cash-collection", "/ops/orders/:id/cash-remittance", "/ops/cash-report"],
+  ["/ops/orders/:id/cash-collection", "/ops/orders/:id/cash-remittance", "/ops/cash-report", "/ops/cash/orders"],
   requireRole("ops", "admin"),
 );
 router.use(
-  ["/ops/orders/:id/cash-collection", "/ops/orders/:id/cash-remittance", "/ops/cash-report"],
+  ["/ops/orders/:id/cash-collection", "/ops/orders/:id/cash-remittance", "/ops/cash-report", "/ops/cash/orders"],
   async (_req, _res, next) => {
     if (!(await flags.get()).pilot_cash) {
       next(new ApiHttpError(503, "unavailable", "Cash recording is not open.", { reason: "cash_disabled" }));
@@ -113,6 +115,12 @@ router.post("/ops/cash/closes/:courierId/:date/confirmation", idempotent(), asyn
   const body = ConfirmCashCloseBody.safeParse(req.body ?? {});
   if (!body.success) throw invalid(issuesOf(body.error));
   res.json(ConfirmCashCloseResponse.parse(await confirmClose(courierId, date, body.data.countedMillimes, actorOf(req), req)));
+});
+
+router.get("/ops/cash/orders", async (req, res) => {
+  const query = ListCashOrdersQueryParams.safeParse(req.query);
+  if (!query.success) throw invalid(issuesOf(query.error));
+  res.json(ListCashOrdersResponse.parse({ date: query.data.date, items: await cashOrdersForDay(query.data.date) }));
 });
 
 export default router;
