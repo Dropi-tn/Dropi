@@ -9,13 +9,30 @@ Before the pilot the production database is almost empty and every flag is off, 
 | Slots, 10 days back to 5 days ahead, 4 a day per zone | in demo zones | deleted on take-down |
 | A **draft** price table | name `DEMO …` | never active: pilot prices are decided in #142, nobody can book with it |
 | 44 orders in every status, with valid timelines | `DEMO-…` | past days finished; today every active status; next days booked or assigned |
-| 6 demo customers, 1 shop owner | `firebase_uid` `demo-…` | no Firebase account: they can't sign in |
+| 6 demo customers, 1 shop owner | `firebase_uid` `demo-…` | no Firebase account, except the **sign-in accounts** below |
+| **Sign-in accounts**, one per role (`demo-login-customer`, `-shop`, `-courier`, `-support`, `-ops`, `-admin`) | `firebase_uid` `demo-login-…` | customer 1 (with orders), the shop owner, courier Sami (on shift, today's jobs), and the three staff roles. **Kept on take-down** (they may have acted, and history points at them); only their roles and demo rows go |
 | 5 couriers (3 on shift) and the shop "Boutique Yasmine (démo)" | name "(démo)" | shop orders carry `YAS-…` references and cash on delivery |
 | **Owner account** (`--owner-uid`) | | 11 orders as customer, 3 addresses "(démo)", a courier profile with today's jobs (`courier` role), `shop_member` of the demo shop |
 
 Every phone number is `+216 00 …`. No Tunisian number starts with 0, so a WhatsApp share or an SMS can't reach a real person. Places are real Grand Tunis areas; names are invented.
 
 Not written: payments, ledger or cash rows (they can never be deleted), tracking tokens, audit events.
+
+## Signing in as each role (no SMS, no phone check)
+`infra/demo-accounts.sh create` (project Owner, gcloud) creates the Firebase accounts with the same uids. Each has an email on the reserved `dropi.test` domain (no mail can ever be sent) and a `+216 00…` phone already on the account, so sign-in skips the phone check (ADR 0016). The data and roles come from the seed above: run both.
+
+| Role | Website (`/app/sign-in` → email) | Where it lands |
+|---|---|---|
+| Customer | `customer@dropi.test` | `/app/orders`: 6 demo orders |
+| Shop | `shop@dropi.test` | member of Boutique Yasmine (démo); the shop portal is #191 (not built yet), so today it signs in as a customer |
+| Courier | `courier@dropi.test`, or in the **courier app** the number `00 200 001` with code `123456` (Firebase test number, no SMS) | today's jobs, on shift |
+| Support | `support@dropi.test` | `/ops/support` |
+| Ops | `ops@dropi.test` | `/ops` |
+| Admin | `admin@dropi.test` | `/ops` (every area) |
+
+- **One shared passphrase**, held by the project owner. It is a credential: never in the repo, an issue or a chat channel. It goes in with `DEMO_PASSWORD` or at the prompt; rerunning `create` sets it again (rotation).
+- The support, ops and admin accounts see **real** customers' data once the pilot runs. Remove them (`infra/demo-accounts.sh remove`) before real customers arrive, or rotate the passphrase whenever someone who had it leaves.
+- `infra/demo-accounts.sh status` lists the accounts and the test numbers. `remove` deletes the accounts and the courier's test number; take the data down with `--remove` as below.
 
 ## Taking it down: orders are retired, not deleted
 Order timelines (`order_events`) are append-only: a trigger rejects deletes from every role, and this runbook does **not** bypass it. `--remove` therefore:
