@@ -9,7 +9,11 @@ export type ActionState = "queued" | "sending" | "conflict";
 export type ActionPayload =
   | { kind: "shiftStart" }
   | { kind: "shiftEnd" }
-  | { kind: "status"; orderId: string; publicCode: string; input: CourierStatusInput };
+  | { kind: "status"; orderId: string; publicCode: string; input: CourierStatusInput }
+  // Cash (#451, API #180), only while `courierCash` is on. A collection is queued right
+  // after its delivery, so it is sent once the order is delivered.
+  | { kind: "cashCollection"; orderId: string; publicCode: string; amountMillimes: number }
+  | { kind: "cashClose"; countedMillimes: number };
 
 export type QueuedAction = {
   /** The Idempotency-Key (UUID), generated when the action is queued; never changes. */
@@ -46,9 +50,18 @@ export function classify(error: unknown): Outcome {
   const code = typeof data.code === "string" ? data.code : `http_${e.status}`;
   const reason = typeof data.details?.reason === "string" ? data.details.reason : null;
   const attemptsLeft = typeof data.details?.attemptsLeft === "number" ? data.details.attemptsLeft : null;
-  if (e.status >= 500 || e.status === 401 || e.status === 408 || e.status === 425 || e.status === 426) return { kind: "retry" };
+  if (
+    (e.status >= 500 && code !== "cash_disabled") ||
+    e.status === 401 ||
+    e.status === 408 ||
+    e.status === 425 ||
+    e.status === 426
+  )
+    return { kind: "retry" };
   if (e.status === 409 && code === "idempotency_in_progress") return { kind: "retry" };
   if (e.status === 429 && reason !== "delivery_code_locked") return { kind: "retry" };
+  // Cash turned off by ops (#451): retrying would wait forever; show it instead.
+  if (e.status === 503 && code === "cash_disabled") return { kind: "conflict", code, reason, attemptsLeft };
   return { kind: "conflict", code, reason, attemptsLeft };
 }
 
@@ -88,7 +101,10 @@ export function applyPending(list: CourierJobList, actions: readonly QueuedActio
   for (const a of waiting) {
     if (a.payload.kind === "shiftStart") shift = { id: `pending-${a.key}`, startedAt: a.createdAt, endedAt: null };
     else if (a.payload.kind === "shiftEnd") shift = shift ? { ...shift, endedAt: a.createdAt } : shift;
-    else {
+    else if (a.payload.kind === "cashCollection") {
+      const job = jobs.find((j) => j.id === (a.payload as { orderId: string }).orderId);
+      if (job) job.pendingActions += 1;
+    } else if (a.payload.kind === "status") {
       const { orderId, input } = a.payload;
       const job = jobs.find((j) => j.id === orderId);
       if (job) {
@@ -127,3 +143,24 @@ export const COURIER_REASONS: Readonly<Partial<Record<CourierStatusInput["to"], 
   failed_attempt: ["recipient_absent", "recipient_refused", "wrong_address", "recipient_unreachable"],
   returned: ["returned_to_sender"],
 };
+
+/** Largest amounts the API takes (CourierCashCollectionInput, CashCountInput). */
+export const MAX_COLLECTED_MILLIMES = 10_000_000;
+export const MAX_COUNTED_MILLIMES = 100_000_000;
+
+/**
+ * Dinars typed by the courier ("35", "35.5", "35,500", " 1 250 ") to millimes, or null.
+ * At most 3 decimals; 0 is allowed (nothing collected).
+ */
+export function parseDinars(input: string, max: number): number | null {
+  const t = input.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,3})?$/.test(t)) return null;
+  const [whole, frac = ""] = t.split(".");
+  const millimes = Number(whole) * 1000 + Number(frac.padEnd(3, "0"));
+  return Number.isSafeInteger(millimes) && millimes <= max ? millimes : null;
+}
+
+/** Millimes as the dinars the courier types back ("7.5", "35"). */
+export function dinarsInput(millimes: number): string {
+  return (millimes / 1000).toString();
+}

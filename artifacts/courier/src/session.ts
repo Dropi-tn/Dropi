@@ -13,7 +13,7 @@ export type SessionDeps = {
   provisionMe(): Promise<Me>; // POST /v1/me, idempotent (#129)
   getConfig(): Promise<ClientConfig>;
   listJobs(): Promise<CourierJobList>;
-  save(list: CourierJobList): Promise<void>;
+  save(list: CourierJobList, courierCash: boolean): Promise<void>;
   load(): Promise<CachedJobs | null>;
   now(): Date;
 };
@@ -33,8 +33,9 @@ export async function loadSession(d: SessionDeps): Promise<SessionState> {
     const config = await d.getConfig();
     if (!config.courierApp) return { kind: "closed" };
     const list = await d.listJobs();
-    await d.save(list);
-    return { kind: "jobs", jobs: { list, fetchedAt: d.now().toISOString() }, offline: false };
+    const courierCash = config.courierCash;
+    await d.save(list, courierCash);
+    return { kind: "jobs", jobs: { list, fetchedAt: d.now().toISOString(), courierCash }, offline: false };
   } catch (err) {
     const status = statusOf(err);
     if (status === 426) return { kind: "update" };

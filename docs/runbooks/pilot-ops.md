@@ -83,10 +83,10 @@ Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; D
 With the `courier_cash` setting on, every recorded collection also goes into the ledger, and each courier's day is closed by **two people**.
 
 1. **During the day:**
-   - A courier with the app records the cash of each delivered order (`POST /api/v1/courier/jobs/{id}/cash-collection`).
+   - A courier with the app records the cash of each delivered order when confirming the delivery: the amount due is prefilled and they change it if the recipient paid something else (`POST /api/v1/courier/jobs/{id}/cash-collection`, sent through the offline queue).
    - Otherwise, ops record it as in §5 step 4.
    - Corrections stay with ops (§5 step 5). In the ledger, a correction reverses the first record and posts the new one.
-2. **Declare:** at the handover, the courier declares the amount handed over (`POST /api/v1/courier/cash/close`). Without the app, the ops lead declares it for them in the console: **Cash** page, **Daily close** section, **Declare** on the courier (API: `POST /api/v1/ops/cash/closes/{courierId}/{date}/declaration`).
+2. **Declare:** at the handover, the courier counts the cash and declares it in the app (**Today's cash** → **Declare the handover**; `POST /api/v1/courier/cash/close`). Declare it once connected: the server files it under the day it is received. Without the app, the ops lead declares it for them in the console: **Cash** page, **Daily close** section, **Declare** on the courier (API: `POST /api/v1/ops/cash/closes/{courierId}/{date}/declaration`).
 3. **Confirm:** a **second person** (ops or admin, never the one who declared) counts again, without looking at the declaration, and confirms with the same amount: **Confirm** on the courier in the same section (API: `…/confirmation`).
    - If the two counts differ, the API refuses (`counts_differ`): count again together.
    - Confirming posts the handover in the ledger. The close is then **final**; repeating the same confirmation changes nothing.

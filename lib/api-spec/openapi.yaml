@@ -2778,7 +2778,7 @@ components:
     ClientConfig:
       type: object
       additionalProperties: false
-      required: [booking, onlinePayment, shopCod, liveMap, courierApp, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, changeCutoffMinutes, termsVersion]
+      required: [booking, onlinePayment, shopCod, liveMap, courierApp, courierCash, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, changeCutoffMinutes, termsVersion]
       properties:
         booking:
           type: boolean
@@ -2795,6 +2795,11 @@ components:
         courierApp:
           type: boolean
           description: The courier Android app is open to couriers (#173).
+        courierCash:
+          type: boolean
+          description: >-
+            Cash is in the ledger (#180): couriers record the cash they collect and declare their
+            daily handover in the app (#451). Off = those endpoints answer 503.
         pilotCities:
           type: array
           description: Zone or city codes open for booking.

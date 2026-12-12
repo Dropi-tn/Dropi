@@ -100,6 +100,59 @@ describe("JobsScreen", () => {
     );
   });
 
+  it("asks for the cash collected at delivery when cash is on, and queues it after the delivery (#451)", async () => {
+    const onAction = jest.fn();
+    const jobs = {
+      list: list([job({ status: "in_transit", version: 4, codMillimes: 35_000 })]),
+      fetchedAt: "2026-12-12T09:00:00Z",
+      courierCash: true,
+    };
+    await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
+    await fireEvent.press(screen.getByRole("button", { name: "Delivered" }));
+    expect(onAction).not.toHaveBeenCalled();
+    const amount = screen.getByLabelText("Cash collected (TND)");
+    expect(amount.props.value).toBe("35"); // prefilled with what is due
+    await fireEvent.changeText(amount, "abc");
+    expect(screen.getByText(/Invalid amount/)).toBeTruthy();
+    await fireEvent.changeText(amount, "30");
+    expect(screen.getByText(/Different from the amount due/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Confirm delivery" }));
+    expect(onAction.mock.calls.map(([a]) => a)).toEqual([
+      expect.objectContaining({ kind: "status", input: { to: "delivered", version: 4 } }),
+      { kind: "cashCollection", orderId: "o1", publicCode: "DRP-7K2Q", amountMillimes: 30_000 },
+    ]);
+  });
+
+  it("keeps the plain delivery when cash is off (#451)", async () => {
+    const onAction = jest.fn();
+    const off = {
+      list: list([job({ status: "in_transit", version: 4, codMillimes: 35_000 })]),
+      fetchedAt: "2026-12-12T09:00:00Z",
+    };
+    await withLang(<JobsScreen jobs={off} offline={false} {...props} onAction={onAction} />, "en");
+    expect(screen.queryByText("Today’s cash")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Delivered" }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "status" }));
+  });
+
+  it("declares the day's handover with a fresh count when cash is on (#451)", async () => {
+    const onAction = jest.fn();
+    const off = {
+      list: list([job({ status: "in_transit", version: 4, codMillimes: 35_000 })]),
+      fetchedAt: "2026-12-12T09:00:00Z",
+    };
+    await withLang(<JobsScreen jobs={{ ...off, courierCash: true }} offline={false} {...props} onAction={onAction} />, "en");
+    await fireEvent.press(screen.getByRole("button", { name: "Declare the handover" }));
+    const counted = screen.getByLabelText("Counted amount (TND)");
+    expect(counted.props.value).toBe(""); // a fresh count
+    expect(screen.getByRole("button", { name: "Declare" })).toBeDisabled();
+    await fireEvent.changeText(counted, "120,500");
+    await fireEvent.press(screen.getByRole("button", { name: "Declare" }));
+    expect(onAction).toHaveBeenCalledWith({ kind: "cashClose", countedMillimes: 120_500 });
+    expect(screen.getByText("Declared. The Dropi team will confirm.")).toBeTruthy();
+  });
+
   it("shows queued actions on the job at once, the pending count, and conflicts with their reason", async () => {
     const queued = {
       key: "k1",

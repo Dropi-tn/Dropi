@@ -7,9 +7,9 @@ import { fromCache, toCache, type CachedJobs } from "./logic";
 // recipients' names, phones and landmarks of the courier's unfinished jobs: it is
 // cleared on sign-out and replaced on every successful fetch (retention register).
 
-export async function saveJobs(list: CourierJobList, now = new Date()): Promise<void> {
+export async function saveJobs(list: CourierJobList, courierCash = false, now = new Date()): Promise<void> {
   const d = await open();
-  await d.runAsync("insert or replace into job_cache (id, body) values (1, ?)", toCache(list, now));
+  await d.runAsync("insert or replace into job_cache (id, body) values (1, ?)", toCache(list, now, courierCash));
 }
 
 export async function loadJobs(): Promise<CachedJobs | null> {

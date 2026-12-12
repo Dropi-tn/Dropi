@@ -683,5 +683,20 @@
   "ops.cash.close.errors.counts_differ": "The two counts differ. Count again together, then declare again if needed.",
   "ops.cash.close.errors.already_confirmed": "This day is already closed.",
   "ops.cash.close.errors.not_declared": "Nothing was declared for this day yet.",
-  "ops.cash.close.errors.ledger_day_closed": "The ledger day is closed; contact an admin."
+  "ops.cash.close.errors.ledger_day_closed": "The ledger day is closed; contact an admin.",
+  "courier.conflict.cashOff": "Cash recording is turned off. Hand the cash to the Dropi team; they will record it.",
+  "courier.conflict.cashRecorded": "A different amount is already recorded for this job. Call the Dropi team to correct it.",
+  "courier.conflict.cashNotDelivered": "The delivery isn’t recorded, so the cash isn’t either. Sort out the delivery first.",
+  "courier.conflict.dayClosed": "The day is already closed. See the Dropi team.",
+  "courier.queue.what.cashCollection": "Cash collected for {code}",
+  "courier.queue.what.cashClose": "Today’s cash handover",
+  "courier.cash.collectedLabel": "Cash collected (TND)",
+  "courier.cash.invalid": "Invalid amount (e.g. 35 or 35.500).",
+  "courier.cash.differs": "Different from the amount due ({due}): the Dropi team will see the difference.",
+  "courier.cash.handoverTitle": "Today’s cash",
+  "courier.cash.handoverText": "At the end of the day, count the cash you hand over and declare it. A team member counts it again and confirms.",
+  "courier.cash.handover": "Declare the handover",
+  "courier.cash.countedLabel": "Counted amount (TND)",
+  "courier.cash.declare": "Declare",
+  "courier.cash.handoverSent": "Declared. The Dropi team will confirm."
 }
