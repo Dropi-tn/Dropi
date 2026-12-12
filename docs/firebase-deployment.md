@@ -267,6 +267,15 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 - **Budget alert**: run `bash bootstrap.sh … --budget 20USD` once, using the billing account's currency. It creates a monthly project budget that e-mails the billing admins at 50 %, 90 % and 100 %, and at a forecast of 100 %. It needs Billing Account Administrator or Costs Manager on the billing account; otherwise create it in **Billing → Budgets & alerts**.
 - **Uptime and error alerts (#61)**: run `bash bootstrap.sh … --alert-email <team address>` once (the address is a flag, never committed). It creates an e-mail notification channel, an uptime check of `https://<project>.web.app/api/healthz` every 5 minutes with an alert when it fails from more than one region, and an alert on `severity>=ERROR` logs of the `api`, `smsrelay` and `retentionpurge` functions (at most one e-mail per 5 minutes). Check: `gcloud monitoring uptime list-configs --project dropi-tn`; trigger a test with an error report, `curl -X POST https://<project>.web.app/api/client-errors -H "Content-Type: application/json" -d '{"kind":"error","message":"alert test","surface":"landing"}'` (#197), and expect the e-mail within 10 minutes. Uncaught errors in the landing page, `/app` and `/ops` raise the same alert. The Neon usage alert is set in the Neon console (*Settings → Billing*).
 
+### E. Courier Android app (#173)
+Console steps for the Owner, once the courier app ships to testers ([artifacts/courier/README.md](../artifacts/courier/README.md)). There is no `dropi-tn-dev` (see §6): the app is tested on `dropi-tn` with Firebase **test phone numbers** while the `courier_app` flag is off for everyone else.
+1. **Firebase console → Project settings → Add app → Android**, package `tn.dropi.courier`. Download `google-services.json`; it goes into the GitHub Environment variable `COURIER_GOOGLE_SERVICES_JSON` (not the repository).
+2. Create the upload key offline (`keytool`, command in the README) and the GitHub Environment **`courier-release`** (branch `main` only, required reviewer) with the variables and secrets listed in the README.
+3. **Play Console**: create the app, opt in to Play App Signing, run *Courier app (Android)* with *release* on `main`, and upload the AAB to **Internal testing** by hand; add the testers.
+4. Add the **SHA-256** of the upload key and of Play's app signing key to the Firebase Android app (phone sign-in on Android and Play Integrity need them).
+5. **App Check → Apps → the Android app → Play Integrity**: register it (link the Play app in the Play Console's *App integrity* page).
+6. Grant `courier` to each tester (§8, *Granting staff and courier roles*), and turn on `courier_app` when the pilot starts (§8, *Turning a feature flag on or off*).
+
 ## 4. Service accounts and IAM
 
 | Service account | Used by | Roles (project-level unless noted) | Why |
@@ -456,7 +465,7 @@ The job connects as `dropi_app` (Environment secret `DATABASE_URL`). It writes t
 ### Turning a feature flag on or off (#75)
 
 Flags live in the `runtime_config` table (ADR 0012); a missing row means the default (every flag off, no pilot city). Use **Actions → Set a feature flag — production** (`set-config.yml`), run by a user in `PROD_DEPLOYERS`, typing `production`:
-- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `email`, `sms`, `sms_daily_cap`, `webhooks`, `shop_payouts`, `retention_apply`, `pilot_cities`, `support_phone`, `support_whatsapp`, `staff_mfa_required`, `pilot_cash`, `max_cod_millimes`, `change_cutoff_minutes`, `client_min_version` or `client_latest_version`;
+- **key**: `booking`, `online_payment`, `shop_cod`, `auto_dispatch`, `live_map`, `courier_app`, `email`, `sms`, `sms_daily_cap`, `webhooks`, `shop_payouts`, `retention_apply`, `pilot_cities`, `support_phone`, `support_whatsapp`, `staff_mfa_required`, `pilot_cash`, `max_cod_millimes`, `change_cutoff_minutes`, `client_min_version` or `client_latest_version`;
 - **value**: JSON (`true`, `false`, `["tunis","ariana"]`, `"+21671000000"`), or `default` to delete the row.
 
 The support contact (#167) is `support_phone`, a Tunisian number in E.164 (JSON string, with the quotes). Set `support_whatsapp` to `true` if that number answers on WhatsApp. The customer app shows the contact in its footer and next to errors, and shows nothing while it is unset.

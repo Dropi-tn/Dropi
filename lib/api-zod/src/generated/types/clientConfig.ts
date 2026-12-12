@@ -16,6 +16,8 @@ export interface ClientConfig {
   shopCod: boolean;
   /** Live courier position on the tracking page. */
   liveMap: boolean;
+  /** The courier Android app is open to couriers (#173). */
+  courierApp: boolean;
   /** Zone or city codes open for booking. */
   pilotCities: string[];
   /**

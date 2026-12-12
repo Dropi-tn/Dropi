@@ -2283,7 +2283,7 @@ components:
     ClientConfig:
       type: object
       additionalProperties: false
-      required: [booking, onlinePayment, shopCod, liveMap, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, changeCutoffMinutes, termsVersion]
+      required: [booking, onlinePayment, shopCod, liveMap, courierApp, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, changeCutoffMinutes, termsVersion]
       properties:
         booking:
           type: boolean
@@ -2297,6 +2297,9 @@ components:
         liveMap:
           type: boolean
           description: Live courier position on the tracking page.
+        courierApp:
+          type: boolean
+          description: The courier Android app is open to couriers (#173).
         pilotCities:
           type: array
           description: Zone or city codes open for booking.

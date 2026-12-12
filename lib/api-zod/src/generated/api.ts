@@ -320,6 +320,7 @@ export const GetConfigResponse = zod.object({
   "onlinePayment": zod.boolean().describe('Card payment (Stripe) is offered.'),
   "shopCod": zod.boolean().describe('Shop cash-on-delivery flows are open.'),
   "liveMap": zod.boolean().describe('Live courier position on the tracking page.'),
+  "courierApp": zod.boolean().describe('The courier Android app is open to couriers (#173).'),
   "pilotCities": zod.array(zod.string()).describe('Zone or city codes open for booking.'),
   "supportPhone": zod.string().nullable().describe('Support contact in E.164 (+216…), or null when none is configured.'),
   "supportWhatsapp": zod.boolean().describe('The support number also answers on WhatsApp.'),

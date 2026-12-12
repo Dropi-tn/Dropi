@@ -20,6 +20,7 @@ const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 let _baseUrl: string | null = null;
 let _authTokenGetter: AuthTokenGetter | null = null;
 let _appCheckTokenGetter: AuthTokenGetter | null = null;
+let _clientHeader: string | null = null;
 
 /**
  * Set a base URL that is prepended to every relative request URL
@@ -51,6 +52,15 @@ export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
  */
 export function setAppCheckTokenGetter(getter: AuthTokenGetter | null): void {
   _appCheckTokenGetter = getter;
+}
+
+/**
+ * Native apps identify themselves with `X-Dropi-Client: <app>/<version>[+<build>]`, e.g.
+ * `courier/1.4.2+57`, for the minimum-version gate (#181, ADR 0014 §9). Web apps don't
+ * set it. Pass `null` to clear it.
+ */
+export function setClientHeader(value: string | null): void {
+  _clientHeader = value;
 }
 
 function isRequest(input: RequestInfo | URL): input is Request {
@@ -339,6 +349,10 @@ export async function customFetch<T = unknown>(input: RequestInfo | URL, options
     if (token) {
       headers.set("authorization", `Bearer ${token}`);
     }
+  }
+
+  if (_clientHeader && !headers.has("x-dropi-client")) {
+    headers.set("x-dropi-client", _clientHeader);
   }
 
   if (_appCheckTokenGetter && !headers.has("x-firebase-appcheck")) {

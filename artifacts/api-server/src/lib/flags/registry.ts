@@ -18,6 +18,8 @@ export const FLAG_REGISTRY = {
   shop_cod: { schema: z.boolean(), default: false, clientVisible: true, apiName: "shopCod" },
   auto_dispatch: { schema: z.boolean(), default: false, clientVisible: false, apiName: "autoDispatch" },
   live_map: { schema: z.boolean(), default: false, clientVisible: true, apiName: "liveMap" },
+  // The courier Android app lets couriers past its sign-in (#173, ADR 0014).
+  courier_app: { schema: z.boolean(), default: false, clientVisible: true, apiName: "courierApp" },
   email: { schema: z.boolean(), default: false, clientVisible: false, apiName: "email" },
   // Booking and delivery SMS (#164, ADR 0017): off = messages wait in the outbox.
   sms: { schema: z.boolean(), default: false, clientVisible: false, apiName: "sms" },

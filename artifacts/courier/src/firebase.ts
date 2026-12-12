@@ -1,0 +1,27 @@
+import { getApp } from "@react-native-firebase/app";
+import { getToken, initializeAppCheck, ReactNativeFirebaseAppCheckProvider } from "@react-native-firebase/app-check";
+import { connectAuthEmulator, getAuth, getIdToken } from "@react-native-firebase/auth";
+import { setAppCheckTokenGetter, setAuthTokenGetter } from "@workspace/api-client-react";
+
+// Firebase phone sign-in and App Check (#128, ADR 0007). The ID token and the App Check
+// token go to the API on every request through the shared client's getters.
+// EXPO_PUBLIC_AUTH_EMULATOR=10.0.2.2:9099 (Android emulator → host) uses the Auth emulator
+// and its test numbers; App Check then uses the debug provider.
+
+export function setUpFirebase(env: { authEmulator?: string; dev: boolean }): void {
+  const auth = getAuth();
+  if (env.authEmulator) connectAuthEmulator(auth, `http://${env.authEmulator}`);
+
+  const provider = new ReactNativeFirebaseAppCheckProvider();
+  provider.configure({ android: { provider: env.dev || env.authEmulator ? "debug" : "playIntegrity" } });
+  const appCheck = initializeAppCheck(getApp(), { provider, isTokenAutoRefreshEnabled: true });
+
+  setAuthTokenGetter(async () => (auth.currentUser ? getIdToken(auth.currentUser) : null));
+  setAppCheckTokenGetter(async () => {
+    try {
+      return (await getToken(appCheck)).token;
+    } catch {
+      return null; // the API answers 401 app_check_failed where it enforces App Check
+    }
+  });
+}
