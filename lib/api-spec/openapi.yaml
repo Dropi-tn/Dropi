@@ -1151,6 +1151,116 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/couriers:
+    get:
+      operationId: listOpsCouriers
+      tags: [ops]
+      summary: Active couriers ops can assign orders to (#158)
+      description: >-
+        The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the
+        ops console. Phones are not listed (ops call couriers from their own contacts). Roles
+        `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The active couriers, by name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsCourierList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/orders/{id}/assignment:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: assignOrderCourier
+      tags: [ops]
+      summary: Assign or reassign an order's courier, audited (#158)
+      description: >-
+        A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet)
+        moves to the other courier and keeps its status. Send the `version` you read: if the order
+        changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent
+        assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other
+        status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same
+        courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignCourierInput"
+      responses:
+        "200":
+          description: The order after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsOrderChange"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/orders/{id}/status:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: setOrderStatusAsOps
+      tags: [ops]
+      summary: Change an order's status on a courier's or customer's behalf, audited (#158)
+      description: >-
+        For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts
+        and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order
+        lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g.
+        `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit
+        event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409
+        `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpsStatusInput"
+      responses:
+        "200":
+          description: The order after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsOrderChange"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/addresses:
     get:
       operationId: listAddresses
@@ -3247,6 +3357,78 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Anomaly"
+    OpsCourier:
+      type: object
+      additionalProperties: false
+      required: [id, name, zoneCode]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        zoneCode:
+          type: [string, "null"]
+          description: The courier's home zone, if any.
+    OpsCourierList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpsCourier"
+    AssignCourierInput:
+      type: object
+      additionalProperties: false
+      required: [courierId, version]
+      properties:
+        courierId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 0
+          description: The order version you read.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: Optional code, e.g. `courier_sick` for a reassignment.
+    OpsStatusInput:
+      type: object
+      additionalProperties: false
+      required: [to, version, reason]
+      properties:
+        to:
+          type: string
+          enum: [booked, picked_up, in_transit, delivered, failed_attempt, returned, cancelled]
+        version:
+          type: integer
+          minimum: 0
+          description: The order version you read.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: A code, never free text (e.g. `courier_called`, `recipient_absent`).
+    OpsOrderChange:
+      type: object
+      additionalProperties: false
+      required: [id, status, version, courierId, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        version:
+          type: integer
+        courierId:
+          type: [string, "null"]
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
     OrderEvent:
       type: object
       additionalProperties: false
