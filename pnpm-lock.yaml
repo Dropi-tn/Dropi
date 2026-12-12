@@ -293,6 +293,9 @@ importers:
       '@lingui/react':
         specifier: 'catalog:'
         version: 6.12.0(@babel/core@7.29.7)(react@19.3.0)
+      '@react-native-community/netinfo':
+        specifier: 12.0.1
+        version: 12.0.1(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       '@react-native-firebase/app':
         specifier: 27.2.0
         version: 27.2.0(@types/react@19.3.3)(expo@58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
@@ -320,6 +323,9 @@ importers:
       expo-build-properties:
         specifier: ~58.0.12
         version: 58.0.12(expo@58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))
+      expo-crypto:
+        specifier: ~58.0.9
+        version: 58.0.9(expo@58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))
       expo-dev-client:
         specifier: ~58.0.22
         version: 58.0.22(expo@58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))
@@ -3541,6 +3547,12 @@ packages:
   '@radix-ui/rect@1.1.3':
     resolution: {integrity: sha512-JtyZR+mqgBibTo8xea3B6ZRmzZiM/YeVBtUkas6zMuXjAlfIFIW2FgqeM9eLyvEaYX66vr6DJMK+4U6LV0KhNw==}
 
+  '@react-native-community/netinfo@12.0.1':
+    resolution: {integrity: sha512-P/3caXIvfYSJG8AWJVefukg+ZGRPs+M4Lp3pNJtgcTYoJxCjWrKQGNnCkj/Cz//zWa/avGed0i/wzm0T8vV2IQ==}
+    peerDependencies:
+      react: '*'
+      react-native: '>=0.59'
+
   '@react-native-firebase/app-check@27.2.0':
     resolution: {integrity: sha512-mMBvGCJpQo2ULLBrsO7IxoLnBRSLHNYan/sCQ7t30U1ssueYoOR+RfKApKlyM+FBha6zrpWEdkiuo9Mcxxrlvg==}
     peerDependencies:
@@ -5271,6 +5283,11 @@ packages:
     peerDependencies:
       expo: '*'
       react-native: '*'
+
+  expo-crypto@58.0.9:
+    resolution: {integrity: sha512-+3IFQfHZKpGBxdtKQuCGB24HfnL7ZPq1HAVTjlO5LXwu+cqt4dvgRIDrCs07HPMj+a+ZRQnVrKDbXoo1Yq+PxQ==}
+    peerDependencies:
+      expo: '*'
 
   expo-dev-client@58.0.22:
     resolution: {integrity: sha512-/3UVlKO9AvrG6ZiLie4UVAG6EvUlC3BwFwPPJbRSVdGjO1RMrPd7htKlA8jGW0D//94SnNGMDw3zwn1oAdgOUg==}
@@ -11914,6 +11931,11 @@ snapshots:
 
   '@radix-ui/rect@1.1.3': {}
 
+  '@react-native-community/netinfo@12.0.1(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      react: 19.3.0
+      react-native: 0.88.2(@types/react@19.3.3)(react@19.3.0)
+
   '@react-native-firebase/app-check@27.2.0(@react-native-firebase/app@27.2.0(@types/react@19.3.3)(expo@58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(expo@58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))':
     dependencies:
       '@react-native-firebase/app': 27.2.0(@types/react@19.3.3)(expo@58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
@@ -13688,6 +13710,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
       - typescript
+
+  expo-crypto@58.0.9(expo@58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3)):
+    dependencies:
+      expo: 58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3)
 
   expo-dev-client@58.0.22(expo@58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0)):
     dependencies:

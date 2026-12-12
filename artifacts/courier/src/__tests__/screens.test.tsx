@@ -41,7 +41,8 @@ describe("SignInScreen", () => {
 });
 
 describe("JobsScreen", () => {
-  const props = { refreshing: false, onRefresh: jest.fn(), onSignOut: jest.fn() };
+  const noQueue = { actions: [], sending: false, sendNow: jest.fn(), dismiss: jest.fn() };
+  const props = { refreshing: false, onRefresh: jest.fn(), onSignOut: jest.fn(), queue: noQueue, onAction: jest.fn() };
 
   it("shows a job with its next step, cash to collect and the code requirement", async () => {
     const jobs = {
@@ -55,6 +56,106 @@ describe("JobsScreen", () => {
     expect(screen.getByText(/À encaisser/)).toBeTruthy();
     expect(screen.getByText("Code du destinataire requis")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("queues a pickup with the job's version", async () => {
+    const onAction = jest.fn();
+    await withLang(
+      <JobsScreen
+        jobs={{ list: list([job({ version: 3 })]), fetchedAt: "2026-12-12T09:00:00Z" }}
+        offline={false}
+        {...props}
+        onAction={onAction}
+      />,
+      "en",
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Parcel picked up" }));
+    expect(onAction).toHaveBeenCalledWith({
+      kind: "status",
+      orderId: "o1",
+      publicCode: "DRP-7K2Q",
+      input: { to: "picked_up", version: 3 },
+    });
+  });
+
+  it("asks for the recipient's code before delivering, and a reason for a failed attempt", async () => {
+    const onAction = jest.fn();
+    const jobs = {
+      list: list([job({ status: "in_transit", version: 4, needsDeliveryCode: true })]),
+      fetchedAt: "2026-12-12T09:00:00Z",
+    };
+    await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
+    await fireEvent.press(screen.getByRole("button", { name: "Delivered" }));
+    expect(onAction).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText("Recipient’s delivery code (6 digits)"), "48 29 15");
+    await fireEvent.press(screen.getByRole("button", { name: "Confirm delivery" }));
+    expect(onAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ input: { to: "delivered", version: 4, deliveryCode: "482915" } }),
+    );
+
+    await fireEvent.press(screen.getByRole("button", { name: "Couldn’t deliver" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Recipient absent" }));
+    expect(onAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ input: { to: "failed_attempt", version: 4, reason: "recipient_absent" } }),
+    );
+  });
+
+  it("shows queued actions on the job at once, the pending count, and conflicts with their reason", async () => {
+    const queued = {
+      key: "k1",
+      seq: 1,
+      payload: {
+        kind: "status" as const,
+        orderId: "o1",
+        publicCode: "DRP-7K2Q",
+        input: { to: "picked_up" as const, version: 1 },
+      },
+      createdAt: "2026-12-12T09:05:00Z",
+      state: "queued" as const,
+      attempts: 2,
+      nextAttemptAt: null,
+      error: null,
+    };
+    const refused = {
+      ...queued,
+      key: "k2",
+      seq: 2,
+      payload: { ...queued.payload, input: { to: "delivered" as const, version: 2, deliveryCode: "111111" } },
+      state: "conflict" as const,
+      error: { code: "conflict", reason: "wrong_delivery_code", attemptsLeft: 3 },
+    };
+    const dismiss = jest.fn();
+    const sendNow = jest.fn();
+    await withLang(
+      <JobsScreen
+        jobs={{ list: list(), fetchedAt: "2026-12-12T09:00:00Z" }}
+        offline
+        {...props}
+        queue={{ actions: [queued, refused], sending: false, sendNow, dismiss }}
+      />,
+      "en",
+    );
+    expect(screen.getByText("Picked up")).toBeTruthy(); // status after the queued pickup
+    expect(screen.getByText("Waiting to be sent")).toBeTruthy();
+    expect(screen.getByText("Actions waiting to be sent: 1")).toBeTruthy();
+    expect(screen.getByText(/Wrong code\. Ask the recipient for the code again \(3 tries left\)/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Send now" }));
+    expect(sendNow).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Got it, remove" }));
+    expect(dismiss).toHaveBeenCalledWith("k2");
+  });
+
+  it("asks to start the shift before acting", async () => {
+    const onAction = jest.fn();
+    const off = { ...list(), shift: null };
+    await withLang(
+      <JobsScreen jobs={{ list: off, fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} onAction={onAction} />,
+      "en",
+    );
+    expect(screen.queryByRole("button", { name: "Parcel picked up" })).toBeNull();
+    expect(screen.getByText("Start your shift to act on this job.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Start my shift" }));
+    expect(onAction).toHaveBeenCalledWith({ kind: "shiftStart" });
   });
 
   it("marks the list as offline with its age", async () => {

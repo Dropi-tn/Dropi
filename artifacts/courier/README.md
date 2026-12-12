@@ -7,8 +7,19 @@ Android app for Dropi couriers (#173, [ADR 0014](../../docs/adr/0014-courier-app
 - **Gate** (`src/session.ts`): role `courier` (else "not a courier"), flag `courier_app` from `GET /api/v1/config` (else "not open yet"), 426 `app_version_unsupported` (update screen). The app sends `X-Dropi-Client: courier/<version>+<build>` (#181) through `setClientHeader`.
 - **Today's jobs**: `GET /api/v1/courier/jobs` (#177), saved to SQLite (`expo-sqlite`, `src/jobs/cache.ts`). Offline, or with the API down, the last saved list is shown with an "offline: list from …" banner. The cache holds recipients' names, phones and landmarks for the courier's unfinished jobs: it is replaced on every fetch and deleted on sign-out ([retention register](../../docs/privacy/retention.md)).
 - **Accessibility**: 48 dp targets (`src/theme.ts`), ink on paper and paper on green (WCAG AA pairs from `lib/ui`), TalkBack labels, French / Tunisian Arabic (right-to-left) / English from the phone's language.
-- Not in the shell: status actions, offline queue (#174), proof photos (#178), location, and **over-the-air updates** (ADR 0014 §9: `expo-updates` with a channel per native version), which is deferred to its own issue; until then every fix ships as a new APK.
+- **Actions and the offline queue (#174)**: see below.
+- Not yet: proof photos (#178), cash collection per job (#180), location, and **over-the-air updates** (ADR 0014 §9: `expo-updates` with a channel per native version), which is deferred to its own issue; until then every fix ships as a new APK.
 - Android Auto Backup is off (`allowBackup: false`), so the job cache never leaves the phone.
+
+## Actions and the offline queue (#174)
+Start or end the shift, and move a job (picked up, on the way, delivered with the recipient's code, couldn't deliver with a reason, returned). Every action is **stored on the phone first** (`src/queue/`, SQLite table `action_queue`) with its own `Idempotency-Key`, shows on the job at once ("waiting to be sent"), and is sent **in order** when possible: as soon as it is recorded, when the network comes back (NetInfo), when the app returns to the foreground, after a backoff (5 s, 10 s … 5 min), or with **Send now**.
+- A network error or a 5xx keeps the action and its order; a send cut off by a crash is resent with the same key, and the API answers from its stored response (#145), so nothing is recorded twice.
+- A refusal (wrong code with the tries left, locked code, not on shift, job changed or no longer yours) becomes a **conflict** card with the reason; the rest of the queue goes on. The courier fixes it (e.g. asks for the code again) and acts again, which is a new action with a new key; **Got it, remove** dismisses the card.
+- Signing out with unsent actions asks first: they are lost. Nothing is cleared while Firebase is still restoring the session at start-up.
+- Replays are never refused by the minimum-version check (requests with an `Idempotency-Key` are exempt, #181).
+- Strings: no ICU `plural` in `courier.*` (Hermes has no `Intl.PluralRules`; a test guards it).
+
+**Courier guide.** *Waiting to be sent*: Dropi hasn't received it yet; keep working, it goes when the phone has a connection (or tap **Send now**). *Not accepted*: read the reason, do what it says (start your shift, ask the recipient for the code again, refresh), then dismiss it. Don't sign out while actions are waiting.
 
 ## Develop
 Development builds only (not Expo Go: the Firebase modules are native). You need the Android SDK and JDK 17–25 (`ANDROID_HOME` set).

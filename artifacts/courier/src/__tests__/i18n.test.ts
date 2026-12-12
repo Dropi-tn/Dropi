@@ -21,3 +21,16 @@ describe("courier catalogs", () => {
     expect(Object.keys(en).sort()).toEqual(ids);
   });
 });
+
+describe("courier catalogs on Hermes", () => {
+  // Hermes has no Intl.PluralRules: an ICU plural or selectordinal crashes the screen that
+  // renders it (found on a device with #174). Put the number in the sentence instead.
+  it.each(["fr", "ar", "en"])("%s uses no plural or selectordinal", (lang) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const catalog = require(`../../../../lib/i18n/catalogs/${lang}.json`) as Record<string, string>;
+    const offending = Object.entries(catalog)
+      .filter(([key, text]) => key.startsWith("courier.") && /,\s*(plural|selectordinal)\s*,/.test(text))
+      .map(([key]) => key);
+    expect(offending).toEqual([]);
+  });
+});
