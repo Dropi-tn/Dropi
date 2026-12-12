@@ -105,7 +105,7 @@ Keys are proposals for `lib/i18n/catalogs`. Arabic is **Derja (UI)** or **MSA (m
 
 | Key | FR | EN | AR |
 |---|---|---|---|
-| `app.book.cta` | Envoyer un colis | Send a parcel | ابعث طرد |
+| `app.book.cta` | Envoyer un colis | Send a parcel | ابعث كولي |
 | `app.book.step.addresses` | Adresses | Addresses | العناوين |
 | `app.book.step.size` | Taille | Size | القياس |
 | `app.book.step.slot` | Créneau | Time slot | الموعد |
@@ -125,12 +125,12 @@ Keys are proposals for `lib/i18n/catalogs`. Arabic is **Derja (UI)** or **MSA (m
 | `app.book.slot.none` | Pas de créneau ce jour-là | No time slot that day | ما فماش موعد في النهار هذا |
 | `app.book.price.total` | Total | Total | المجموع (MSA) |
 | `app.book.price.until` | Prix garanti jusqu’à {time} | Price guaranteed until {time} | السعر مضمون حتى الساعة {time} (MSA) |
-| `app.book.cod.question` | Le destinataire paie-t-il à la livraison ? | Does the recipient pay on delivery? | هل يدفع المُرسَل إليه عند الاستلام؟ (MSA) |
+| `app.book.cod.question` | Le destinataire paie-t-il à la livraison ? | Does the recipient pay on delivery? | اللي باش ياخذو يخلّص كي يوصلو الكولي؟ |
 | `app.book.cod.help` | Le coursier encaisse ce montant en espèces et vous le reverse. | The courier collects this amount in cash and pays it to you. | يتسلّم عون التوصيل هذا المبلغ نقدًا ثم يُحوّله إليك. (MSA) |
 | `app.book.terms` | J’accepte les conditions d’utilisation | I accept the terms of service | أوافق على شروط الاستخدام (MSA, legal) |
 | `app.book.confirm` | Confirmer la réservation | Confirm booking | أكّد الحجز |
-| `app.book.done.title` | C’est réservé ! | Booked! | تمّ الحجز! |
-| `app.book.done.next` | Le coursier passe dans le créneau. Le destinataire reçoit un SMS avec le lien de suivi. | The courier comes during the slot. The recipient gets an SMS with the tracking link. | الموصّل يجي في الموعد، واللي يستلم يوصلو SMS فيه رابط التتبّع. |
+| `app.book.done.title` | C’est réservé ! | Booked! | تسجّل الحجز! |
+| `app.book.done.next` | Le coursier passe dans le créneau. Le destinataire reçoit un SMS avec le lien de suivi. | The courier comes during the slot. The recipient gets an SMS with the tracking link. | اللي باش يوصّلك يجي في الموعد، واللي باش ياخذو يوصلو SMS فيه رابط التتبّع. |
 | `app.book.priceChanged` | Le prix a changé : {old} → {new} | The price changed: {old} → {new} | تبدّل السعر: {old} ← {new} (MSA) |
 | `app.book.offline` | Pas de connexion. Vos choix sont gardés. | No connection. Your choices are kept. | ما فماش كونكسيون. اختياراتك محفوظة. |
 | `app.book.closed` | La réservation ouvre bientôt | Booking opens soon | الحجز يتحل قريب |

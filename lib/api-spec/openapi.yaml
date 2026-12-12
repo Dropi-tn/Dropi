@@ -1797,10 +1797,23 @@ paths:
       description: >-
         Public (no sign-in; App Check still applies in production). The token travels in the
         body, not the URL, so request logs never hold it. Answers the agreed minimum: code,
-        status, zones, pickup slot and the status timeline; never names, phones or addresses.
-        An unknown, malformed or expired token (links stop working 7 days after the final
-        status) answers 404. Rate-limited per IP address.
+        status, zones, pickup slot, the status timeline, the courier's first name while a
+        courier carries the parcel and the recipient's initials (#161); never full names,
+        phones or addresses. An unknown, malformed or expired token (links stop working 7 days
+        after the final status) answers 404. Rate-limited per IP address. The answer has an
+        `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed
+        (the tracking page polls; a list of tags, `*` and weak `W/` tags are accepted). The
+        generated client (`customFetch`) throws `ApiError` for a 304 because it is not `ok`:
+        callers treat `ApiError` with `status === 304` as "keep the current data".
       security: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of the last answer.
+          schema:
+            type: string
+            maxLength: 100
       requestBody:
         required: true
         content:
@@ -1814,6 +1827,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TrackedParcel"
+        "304":
+          description: Nothing changed since the `If-None-Match` ETag (no body).
         "400":
           $ref: "#/components/responses/ValidationFailed"
         "401":
@@ -3168,12 +3183,18 @@ components:
     TrackedParcel:
       type: object
       additionalProperties: false
-      required: [publicCode, status, pickupZoneCode, deliveryZoneCode, slot, timeline, updatedAt]
+      required: [publicCode, status, courierFirstName, recipientInitials, pickupZoneCode, deliveryZoneCode, slot, timeline, updatedAt]
       properties:
         publicCode:
           type: string
         status:
           $ref: "#/components/schemas/OrderStatus"
+        courierFirstName:
+          type: [string, "null"]
+          description: The courier's first name while one is assigned and carries the parcel (#161).
+        recipientInitials:
+          type: string
+          description: The recipient's initials, e.g. `L. B. A.` (#161).
         pickupZoneCode:
           type: string
         deliveryZoneCode:

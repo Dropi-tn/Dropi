@@ -16,8 +16,8 @@ The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so op
 
 | When | Who | What |
 |---|---|---|
-| Before the first pickup window | ops lead | Check `/api/healthz` and the console load. Check the couriers on shift today (§3) and their phones. Open the orders in `booked` for today's slots. |
-| Through the day, every 15 min | ops | Assign new `booked` orders (§2). Follow `assigned`, `picked_up` and `in_transit` orders by phone; update the status as the courier reports it. |
+| Before the first pickup window | ops lead | Check `/api/healthz` and the console load. Check the couriers on shift today (§3) and their phones. Open **`/ops/orders`**: it shows today's pickup day; filter *Status: Booked*. |
+| Through the day, every 15 min | ops | Keep *Live updates* on (the table refreshes every 20 s, changed rows highlighted, never reordered). Assign new `booked` orders (§2). Follow `assigned`, `picked_up` and `in_transit` orders by phone; update the status as the courier reports it. |
 | Each courier call | ops | Record the step **at the time it happens** (pickup, in transit, delivered, failed attempt). A late status misleads the tracking page and the SMS. |
 | End of day | ops lead + each courier | Cash handover and counting (§5), then the daily cash report (§6). |
 | End of day | ops lead | Daily log: orders delivered / failed / returned, incidents, cash differences. Hand open orders over to tomorrow. |
@@ -26,7 +26,7 @@ The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so op
 1. Assign by **zone first**: a courier works one or two neighbouring zones per window. Avoid crossing the city for one parcel.
 2. Then by **pickup window**: orders sharing a pickup address and window go to the same courier.
 3. **Load cap (proposed):** at most 12 parcels per courier per half day, and at most **1 000 TND of cash on delivery** in a courier's hands at once (cap per order: 500 TND, setting `max_cod_millimes`).
-4. Call the courier before assigning; assign only once they confirm. Reassign (assign the other courier directly; the order stays `assigned`, audited as `order.reassign`) if they cannot make the window, and tell the sender if the window moves.
+4. Call the courier before assigning; assign only once they confirm. Reassign (*Actions* → *Change the courier*, reason *Courier unavailable*; the order stays `assigned`, audited as `order.reassign`) if they cannot make the window, and tell the sender if the window moves.
 5. A courier must have a **vetted, active profile** (§7) and an open shift.
 
 ## 3. Courier shifts
@@ -38,12 +38,28 @@ The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so op
 Lifecycle: `in_transit` → `failed_attempt` → `in_transit` (retry) or `returned` (final).
 
 1. **The courier calls ops from the door** before leaving. Ops reveal the recipient's phone (reason `call_recipient`) and call once more.
-2. If still no answer, refused or wrong address: record **`failed_attempt`** and write the reason the courier gives in the daily log.
+2. If still no answer, refused or wrong address: record **`failed_attempt`** with the matching reason code (*Recipient absent*, *Parcel refused*, *Wrong address*, *Recipient unreachable*) and add any detail to the daily log.
 3. Call the sender the same day to agree on a second attempt (new slot) or a return.
 4. **Attempts (proposed):** at most **2 attempts**; after the second failure, the parcel is returned.
-5. Return: the courier brings the parcel back to the sender (or to the hub, if one exists) and ops record **`returned`**. The sender signs or confirms by phone; note who received it.
+5. Return: the courier brings the parcel back to the sender (or to the hub, if one exists) and ops record **`returned`** (reason *Returned to sender*). The sender signs or confirms by phone; note who received it.
 6. **Fee on a return (proposed, to decide):** no cash was collected, so the delivery fee cannot be deducted from it. Either the sender pays the fee on the next remittance, or Dropi waives it for the pilot. Until decided, ops note the case in the daily log and do not record any cash for the order.
 7. A parcel refused because it is damaged: photograph it, record `failed_attempt` (daily log: damaged), call the sender, and follow the sender's decision.
+
+## 4b. In the console (`/ops/orders`, #159)
+Each order row has an **Actions** button (keyboard: Tab to it, Enter). The dialog offers only what the order's status allows, and every change is audited with a reason code (never free text):
+
+| Order is | You can | Reason codes offered |
+|---|---|---|
+| `booked` | assign a courier; cancel | assignment: *Dispatch* · cancel: *Customer request*, *Ops correction* |
+| `assigned` | change the courier; record picked up; remove the courier (back to `booked`); cancel | assignment: *Courier unavailable*, *Rebalancing rounds* · picked up: *Courier called* · remove: *Courier unavailable*, *Ops correction* |
+| `picked_up` | record in transit | *Courier called* |
+| `in_transit` | record delivered; record a failed attempt | delivered: *Courier called*, *Recipient confirmed* · failed: see §4 |
+| `failed_attempt` | back in transit (second attempt); record returned | *Courier called*, *Second attempt* · *Returned to sender* |
+| `delivered`, `returned`, `cancelled` | nothing (final) | — |
+
+- *Delivered* is recorded without the recipient's code: only after the courier confirmed the handover by phone (the dialog repeats this).
+- If someone else changed the order meanwhile, the dialog says so and the table refreshes: check the new status, then act again. Nothing was changed.
+- Contacts in the table are masked; reveal one only through the audited contact reveal (§4 step 1).
 
 ## 5. Cash on delivery: collection, handover and counting
 Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; Dropi keeps the **delivery fee** from it and pays the rest to the sender.

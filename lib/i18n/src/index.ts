@@ -32,13 +32,20 @@ export function formatMillimes(millimes: number, lang: Lang): string {
   }).format(millimes / 1000);
 }
 
-/** Dates and times in Tunisia's time zone, whatever the device says. */
+/**
+ * Dates and times in Tunisia's time zone, whatever the device says. Arabic uses the
+ * 24-hour clock ("08:00", never "8:00 ص"; native review, #149).
+ */
 export function formatDateTime(
   date: Date,
   lang: Lang,
   options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" },
 ): string {
-  return new Intl.DateTimeFormat(intlLocale(lang), { timeZone: "Africa/Tunis", ...options }).format(date);
+  return new Intl.DateTimeFormat(intlLocale(lang), {
+    timeZone: "Africa/Tunis",
+    ...(lang === "ar" && { hourCycle: "h23" }),
+    ...options,
+  }).format(date);
 }
 
 /** Wraps text in a left-to-right isolate so numbers, codes and emails keep their order inside Arabic text. */
