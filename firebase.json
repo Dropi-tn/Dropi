@@ -47,7 +47,7 @@
           },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self'; style-src 'self' 'sha256-7+9cYJGRD+cOmNMVyLztt8rEHz5zLQna8+9qmvhDg7c='; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+            "value": "default-src 'self'; script-src 'self'; style-src 'self' 'sha256-JQAaoyueDxGEJ6U4pN3J+FgOd/16jx1YBqW5k07bGo4='; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
           },
           {
             "key": "Permissions-Policy",
