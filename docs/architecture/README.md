@@ -54,6 +54,8 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Stripe go-live sign-off (after the pilot) | #220 |
 | How proof photos and courier documents are uploaded and stored (Proposed [ADR 0019](../adr/0019-file-uploads-through-the-api.md)); blocks the Storage setup | #105 |
 
+Zero-cost pilot (2026-12-12, [ADR 0024](../adr/0024-zero-cost-pilot.md)): no automatic SMS (senders share link and code by WhatsApp), courier app via Firebase App Distribution, Brevo free from one sender address, cash on delivery only.
+
 Decided on 2026-12-08 (see #52): Identity Platform upgrade (#128), SMS provider **Twilio** (#163), email provider **Brevo** with the sending domain once a domain is bought (#117, #199), manual-only production deploys (#90), Stripe (ADR 0009).
 
 Open questions for the whole team are collected in #52; the phased roadmap is #53.
