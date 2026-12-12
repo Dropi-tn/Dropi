@@ -42,6 +42,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0015](../adr/0015-map-provider.md) | Maps: Leaflet loaded on demand with OSM-based raster tiles from a referrer-keyed provider; no geocoding |
 | [0017](../adr/0017-sms-provider-and-sender-id.md) | SMS: Twilio behind an adapter, automatic in the pilot; sender ID via Twilio's Tunisia process |
 | [0018](../adr/0018-email-provider-and-sender-domain.md) | Email: Brevo SMTP relay (SES as scale-up path); domain bought later, SPF/DKIM/DMARC waits for #199 |
+| [0023](../adr/0023-tracking-page-without-react.md) | Tracking page `/t` is a framework-free TypeScript entry of `artifacts/web` (50 KB gzip budget); API via a React-free export of the generated client |
 
 ## Pending decisions
 These areas are **not decided yet**. Agents must follow the linked issue and must not introduce their own solution meanwhile.

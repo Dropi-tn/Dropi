@@ -86,6 +86,9 @@ function SignedIn() {
           </a>
         )}
         <Notice>{t("comingSoon")}</Notice>
+        <Link href="/account" className={buttonClass("secondary", "no-underline")}>
+          {t("account.title")}
+        </Link>
         <button type="button" onClick={() => void signOut()} className={buttonClass("secondary")}>
           {t("signOut")}
         </button>
