@@ -23,6 +23,7 @@ describe("parseRuntimeConfig", () => {
       support_whatsapp: false,
       staff_mfa_required: false,
       pilot_cash: false,
+      courier_cash: false,
       max_cod_millimes: 500_000,
       change_cutoff_minutes: 120,
       client_min_version: {},

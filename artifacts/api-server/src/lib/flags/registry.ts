@@ -60,6 +60,10 @@ export const FLAG_REGISTRY = {
   // Pilot cash on delivery (#169): ops record collections and remittances, and see the
   // daily cash report. Off = those endpoints answer 503.
   pilot_cash: { schema: z.boolean(), default: false, clientVisible: false, apiName: "pilotCash" },
+  // Cash in the ledger (#180, E2): every recorded collection posts its journal, couriers
+  // record their own collections, and each courier's day is closed by two people. Off =
+  // the courier cash and close endpoints answer 503; collections are not posted.
+  courier_cash: { schema: z.boolean(), default: false, clientVisible: false, apiName: "courierCash" },
   // Largest cash-on-delivery amount per order, in millimes (decision #52 item 7: 500 TND).
   max_cod_millimes: {
     schema: z.number().int().min(0).max(10_000_000),
