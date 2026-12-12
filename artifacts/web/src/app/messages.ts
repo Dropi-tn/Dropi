@@ -9,6 +9,8 @@ export function errorMessageId(code: string | null | undefined): MessageId {
   switch (code) {
     case "auth/credential-already-in-use": // linking a number that belongs to another account
       return "phoneInUse";
+    case "auth/user-mismatch": // re-authenticating with another account's number (#166)
+      return "reauthOtherNumber";
     case "auth/invalid-email":
       return "emailInvalid";
     case "auth/invalid-credential":
