@@ -36,5 +36,6 @@ Write an ADR for decisions that are expensive to reverse or that every contribut
 | [0020](0020-shop-api-keys.md) | Shop API keys: hashed, scoped, on a separate `/api/shop-api/v1` router without App Check | Accepted |
 | [0021](0021-shop-webhooks.md) | Shop webhooks: Standard Webhooks signatures, secrets derived from a Secret Manager key, delivered by the outbox relay | Accepted |
 | [0023](0023-tracking-page-without-react.md) | The tracking page is a framework-free entry of `artifacts/web` (React alone measures 69 KB gzip against the 50 KB budget of #162) | Accepted |
+| [0024](0024-zero-cost-pilot.md) | Zero-cost pilot: senders share link and code by WhatsApp (no SMS), courier app via Firebase App Distribution, Brevo free without a domain | Accepted |
 
 Pending ADRs are tracked as issues: see [../architecture/README.md](../architecture/README.md#pending-decisions).
