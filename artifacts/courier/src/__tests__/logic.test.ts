@@ -62,7 +62,7 @@ describe("appCheckProvider (ADR 0024)", () => {
   jest.mock("@react-native-firebase/app", () => ({}));
   jest.mock("@react-native-firebase/app-check", () => ({}));
   jest.mock("@react-native-firebase/auth", () => ({}));
-  const { appCheckProvider } = jest.requireActual<typeof import("../firebase")>("../firebase");
+  const { appCheckProvider, fromPlay } = jest.requireActual<typeof import("../firebase")>("../firebase");
   it("debug in dev and with the emulator", () => {
     expect(appCheckProvider({ dev: true })).toEqual({ provider: "debug" });
     expect(appCheckProvider({ dev: false, authEmulator: "10.0.2.2:9099" })).toEqual({ provider: "debug" });
@@ -70,5 +70,10 @@ describe("appCheckProvider (ADR 0024)", () => {
   it("a registered debug token for pilot builds, else Play Integrity", () => {
     expect(appCheckProvider({ dev: false, appCheckDebugToken: "tok" })).toEqual({ provider: "debug", debugToken: "tok" });
     expect(appCheckProvider({ dev: false })).toEqual({ provider: "playIntegrity" });
+  });
+  it("only Play builds sign in with Play Integrity; dev and pilot builds use reCAPTCHA (#445)", () => {
+    expect(fromPlay({ dev: false })).toBe(true);
+    expect(fromPlay({ dev: true })).toBe(false);
+    expect(fromPlay({ dev: false, appCheckDebugToken: "tok" })).toBe(false);
   });
 });

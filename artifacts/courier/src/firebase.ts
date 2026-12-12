@@ -16,6 +16,12 @@ import { setAppCheckTokenGetter, setAuthTokenGetter } from "@workspace/api-clien
 export function setUpFirebase(env: { authEmulator?: string; dev: boolean; appCheckDebugToken?: string }): void {
   const auth = getAuth();
   if (env.authEmulator) connectAuthEmulator(auth, `http://${env.authEmulator}`);
+  // Phone sign-in verifies the app with Play Integrity, which rejects builds not installed
+  // from Google Play ("Invalid app info in play_integrity_token", 17028). Dev and pilot
+  // builds (App Distribution, ADR 0024) verify with a reCAPTCHA page in the browser instead.
+  // The modular AuthSettings type omits this Android-only setter; the runtime object has it.
+  else if (!fromPlay(env))
+    (auth.settings as unknown as { forceRecaptchaFlowForTesting: boolean }).forceRecaptchaFlowForTesting = true;
 
   const provider = new ReactNativeFirebaseAppCheckProvider();
   provider.configure({ android: appCheckProvider(env) });
@@ -30,6 +36,9 @@ export function setUpFirebase(env: { authEmulator?: string; dev: boolean; appChe
     }
   });
 }
+
+/** Dev builds and pilot builds (a registered App Check debug token) are not installed from Play. */
+export const fromPlay = (env: { dev: boolean; appCheckDebugToken?: string }): boolean => !env.dev && !env.appCheckDebugToken;
 
 /** Debug in dev and with the emulator; a registered debug token for pilot builds; else Play Integrity. */
 export function appCheckProvider(env: { authEmulator?: string; dev: boolean; appCheckDebugToken?: string }) {
