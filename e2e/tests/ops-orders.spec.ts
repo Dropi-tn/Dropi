@@ -1,0 +1,151 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { message, signIn, uidOf } from "./session";
+import { grantRole, hasDatabase, seedOpsOrder } from "./staff";
+
+// Ops console orders (#159), on the real API (#156, #158) and the throwaway Postgres:
+// a staff member finds a seeded order, assigns a seeded courier and records pickup,
+// transit and delivery on the courier's behalf. A second test stubs the list to check
+// that live refreshes update rows in place without reordering them.
+test.skip(!hasDatabase, "needs DATABASE_URL (throwaway Postgres) to seed orders and grant the ops role");
+test.describe.configure({ timeout: 120_000 });
+
+const axeSerious = async (page: Page, include?: string) => {
+  const builder = new AxeBuilder({ page });
+  const result = await (include ? builder.include(include) : builder).analyze();
+  return result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id);
+};
+
+test("ops orders: find, assign, then record pickup to delivery", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
+  const { code, courier, day } = seedOpsOrder(testInfo.project.name);
+  const phone = await signIn(page, lang);
+  grantRole(await uidOf(phone), "ops");
+
+  // The console opens on orders; filter on the seeded day and zone through the URL.
+  await page.goto("/ops/");
+  await expect(page).toHaveURL(/\/ops\/orders/);
+  await page.goto(`/ops/orders?date=${day}&zone=e2e-nord`);
+  await expect(page.getByRole("heading", { level: 1, name: m("orders.title") })).toBeVisible();
+  const row = page.getByRole("row", { name: new RegExp(code) });
+  await expect(row).toBeVisible();
+  await expect(row.getByText(m("orders.status.booked"), { exact: true })).toBeVisible();
+  await expect(row.getByText(m("orders.noCourier"))).toBeVisible();
+  await expect(row).not.toContainText("Ben Ali"); // contacts are masked (#156)
+  expect(await axeSerious(page)).toEqual([]);
+
+  // Sorting is announced with aria-sort.
+  const slotHeader = page.getByRole("columnheader", { name: m("orders.colSlot") });
+  await slotHeader.getByRole("button").click();
+  await expect(slotHeader).toHaveAttribute("aria-sort", "ascending");
+  await slotHeader.getByRole("button").click();
+  await expect(slotHeader).toHaveAttribute("aria-sort", "descending");
+
+  // Assign the seeded courier, with the keyboard.
+  await row.getByRole("button", { name: m("orders.actionsFor", { code }) }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: m("orders.dialogTitle", { code }) });
+  await expect(dialog).toBeVisible();
+  expect(await axeSerious(page, "dialog")).toEqual([]);
+  await dialog.getByLabel(m("orders.courier")).selectOption({ label: `${courier} (e2e-nord)` });
+  await dialog.getByRole("button", { name: m("orders.assignButton") }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("status")).toContainText(m("orders.done.assigned", { code, name: courier }));
+  await expect(row.getByText(m("orders.status.assigned"), { exact: true })).toBeVisible();
+  await expect(row.getByText(courier)).toBeVisible();
+
+  // Pickup, transit, delivery: each step offers only what the lifecycle allows next.
+  for (const [to, reasonLabel] of [
+    ["picked_up", "orders.reasons.courier_called"],
+    ["in_transit", "orders.reasons.courier_called"],
+    ["delivered", "orders.reasons.recipient_confirmed"],
+  ] as const) {
+    await row.getByRole("button", { name: m("orders.actionsFor", { code }) }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel(m("orders.newStatus")).selectOption({ label: m(`orders.status.${to}`) });
+    await dialog.getByLabel(m("orders.reason"), { exact: true }).selectOption({ label: m(reasonLabel) });
+    if (to === "delivered") await expect(dialog.getByText(m("orders.deliveredNote"))).toBeVisible();
+    await dialog.getByRole("button", { name: m("orders.record") }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row.getByText(m(`orders.status.${to}`), { exact: true })).toBeVisible();
+  }
+
+  // Delivered is final: nothing left to do.
+  await row.getByRole("button", { name: m("orders.actionsFor", { code }) }).click();
+  await expect(dialog.getByText(m("orders.final"))).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("ops orders: live refresh updates rows in place, a stale change is explained", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
+  const phone = await signIn(page, lang);
+  grantRole(await uidOf(phone), "ops");
+
+  const order = (n: number, status: string, version: number, startsAt: string) => ({
+    id: `eeeeeeee-0000-4000-8000-00000000000${n}`,
+    publicCode: `DRP-LIVE${n}${testInfo.project.name.length}`,
+    status,
+    version,
+    courierId: null,
+    pickupZoneCode: "e2e-nord",
+    deliveryZoneCode: "e2e-sud",
+    pickup: { governorate: "Tunis", delegation: null, area: null, recipientName: "S. B.", recipientPhone: "+216 ••• 123" },
+    delivery: { governorate: "Sousse", delegation: null, area: null, recipientName: "A. T.", recipientPhone: "+216 ••• 456" },
+    slot: { id: `${n}`, startsAt, endsAt: startsAt },
+    size: "small",
+    priceMillimes: 7500,
+    codMillimes: 0,
+    createdAt: "2030-01-01T08:00:00Z",
+    updatedAt: "2030-01-01T08:00:00Z",
+  });
+  const A = order(1, "booked", 1, "2030-01-01T08:00:00Z");
+  const B = order(2, "booked", 1, "2030-01-01T09:00:00Z");
+  let refreshes = 0;
+  await page.route(/\/api\/v1\/ops\/orders\?/, (route) => {
+    const since = new URL(route.request().url()).searchParams.get("updatedSince");
+    if (!since) return route.fulfill({ json: { items: [A, B], nextCursor: null, asOf: "2030-01-01T08:00:00Z" } });
+    refreshes++;
+    // B moved on, and a new order C appeared: both after A in the API's order.
+    const C = order(3, "booked", 1, "2030-01-01T07:00:00Z");
+    return route.fulfill({
+      json: { items: [{ ...B, status: "assigned", version: 2 }, C], nextCursor: null, asOf: "2030-01-01T08:01:00Z" },
+    });
+  });
+  await page.route(/\/api\/v1\/ops\/orders\/[^/]+\/status$/, (route) =>
+    route.fulfill({ status: 409, json: { code: "conflict", message: "Changed.", details: { reason: "stale_version" } } }),
+  );
+
+  await page.clock.install();
+  await page.goto("/ops/orders?date=2030-01-01");
+  // The code cell also holds a screen-reader "(changed)" marker: keep the code only.
+  const codes = async () => (await page.getByRole("row").locator("th[scope=row]").allTextContents()).map((c) => c.split(" ")[0]);
+  await expect.poll(codes).toEqual([A.publicCode, B.publicCode]);
+
+  await page.clock.fastForward(21_000);
+  await expect.poll(() => refreshes).toBeGreaterThan(0);
+  // C starts earliest, but rows never jump: B is updated in place and C is appended.
+  await expect.poll(codes).toEqual([A.publicCode, B.publicCode, `${order(3, "", 0, "").publicCode}`]);
+  await expect(
+    page.getByRole("row", { name: new RegExp(B.publicCode) }).getByText(m("orders.status.assigned"), { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("status")).toContainText(m("orders.changedCount", { n: 2 }));
+
+  // Turning live off stops refreshing.
+  await page.getByRole("checkbox", { name: m("orders.live") }).uncheck();
+  const before = refreshes;
+  await page.clock.fastForward(60_000);
+  expect(refreshes).toBe(before);
+
+  // A change refused as stale says why and refreshes the table.
+  await page.getByRole("button", { name: m("orders.actionsFor", { code: A.publicCode }) }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: m("orders.record") }).click();
+  await expect(dialog.getByText(m("orders.err.stale"))).toBeVisible();
+  await expect.poll(() => refreshes).toBe(before + 1);
+});

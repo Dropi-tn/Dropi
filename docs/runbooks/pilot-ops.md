@@ -2,7 +2,7 @@
 
 The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so ops run every step by phone and in the ops console (`/ops`) on the courier's behalf. This runbook is the daily procedure. For outages use [firebase-deployment.md §8](../firebase-deployment.md#8-manual-deployments-and-rollback); for anything touching security or personal data use [incident.md](incident.md).
 
-> **Status (2026-12-11).** The order lifecycle, cash recording (#169) and tracking are in the API. Assignment and status changes on the courier's behalf are in the API (#158: `POST /api/v1/ops/orders/{id}/assignment` and `/status`, `GET /api/v1/ops/couriers`); the console screens for them (#159 UI) are **not merged yet**: the pilot cannot start before they are (go-live gate #172). Do not work around a missing screen by editing the database by hand: it skips the audit trail (E2).
+> **Status (2026-12-12).** The order lifecycle, cash recording (#169) and tracking are in the API. Assignment and status changes on the courier's behalf (#158) are in the API **and in the console** at `/ops/orders` (#159): the day's orders by pickup slot, filters, live updates, and an *Actions* dialog per order to assign or reassign a courier and record each step with a reason code. Shift start and end (§3) have no console action yet: they wait for the courier endpoints (#177). Do not work around a missing screen by editing the database by hand: it skips the audit trail (E2).
 >
 > Items marked **(proposed)** are policy choices this runbook suggests; the team confirms them in #198 before go-live.
 
@@ -30,7 +30,7 @@ The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so op
 5. A courier must have a **vetted, active profile** (§7) and an open shift.
 
 ## 3. Courier shifts
-- The courier calls ops when starting and ending the shift; ops open and close the shift (`shifts`, #175; the console action comes with #159).
+- The courier calls ops when starting and ending the shift; ops open and close the shift (`shifts`, #175; the console action follows the courier endpoints of #177).
 - A courier who has not checked in 30 minutes before their first window is replaced.
 
 ## 4. Failed attempts and returns
