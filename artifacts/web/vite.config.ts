@@ -5,7 +5,7 @@ import { defineConfig } from "vite";
 import { linguiCatalogs } from "@workspace/i18n/vite";
 
 // One Vite app with one HTML entry per surface (ADR 0013): the customer app at
-// /app and the ops console at /ops (#141). The tracking page (/t) is added the same way.
+// /app, the ops console at /ops (#141) and the tracking page at /t (#162, ADR 0023).
 // Builds into dist/; scripts/assemble-hosting.mjs merges it with the landing page.
 // No PORT/BASE_PATH needed (unlike the Replit template).
 const root = import.meta.dirname;
@@ -19,8 +19,15 @@ export default defineConfig({
     emptyOutDir: true,
     // Hashed bundles live apart from the landing page's files, cached as immutable.
     assetsDir: "web-assets",
+    // dist/.vite/manifest.json, read by scripts/check-tracking-budget.mjs (not deployed: Hosting ignores dot folders).
+    manifest: true,
     rollupOptions: {
-      input: { app: path.join(root, "app/index.html"), ops: path.join(root, "ops/index.html") },
+      input: {
+        app: path.join(root, "app/index.html"),
+        ops: path.join(root, "ops/index.html"),
+        // The tracking page (ADR 0023): no React, budget 50 KB gzip (scripts/check-tracking-budget.mjs).
+        t: path.join(root, "t/index.html"),
+      },
     },
   },
   server: {

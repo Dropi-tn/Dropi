@@ -63,6 +63,7 @@ if (!hosting || Array.isArray(hosting)) {
   }
   if (rewriteIndex(hosting, "**") !== (hosting.rewrites ?? []).length - 1) fail("the catch-all ** rewrite must be the last one");
   checkOpsHeaders(hosting);
+  checkTrackingHeaders(hosting);
   checkCorp(hosting);
 }
 
@@ -98,6 +99,25 @@ function checkOpsHeaders(hostingConfig) {
   }
   if (problems.length > 0) fail(`/ops{,/**} must send ${problems.join(", ")} (ADR 0013)`);
   else ok("/ops is no-store, noindex and has a CSP (ADR 0013)");
+}
+
+// --- Tracking page (/t, #162, ADR 0023) -------------------------------------
+// The URL holds the recipient's token: never cached, never indexed, never sent as a Referer.
+function checkTrackingHeaders(hostingConfig) {
+  if (rewriteIndex(hostingConfig, "/t{,/**}") === -1) return; // no tracking page deployed
+  const headers = new Map(
+    (hostingConfig.headers ?? [])
+      .filter((h) => h.source === "/t{,/**}")
+      .flatMap((h) => h.headers ?? [])
+      .map((h) => [h.key.toLowerCase(), h.value]),
+  );
+  const problems = [];
+  if (headers.get("cache-control") !== "no-store") problems.push("Cache-Control: no-store");
+  if (!/\bnoindex\b/.test(headers.get("x-robots-tag") ?? "")) problems.push("X-Robots-Tag: noindex");
+  if (headers.get("referrer-policy") !== "no-referrer") problems.push("Referrer-Policy: no-referrer");
+  if (!headers.has("content-security-policy")) problems.push("an enforcing Content-Security-Policy");
+  if (problems.length > 0) fail(`/t{,/**} must send ${problems.join(", ")} (#162)`);
+  else ok("/t is no-store, noindex, no-referrer and has a CSP (#162)");
 }
 
 // --- Content-Security-Policy (#79) ---------------------------------------

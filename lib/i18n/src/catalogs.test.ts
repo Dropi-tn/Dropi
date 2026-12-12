@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { dirOf, formatDateTime, formatMillimes, isLang, LANGS, ltr } from "./index";
-import { compileCatalog } from "./vite-plugin";
+import { compileCatalog, pickNamespace } from "./vite-plugin";
 
 const catalog = (lang: string) =>
   JSON.parse(readFileSync(new URL(`../catalogs/${lang}.json`, import.meta.url), "utf8")) as Record<string, string>;
@@ -25,6 +25,17 @@ describe("catalogs (#134)", () => {
 
   it("ids are namespaced by surface (app., landing., t., ops.); segments may mirror API snake_case codes", () => {
     for (const id of Object.keys(fr)) expect(id).toMatch(/^(app|landing|t|ops|common)\.[A-Za-z0-9_.]+$/);
+  });
+
+  it("?lingui=t keeps one namespace only (#162)", () => {
+    expect(pickNamespace({ "t.a": "A", "app.b": "B", "tx.c": "C" }, "t")).toEqual({ "t.a": "A" });
+    expect(pickNamespace({ "t.a": "A", "app.b": "B" })).toEqual({ "t.a": "A", "app.b": "B" });
+  });
+
+  it("every language has the tracking page's messages (#162)", () => {
+    const ids = Object.keys(pickNamespace(fr, "t"));
+    expect(ids.length).toBeGreaterThan(10);
+    for (const lang of LANGS) expect(Object.keys(pickNamespace(catalog(lang), "t")).sort()).toEqual(ids.sort());
   });
 
   it("plain text survives compilation unchanged (apostrophes are not ICU escapes)", () => {
