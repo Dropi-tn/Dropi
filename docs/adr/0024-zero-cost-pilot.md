@@ -18,9 +18,9 @@ Sign-in costs are already small. ADR 0016 gives Google and email/password sign-i
 1. **No automatic SMS in the pilot; the sender shares the parcel link.** The `sms` flag stays **off**, and the SMS worker (#164) stays built for later.
    - After booking, the customer's order page offers **"Share by WhatsApp"**: a `https://wa.me/<recipient>?text=…` link with the tracking link (`/t/<token>`) and the **delivery code** for the recipient. WhatsApp opens on the customer's own phone, so Dropi sends nothing and pays nothing. A **copy** button covers other apps.
    - New endpoint **`POST /api/v1/orders/{id}/share`**, owner only (404 for other users' orders, ADR 0007):
-     - It issues a fresh tracking token and a fresh delivery code. The previous code stops working, and the attempt counter is reset (ADR 0006: `Idempotency-Key` required).
-     - It answers them once, in plain text, with the composed message in the order's language.
-     - Allowed only before delivery (`booked`, `assigned`, `picked_up`, `in_transit`, `failed_attempt`). Rate limit: 5 per order per day. An audit event records it, with no code in the event.
+     - It issues a fresh tracking token and a fresh delivery code. The previous code stops working, and the attempt counter is reset. There is **no `Idempotency-Key`**: the idempotency store replays response bodies, which would keep the code in clear text. A retry issues a newer code.
+     - It answers them once, in plain text (`Cache-Control: no-store`). The client composes the message in the user's language from the catalogs and builds the link on its own origin.
+     - Allowed only before delivery (`booked`, `assigned`, `picked_up`, `in_transit`, `failed_attempt`). A code locked after 5 wrong tries is reset only by ops. Rate limit: 5 per order per day. An audit event (`order.share`) records it, with no code in the event.
      - The code is never logged and is stored only as its hash, as today.
    - This supersedes ADR 0017's "SMS is automatic in the pilot". Twilio remains the provider when SMS is turned on later.
 2. **Courier app through Firebase App Distribution, not Google Play.**
@@ -37,7 +37,7 @@ Sign-in costs are already small. ADR 0016 gives Google and email/password sign-i
 - **Pay the Play fee**: small, but not zero. Deferred to a public launch.
 
 ## Consequences
-- Recipients get their link and code only if the sender shares them. The order page and the booking confirmation make sharing the obvious next step, and ops can see on the order whether the code was ever issued (`deliveryCodeIssued`).
+- Recipients get their link and code only if the sender shares them. The order page and the booking confirmation make sharing the obvious next step, and the audit log shows when a sender shared.
 - Delivery without a code stays allowed when none was issued (decision on #177).
 - The courier app can't be installed by anyone outside the App Distribution group. App Check on the courier app is weaker until Play Integrity.
 - Email may land in spam until the domain is bought.
