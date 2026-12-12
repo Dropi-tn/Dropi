@@ -275,7 +275,7 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 | | | `roles/cloudfunctions.admin` | create/update functions; the CLI checks `cloudfunctions.functions.setIamPolicy` for HTTPS functions |
 | | | `roles/run.admin` | 2nd-gen functions are Cloud Run services; making `api` publicly invokable sets Run IAM |
 | | | `roles/artifactregistry.admin` | function images; `--force` sets the image cleanup policy |
-| | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules,storage`, #224 and #105: both deny-all). No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
+| | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules`, #224). Storage rules are not deployed: no Firebase Storage bucket exists (ADR 0019 §5 amendment). No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
 | | | `roles/cloudscheduler.admin` | create, update and delete the Cloud Scheduler job of each scheduled function (`onSchedule`, #114). The job calls the function with an OIDC token of `dropi-api-runtime`, which the deployer may already act as |
 | | | `roles/secretmanager.admin` **on secret `DATABASE_URL` only** | the CLI verifies/grants the runtime SA's access on every deploy |
 | | | `roles/serviceusage.serviceUsageAdmin` | the CLI calls `generateServiceIdentity` for 2nd-gen functions; the workflow re-enables required APIs |
@@ -546,7 +546,7 @@ functions and data.
 
 | Service | Steps |
 |---|---|
-| Cloud Storage | Done (#105, ADR 0019): `storage.rules` is deny-all (the validator rejects any other rule), buckets `<project>-proofs` and `<project>-courier-docs` are created by the bootstrap, files move only through the API. No `firebase/storage` in any client. Re-run the bootstrap to create the buckets. |
+| Cloud Storage | Done (#105, ADR 0019): `storage.rules` is deny-all (the validator rejects any other rule), buckets `<project>-proofs` and `<project>-courier-docs` are created by the bootstrap, files move only through the API. No `firebase/storage` in any client. The rules are **not deployed**: there is no Firebase Storage bucket (ADR 0019 §5 amendment, enforced by the validator). Re-run the bootstrap to create the buckets. |
 | Authentication | Done for phone sign-in: see [§3 D](#d-firebase-authentication-console-only-128). Another provider: enable it in the console (the Identity Toolkit config isn't deployable via the Firebase CLI) and record it in §3 D. |
 | Secrets for the function | Add the name to `FUNCTION_SECRETS` in `infra/bootstrap.sh` and re-run it (it creates the secret, prompts for the value and sets IAM). Use `defineSecret("NAME")` and `secrets: [...]` in `src/function.ts`. |
 | Scheduled functions | Enabled (#114): `cloudscheduler.googleapis.com` and `roles/cloudscheduler.admin` are in the bootstrap. Export `onSchedule({ schedule, timeZone: "Africa/Tunis", secrets: [databaseUrl] }, …)` from `src/function.ts`; the region comes from `setGlobalOptions`. The validator fails a scheduled function outside `europe-west1`, without `timeZone` or without the `DATABASE_URL` secret. Check after the deploy: `gcloud scheduler jobs list --location europe-west1 --project dropi-tn`. Each new function is a rollback risk, see the `--force` warning in §8. |

@@ -235,15 +235,17 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
         run: pnpm --filter @workspace/db run migrate
 
-      - name: Deploy Hosting, Functions, Firestore and Storage rules
-        # firestore:rules and storage (deny-all rules, #224 and ADR 0019/#105): no indexes,
+      - name: Deploy Hosting, Functions and Firestore rules
+        # firestore:rules only (deny-all rules for the email queue, #224): no indexes,
         # so the deployer needs roles/firebaserules.admin and no Firestore data role.
+        # Not `storage`: the project has no Firebase Storage bucket (ADR 0019 §5 amendment),
+        # and that target fails with "Firebase Storage has not been set up".
         env:
           DEPLOY_MESSAGE: "${{ inputs.environment }} ${{ steps.meta.outputs.short_sha }} (run ${{ github.run_id }})"
         run: |
           firebase deploy \
             --project "$GCP_PROJECT_ID" \
-            --only hosting,functions,firestore:rules,storage \
+            --only hosting,functions,firestore:rules \
             --message "$DEPLOY_MESSAGE" \
             --non-interactive \
             --force

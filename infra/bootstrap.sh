@@ -31,6 +31,7 @@ BACKUP_BRANCH="main"
 BACKUP_LOCATION="europe-west1"
 BACKUP_RETENTION_DAYS=30
 PROOF_RETENTION_DAYS=90   # proof-of-delivery photos (retention register, #85)
+FILES_LOCATION="europe-west1"   # proof and document buckets (ADR 0019), same region as the function
 # Weekly restore check (#62): reads the backup bucket only, from its own Environment.
 RESTORE_CHECK_SA_ID="dropi-db-restore-check"
 RESTORE_CHECK_ENVIRONMENT="restore-check"   # GitHub Environment of .github/workflows/restore-check.yml
@@ -63,7 +64,6 @@ REQUIRED_APIS=(
   pubsub.googleapis.com
   cloudscheduler.googleapis.com        # scheduled functions: outbox relay, retention, reconciliation (#114)
   storage.googleapis.com
-  firebasestorage.googleapis.com       # deny-all Storage rules (ADR 0019, #105)
   logging.googleapis.com
   monitoring.googleapis.com           # uptime check and alert policies (#61)
   cloudbilling.googleapis.com
@@ -508,18 +508,19 @@ DOCS_BUCKET="gs://$PROJECT_ID-courier-docs"
 log "Ensuring the file buckets $PROOFS_BUCKET and $DOCS_BUCKET"
 for bucket in "$PROOFS_BUCKET" "$DOCS_BUCKET"; do
   if ! "${GC[@]}" storage buckets describe "$bucket" >/dev/null 2>&1; then
-    "${GC[@]}" storage buckets create "$bucket" --location="$BACKUP_LOCATION"       --uniform-bucket-level-access --public-access-prevention >/dev/null
-    ok "created $bucket in $BACKUP_LOCATION"
+    "${GC[@]}" storage buckets create "$bucket" --location="$FILES_LOCATION" \
+      --uniform-bucket-level-access --public-access-prevention >/dev/null
+    ok "created $bucket in $FILES_LOCATION"
   fi
   "${GC[@]}" storage buckets update "$bucket" --uniform-bucket-level-access --public-access-prevention >/dev/null
   for role in roles/storage.objectCreator roles/storage.objectViewer; do
-    "${GC[@]}" storage buckets add-iam-policy-binding "$bucket"       --member="serviceAccount:$RUNTIME_SA" --role="$role" >/dev/null
+    "${GC[@]}" storage buckets add-iam-policy-binding "$bucket" \
+      --member="serviceAccount:$RUNTIME_SA" --role="$role" >/dev/null
   done
   ok "$bucket: private, objectCreator + objectViewer on this bucket only -> $RUNTIME_SA"
 done
 lifecycle_file="$(mktemp)"
-printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":%d}}]}
-' "$PROOF_RETENTION_DAYS" >"$lifecycle_file"
+printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":%d}}]}\n' "$PROOF_RETENTION_DAYS" >"$lifecycle_file"
 "${GC[@]}" storage buckets update "$PROOFS_BUCKET" --lifecycle-file="$lifecycle_file" >/dev/null
 rm -f "$lifecycle_file"
 ok "$PROOFS_BUCKET: objects deleted after $PROOF_RETENTION_DAYS days"

@@ -323,6 +323,15 @@ if (!storage || Array.isArray(storage)) {
     } else ok(`${storage.rules} present, deny-all`);
   }
 }
+// ADR 0019 §5 amendment: no Firebase Storage bucket exists, so the production deploy must
+// not target `storage` (it fails with "Firebase Storage has not been set up").
+{
+  const deploy = readFileSync(path.join(root, ".github/workflows/_deploy.yml"), "utf8");
+  const only = [...deploy.matchAll(/--only\s+([^\s\\]+)/g)].map((m) => m[1]);
+  if (only.some((targets) => targets.split(",").includes("storage"))) {
+    fail("_deploy.yml deploys `storage`, but the project has no Firebase Storage bucket (ADR 0019 §5 amendment)");
+  } else ok("_deploy.yml does not deploy Storage rules (no Firebase Storage bucket, ADR 0019)");
+}
 
 // --- No environment-specific values committed ----------------------------
 if (existsSync(path.join(root, ".firebaserc"))) {
