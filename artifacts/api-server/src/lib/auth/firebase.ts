@@ -26,6 +26,24 @@ export function verifyIdToken(idToken: string): Promise<DecodedIdToken> {
 }
 
 /**
+ * Account deletion (#165): stop the Firebase sign-in at once (disable), then delete
+ * the Firebase user when the account is anonymised. Both need the Firebase
+ * Authentication admin permission on the runtime service account.
+ */
+export async function disableFirebaseUser(uid: string): Promise<void> {
+  await getAuth(adminApp()).updateUser(uid, { disabled: true });
+}
+
+/** Delete the Firebase user; one that is already gone counts as done. */
+export async function deleteFirebaseUser(uid: string): Promise<void> {
+  try {
+    await getAuth(adminApp()).deleteUser(uid);
+  } catch (err) {
+    if ((err as { code?: unknown })?.code !== "auth/user-not-found") throw err;
+  }
+}
+
+/**
  * True for errors that mean "this token is not acceptable" (malformed, expired,
  * wrong project, revoked, bad signature), as opposed to configuration or network
  * failures, which must surface as 500 rather than masquerade as 401.

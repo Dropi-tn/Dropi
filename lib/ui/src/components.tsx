@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { cx } from "./cx";
 
 // The few components the Dropi apps use (#132). Logical directions only
@@ -119,5 +119,46 @@ export function Divider({ children }: { children?: ReactNode }) {
       {children}
       <span className="h-px flex-1 bg-line" />
     </div>
+  );
+}
+
+/**
+ * A modal question, open as long as it is rendered: native `<dialog>`, so focus stays
+ * inside, Esc closes it and focus goes back to the button that opened it. A tap outside
+ * does nothing, so nobody loses a choice by accident. `busy` keeps Esc from closing it.
+ */
+export function Dialog({
+  title,
+  busy = false,
+  onClose,
+  children,
+}: {
+  title: string;
+  busy?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close(); // still in the document here, so focus is given back
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
+      onClose={() => {
+        if (ref.current && !ref.current.open) onClose(); // the browser closed it itself
+      }}
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-xl border border-line bg-paper p-5 text-ink backdrop:bg-ink/60"
+    >
+      <h2 className="text-xl font-bold">{title}</h2>
+      {children}
+    </dialog>
   );
 }
