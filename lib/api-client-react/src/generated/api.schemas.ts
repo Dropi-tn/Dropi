@@ -972,6 +972,16 @@ export interface TrackedParcel {
   updatedAt: string;
 }
 
+export interface OrderShare {
+  /** Opaque token for the tracking page `/t/{trackingToken}` (the client builds the link on its own origin). */
+  trackingToken: string;
+  /**
+     * The recipient gives it to the courier at the door. Shown once; Dropi keeps only its hash.
+     * @pattern ^[0-9]{6}$
+     */
+  deliveryCode: string;
+}
+
 export interface Order {
   id: string;
   /** Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`). */

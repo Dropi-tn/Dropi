@@ -86,6 +86,7 @@ export * from './orderCash';
 export * from './orderEvent';
 export * from './orderEventList';
 export * from './orderList';
+export * from './orderShare';
 export * from './orderSlot';
 export * from './orderStatus';
 export * from './orderStatusChangedEvent';
