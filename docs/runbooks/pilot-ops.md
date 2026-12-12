@@ -61,6 +61,13 @@ Each order row has an **Actions** button (keyboard: Tab to it, Enter). The dialo
 - If someone else changed the order meanwhile, the dialog says so and the table refreshes: check the new status, then act again. Nothing was changed.
 - Contacts in the table are masked; reveal one only through the audited contact reveal (§4 step 1).
 
+## 4c. Support calls (#185)
+For `support` (and `admin`) staff answering a customer, sender or recipient on the phone:
+1. **Find the order** by the caller's phone number or the order code (`POST /api/v1/support/orders/search`). Results are masked; at most 50, newest first. Searches are limited to 60 per hour per person and each one is audited (never the number), so search only for the caller on the line.
+2. **Read the timeline** to see where the parcel is, and the **internal notes** left by colleagues. Add a note for anything promised or agreed; notes cannot be edited, so correct with a new note, and write the minimum personal data.
+3. **Lost tracking link or delivery code:** resend the SMS of the current status to the customer or the recipient (3 per order and 30 per person per hour, audited). Only while the `sms` setting is on.
+4. **Full contact details** only when you are about to call: use the audited contact reveal with the right reason.
+
 ## 5. Cash on delivery: collection, handover and counting
 Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; Dropi keeps the **delivery fee** from it and pays the rest to the sender.
 

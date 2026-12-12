@@ -61,6 +61,8 @@ artifacts/api-server/
                             (template `<name>_<locale>`, minimum data); runEmailRelay() claims due rows (SKIP LOCKED,
                             held until committed) and creates mail/<outboxId> in Firestore (create-only, ALREADY_EXISTS =
                             done), backoff on errors; scheduled function `emailRelay` every minute, behind the `email` flag
+  src/routes/v1/support.ts  /v1/support/*: search by phone or code (masked), timeline, internal notes, SMS resend (#185)
+  src/lib/support/          searchOrders (phone expression indexes, migration 0025), listNotes/addNote, resendSms (audited)
   src/routes/v1/courier.ts  /v1/courier/*: the courier app's shifts, jobs and status changes, role courier (#177)
   src/lib/courier/          courierOf (active profile), start/endShift, listJobs, setJobStatus (open shift, delivery
                             code via lib/tracking, then applyTransition) (#177)

@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, ordersTable, slotsTable, zonesTable, type OrderStatus } from "@workspace/db";
+import { db, ordersTable, slotsTable, zonesTable, type Order, type OrderStatus } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
 import { maskAddress } from "../privacy/mask";
 
@@ -48,22 +48,15 @@ function tunisDay(date: string): [Date, Date] {
   return [from, new Date(from.getTime() + 24 * 60 * 60 * 1000)];
 }
 
-export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Date()) {
-  const after = filters.cursor === undefined ? undefined : decodeOpsCursor(filters.cursor);
-  if (after === null) throw invalid("cursor");
-  const day = filters.date === undefined ? undefined : tunisDay(filters.date);
-
+/**
+ * Orders with their zone codes and slot, for staff lists (ops list here, support
+ * search #185). Callers add `where`, `orderBy` and `limit`; map rows with toOpsOrder().
+ * `cursorTs` is `updated_at` with microseconds (UTC), for the ops list cursor.
+ */
+export function selectMaskedOrders() {
   const pickupZone = alias(zonesTable, "pickup_zone");
   const dropoffZone = alias(zonesTable, "dropoff_zone");
-  const where: (SQL | undefined)[] = [
-    filters.status ? eq(ordersTable.status, filters.status) : undefined,
-    filters.zone ? or(eq(pickupZone.code, filters.zone), eq(dropoffZone.code, filters.zone)) : undefined,
-    day ? and(gte(slotsTable.startsAt, day[0]), lt(slotsTable.startsAt, day[1])) : undefined,
-    filters.updatedSince ? gte(ordersTable.updatedAt, filters.updatedSince) : undefined,
-    after ? sql`(${ordersTable.updatedAt}, ${ordersTable.id}) < (${after.updatedAt}::timestamptz, ${after.id}::uuid)` : undefined,
-  ];
-
-  const rows = await db
+  const query = db
     .select({
       order: ordersTable,
       cursorTs: sql<string>`to_char(${ordersTable.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
@@ -74,7 +67,51 @@ export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Da
     .from(ordersTable)
     .innerJoin(pickupZone, eq(pickupZone.id, ordersTable.pickupZoneId))
     .innerJoin(dropoffZone, eq(dropoffZone.id, ordersTable.dropoffZoneId))
-    .leftJoin(slotsTable, eq(slotsTable.id, ordersTable.slotId))
+    .leftJoin(slotsTable, eq(slotsTable.id, ordersTable.slotId));
+  return { pickupZone, dropoffZone, query };
+}
+
+type MaskedRow = {
+  order: Order;
+  pickupZoneCode: string;
+  deliveryZoneCode: string;
+  slot: { id: number; startsAt: Date; endsAt: Date } | null;
+};
+
+/** The `OpsOrder` shape: contacts masked (#104). */
+export const toOpsOrder = ({ order, pickupZoneCode, deliveryZoneCode, slot }: MaskedRow) => ({
+  id: order.id,
+  publicCode: order.publicCode,
+  status: order.status,
+  version: order.version,
+  courierId: order.courierId,
+  pickupZoneCode,
+  deliveryZoneCode,
+  pickup: maskAddress(order.pickup),
+  delivery: maskAddress(order.dropoff),
+  slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
+  size: order.size,
+  priceMillimes: order.priceMillimes,
+  codMillimes: order.codMillimes,
+  createdAt: order.createdAt,
+  updatedAt: order.updatedAt,
+});
+
+export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Date()) {
+  const after = filters.cursor === undefined ? undefined : decodeOpsCursor(filters.cursor);
+  if (after === null) throw invalid("cursor");
+  const day = filters.date === undefined ? undefined : tunisDay(filters.date);
+
+  const { pickupZone, dropoffZone, query } = selectMaskedOrders();
+  const where: (SQL | undefined)[] = [
+    filters.status ? eq(ordersTable.status, filters.status) : undefined,
+    filters.zone ? or(eq(pickupZone.code, filters.zone), eq(dropoffZone.code, filters.zone)) : undefined,
+    day ? and(gte(slotsTable.startsAt, day[0]), lt(slotsTable.startsAt, day[1])) : undefined,
+    filters.updatedSince ? gte(ordersTable.updatedAt, filters.updatedSince) : undefined,
+    after ? sql`(${ordersTable.updatedAt}, ${ordersTable.id}) < (${after.updatedAt}::timestamptz, ${after.id}::uuid)` : undefined,
+  ];
+
+  const rows = await query
     .where(and(...where))
     .orderBy(desc(ordersTable.updatedAt), desc(ordersTable.id))
     .limit(filters.limit + 1);
@@ -82,23 +119,7 @@ export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Da
   const items = rows.slice(0, filters.limit);
   const last = items.at(-1);
   return {
-    items: items.map(({ order, pickupZoneCode, deliveryZoneCode, slot }) => ({
-      id: order.id,
-      publicCode: order.publicCode,
-      status: order.status,
-      version: order.version,
-      courierId: order.courierId,
-      pickupZoneCode,
-      deliveryZoneCode,
-      pickup: maskAddress(order.pickup),
-      delivery: maskAddress(order.dropoff),
-      slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
-      size: order.size,
-      priceMillimes: order.priceMillimes,
-      codMillimes: order.codMillimes,
-      createdAt: order.createdAt,
-      updatedAt: order.updatedAt,
-    })),
+    items: items.map(toOpsOrder),
     nextCursor: rows.length > filters.limit && last ? encodeOpsCursor(last.cursorTs, last.order.id) : null,
     asOf: new Date(now.getTime() - POLL_OVERLAP_MS),
   };
