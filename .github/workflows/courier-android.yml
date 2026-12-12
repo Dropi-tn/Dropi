@@ -6,7 +6,8 @@ name: Courier app (Android)
 # - debug APK: every PR or push that touches the app, its libraries or the lockfile. It
 #   uses a placeholder google-services.json, so it needs no secrets.
 # - release AAB + APK: manual, from main, in the `courier-release` Environment, signed with
-#   the Play upload key from its secrets. Google Play holds the app signing key.
+#   the upload key from its secrets. Pilot (ADR 0024): the Owner uploads the APK to Firebase
+#   App Distribution (free); the AAB is for Play later.
 
 on:
   pull_request:
@@ -88,6 +89,9 @@ jobs:
     environment: courier-release
     env:
       EXPO_PUBLIC_API_BASE_URL: ${{ vars.COURIER_API_BASE_URL }}
+      # Pilot builds are installed from Firebase App Distribution, not Play (ADR 0024):
+      # App Check uses this registered debug token. Empty = Play Integrity.
+      EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN: ${{ secrets.COURIER_APP_CHECK_DEBUG_TOKEN }}
       DROPI_VERSION_CODE: ${{ github.run_number }}
     steps:
       - name: Checkout
@@ -136,7 +140,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/upload.keystore"
 
       # The repository is public, so workflow artifacts are downloadable by anyone: keep the
-      # signed build one day, long enough to upload it to Play internal testing (ADR 0014 §4).
+      # signed build one day, long enough to upload it to App Distribution (ADR 0024).
       - name: Upload release AAB and APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

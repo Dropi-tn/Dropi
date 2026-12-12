@@ -18,7 +18,11 @@ import { Body, Button, Centered, Title } from "./ui";
 // Courier app shell (#173, ADR 0014). Base URL, client header and Firebase are set once.
 setBaseUrl(apiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL, { allowHttp: __DEV__ }));
 setClientHeader(clientHeader(Application.nativeApplicationVersion, Application.nativeBuildVersion));
-setUpFirebase({ authEmulator: __DEV__ ? process.env.EXPO_PUBLIC_AUTH_EMULATOR : undefined, dev: __DEV__ });
+setUpFirebase({
+  authEmulator: __DEV__ ? process.env.EXPO_PUBLIC_AUTH_EMULATOR : undefined,
+  dev: __DEV__,
+  appCheckDebugToken: process.env.EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN || undefined,
+});
 
 const phoneSignIn: PhoneSignIn = {
   async start(phone) {

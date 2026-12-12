@@ -56,3 +56,19 @@ describe("apiBaseUrl", () => {
     expect(apiBaseUrl("http://10.0.2.2:5000", { allowHttp: true })).toBe("http://10.0.2.2:5000");
   });
 });
+
+describe("appCheckProvider (ADR 0024)", () => {
+  // firebase.ts imports native modules; the helper is pure.
+  jest.mock("@react-native-firebase/app", () => ({}));
+  jest.mock("@react-native-firebase/app-check", () => ({}));
+  jest.mock("@react-native-firebase/auth", () => ({}));
+  const { appCheckProvider } = jest.requireActual<typeof import("../firebase")>("../firebase");
+  it("debug in dev and with the emulator", () => {
+    expect(appCheckProvider({ dev: true })).toEqual({ provider: "debug" });
+    expect(appCheckProvider({ dev: false, authEmulator: "10.0.2.2:9099" })).toEqual({ provider: "debug" });
+  });
+  it("a registered debug token for pilot builds, else Play Integrity", () => {
+    expect(appCheckProvider({ dev: false, appCheckDebugToken: "tok" })).toEqual({ provider: "debug", debugToken: "tok" });
+    expect(appCheckProvider({ dev: false })).toEqual({ provider: "playIntegrity" });
+  });
+});

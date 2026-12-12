@@ -271,9 +271,9 @@ CI and local tests use the **Auth emulator** (`firebase emulators:exec --only au
 Console steps for the Owner, once the courier app ships to testers ([artifacts/courier/README.md](../artifacts/courier/README.md)). There is no `dropi-tn-dev` (see §6): the app is tested on `dropi-tn` with Firebase **test phone numbers**. Flags are global (ADR 0012): `courier_app` must be **on** for testers to get past the "not open yet" screen, and the `courier` role (granted only to testers) is what limits who gets in.
 1. **Firebase console → Project settings → Add app → Android**, package `tn.dropi.courier`. Download `google-services.json`; it goes into the GitHub Environment variable `COURIER_GOOGLE_SERVICES_JSON` (not the repository).
 2. Create the upload key offline (`keytool`, command in the README) and the GitHub Environment **`courier-release`** (branch `main` only, required reviewer) with the variables and secrets listed in the README.
-3. **Play Console**: create the app, opt in to Play App Signing, run *Courier app (Android)* with *release* on `main`, and upload the AAB to **Internal testing** by hand; add the testers.
-4. Add the **SHA-256** of the upload key and of Play's app signing key to the Firebase Android app (phone sign-in on Android and Play Integrity need them).
-5. **App Check → Apps → the Android app → Play Integrity**: register it (link the Play app in the Play Console's *App integrity* page).
+3. **App Check → Apps → the Android app → Manage debug tokens**: add a token; put it in the `courier-release` secret `COURIER_APP_CHECK_DEBUG_TOKEN` (pilot without Play, ADR 0024, PR #438). Rotate it by adding a new one, rebuilding, and deleting the old one.
+4. Add the **SHA-256** of the upload key to the Firebase Android app (phone sign-in on Android needs it): `keytool -list -v -keystore upload.keystore -alias upload`.
+5. Run *Courier app (Android)* with *release* on `main`, then **App Distribution → Releases**: upload `app-release.apk` (from the run's artifact, kept 1 day), to the tester group `couriers`. Free; no Play account. Later, for Play: Play App Signing, the AAB, Play's SHA-256, and App Check Play Integrity instead of the debug token.
 6. Grant `courier` to each tester (§8, *Granting staff and courier roles*) and turn on `courier_app` (§8, *Turning a feature flag on or off*); only accounts with the role get past the sign-in.
 
 ## 4. Service accounts and IAM
