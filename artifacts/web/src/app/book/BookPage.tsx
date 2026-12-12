@@ -1,11 +1,10 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import {
   createOrder,
   createQuote,
   getGetConfigQueryKey,
   getListAddressesQueryKey,
   getListSlotsQueryKey,
-  listSlots,
   useListAddresses,
   type Address,
   type ParcelSize,
@@ -14,16 +13,17 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Input, Label, Loading, Notice, PageTitle } from "@workspace/ui";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
 import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
 import { governorateMessage } from "../addresses/governorates";
+import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, type MessageId } from "../messages";
 import { ORDERS_QUERY_KEY } from "../orders/OrdersPage";
-import { createKeyRing, dayAsDate, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
+import { createKeyRing, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
 
 // Booking flow (#151), following docs/ux/booking-flow.md: addresses -> size -> slot
 // -> price -> cash on delivery -> confirm. Prices, capacity and the COD cap are the
@@ -57,8 +57,7 @@ export function BookPage() {
   const [fromId, setFromId] = useState<string | null>(null);
   const [toId, setToId] = useState<string | null>(null);
   const [size, setSize] = useState<ParcelSize | null>(null);
-  const days = useMemo(() => tunisDays(new Date()), []);
-  const [day, setDay] = useState(days[0]);
+  const [day, setDay] = useState(() => tunisDays(new Date())[0]);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [codOn, setCodOn] = useState(false);
   const [codText, setCodText] = useState("");
@@ -108,11 +107,6 @@ export function BookPage() {
   });
 
   const slotParams = { zone: from?.zoneCode ?? "", date: day };
-  const slots = useQuery({
-    queryKey: getListSlotsQueryKey(slotParams),
-    queryFn: () => listSlots(slotParams),
-    enabled: step === "slot" && Boolean(from?.zoneCode),
-  });
 
   const codMillimes = codOn ? parseDinars(codText) : 0;
   const codError: MessageId | null = !codOn
@@ -313,58 +307,7 @@ export function BookPage() {
       {step === "slot" && (
         <fieldset className="space-y-3">
           <legend>{title("book.step.slot")}</legend>
-          <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t("book.day")}>
-            {days.map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={d === day}
-                onClick={() => {
-                  setDay(d);
-                  setSlot(null);
-                }}
-                className="shrink-0 cursor-pointer rounded-full border border-line px-3 py-2 text-sm font-bold aria-pressed:bg-green aria-pressed:text-paper"
-              >
-                {formatDateTime(dayAsDate(d), lang, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}
-              </button>
-            ))}
-          </div>
-          {slots.isPending ? (
-            <Loading>{t("loading")}</Loading>
-          ) : slots.isError ? (
-            <Alert>{t(errorMessageId(apiReason(slots.error)))}</Alert>
-          ) : slots.data.items.length === 0 ? (
-            <Notice>{t("book.slot.none")}</Notice>
-          ) : (
-            slots.data.items.map((s) => {
-              const full = s.remaining === 0;
-              return (
-                <label
-                  key={s.id}
-                  className={cx(
-                    "flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border bg-white p-4",
-                    slot?.id === s.id ? "border-green ring-2 ring-green" : "border-line",
-                    full && "cursor-not-allowed opacity-60",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="slot"
-                    className="sr-only"
-                    disabled={full}
-                    checked={slot?.id === s.id}
-                    onChange={() => setSlot(s)}
-                  />
-                  <span className="font-bold">
-                    {time(s.startsAt)} – {time(s.endsAt)}
-                  </span>
-                  <span className="text-sm text-muted">
-                    {full ? t("book.slot.full") : s.remaining <= 3 ? t("book.slot.fewLeft", { n: s.remaining }) : ""}
-                  </span>
-                </label>
-              );
-            })
-          )}
+          <SlotPicker zone={slotParams.zone} day={day} onDayChange={setDay} value={slot} onChange={setSlot} />
         </fieldset>
       )}
 

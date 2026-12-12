@@ -33,6 +33,9 @@ artifacts/api-server/
   src/routes/v1/ops-contact-reveal.ts  POST /v1/ops/orders/{id}/contact-reveal: audited reveal for staff (#104)
   src/lib/privacy/          mask.ts: maskPhone/maskName/maskAddress for staff screens (lists show masked data by
                             default, #104); reveal.ts: revealOrderContact(), read + audit in one transaction
+                            account.ts: exportAccountData, requestAccountDeletion (close + revoke at once),
+                            purgeDeletedAccounts after a 14-day grace period (#165); CLI src/cli/purge-deleted-accounts.ts
+  src/routes/v1/me-data.ts  GET /v1/me/export, POST /v1/me/deletion (#165)
   src/routes/v1/ops-cash.ts POST /v1/ops/orders/{id}/cash-collection, /cash-remittance, GET /v1/ops/cash-report:
                             pilot cash on delivery, ops/admin, `pilot_cash` setting (#169)
   src/lib/cash/             recordCashCollection (corrections need a reason, frozen once remitted), recordRemittance,

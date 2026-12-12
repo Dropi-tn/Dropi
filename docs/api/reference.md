@@ -1033,7 +1033,67 @@ Request body (`application/json`, required): [TrackingLookupInput](#trackinglook
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 429 | Too many lookups (#103): more than 30 per 10 minutes from one IP address. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/me/deletion`
+
+Delete the signed-in user's account (#165).
+
+Needs `{"confirm": true}`. Signs the user out everywhere at once and closes the account: from now on every call answers 401. Personal data is anonymised after a 14-day grace period (support can still restore the account until then): phone number, addresses and quotes are removed and the Firebase sign-in is deleted. Orders and cash records stay as the retention register requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for staff or courier accounts (`staff_account`: an admin removes those).
+
+- Operation: `deleteMe` · Tag: me · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+Request body (`application/json`, required): [AccountDeletionInput](#accountdeletioninput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 202 | The account is closed; anonymisation is scheduled | [AccountDeletion](#accountdeletion) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/me/export`
+
+Download everything Dropi stores about the signed-in user (#165).
+
+The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
+
+- Operation: `exportMyData` · Tag: me · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The export (sent as a file download) | [AccountExport](#accountexport) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | More than 5 exports in an hour. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
+
 ## Schemas
+
+### AccountDeletion
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `deletedAt` | string (date-time) | yes |  |
+| `anonymiseAfter` | string (date-time) | yes | When the personal data is anonymised (end of the grace period). |
+
+### AccountDeletionInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `confirm` | `true` | yes | The user confirmed the deletion in the app. |
+
+### AccountExport
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `exportedAt` | string (date-time) | yes |  |
+| `account` | object | yes |  |
+| `addresses` | [ExportedAddress](#exportedaddress)[] | yes |  |
+| `quotes` | object[] | yes |  |
+| `orders` | object[] | yes |  |
+| `paymentCustomers` | object[] | yes | The user's customer id at the payment provider (#110). |
+| `courierApplications` | object[] | yes | Courier applications, with the metadata of their documents (never the files). |
 
 ### Address
 
@@ -1269,6 +1329,25 @@ Type: map of string.
 Stable machine-readable error codes (ADR 0006).
 
 Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_found`, `conflict`, `idempotency_mismatch`, `idempotency_in_progress`, `rate_limited`, `payload_too_large`, `app_version_unsupported`, `out_of_area`, `internal`, `unavailable`.
+
+### ExportedAddress
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `label` | string \| null | yes |  |
+| `governorate` | string | yes |  |
+| `delegation` | string \| null | yes |  |
+| `area` | string \| null | yes |  |
+| `landmark` | string | yes |  |
+| `street` | string \| null | yes |  |
+| `lat` | number \| null | yes |  |
+| `lng` | number \| null | yes |  |
+| `recipientName` | string | yes |  |
+| `recipientPhoneE164` | string | yes |  |
+| `createdAt` | string (date-time) | yes |  |
+| `updatedAt` | string (date-time) | yes |  |
+| `deletedAt` | string (date-time) \| null (date-time) | yes |  |
 
 ### HealthStatus
 

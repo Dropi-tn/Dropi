@@ -7,6 +7,7 @@ import addressesRouter from "./addresses";
 import catalogRouter from "./catalog";
 import configRouter from "./config";
 import meRouter from "./me";
+import meDataRouter from "./me-data";
 import opsAnomaliesRouter from "./ops-anomalies";
 import opsCashRouter from "./ops-cash";
 import opsShopPayoutsRouter from "./ops-shop-payouts";
@@ -50,7 +51,9 @@ export const V1_ROUTES: V1Routes = {
   // pilot cash (#169), shop statements and payouts (#192), anomaly report (#108); roles checked inside with
   // requireRole().
   // Shop API keys (#193): shop members of that shop and admins.
+  // Own data export and account deletion (#165).
   userRoutes: [
+    meDataRouter,
     addressesRouter,
     quotesRouter,
     ordersRouter,
