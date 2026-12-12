@@ -103,6 +103,8 @@ export async function setJobStatus(userId: string, courierId: string, input: Cou
   if ((input.to === "failed_attempt" || input.to === "returned") && !input.reason) {
     throw new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: ["reason"] });
   }
+  // The shift check is not part of the transition's transaction: a shift ended a moment
+  // before still lets this change through. Accepted: shifts are for planning, not access.
   if (!(await openShift(courierId))) throw conflict("not_on_shift", "Start your shift first.");
   const [order] = await db
     .select({ courierId: ordersTable.courierId, status: ordersTable.status, codeHash: ordersTable.deliveryCodeHash })
@@ -111,7 +113,10 @@ export async function setJobStatus(userId: string, courierId: string, input: Cou
   // Not this courier's order: the same answer as an order that does not exist.
   if (!order || order.courierId !== courierId) throw notFound();
 
-  if (input.to === "delivered" && order.codeHash !== null && order.status === "in_transit") {
+  // Whenever the order has a code, delivering needs it, whatever status was read above:
+  // that read is outside the transition's transaction, so a concurrent change (a retry
+  // to in_transit, an ops action) must not let a delivery skip the check (review #396).
+  if (input.to === "delivered" && order.codeHash !== null) {
     if (!input.deliveryCode) {
       throw new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: ["deliveryCode"] });
     }

@@ -1134,7 +1134,7 @@ Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_tr
 
 Record a pickup, departure, delivery, failed attempt or return (#177).
 
-Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe.
+Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
 
 - Operation: `setCourierJobStatus` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -1375,12 +1375,12 @@ Type: map of string.
 | `id` | string (uuid) | yes |  |
 | `publicCode` | string | yes |  |
 | `status` | [OrderStatus](#orderstatus) | yes |  |
-| `version` | integer | yes |  |
+| `version` | integer | yes | min `0` |
 | `pickup` | [AddressSnapshot](#addresssnapshot) | yes |  |
 | `delivery` | [AddressSnapshot](#addresssnapshot) | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
-| `codMillimes` | integer | yes | Cash to collect from the recipient (0 = none). |
+| `codMillimes` | integer | yes | Cash to collect from the recipient (0 = none).; min `0` |
 | `needsDeliveryCode` | boolean | yes | Delivering needs the recipient's code. |
 
 ### CourierJobChange
@@ -1389,7 +1389,7 @@ Type: map of string.
 |---|---|---|---|
 | `id` | string (uuid) | yes |  |
 | `status` | [OrderStatus](#orderstatus) | yes |  |
-| `version` | integer | yes |  |
+| `version` | integer | yes | min `0` |
 
 ### CourierJobList
 

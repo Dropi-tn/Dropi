@@ -60,7 +60,6 @@ artifacts/api-server/
   src/routes/v1/courier.ts  /v1/courier/*: the courier app's shifts, jobs and status changes, role courier (#177)
   src/lib/courier/          courierOf (active profile), start/endShift, listJobs, setJobStatus (open shift, delivery
                             code via lib/tracking, then applyTransition) (#177)
-  src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103)
   src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103);
                             ETag / If-None-Match → 304 for the polling tracking page (#161)
   src/lib/tracking/         link tokens (128-bit, SHA-256 stored, expire 7 days after the final status), delivery

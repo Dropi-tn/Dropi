@@ -1864,6 +1864,12 @@ export const EndCourierShiftResponse = zod.object({
  * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
  * @summary The signed-in courier's current jobs and shift (#177)
  */
+export const listCourierJobsResponseItemsItemVersionMin = 0;
+
+export const listCourierJobsResponseItemsItemCodMillimesMin = 0;
+
+
+
 export const ListCourierJobsResponse = zod.object({
   "shift": zod.union([zod.object({
   "id": zod.string(),
@@ -1874,7 +1880,7 @@ export const ListCourierJobsResponse = zod.object({
   "id": zod.uuid(),
   "publicCode": zod.string(),
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
-  "version": zod.int(),
+  "version": zod.int().min(listCourierJobsResponseItemsItemVersionMin),
   "pickup": zod.object({
   "governorate": zod.string(),
   "delegation": zod.string().nullable(),
@@ -1903,14 +1909,14 @@ export const ListCourierJobsResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
-  "codMillimes": zod.int().describe('Cash to collect from the recipient (0 = none).'),
+  "codMillimes": zod.int().min(listCourierJobsResponseItemsItemCodMillimesMin).describe('Cash to collect from the recipient (0 = none).'),
   "needsDeliveryCode": zod.boolean().describe('Delivering needs the recipient\'s code.')
 }))
 })
 
 
 /**
- * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe.
+ * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
  * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
  */
 export const SetCourierJobStatusParams = zod.object({
@@ -1934,10 +1940,14 @@ export const SetCourierJobStatusBody = zod.object({
   "reason": zod.string().regex(setCourierJobStatusBodyReasonRegExp).optional().describe('A code, required for `failed_attempt` and `returned` (e.g. `recipient_absent`).')
 })
 
+export const setCourierJobStatusResponseVersionMin = 0;
+
+
+
 export const SetCourierJobStatusResponse = zod.object({
   "id": zod.uuid(),
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
-  "version": zod.int()
+  "version": zod.int().min(setCourierJobStatusResponseVersionMin)
 })
 
 

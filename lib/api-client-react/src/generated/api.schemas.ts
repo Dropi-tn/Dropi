@@ -1402,12 +1402,16 @@ export interface CourierJob {
   id: string;
   publicCode: string;
   status: OrderStatus;
+  /** @minimum 0 */
   version: number;
   pickup: AddressSnapshot;
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
-  /** Cash to collect from the recipient (0 = none). */
+  /**
+     * Cash to collect from the recipient (0 = none).
+     * @minimum 0
+     */
   codMillimes: number;
   /** Delivering needs the recipient's code. */
   needsDeliveryCode: boolean;
@@ -1416,6 +1420,7 @@ export interface CourierJob {
 export interface CourierJobChange {
   id: string;
   status: OrderStatus;
+  /** @minimum 0 */
   version: number;
 }
 

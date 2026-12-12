@@ -203,6 +203,30 @@ describe.skipIf(!hasDb)("courier shifts, jobs and status changes (#177)", () => 
     expect((await q("select status from orders where id = $1", [job.id])).rows[0]).toEqual({ status: "in_transit" });
   });
 
+  it("never delivers without the code, even when a retry to in_transit races with the delivery (review #396)", async () => {
+    const job = await assignedOrder(ids.courier);
+    await status("courier", job.id, { to: "picked_up", version: 1 });
+    await status("courier", job.id, { to: "in_transit", version: 2 });
+    await status("courier", job.id, { to: "failed_attempt", version: 3, reason: "recipient_absent" });
+    // From failed_attempt, a delivery with no code is refused up front (it used to reach the lifecycle check).
+    const early = await status("courier", job.id, { to: "delivered", version: 5 });
+    expect(early.status).toBe(400);
+    expect(early.body.details.invalid).toEqual(["deliveryCode"]);
+    // The race: a retry to in_transit (version 4) and a delivery without a code that
+    // already expects the retry's version (5). Whatever the order, no code means no delivery.
+    const [retry, deliver] = await Promise.all([
+      status("courier", job.id, { to: "in_transit", version: 4 }),
+      status("courier", job.id, { to: "delivered", version: 5 }),
+    ]);
+    expect(retry.body.status).toBe("in_transit");
+    expect(deliver.status).toBe(400);
+    expect((await q("select status from orders where id = $1", [job.id])).rows[0]).toEqual({ status: "in_transit" });
+    // With the right code it goes through.
+    expect((await status("courier", job.id, { to: "delivered", version: 5, deliveryCode: job.code })).body.status).toBe(
+      "delivered",
+    );
+  });
+
   it("records a failed attempt and a return with a reason; delivers without a code when none was issued", async () => {
     const job = await assignedOrder(ids.courier);
     await status("courier", job.id, { to: "picked_up", version: 1 });
@@ -227,7 +251,9 @@ describe.skipIf(!hasDb)("courier shifts, jobs and status changes (#177)", () => 
     expect((await status("courier", randomUUID(), { to: "picked_up", version: 1 })).status).toBe(404);
     const job = await assignedOrder(ids.courier);
     expect((await status("courier", job.id, { to: "picked_up", version: 0 })).body.details.reason).toBe("stale_version");
-    expect((await status("courier", job.id, { to: "delivered", version: 1 })).body.details.reason).toBe("transition_not_allowed");
+    expect((await status("courier", job.id, { to: "delivered", version: 1, deliveryCode: job.code })).body.details.reason).toBe(
+      "transition_not_allowed",
+    );
     expect((await status("courier", job.id, { to: "cancelled", version: 1 })).status).toBe(400);
     expect(
       (

@@ -10,5 +10,6 @@ import type { OrderStatus } from './orderStatus';
 export interface CourierJobChange {
   id: string;
   status: OrderStatus;
+  /** @minimum 0 */
   version: number;
 }

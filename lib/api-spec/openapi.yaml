@@ -2021,7 +2021,10 @@ paths:
         with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try
         answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one.
         `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409
-        `stale_version`). The `Idempotency-Key` makes offline replays safe.
+        `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is
+        stored with its key, 4xx included, so after a 4xx the app must send the corrected
+        request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code
+        stays locked until ops issue a new one.
       security:
         - bearerAuth: []
       parameters:
@@ -3902,6 +3905,7 @@ components:
           $ref: "#/components/schemas/OrderStatus"
         version:
           type: integer
+          minimum: 0
         pickup:
           $ref: "#/components/schemas/AddressSnapshot"
         delivery:
@@ -3914,6 +3918,7 @@ components:
           $ref: "#/components/schemas/ParcelSize"
         codMillimes:
           type: integer
+          minimum: 0
           description: Cash to collect from the recipient (0 = none).
         needsDeliveryCode:
           type: boolean
@@ -3930,6 +3935,7 @@ components:
           $ref: "#/components/schemas/OrderStatus"
         version:
           type: integer
+          minimum: 0
     CourierJobList:
       type: object
       additionalProperties: false
