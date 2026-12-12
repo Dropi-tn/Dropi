@@ -16,6 +16,7 @@ describe("parseRuntimeConfig", () => {
       sms_daily_cap: 200,
       webhooks: false,
       shop_payouts: false,
+      retention_apply: false,
       pilot_cities: [],
       support_phone: null,
       support_whatsapp: false,
