@@ -18,6 +18,7 @@
 # Settings (environment):
 #   DATABASE_URL  a throwaway local Postgres (default postgres://postgres:postgres@localhost:55432/dropi_local).
 #                 Never Neon: the script refuses it.
+#   PG_CONTAINER  Docker container of that Postgres, used by `link` when psql is missing (default dropi-ci-pg)
 #   AVD           emulator image (default: Pixel_8_API_35 if it exists, else the first one)
 #   ANDROID_HOME  Android SDK (default ~/Android/Sdk)
 #   JAVA_HOME     a JDK 17 for Gradle (default: the first ~/.jdks/*17* found)
@@ -39,6 +40,7 @@ API_PORT=8787
 METRO_PORT=8081
 AUTH_PORT=9099
 APP_ID=tn.dropi.courier
+PG_CONTAINER="${PG_CONTAINER:-dropi-ci-pg}" # the local throwaway Postgres (docs/engineering/testing.md)
 APK="$courier/android/app/build/outputs/apk/debug/app-debug.apk"
 
 say() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
@@ -242,7 +244,23 @@ link() {
     await pool.end();')"
   [ -n "$uid" ] || die "No account yet: sign in on the emulator first."
   say "Giving the newest account courier jobs and demo data..."
-  DATABASE_URL_DIRECT="$DATABASE_URL" "$root/infra/seed-demo.sh" --apply --owner-uid "$uid"
+  local path="$PATH"
+  if ! command -v psql >/dev/null && matches "^$PG_CONTAINER\$" docker ps --format '{{.Names}}'; then
+    # No Postgres client here: use the one in the local throwaway container, which needs
+    # the seed files at the same path and sees the database on its own port 5432.
+    say "No psql on this machine: using the one in the $PG_CONTAINER container."
+    docker exec "$PG_CONTAINER" mkdir -p "$root/lib/db/seed"
+    docker cp "$root/lib/db/seed/." "$PG_CONTAINER:$root/lib/db/seed/" >/dev/null
+    mkdir -p "$state/bin"
+    cat >"$state/bin/psql" <<EOS
+#!/usr/bin/env bash
+url="\${1/localhost:55432/localhost:5432}"; shift
+exec docker exec -i "$PG_CONTAINER" psql "\$url" "\$@"
+EOS
+    chmod +x "$state/bin/psql"
+    path="$state/bin:$PATH"
+  fi
+  PATH="$path" DATABASE_URL_DIRECT="$DATABASE_URL" "$root/infra/seed-demo.sh" --apply --owner-uid "$uid"
   say "Done. In the app, pull to refresh the job list."
 }
 
