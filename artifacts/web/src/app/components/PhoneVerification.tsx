@@ -1,4 +1,10 @@
-import { linkWithPhoneNumber, RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from "firebase/auth";
+import {
+  linkWithPhoneNumber,
+  reauthenticateWithPhoneNumber,
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  type ConfirmationResult,
+} from "firebase/auth";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "../../shared/auth";
 import { useLang, useT } from "../../shared/i18n";
@@ -8,7 +14,9 @@ import { errorMessageId, firebaseCode, type MessageId } from "../messages";
 
 // Number (+216 and 8 digits) -> SMS code, used two ways:
 // - "sign-in": phone sign-in (signInWithPhoneNumber, #133);
-// - "link": a Google/email account verifies its number once (linkWithPhoneNumber, ADR 0016).
+// - "link": a Google/email account verifies its number once (linkWithPhoneNumber, ADR 0016);
+// - "reauth": the signed-in user proves it is still them before deleting the account
+//   (reauthenticateWithPhoneNumber, #166); every account has a verified number (ADR 0016).
 // No time limit on typing the code; resend after a countdown.
 
 const RESEND_AFTER_S = 30;
@@ -28,7 +36,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 type Props = {
-  mode: "sign-in" | "link";
+  mode: "sign-in" | "link" | "reauth";
   /** Called once the number is verified (signed in, or linked). Errors are the caller's to show via `error`. */
   onVerified: () => Promise<void>;
   /** Called just before the code is checked (the Firebase user may change right after). */
@@ -83,10 +91,13 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
     verifier.current = new RecaptchaVerifier(auth!, container, { size: "invisible" });
     auth!.languageCode = lang; // SMS and reCAPTCHA in the user's language
     const number = `+216${digits}`;
+    const user = auth!.currentUser;
     const sending =
-      mode === "link" && auth!.currentUser
-        ? linkWithPhoneNumber(auth!.currentUser, number, verifier.current)
-        : signInWithPhoneNumber(auth!, number, verifier.current);
+      mode === "link" && user
+        ? linkWithPhoneNumber(user, number, verifier.current)
+        : mode === "reauth" && user
+          ? reauthenticateWithPhoneNumber(user, number, verifier.current)
+          : signInWithPhoneNumber(auth!, number, verifier.current);
     return withTimeout(sending, SEND_TIMEOUT_MS);
   }
 
