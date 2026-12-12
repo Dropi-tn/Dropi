@@ -16,6 +16,9 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-12
+- **Changed:** `POST /api/v1/me/deletion` (#417) needs a recent sign-in: a token whose `auth_time` is more than 5 minutes old answers 401 `unauthenticated` with `details.reason = reauth_required`. Re-authenticate (SMS code), refresh the ID token and retry. The app already re-authenticates before deleting (#166).
+
 ## 2026-12-11
 - **Added:** `POST /api/v1/tracking` (#161) answers `courierFirstName` (while a courier carries the parcel, else null) and `recipientInitials` (e.g. `L. B. A.`), and an `ETag`; sending it back in `If-None-Match` answers 304 without a body while nothing changed. The token stays in the body (#103), so there is no `GET /track/{token}`.
 - **Added:** ops actions for the ops-assisted pilot (#158), roles `ops`/`admin`, every change audited: `GET /api/v1/ops/couriers` (active couriers by name), `POST /api/v1/ops/orders/{id}/assignment` (assign a `booked` order or reassign an `assigned` one; 409 `stale_version`, `courier_unavailable`, `already_assigned`, `transition_not_allowed`) and `POST /api/v1/ops/orders/{id}/status` (lifecycle changes on a courier's or customer's behalf, `reason` code required). Schemas `OpsCourier`, `OpsCourierList`, `AssignCourierInput`, `OpsStatusInput`, `OpsOrderChange`.

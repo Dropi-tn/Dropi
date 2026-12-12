@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { DeleteMeBody, DeleteMeResponse, ExportMyDataResponse } from "@workspace/api-zod";
 import { ApiHttpError } from "../../lib/api-error";
 import { exportAccountData, requestAccountDeletion } from "../../lib/privacy/account";
-import { principalOf } from "../../middlewares/auth";
+import { principalOf, requireRecentSignIn } from "../../middlewares/auth";
 import { rateLimit } from "../../middlewares/rate-limit";
 
 // Data-subject rights (#165): export everything about oneself, and delete one's
@@ -19,7 +19,9 @@ router.get("/me/export", exportPerUser, async (req, res) => {
   res.json(data);
 });
 
-router.post("/me/deletion", async (req, res) => {
+// A stolen token or an unattended session must not close the account (#417): the user
+// re-authenticated (SMS code) within the last 5 minutes.
+router.post("/me/deletion", requireRecentSignIn(), async (req, res) => {
   if (!DeleteMeBody.safeParse(req.body ?? {}).success) {
     throw new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: ["confirm"] });
   }

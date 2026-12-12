@@ -72,6 +72,26 @@ export const authenticate: RequestHandler = async (req: Request, _res: Response,
   next();
 };
 
+/** How recent a sign-in must be for the most sensitive actions (#417). */
+export const RECENT_SIGN_IN_SECONDS = 5 * 60;
+
+/**
+ * Refuses tokens whose `auth_time` (the last real sign-in or re-authentication, not a token
+ * refresh) is older than `maxAgeSeconds`: 401 `unauthenticated` with
+ * `details.reason = reauth_required`, so the app asks for the SMS code again (#417).
+ * Use after `authenticate`.
+ */
+export function requireRecentSignIn(maxAgeSeconds = RECENT_SIGN_IN_SECONDS, now: () => number = Date.now): RequestHandler {
+  return (req, _res, next) => {
+    const authTime = req.auth?.token.auth_time;
+    if (typeof authTime !== "number" || now() / 1000 - authTime > maxAgeSeconds) {
+      next(unauthenticated("Confirm it's you: sign in again to continue.", { reason: "reauth_required" }));
+      return;
+    }
+    next();
+  };
+}
+
 /** The principal of a request that passed `requireUser`. */
 export function principalOf(req: Request): Principal {
   const principal = req.auth?.principal;

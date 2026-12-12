@@ -18,10 +18,11 @@ vi.mock("../src/lib/auth/firebase", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/lib/auth/firebase")>();
   return {
     ...original,
-    // "Bearer tok-<firebase uid>"
+    // "Bearer tok-<firebase uid>" (signed in 5 s ago), "Bearer old-<firebase uid>" (10 minutes ago, #417)
     verifyIdToken: vi.fn(async (token: string) => {
-      if (!token.startsWith("tok-")) throw Object.assign(new Error("bad"), { code: "auth/argument-error" });
-      return { uid: token.slice(4), auth_time: Math.floor(Date.now() / 1000) - 5, firebase: { sign_in_provider: "phone" } };
+      const age = token.startsWith("tok-") ? 5 : token.startsWith("old-") ? 600 : null;
+      if (age === null) throw Object.assign(new Error("bad"), { code: "auth/argument-error" });
+      return { uid: token.slice(4), auth_time: Math.floor(Date.now() / 1000) - age, firebase: { sign_in_provider: "phone" } };
     }),
     disableFirebaseUser: vi.fn(async (uid: string) => {
       firebase.disabled.push(uid);
@@ -194,6 +195,21 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
     expect((await del(staff.uid, { confirm: true })).body.details.reason).toBe("staff_account");
     for (const who of [busy, staff]) expect((await userRow(who.user)).deleted_at).toBeNull();
     expect(firebase.disabled).not.toContain(busy.uid);
+  });
+
+  it("needs a sign-in from the last 5 minutes (#417)", async () => {
+    const me = await customer("Ghada");
+    const stale = await request(app)
+      .post("/api/v1/me/deletion")
+      .set("Authorization", `Bearer old-${me.uid}`)
+      .send({ confirm: true });
+    expect(stale.status).toBe(401);
+    expect(stale.body.details.reason).toBe("reauth_required");
+    expect((await userRow(me.user)).deleted_at).toBeNull();
+    expect(firebase.disabled).not.toContain(me.uid);
+    // The export does not need it (#417 scope: deletion only).
+    expect((await request(app).get("/api/v1/me/export").set("Authorization", `Bearer old-${me.uid}`)).status).toBe(200);
+    expect((await as(me.uid, request(app).post("/api/v1/me/deletion").send({ confirm: true }))).status).toBe(202);
   });
 
   it("closes the account at once, then anonymises it after the grace period, once", async () => {
