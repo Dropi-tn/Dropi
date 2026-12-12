@@ -971,6 +971,28 @@ Request body (`application/json`, required): [CancelOrderInput](#cancelorderinpu
 | 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/orders/{id}/share`
+
+Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024).
+
+Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token and a **new** 6-digit delivery code: the previous code stops working and its attempt counter resets; earlier tracking links keep working. Allowed while the order is `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409 `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep the code in clear text; a retry simply issues a newer code. The response is shown once and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+
+- Operation: `shareOrder` · Tag: orders · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The new tracking token and delivery code | [OrderShare](#ordershare) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | More than 5 shares of this order today (`rate_limited`, with `Retry-After`) | [ApiError](#apierror) (`application/json`) |
+
 ### `POST /api/v1/orders/{id}/reschedule`
 
 Move one's own order to another pickup slot (#153).
@@ -1636,6 +1658,13 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 |---|---|---|---|
 | `items` | [Order](#order)[] | yes |  |
 | `nextCursor` | string \| null | yes |  |
+
+### OrderShare
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `trackingToken` | string | yes | Opaque token for the tracking page `/t/{trackingToken}` (the client builds the link on its own origin). |
+| `deliveryCode` | string | yes | The recipient gives it to the courier at the door. Shown once; Dropi keeps only its hash.; pattern `^[0-9]{6}$` |
 
 ### OrderSlot
 

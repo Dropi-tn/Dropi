@@ -17,6 +17,7 @@ import { governorateMessage } from "../addresses/governorates";
 import { errorMessageId } from "../messages";
 import { formatPhone } from "../phone";
 import { OrderActions } from "./OrderActions";
+import { ShareWithRecipient } from "./ShareWithRecipient";
 import { useRouteLabel, useSlotRange } from "./OrdersPage";
 import { isFinal, POLL_MS, statusMessage } from "./status";
 import { StatusChip } from "./StatusChip";
@@ -124,6 +125,8 @@ function OrderDetail({
           <Place address={order.delivery} />
         </Row>
       </dl>
+
+      <ShareWithRecipient order={order} />
 
       <OrderActions order={order} />
 

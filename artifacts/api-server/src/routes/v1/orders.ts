@@ -11,14 +11,17 @@ import {
   ListOrdersResponse,
   RescheduleOrderBody,
   RescheduleOrderResponse,
+  ShareOrderResponse,
 } from "@workspace/api-zod";
 import { ApiHttpError, notFound } from "../../lib/api-error";
 import { flags } from "../../lib/flags";
 import { createOrder } from "../../lib/orders/create-order";
 import { cancelOwnOrder, rescheduleOwnOrder } from "../../lib/orders/customer-changes";
 import { getOrder, listOrderEvents, listOrders } from "../../lib/orders/read";
+import { shareOwnOrder } from "../../lib/orders/share";
 import { principalOf } from "../../middlewares/auth";
 import { idempotent } from "../../middlewares/idempotency";
+import { rateLimit } from "../../middlewares/rate-limit";
 
 // /api/v1/orders: book a delivery from a quote (#147), list and read the caller's
 // own orders and their timeline (#148), cancel or reschedule them before pickup (#153). Mounted in `userRoutes`; another user's
@@ -83,5 +86,25 @@ router.post("/orders/:id/reschedule", idempotent(), async (req, res) => {
   );
   res.json(RescheduleOrderResponse.parse(order));
 });
+
+// The sender gets the recipient's link and code to forward them (ADR 0024). No
+// idempotent(): a stored replay would keep the code in clear text. 5 per order per day.
+router.post(
+  "/orders/:id/share",
+  rateLimit({
+    name: "order-share",
+    limit: 5,
+    windowMs: 24 * 60 * 60 * 1000,
+    key: (req) => {
+      const id = GetOrderParams.safeParse(req.params).data?.id;
+      return id && `${principalOf(req).userId}:${id}`;
+    },
+  }),
+  async (req, res) => {
+    const shared = await shareOwnOrder(principalOf(req).userId, idOf(req.params), req);
+    res.setHeader("Cache-Control", "no-store");
+    res.json(ShareOrderResponse.parse(shared));
+  },
+);
 
 export default router;

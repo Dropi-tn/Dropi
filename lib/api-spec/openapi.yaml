@@ -1722,6 +1722,54 @@ paths:
           $ref: "#/components/responses/Conflict"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/orders/{id}/share:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: shareOrder
+      tags: [orders]
+      summary: Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024)
+      description: >-
+        Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the
+        recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token
+        and a **new** 6-digit delivery code: the previous code stops working and its attempt
+        counter resets; earlier tracking links keep working. Allowed while the order is
+        `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409
+        `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is
+        reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls
+        per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep
+        the code in clear text; a retry simply issues a newer code. The response is shown once
+        and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The new tracking token and delivery code
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: "no-store"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderShare"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: More than 5 shares of this order today (`rate_limited`, with `Retry-After`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/orders/{id}/reschedule:
     parameters:
       - $ref: "#/components/parameters/OrderId"
@@ -3220,6 +3268,18 @@ components:
         endsAt:
           type: string
           format: date-time
+    OrderShare:
+      type: object
+      additionalProperties: false
+      required: [trackingToken, deliveryCode]
+      properties:
+        trackingToken:
+          type: string
+          description: Opaque token for the tracking page `/t/{trackingToken}` (the client builds the link on its own origin).
+        deliveryCode:
+          type: string
+          pattern: "^[0-9]{6}$"
+          description: The recipient gives it to the courier at the door. Shown once; Dropi keeps only its hash.
     Order:
       type: object
       additionalProperties: false

@@ -17,6 +17,7 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-12
+- **Added:** `POST /api/v1/orders/{id}/share` (ADR 0024, zero-cost pilot without SMS): the order's owner gets a new tracking token and a new 6-digit delivery code (`OrderShare`) to forward to the recipient. The previous code stops working, earlier links keep working. Only before delivery (409 `not_shareable`), never for a locked code (409 `delivery_code_locked`), 5 per order per day (429), `Cache-Control: no-store`, audited as `order.share`, no `Idempotency-Key` (a stored replay would keep the code in clear text).
 - **Changed:** `POST /api/v1/me/deletion` (#417) needs a recent sign-in: a token whose `auth_time` is more than 5 minutes old answers 401 `unauthenticated` with `details.reason = reauth_required`. Re-authenticate (SMS code), refresh the ID token and retry. The app already re-authenticates before deleting (#166).
 
 ## 2026-12-11

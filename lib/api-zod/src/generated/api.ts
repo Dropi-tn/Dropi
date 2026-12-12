@@ -1579,6 +1579,23 @@ export const CancelOrderResponse = zod.object({
 
 
 /**
+ * Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token and a **new** 6-digit delivery code: the previous code stops working and its attempt counter resets; earlier tracking links keep working. Allowed while the order is `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409 `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep the code in clear text; a retry simply issues a newer code. The response is shown once and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+ * @summary Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024)
+ */
+export const ShareOrderParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const shareOrderResponseDeliveryCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const ShareOrderResponse = zod.object({
+  "trackingToken": zod.string().describe('Opaque token for the tracking page `/t/{trackingToken}` (the client builds the link on its own origin).'),
+  "deliveryCode": zod.string().regex(shareOrderResponseDeliveryCodeRegExp).describe('The recipient gives it to the courier at the door. Shown once; Dropi keeps only its hash.')
+})
+
+
+/**
  * Allowed while the order is `booked` (not yet given to a courier) and until `changeCutoffMinutes` before its current slot starts. The new slot must be in the pickup zone and start after the cutoff too (400 `validation_failed`, `details.invalid = ["slotId"]`; `details.reason = slot_too_soon` when it starts within `changeCutoffMinutes`). The place moves from the old slot to the new one in one transaction. 409 `conflict` with `details.reason`: `cutoff_passed`, `not_reschedulable` (assigned or later), `slot_full`, `stale_version`.
  * @summary Move one's own order to another pickup slot (#153)
  */
