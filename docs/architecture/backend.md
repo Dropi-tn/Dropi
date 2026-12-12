@@ -50,6 +50,11 @@ artifacts/api-server/
                             order:<id>:<event>:<audience>); runSmsBatch() claims due rows (SKIP LOCKED, claim committed
                             before the provider call), never resends an unknown outcome, retries refusals with backoff,
                             daily cap; templates.ts (FR/EN GSM-7, AR, no address/name); provider.ts (Twilio adapter)
+  src/routes/v1/shops.ts    GET/PUT /v1/shops/{shopId}/pickup-address, POST /v1/shops/{shopId}/imports (#190):
+                            shop members of that shop and admins; body limit 1 MB on the import path only
+  src/lib/shops/            index.ts: pickup address (audited), importOrders (request checks, batch lookups, dry
+                            run, one transaction per row with booking's guarded slot claim, idempotent by
+                            external_ref, audited counts); import-rows.ts: pure per-row validation (#190)
   src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103)
   src/lib/tracking/         link tokens (128-bit, SHA-256 stored, expire 7 days after the final status), delivery
                             codes (6 digits, scrypt-salted; 5 wrong → locked, 429, audited, ERROR log) (#103).

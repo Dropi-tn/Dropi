@@ -16,6 +16,9 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-12
+- **Added:** shop CSV import (#190), members of the shop and admins: `GET`/`PUT /api/v1/shops/{shopId}/pickup-address` (the shop's pickup address, audited) and `POST /api/v1/shops/{shopId}/imports` (rows parsed by the browser, at most 500; `dryRun`; per-row statuses `created`, `would_create`, `duplicate`, `invalid`, `failed` with error codes; idempotent by `externalRef`; one pickup slot per file; priced from the active price table; audited). Schemas `ShopPickupAddressInput`, `ShopPickupAddress`, `ShopPickupAddressState`, `ShopImportRow`, `ShopImportInput`, `ShopImportRowError`, `ShopImportRowResult`, `ShopImportResult`.
+
 ## 2026-12-11
 - **Added:** `POST /api/v1/orders/{id}/cancel` and `POST /api/v1/orders/{id}/reschedule` (#153): the customer cancels (`booked`/`assigned`) or moves (`booked`) their own order until `changeCutoffMinutes` before the pickup slot; the slot place is released or moved in the same transaction. 409 reasons `cutoff_passed`, `not_reschedulable`, `slot_full`, `stale_version`, `transition_not_allowed`. New `changeCutoffMinutes` in `GET /api/v1/config` (120 by default). Schemas `CancelOrderInput`, `RescheduleOrderInput`. Any cancellation (customer or ops) now gives the slot place back.
 - **Added:** `GET /api/v1/ops/orders` (#156), roles `ops`/`admin`: every order, most recently changed first, filters `status`, `zone` (pickup or delivery), `date` (Tunis day of the pickup slot) and `updatedSince` for polling (send back the `asOf` of the previous refresh; 30 s overlap). Contacts masked as in #104. Schemas `OpsOrder`, `OpsOrderList`, `MaskedAddress`.

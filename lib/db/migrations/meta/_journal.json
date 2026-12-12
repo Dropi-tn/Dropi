@@ -176,6 +176,13 @@
       "when": 1797008556011,
       "tag": "0024_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797040766132,
+      "tag": "0025_shop_pickup_address",
+      "breakpoints": true
     }
   ]
 }

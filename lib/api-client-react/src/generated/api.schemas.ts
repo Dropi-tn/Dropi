@@ -1165,6 +1165,202 @@ export interface AnomalyReport {
   items: Anomaly[];
 }
 
+export interface ShopPickupAddressInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  governorate: string;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  delegation?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  area?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  landmark: string;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  street?: string | null;
+  pin?: AddressPin | null;
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  zoneCode: string;
+  /**
+     * The person couriers ask for at pickup.
+     * @minLength 1
+     * @maxLength 120
+     */
+  contactName: string;
+  /**
+     * @minLength 1
+     * @maxLength 30
+     */
+  contactPhone: string;
+}
+
+export interface ShopPickupAddress {
+  zoneCode: string;
+  governorate: string;
+  /** @nullable */
+  delegation: string | null;
+  /** @nullable */
+  area: string | null;
+  landmark: string;
+  /** @nullable */
+  street: string | null;
+  pin: AddressPin | null;
+  contactName: string;
+  contactPhoneE164: string;
+}
+
+export interface ShopPickupAddressState {
+  address: ShopPickupAddress | null;
+}
+
+/**
+ * One CSV row, as parsed by the browser. Fields are loosely typed on purpose: each row is validated on its own and answered with error codes, so one bad row never rejects the file.
+ */
+export interface ShopImportRow {
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  externalRef?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  recipientName?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  recipientPhone?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  governorate?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  delegation?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  area?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  landmark?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  street?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  zoneCode?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  size?: string | null;
+  /** Cash to collect from the recipient in millimes; empty or 0 for none. */
+  codMillimes?: number | string | null;
+}
+
+export interface ShopImportInput {
+  /** Check every row and write nothing. */
+  dryRun: boolean;
+  /**
+     * The pickup slot for every order of the file (in the shop's zone).
+     * @pattern ^[0-9]{1,15}$
+     */
+  slotId: string;
+  /**
+     * The terms of service version the shop member accepted (`termsVersion` of /v1/config).
+     * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+     */
+  termsVersion: string;
+  /**
+     * @minItems 1
+     * @maxItems 500
+     */
+  rows: ShopImportRow[];
+}
+
+export interface ShopImportRowError {
+  /** The row field, or `row` for the whole row. */
+  field: string;
+  /** `required`, `too_long`, `invalid_format`, `invalid_phone`, `unknown_zone`, `zone_not_served`, `route_not_served`, `invalid_size`, `invalid_amount`, `cod_too_high`, `cod_not_enabled`, `duplicate_in_file` or `slot_full`. */
+  code: string;
+}
+
+export type ShopImportRowResultStatus = typeof ShopImportRowResultStatus[keyof typeof ShopImportRowResultStatus];
+
+
+export const ShopImportRowResultStatus = {
+  created: 'created',
+  would_create: 'would_create',
+  duplicate: 'duplicate',
+  invalid: 'invalid',
+  failed: 'failed',
+} as const;
+
+export interface ShopImportRowResult {
+  /** 1-based position of the row in `rows`. */
+  row: number;
+  /** @nullable */
+  externalRef: string | null;
+  status: ShopImportRowResultStatus;
+  /**
+     * The new order (`created`) or the existing one (`duplicate`).
+     * @nullable
+     */
+  orderId: string | null;
+  /** @nullable */
+  publicCode: string | null;
+  /**
+     * The delivery price (`created`, `would_create`).
+     * @nullable
+     */
+  priceMillimes: number | null;
+  errors: ShopImportRowError[];
+}
+
+export type ShopImportResultCounts = {
+  rows: number;
+  created: number;
+  wouldCreate: number;
+  duplicate: number;
+  invalid: number;
+  failed: number;
+};
+
+export interface ShopImportResult {
+  dryRun: boolean;
+  counts: ShopImportResultCounts;
+  rows: ShopImportRowResult[];
+}
+
 export interface OrderEvent {
   seq: number;
   fromStatus: OrderStatus | null;

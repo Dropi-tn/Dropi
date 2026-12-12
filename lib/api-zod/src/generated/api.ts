@@ -1219,6 +1219,203 @@ export const RevokeShopApiKeyResponse = zod.void()
 
 
 /**
+ * Where couriers pick up the shop's parcels; every imported order copies it. `address` is null until it is set. Members of the shop and admins; anyone else gets 404.
+ * @summary The shop's pickup address (#190)
+ */
+export const GetShopPickupAddressParams = zod.object({
+  "shopId": zod.uuid()
+})
+
+export const getShopPickupAddressResponseAddressOnePinOneLatMin = -90;
+export const getShopPickupAddressResponseAddressOnePinOneLatMax = 90;
+
+export const getShopPickupAddressResponseAddressOnePinOneLngMin = -180;
+export const getShopPickupAddressResponseAddressOnePinOneLngMax = 180;
+
+
+
+export const GetShopPickupAddressResponse = zod.object({
+  "address": zod.union([zod.object({
+  "zoneCode": zod.string(),
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "pin": zod.union([zod.object({
+  "lat": zod.number().min(getShopPickupAddressResponseAddressOnePinOneLatMin).max(getShopPickupAddressResponseAddressOnePinOneLatMax),
+  "lng": zod.number().min(getShopPickupAddressResponseAddressOnePinOneLngMin).max(getShopPickupAddressResponseAddressOnePinOneLngMax)
+}).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
+  "contactName": zod.string(),
+  "contactPhoneE164": zod.string()
+}),zod.null()])
+})
+
+
+/**
+ * Replaces the pickup address. `zoneCode` must be an active zone; `contactPhone` accepts the usual Tunisian forms and is stored in E.164. Orders already imported keep their own copy. Audited (`shop.pickup_address_set`, no address in the audit). Members of the shop and admins; anyone else gets 404.
+ * @summary Set the shop's pickup address (#190)
+ */
+export const SetShopPickupAddressParams = zod.object({
+  "shopId": zod.uuid()
+})
+
+export const setShopPickupAddressBodyGovernorateMin = 1;
+export const setShopPickupAddressBodyGovernorateMax = 60;
+
+export const setShopPickupAddressBodyDelegationMax = 80;
+
+export const setShopPickupAddressBodyAreaMax = 80;
+
+export const setShopPickupAddressBodyLandmarkMin = 1;
+export const setShopPickupAddressBodyLandmarkMax = 200;
+
+export const setShopPickupAddressBodyStreetMax = 200;
+
+export const setShopPickupAddressBodyPinOneLatMin = -90;
+export const setShopPickupAddressBodyPinOneLatMax = 90;
+
+export const setShopPickupAddressBodyPinOneLngMin = -180;
+export const setShopPickupAddressBodyPinOneLngMax = 180;
+
+export const setShopPickupAddressBodyZoneCodeMin = 1;
+export const setShopPickupAddressBodyZoneCodeMax = 40;
+
+export const setShopPickupAddressBodyContactNameMin = 1;
+export const setShopPickupAddressBodyContactNameMax = 120;
+
+export const setShopPickupAddressBodyContactPhoneMin = 1;
+export const setShopPickupAddressBodyContactPhoneMax = 30;
+
+
+
+export const SetShopPickupAddressBody = zod.object({
+  "governorate": zod.string().min(setShopPickupAddressBodyGovernorateMin).max(setShopPickupAddressBodyGovernorateMax),
+  "delegation": zod.string().max(setShopPickupAddressBodyDelegationMax).nullish(),
+  "area": zod.string().max(setShopPickupAddressBodyAreaMax).nullish(),
+  "landmark": zod.string().min(setShopPickupAddressBodyLandmarkMin).max(setShopPickupAddressBodyLandmarkMax),
+  "street": zod.string().max(setShopPickupAddressBodyStreetMax).nullish(),
+  "pin": zod.union([zod.object({
+  "lat": zod.number().min(setShopPickupAddressBodyPinOneLatMin).max(setShopPickupAddressBodyPinOneLatMax),
+  "lng": zod.number().min(setShopPickupAddressBodyPinOneLngMin).max(setShopPickupAddressBodyPinOneLngMax)
+}).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]).optional(),
+  "zoneCode": zod.string().min(setShopPickupAddressBodyZoneCodeMin).max(setShopPickupAddressBodyZoneCodeMax),
+  "contactName": zod.string().min(setShopPickupAddressBodyContactNameMin).max(setShopPickupAddressBodyContactNameMax).describe('The person couriers ask for at pickup.'),
+  "contactPhone": zod.string().min(setShopPickupAddressBodyContactPhoneMin).max(setShopPickupAddressBodyContactPhoneMax)
+})
+
+export const setShopPickupAddressResponseAddressOnePinOneLatMin = -90;
+export const setShopPickupAddressResponseAddressOnePinOneLatMax = 90;
+
+export const setShopPickupAddressResponseAddressOnePinOneLngMin = -180;
+export const setShopPickupAddressResponseAddressOnePinOneLngMax = 180;
+
+
+
+export const SetShopPickupAddressResponse = zod.object({
+  "address": zod.union([zod.object({
+  "zoneCode": zod.string(),
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "pin": zod.union([zod.object({
+  "lat": zod.number().min(setShopPickupAddressResponseAddressOnePinOneLatMin).max(setShopPickupAddressResponseAddressOnePinOneLatMax),
+  "lng": zod.number().min(setShopPickupAddressResponseAddressOnePinOneLngMin).max(setShopPickupAddressResponseAddressOnePinOneLngMax)
+}).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
+  "contactName": zod.string(),
+  "contactPhoneE164": zod.string()
+}),zod.null()])
+})
+
+
+/**
+ * The browser parses the CSV and sends its rows (at most 500). Every row is checked on its own and answered with a status: `invalid` rows carry error codes per field and are never created; with `dryRun: true` nothing is written and valid rows answer `would_create`. Otherwise each valid row becomes an order in its own transaction (partial import): picked up at the shop's pickup address in the one pickup slot `slotId`, priced server-side from the active price table (shop zone → row zone, size). Rows are idempotent by `externalRef` (the shop's own order id): a reference the shop already used answers `duplicate` with the existing order, so re-importing a file creates nothing twice. A row that loses the last slot place answers `failed` with `slot_full`. The request itself fails (no row is processed) when booking is closed (503), the terms version is outdated (409 `terms_outdated`), the shop has no pickup address (409 `pickup_address_missing`), its zone is not served (400 `out_of_area`), the shop is inactive (409 `shop_inactive`) or the slot is not one of the shop's zone in the future (400, `details.invalid = ["slotId"]`). Real imports are audited (`shop.import`, counts only). Members of the shop and admins; anyone else gets 404.
+ * @summary Create orders in bulk from a parsed CSV file, with a dry run (#190)
+ */
+export const ImportShopOrdersParams = zod.object({
+  "shopId": zod.uuid()
+})
+
+export const ImportShopOrdersHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const importShopOrdersBodySlotIdRegExp = new RegExp('^[0-9]{1,15}$');
+export const importShopOrdersBodyTermsVersionRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const importShopOrdersBodyRowsItemExternalRefMax = 500;
+
+export const importShopOrdersBodyRowsItemRecipientNameMax = 500;
+
+export const importShopOrdersBodyRowsItemRecipientPhoneMax = 500;
+
+export const importShopOrdersBodyRowsItemGovernorateMax = 500;
+
+export const importShopOrdersBodyRowsItemDelegationMax = 500;
+
+export const importShopOrdersBodyRowsItemAreaMax = 500;
+
+export const importShopOrdersBodyRowsItemLandmarkMax = 500;
+
+export const importShopOrdersBodyRowsItemStreetMax = 500;
+
+export const importShopOrdersBodyRowsItemZoneCodeMax = 500;
+
+export const importShopOrdersBodyRowsItemSizeMax = 500;
+
+export const importShopOrdersBodyRowsItemCodMillimesTwoMax = 20;
+
+export const importShopOrdersBodyRowsMin = 1;
+export const importShopOrdersBodyRowsMax = 500;
+
+
+
+export const ImportShopOrdersBody = zod.object({
+  "dryRun": zod.boolean().describe('Check every row and write nothing.'),
+  "slotId": zod.string().regex(importShopOrdersBodySlotIdRegExp).describe('The pickup slot for every order of the file (in the shop\'s zone).'),
+  "termsVersion": zod.string().regex(importShopOrdersBodyTermsVersionRegExp).describe('The terms of service version the shop member accepted (`termsVersion` of /v1/config).'),
+  "rows": zod.array(zod.object({
+  "externalRef": zod.string().max(importShopOrdersBodyRowsItemExternalRefMax).nullish(),
+  "recipientName": zod.string().max(importShopOrdersBodyRowsItemRecipientNameMax).nullish(),
+  "recipientPhone": zod.string().max(importShopOrdersBodyRowsItemRecipientPhoneMax).nullish(),
+  "governorate": zod.string().max(importShopOrdersBodyRowsItemGovernorateMax).nullish(),
+  "delegation": zod.string().max(importShopOrdersBodyRowsItemDelegationMax).nullish(),
+  "area": zod.string().max(importShopOrdersBodyRowsItemAreaMax).nullish(),
+  "landmark": zod.string().max(importShopOrdersBodyRowsItemLandmarkMax).nullish(),
+  "street": zod.string().max(importShopOrdersBodyRowsItemStreetMax).nullish(),
+  "zoneCode": zod.string().max(importShopOrdersBodyRowsItemZoneCodeMax).nullish(),
+  "size": zod.string().max(importShopOrdersBodyRowsItemSizeMax).nullish(),
+  "codMillimes": zod.union([zod.int(),zod.string().max(importShopOrdersBodyRowsItemCodMillimesTwoMax),zod.null()]).optional().describe('Cash to collect from the recipient in millimes; empty or 0 for none.')
+}).describe('One CSV row, as parsed by the browser. Fields are loosely typed on purpose: each row is validated on its own and answered with error codes, so one bad row never rejects the file.')).min(importShopOrdersBodyRowsMin).max(importShopOrdersBodyRowsMax)
+})
+
+export const ImportShopOrdersResponse = zod.object({
+  "dryRun": zod.boolean(),
+  "counts": zod.object({
+  "rows": zod.int(),
+  "created": zod.int(),
+  "wouldCreate": zod.int(),
+  "duplicate": zod.int(),
+  "invalid": zod.int(),
+  "failed": zod.int()
+}),
+  "rows": zod.array(zod.object({
+  "row": zod.int().describe('1-based position of the row in `rows`.'),
+  "externalRef": zod.string().nullable(),
+  "status": zod.enum(['created', 'would_create', 'duplicate', 'invalid', 'failed']),
+  "orderId": zod.uuid().nullable().describe('The new order (`created`) or the existing one (`duplicate`).'),
+  "publicCode": zod.string().nullable(),
+  "priceMillimes": zod.int().nullable().describe('The delivery price (`created`, `would_create`).'),
+  "errors": zod.array(zod.object({
+  "field": zod.string().describe('The row field, or `row` for the whole row.'),
+  "code": zod.string().describe('`required`, `too_long`, `invalid_format`, `invalid_phone`, `unknown_zone`, `zone_not_served`, `route_not_served`, `invalid_size`, `invalid_amount`, `cod_too_high`, `cod_not_enabled`, `duplicate_in_file` or `slot_full`.')
+}))
+}))
+})
+
+
+/**
  * Computes the price server-side from the active price table and stores it as a quote that expires after 30 minutes; booking (#147) accepts only an unexpired quote of the same user. Each side is one of the user's addresses (`pickupAddressId`) or a zone code (`pickupZoneCode`, from GET /v1/zones), not both. Nothing is reserved: `slotId` is only checked (pickup zone, in the future, not full). Requires the `booking` flag. A zone that is not open (`pilotCities`), an address without a zone, or a route without a price answers 400 `out_of_area` with `details.side` = `pickup`, `delivery` or `route`. At most 60 quotes per user in 10 minutes.
  * @summary Price a delivery before booking (#146)
  */

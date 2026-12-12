@@ -70,8 +70,12 @@ import type {
   ShopApiNotFoundResponse,
   ShopApiRateLimitedResponse,
   ShopApiUnauthenticatedResponse,
+  ShopImportInput,
+  ShopImportResult,
   ShopPayout,
   ShopPayoutInput,
+  ShopPickupAddressInput,
+  ShopPickupAddressState,
   ShopStatement,
   SlotList,
   TrackedParcel,
@@ -3256,6 +3260,238 @@ export const useRevokeShopApiKey = <TError = ErrorType<UnauthenticatedResponse |
         TContext
       > => {
       return useMutation(getRevokeShopApiKeyMutationOptions(options));
+    }
+
+export const getGetShopPickupAddressUrl = (shopId: string,) => {
+
+
+
+
+  return `/api/v1/shops/${shopId}/pickup-address`
+}
+
+/**
+ * Where couriers pick up the shop's parcels; every imported order copies it. `address` is null until it is set. Members of the shop and admins; anyone else gets 404.
+ * @summary The shop's pickup address (#190)
+ */
+export const getShopPickupAddress = async (shopId: string, options?: Parameters<typeof customFetch>[1]): Promise<ShopPickupAddressState> => {
+
+  return customFetch<ShopPickupAddressState>(getGetShopPickupAddressUrl(shopId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopPickupAddressQueryKey = (shopId: string,) => {
+    return [
+    `/api/v1/shops/${shopId}/pickup-address`
+    ] as const;
+    }
+
+
+export const getGetShopPickupAddressQueryOptions = <TData = Awaited<ReturnType<typeof getShopPickupAddress>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(shopId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopPickupAddress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopPickupAddressQueryKey(shopId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopPickupAddress>>> = ({ signal }) => getShopPickupAddress(shopId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: shopId !== null && shopId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopPickupAddress>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShopPickupAddressQueryResult = NonNullable<Awaited<ReturnType<typeof getShopPickupAddress>>>
+export type GetShopPickupAddressQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Where couriers pick up the shop's parcels; every imported order copies it. `address` is null until it is set. Members of the shop and admins; anyone else gets 404.
+ * @summary The shop's pickup address (#190)
+ */
+export function useGetShopPickupAddress<TData = Awaited<ReturnType<typeof getShopPickupAddress>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ shopId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopPickupAddress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShopPickupAddressQueryOptions(shopId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetShopPickupAddressUrl = (shopId: string,) => {
+
+
+
+
+  return `/api/v1/shops/${shopId}/pickup-address`
+}
+
+/**
+ * Replaces the pickup address. `zoneCode` must be an active zone; `contactPhone` accepts the usual Tunisian forms and is stored in E.164. Orders already imported keep their own copy. Audited (`shop.pickup_address_set`, no address in the audit). Members of the shop and admins; anyone else gets 404.
+ * @summary Set the shop's pickup address (#190)
+ */
+export const setShopPickupAddress = async (shopId: string,
+    shopPickupAddressInput: ShopPickupAddressInput, options?: Parameters<typeof customFetch>[1]): Promise<ShopPickupAddressState> => {
+
+  return customFetch<ShopPickupAddressState>(getSetShopPickupAddressUrl(shopId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shopPickupAddressInput)
+  }
+);}
+
+
+
+
+
+export const getSetShopPickupAddressMutationKey = () => ['setShopPickupAddress'] as const;
+
+export const getSetShopPickupAddressMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setShopPickupAddress>>, TError,SetShopPickupAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setShopPickupAddress>>, TError,SetShopPickupAddressMutationVariables, TContext> => {
+
+const mutationKey = getSetShopPickupAddressMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setShopPickupAddress>>, SetShopPickupAddressMutationVariables> = (props) => {
+          const {shopId,data} = props ?? {};
+
+          return  setShopPickupAddress(shopId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetShopPickupAddressMutationResult = NonNullable<Awaited<ReturnType<typeof setShopPickupAddress>>>
+    export type SetShopPickupAddressMutationBody = BodyType<ShopPickupAddressInput>
+    export type SetShopPickupAddressMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+    export type SetShopPickupAddressMutationVariables = {shopId: string;data: BodyType<ShopPickupAddressInput>}
+
+    /**
+ * Replaces the pickup address. `zoneCode` must be an active zone; `contactPhone` accepts the usual Tunisian forms and is stored in E.164. Orders already imported keep their own copy. Audited (`shop.pickup_address_set`, no address in the audit). Members of the shop and admins; anyone else gets 404.
+ * @summary Set the shop's pickup address (#190)
+ */
+export const useSetShopPickupAddress = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setShopPickupAddress>>, TError,SetShopPickupAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setShopPickupAddress>>,
+        TError,
+        SetShopPickupAddressMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetShopPickupAddressMutationOptions(options));
+    }
+
+export const getImportShopOrdersUrl = (shopId: string,) => {
+
+
+
+
+  return `/api/v1/shops/${shopId}/imports`
+}
+
+/**
+ * The browser parses the CSV and sends its rows (at most 500). Every row is checked on its own and answered with a status: `invalid` rows carry error codes per field and are never created; with `dryRun: true` nothing is written and valid rows answer `would_create`. Otherwise each valid row becomes an order in its own transaction (partial import): picked up at the shop's pickup address in the one pickup slot `slotId`, priced server-side from the active price table (shop zone → row zone, size). Rows are idempotent by `externalRef` (the shop's own order id): a reference the shop already used answers `duplicate` with the existing order, so re-importing a file creates nothing twice. A row that loses the last slot place answers `failed` with `slot_full`. The request itself fails (no row is processed) when booking is closed (503), the terms version is outdated (409 `terms_outdated`), the shop has no pickup address (409 `pickup_address_missing`), its zone is not served (400 `out_of_area`), the shop is inactive (409 `shop_inactive`) or the slot is not one of the shop's zone in the future (400, `details.invalid = ["slotId"]`). Real imports are audited (`shop.import`, counts only). Members of the shop and admins; anyone else gets 404.
+ * @summary Create orders in bulk from a parsed CSV file, with a dry run (#190)
+ */
+export const importShopOrders = async (shopId: string,
+    shopImportInput: ShopImportInput, options?: Parameters<typeof customFetch>[1]): Promise<ShopImportResult> => {
+
+  return customFetch<ShopImportResult>(getImportShopOrdersUrl(shopId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shopImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportShopOrdersMutationKey = () => ['importShopOrders'] as const;
+
+export const getImportShopOrdersMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importShopOrders>>, TError,ImportShopOrdersMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importShopOrders>>, TError,ImportShopOrdersMutationVariables, TContext> => {
+
+const mutationKey = getImportShopOrdersMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importShopOrders>>, ImportShopOrdersMutationVariables> = (props) => {
+          const {shopId,data} = props ?? {};
+
+          return  importShopOrders(shopId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportShopOrdersMutationResult = NonNullable<Awaited<ReturnType<typeof importShopOrders>>>
+    export type ImportShopOrdersMutationBody = BodyType<ShopImportInput>
+    export type ImportShopOrdersMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type ImportShopOrdersMutationVariables = {shopId: string;data: BodyType<ShopImportInput>}
+
+    /**
+ * The browser parses the CSV and sends its rows (at most 500). Every row is checked on its own and answered with a status: `invalid` rows carry error codes per field and are never created; with `dryRun: true` nothing is written and valid rows answer `would_create`. Otherwise each valid row becomes an order in its own transaction (partial import): picked up at the shop's pickup address in the one pickup slot `slotId`, priced server-side from the active price table (shop zone → row zone, size). Rows are idempotent by `externalRef` (the shop's own order id): a reference the shop already used answers `duplicate` with the existing order, so re-importing a file creates nothing twice. A row that loses the last slot place answers `failed` with `slot_full`. The request itself fails (no row is processed) when booking is closed (503), the terms version is outdated (409 `terms_outdated`), the shop has no pickup address (409 `pickup_address_missing`), its zone is not served (400 `out_of_area`), the shop is inactive (409 `shop_inactive`) or the slot is not one of the shop's zone in the future (400, `details.invalid = ["slotId"]`). Real imports are audited (`shop.import`, counts only). Members of the shop and admins; anyone else gets 404.
+ * @summary Create orders in bulk from a parsed CSV file, with a dry run (#190)
+ */
+export const useImportShopOrders = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importShopOrders>>, TError,ImportShopOrdersMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importShopOrders>>,
+        TError,
+        ImportShopOrdersMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportShopOrdersMutationOptions(options));
     }
 
 export const getCreateQuoteUrl = () => {

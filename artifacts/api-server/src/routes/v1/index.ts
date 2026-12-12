@@ -16,6 +16,7 @@ import opsPriceTablesRouter from "./ops-price-tables";
 import ordersRouter from "./orders";
 import quotesRouter from "./quotes";
 import shopApiKeysRouter from "./shop-api-keys";
+import shopsRouter from "./shops";
 import trackingRouter from "./tracking";
 
 // /api/v1 (ADR 0006). Private by default (ADR 0007, #96): every route is mounted
@@ -59,6 +60,8 @@ export const V1_ROUTES: V1Routes = {
     opsShopPayoutsRouter,
     opsAnomaliesRouter,
     shopApiKeysRouter,
+    // Shop pickup address and CSV import (#190): shop members of that shop and admins.
+    shopsRouter,
   ],
 };
 
