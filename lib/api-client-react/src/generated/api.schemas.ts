@@ -1062,67 +1062,6 @@ export interface OpsOrderList {
   asOf: string;
 }
 
-export interface SupportOrderSearch {
-  /** @maxItems 50 */
-  items: OpsOrder[];
-}
-
-export interface OrderNoteInput {
-  /**
-     * @minLength 1
-     * @maxLength 1000
-     */
-  body: string;
-}
-
-export interface OrderNote {
-  id: string;
-  body: string;
-  /** The author's staff role (`support`, `ops`, `admin`); never their identity. */
-  authorRole: string;
-  createdAt: string;
-}
-
-export interface OrderNoteList {
-  items: OrderNote[];
-}
-
-export type SmsResendInputAudience = typeof SmsResendInputAudience[keyof typeof SmsResendInputAudience];
-
-
-export const SmsResendInputAudience = {
-  customer: 'customer',
-  recipient: 'recipient',
-} as const;
-
-export interface SmsResendInput {
-  audience: SmsResendInputAudience;
-}
-
-export type SmsResendEvent = typeof SmsResendEvent[keyof typeof SmsResendEvent];
-
-
-export const SmsResendEvent = {
-  booked: 'booked',
-  in_transit: 'in_transit',
-  delivered: 'delivered',
-  failed_attempt: 'failed_attempt',
-  returned: 'returned',
-} as const;
-
-export type SmsResendAudience = typeof SmsResendAudience[keyof typeof SmsResendAudience];
-
-
-export const SmsResendAudience = {
-  customer: 'customer',
-  recipient: 'recipient',
-} as const;
-
-export interface SmsResend {
-  event: SmsResendEvent;
-  audience: SmsResendAudience;
-}
-
 export interface ShopStatementLine {
   journalId: string;
   /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
@@ -1224,6 +1163,70 @@ export interface AnomalyReport {
   to: string;
   thresholds: AnomalyThresholds;
   items: Anomaly[];
+}
+
+export interface OpsCourier {
+  id: string;
+  name: string;
+  /**
+     * The courier's home zone, if any.
+     * @nullable
+     */
+  zoneCode: string | null;
+}
+
+export interface OpsCourierList {
+  items: OpsCourier[];
+}
+
+export interface AssignCourierInput {
+  courierId: string;
+  /**
+     * The order version you read.
+     * @minimum 0
+     */
+  version: number;
+  /**
+     * Optional code, e.g. `courier_sick` for a reassignment.
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason?: string;
+}
+
+export type OpsStatusInputTo = typeof OpsStatusInputTo[keyof typeof OpsStatusInputTo];
+
+
+export const OpsStatusInputTo = {
+  booked: 'booked',
+  picked_up: 'picked_up',
+  in_transit: 'in_transit',
+  delivered: 'delivered',
+  failed_attempt: 'failed_attempt',
+  returned: 'returned',
+  cancelled: 'cancelled',
+} as const;
+
+export interface OpsStatusInput {
+  to: OpsStatusInputTo;
+  /**
+     * The order version you read.
+     * @minimum 0
+     */
+  version: number;
+  /**
+     * A code, never free text (e.g. `courier_called`, `recipient_absent`).
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason: string;
+}
+
+export interface OpsOrderChange {
+  id: string;
+  status: OrderStatus;
+  version: number;
+  /** @nullable */
+  courierId: string | null;
+  updatedAt: string;
 }
 
 export interface OrderEvent {
@@ -1379,6 +1382,67 @@ export interface AccountExport {
   paymentCustomers: AccountExportPaymentCustomersItem[];
   /** Courier applications, with the metadata of their documents (never the files). */
   courierApplications: AccountExportCourierApplicationsItem[];
+}
+
+export interface SupportOrderSearch {
+  /** @maxItems 50 */
+  items: OpsOrder[];
+}
+
+export interface OrderNoteInput {
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  body: string;
+}
+
+export interface OrderNote {
+  id: string;
+  body: string;
+  /** The author's staff role (`support`, `ops`, `admin`); never their identity. */
+  authorRole: string;
+  createdAt: string;
+}
+
+export interface OrderNoteList {
+  items: OrderNote[];
+}
+
+export type SmsResendInputAudience = typeof SmsResendInputAudience[keyof typeof SmsResendInputAudience];
+
+
+export const SmsResendInputAudience = {
+  customer: 'customer',
+  recipient: 'recipient',
+} as const;
+
+export interface SmsResendInput {
+  audience: SmsResendInputAudience;
+}
+
+export type SmsResendEvent = typeof SmsResendEvent[keyof typeof SmsResendEvent];
+
+
+export const SmsResendEvent = {
+  booked: 'booked',
+  in_transit: 'in_transit',
+  delivered: 'delivered',
+  failed_attempt: 'failed_attempt',
+  returned: 'returned',
+} as const;
+
+export type SmsResendAudience = typeof SmsResendAudience[keyof typeof SmsResendAudience];
+
+
+export const SmsResendAudience = {
+  customer: 'customer',
+  recipient: 'recipient',
+} as const;
+
+export interface SmsResend {
+  event: SmsResendEvent;
+  audience: SmsResendAudience;
 }
 
 /**
@@ -1548,13 +1612,6 @@ export type ListOpsOrdersParams = {
   cursor?: CursorParameter;
 };
 
-export type SearchSupportOrdersParams = {
-  /** @maxLength 20 */
-  phone?: string;
-  /** @pattern ^[A-Za-z0-9-]{6,20}$ */
-  code?: string;
-};
-
 export type ListAddressesParams = {
   /**
    * Page size for cursor pagination (ADR 0006).
@@ -1575,5 +1632,12 @@ export type ListOrdersParams = {
   limit?: LimitParameter;
   /** Opaque cursor from a previous page's `nextCursor`. */
   cursor?: CursorParameter;
+};
+
+export type SearchSupportOrdersParams = {
+  /** @maxLength 20 */
+  phone?: string;
+  /** @pattern ^[A-Za-z0-9-]{6,20}$ */
+  code?: string;
 };
 

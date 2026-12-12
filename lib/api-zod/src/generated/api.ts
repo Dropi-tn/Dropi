@@ -896,138 +896,79 @@ export const ListOpsOrdersResponse = zod.object({
 
 
 /**
- * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
- * @summary Find orders by phone number or order code, contacts masked (#185)
+ * The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the ops console. Phones are not listed (ops call couriers from their own contacts). Roles `ops`, `admin`.
+ * @summary Active couriers ops can assign orders to (#158)
  */
-export const searchSupportOrdersQueryPhoneMax = 20;
-
-export const searchSupportOrdersQueryCodeRegExp = new RegExp('^[A-Za-z0-9-]{6,20}$');
-
-
-export const SearchSupportOrdersQueryParams = zod.object({
-  "phone": zod.coerce.string().max(searchSupportOrdersQueryPhoneMax).optional(),
-  "code": zod.coerce.string().regex(searchSupportOrdersQueryCodeRegExp).optional()
-})
-
-export const searchSupportOrdersResponseItemsMax = 50;
-
-
-
-export const SearchSupportOrdersResponse = zod.object({
+export const ListOpsCouriersResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid(),
-  "publicCode": zod.string(),
+  "name": zod.string(),
+  "zoneCode": zod.string().nullable().describe('The courier\'s home zone, if any.')
+}))
+})
+
+
+/**
+ * A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet) moves to the other courier and keeps its status. Send the `version` you read: if the order changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
+ * @summary Assign or reassign an order's courier, audited (#158)
+ */
+export const AssignOrderCourierParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const AssignOrderCourierHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const assignOrderCourierBodyVersionMin = 0;
+
+export const assignOrderCourierBodyReasonRegExp = new RegExp('^[a-z0-9_]{1,40}$');
+
+
+export const AssignOrderCourierBody = zod.object({
+  "courierId": zod.uuid(),
+  "version": zod.int().min(assignOrderCourierBodyVersionMin).describe('The order version you read.'),
+  "reason": zod.string().regex(assignOrderCourierBodyReasonRegExp).optional().describe('Optional code, e.g. `courier_sick` for a reassignment.')
+})
+
+export const AssignOrderCourierResponse = zod.object({
+  "id": zod.uuid(),
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
   "version": zod.int(),
-  "courierId": zod.uuid().nullable().describe('The assigned courier, if any.'),
-  "pickupZoneCode": zod.string(),
-  "deliveryZoneCode": zod.string(),
-  "pickup": zod.object({
-  "governorate": zod.string(),
-  "delegation": zod.string().nullable(),
-  "area": zod.string().nullable(),
-  "recipientName": zod.string().describe('Initials only, e.g. `L. B. A.`'),
-  "recipientPhone": zod.string().describe('Country code and the last 3 digits, e.g. `+216 •• ••• 432`.')
-}).describe('What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.'),
-  "delivery": zod.object({
-  "governorate": zod.string(),
-  "delegation": zod.string().nullable(),
-  "area": zod.string().nullable(),
-  "recipientName": zod.string().describe('Initials only, e.g. `L. B. A.`'),
-  "recipientPhone": zod.string().describe('Country code and the last 3 digits, e.g. `+216 •• ••• 432`.')
-}).describe('What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.'),
-  "slot": zod.union([zod.object({
-  "id": zod.string(),
-  "startsAt": zod.coerce.date(),
-  "endsAt": zod.coerce.date()
-}),zod.null()]),
-  "size": zod.enum(['small', 'medium', 'large']),
-  "priceMillimes": zod.int(),
-  "codMillimes": zod.int(),
-  "createdAt": zod.coerce.date(),
+  "courierId": zod.uuid().nullable(),
   "updatedAt": zod.coerce.date()
-})).max(searchSupportOrdersResponseItemsMax)
 })
 
 
 /**
- * Roles `support`, `admin`.
- * @summary An order's status timeline, for support (#185)
+ * For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+ * @summary Change an order's status on a courier's or customer's behalf, audited (#158)
  */
-export const ListSupportOrderEventsParams = zod.object({
+export const SetOrderStatusAsOpsParams = zod.object({
   "id": zod.uuid()
 })
 
-export const ListSupportOrderEventsResponse = zod.object({
-  "items": zod.array(zod.object({
-  "seq": zod.int(),
-  "fromStatus": zod.union([zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),zod.null()]),
-  "toStatus": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
-  "actorRole": zod.string().describe('Who made the change (`customer`, `courier`, `ops`, `admin`, `system`); never a person\'s identity.'),
-  "reason": zod.string().nullable().describe('A code such as `recipient_absent`.'),
-  "at": zod.coerce.date()
-}))
+export const SetOrderStatusAsOpsHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
 })
 
+export const setOrderStatusAsOpsBodyVersionMin = 0;
 
-/**
- * Staff only; never shown to customers or recipients. Roles `support`, `admin`.
- * @summary Internal notes on an order, oldest first (#185)
- */
-export const ListOrderNotesParams = zod.object({
-  "id": zod.uuid()
+export const setOrderStatusAsOpsBodyReasonRegExp = new RegExp('^[a-z0-9_]{1,40}$');
+
+
+export const SetOrderStatusAsOpsBody = zod.object({
+  "to": zod.enum(['booked', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int().min(setOrderStatusAsOpsBodyVersionMin).describe('The order version you read.'),
+  "reason": zod.string().regex(setOrderStatusAsOpsBodyReasonRegExp).describe('A code, never free text (e.g. `courier_called`, `recipient_absent`).')
 })
 
-export const ListOrderNotesResponse = zod.object({
-  "items": zod.array(zod.object({
-  "id": zod.string(),
-  "body": zod.string(),
-  "authorRole": zod.string().describe('The author\'s staff role (`support`, `ops`, `admin`); never their identity.'),
-  "createdAt": zod.coerce.date()
-}))
-})
-
-
-/**
- * Notes cannot be edited or deleted (write a new one to correct). Write the minimum personal data. Roles `support`, `admin`.
- * @summary Add an internal note to an order (#185)
- */
-export const AddOrderNoteParams = zod.object({
-  "id": zod.uuid()
-})
-
-export const addOrderNoteBodyBodyMin = 1;
-export const addOrderNoteBodyBodyMax = 1000;
-
-
-
-export const AddOrderNoteBody = zod.object({
-  "body": zod.string().min(addOrderNoteBodyBodyMin).max(addOrderNoteBodyBodyMax)
-})
-
-export const AddOrderNoteResponse = zod.object({
-  "id": zod.string(),
-  "body": zod.string(),
-  "authorRole": zod.string().describe('The author\'s staff role (`support`, `ops`, `admin`); never their identity.'),
-  "createdAt": zod.coerce.date()
-})
-
-
-/**
- * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms` setting is on. Roles `support`, `admin`.
- * @summary Send the SMS of the order's current status again, audited (#185)
- */
-export const ResendOrderSmsParams = zod.object({
-  "id": zod.uuid()
-})
-
-export const ResendOrderSmsBody = zod.object({
-  "audience": zod.enum(['customer', 'recipient'])
-})
-
-export const ResendOrderSmsResponse = zod.object({
-  "event": zod.enum(['booked', 'in_transit', 'delivered', 'failed_attempt', 'returned']),
-  "audience": zod.enum(['customer', 'recipient'])
+export const SetOrderStatusAsOpsResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int(),
+  "courierId": zod.uuid().nullable(),
+  "updatedAt": zod.coerce.date()
 })
 
 
@@ -1876,6 +1817,142 @@ export const ExportMyDataResponse = zod.object({
   "deletedAt": zod.coerce.date().nullable()
 }))
 })).describe('Courier applications, with the metadata of their documents (never the files).')
+})
+
+
+/**
+ * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders, newest first. Names and phones are masked; the full details come only from the audited `contact-reveal`. Roles `support`, `admin`.
+ * @summary Find orders by phone number or order code, contacts masked (#185)
+ */
+export const searchSupportOrdersQueryPhoneMax = 20;
+
+export const searchSupportOrdersQueryCodeRegExp = new RegExp('^[A-Za-z0-9-]{6,20}$');
+
+
+export const SearchSupportOrdersQueryParams = zod.object({
+  "phone": zod.coerce.string().max(searchSupportOrdersQueryPhoneMax).optional(),
+  "code": zod.coerce.string().regex(searchSupportOrdersQueryCodeRegExp).optional()
+})
+
+export const searchSupportOrdersResponseItemsMax = 50;
+
+
+
+export const SearchSupportOrdersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "publicCode": zod.string(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int(),
+  "courierId": zod.uuid().nullable().describe('The assigned courier, if any.'),
+  "pickupZoneCode": zod.string(),
+  "deliveryZoneCode": zod.string(),
+  "pickup": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "recipientName": zod.string().describe('Initials only, e.g. `L. B. A.`'),
+  "recipientPhone": zod.string().describe('Country code and the last 3 digits, e.g. `+216 •• ••• 432`.')
+}).describe('What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.'),
+  "delivery": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "recipientName": zod.string().describe('Initials only, e.g. `L. B. A.`'),
+  "recipientPhone": zod.string().describe('Country code and the last 3 digits, e.g. `+216 •• ••• 432`.')
+}).describe('What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.'),
+  "slot": zod.union([zod.object({
+  "id": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date()
+}),zod.null()]),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "priceMillimes": zod.int(),
+  "codMillimes": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).max(searchSupportOrdersResponseItemsMax)
+})
+
+
+/**
+ * Roles `support`, `admin`.
+ * @summary An order's status timeline, for support (#185)
+ */
+export const ListSupportOrderEventsParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ListSupportOrderEventsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "seq": zod.int(),
+  "fromStatus": zod.union([zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),zod.null()]),
+  "toStatus": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "actorRole": zod.string().describe('Who made the change (`customer`, `courier`, `ops`, `admin`, `system`); never a person\'s identity.'),
+  "reason": zod.string().nullable().describe('A code such as `recipient_absent`.'),
+  "at": zod.coerce.date()
+}))
+})
+
+
+/**
+ * Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+ * @summary Internal notes on an order, oldest first (#185)
+ */
+export const ListOrderNotesParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ListOrderNotesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "authorRole": zod.string().describe('The author\'s staff role (`support`, `ops`, `admin`); never their identity.'),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * Notes cannot be edited or deleted (write a new one to correct). Write the minimum personal data. Roles `support`, `admin`.
+ * @summary Add an internal note to an order (#185)
+ */
+export const AddOrderNoteParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const addOrderNoteBodyBodyMin = 1;
+export const addOrderNoteBodyBodyMax = 1000;
+
+
+
+export const AddOrderNoteBody = zod.object({
+  "body": zod.string().min(addOrderNoteBodyBodyMin).max(addOrderNoteBodyBodyMax)
+})
+
+export const AddOrderNoteResponse = zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "authorRole": zod.string().describe('The author\'s staff role (`support`, `ops`, `admin`); never their identity.'),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+ * @summary Send the SMS of the order's current status again, audited (#185)
+ */
+export const ResendOrderSmsParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ResendOrderSmsBody = zod.object({
+  "audience": zod.enum(['customer', 'recipient'])
+})
+
+export const ResendOrderSmsResponse = zod.object({
+  "event": zod.enum(['booked', 'in_transit', 'delivered', 'failed_attempt', 'returned']),
+  "audience": zod.enum(['customer', 'recipient'])
 })
 
 

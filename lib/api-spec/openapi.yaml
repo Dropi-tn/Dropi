@@ -29,8 +29,6 @@ tags:
     description: Public reference data for booking (zones and pickup slots, #139)
   - name: ops
     description: Operations staff only (roles ops or admin)
-  - name: support
-    description: Support tools (#185)
   - name: addresses
     description: The signed-in user's saved addresses (#136)
   - name: quotes
@@ -39,6 +37,8 @@ tags:
     description: Booked deliveries and their history (#147, #148)
   - name: tracking
     description: Public parcel tracking for recipients, by link token (#103)
+  - name: support
+    description: Support tools (#185)
 paths:
   /healthz:
     get:
@@ -1153,169 +1153,110 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
-  /v1/support/orders:
+  /v1/ops/couriers:
     get:
-      operationId: searchSupportOrders
-      tags: [support]
-      summary: Find orders by phone number or order code, contacts masked (#185)
+      operationId: listOpsCouriers
+      tags: [ops]
+      summary: Active couriers ops can assign orders to (#158)
       description: >-
-        Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the
-        customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders,
-        newest first. Names and phones are masked; the full details come only from the audited
-        `contact-reveal`. Roles `support`, `admin`.
+        The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the
+        ops console. Phones are not listed (ops call couriers from their own contacts). Roles
+        `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The active couriers, by name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsCourierList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/orders/{id}/assignment:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: assignOrderCourier
+      tags: [ops]
+      summary: Assign or reassign an order's courier, audited (#158)
+      description: >-
+        A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet)
+        moves to the other courier and keeps its status. Send the `version` you read: if the order
+        changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent
+        assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other
+        status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same
+        courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
       security:
         - bearerAuth: []
       parameters:
-        - name: phone
-          in: query
-          required: false
-          schema:
-            type: string
-            maxLength: 20
-        - name: code
-          in: query
-          required: false
-          schema:
-            type: string
-            pattern: "^[A-Za-z0-9-]{6,20}$"
-      responses:
-        "200":
-          description: The matching orders
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupportOrderSearch"
-        "400":
-          $ref: "#/components/responses/ValidationFailed"
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "426":
-          $ref: "#/components/responses/AppVersionUnsupported"
-  /v1/support/orders/{id}/events:
-    parameters:
-      - $ref: "#/components/parameters/OrderId"
-    get:
-      operationId: listSupportOrderEvents
-      tags: [support]
-      summary: An order's status timeline, for support (#185)
-      description: Roles `support`, `admin`.
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: The timeline, oldest first
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrderEventList"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "426":
-          $ref: "#/components/responses/AppVersionUnsupported"
-  /v1/support/orders/{id}/notes:
-    parameters:
-      - $ref: "#/components/parameters/OrderId"
-    get:
-      operationId: listOrderNotes
-      tags: [support]
-      summary: Internal notes on an order, oldest first (#185)
-      description: Staff only; never shown to customers or recipients. Roles `support`, `admin`.
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: The notes
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrderNoteList"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "426":
-          $ref: "#/components/responses/AppVersionUnsupported"
-    post:
-      operationId: addOrderNote
-      tags: [support]
-      summary: Add an internal note to an order (#185)
-      description: >-
-        Notes cannot be edited or deleted (write a new one to correct). Write the minimum
-        personal data. Roles `support`, `admin`.
-      security:
-        - bearerAuth: []
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/OrderNoteInput"
+              $ref: "#/components/schemas/AssignCourierInput"
       responses:
-        "201":
-          description: The new note
+        "200":
+          description: The order after the change
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/OrderNote"
-        "400":
-          $ref: "#/components/responses/ValidationFailed"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "426":
-          $ref: "#/components/responses/AppVersionUnsupported"
-  /v1/support/orders/{id}/sms-resend:
-    parameters:
-      - $ref: "#/components/parameters/OrderId"
-    post:
-      operationId: resendOrderSms
-      tags: [support]
-      summary: Send the SMS of the order's current status again, audited (#185)
-      description: >-
-        Queues the message of the current status (booked, in transit, delivered, failed attempt,
-        returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking
-        link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses.
-        Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms`
-        setting is on. Roles `support`, `admin`.
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SmsResendInput"
-      responses:
-        "202":
-          description: The message is queued
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SmsResend"
-        "400":
-          $ref: "#/components/responses/ValidationFailed"
+                $ref: "#/components/schemas/OpsOrderChange"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "429":
-          description: >-
-            More than 3 resends for this order in an hour. `code: rate_limited`.
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/orders/{id}/status:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: setOrderStatusAsOps
+      tags: [ops]
+      summary: Change an order's status on a courier's or customer's behalf, audited (#158)
+      description: >-
+        For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts
+        and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order
+        lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g.
+        `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit
+        event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409
+        `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpsStatusInput"
+      responses:
+        "200":
+          description: The order after the change
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/OpsOrderChange"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -1958,6 +1899,175 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/support/orders:
+    get:
+      operationId: searchSupportOrders
+      tags: [support]
+      summary: Find orders by phone number or order code, contacts masked (#185)
+      description: >-
+        Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the
+        customer's account, the sender and the recipient) or `code` (`DRP-…`). At most 50 orders,
+        newest first. Names and phones are masked; the full details come only from the audited
+        `contact-reveal`. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: phone
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 20
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9-]{6,20}$"
+      responses:
+        "200":
+          description: The matching orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportOrderSearch"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/support/orders/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      operationId: listSupportOrderEvents
+      tags: [support]
+      summary: An order's status timeline, for support (#185)
+      description: Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The timeline, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEventList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/support/orders/{id}/notes:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      operationId: listOrderNotes
+      tags: [support]
+      summary: Internal notes on an order, oldest first (#185)
+      description: Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderNoteList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+    post:
+      operationId: addOrderNote
+      tags: [support]
+      summary: Add an internal note to an order (#185)
+      description: >-
+        Notes cannot be edited or deleted (write a new one to correct). Write the minimum
+        personal data. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderNoteInput"
+      responses:
+        "201":
+          description: The new note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderNote"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/support/orders/{id}/sms-resend:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: resendOrderSms
+      tags: [support]
+      summary: Send the SMS of the order's current status again, audited (#185)
+      description: >-
+        Queues the message of the current status (booked, in transit, delivered, failed attempt,
+        returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking
+        link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses.
+        Audited (`order.sms_resend`). At most 3 per order per hour. Sent only while the `sms`
+        setting is on. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsResendInput"
+      responses:
+        "202":
+          description: The message is queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsResend"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          description: >-
+            More than 3 resends for this order in an hour. `code: rate_limited`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
 webhooks:
   orderStatusChanged:
     post:
@@ -3256,68 +3366,6 @@ components:
           type: string
           format: date-time
           description: Send as `updatedSince` on the next poll (already includes a safety overlap).
-    SupportOrderSearch:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          maxItems: 50
-          items:
-            $ref: "#/components/schemas/OpsOrder"
-    OrderNoteInput:
-      type: object
-      additionalProperties: false
-      required: [body]
-      properties:
-        body:
-          type: string
-          minLength: 1
-          maxLength: 1000
-    OrderNote:
-      type: object
-      additionalProperties: false
-      required: [id, body, authorRole, createdAt]
-      properties:
-        id:
-          type: string
-        body:
-          type: string
-        authorRole:
-          type: string
-          description: The author's staff role (`support`, `ops`, `admin`); never their identity.
-        createdAt:
-          type: string
-          format: date-time
-    OrderNoteList:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/OrderNote"
-    SmsResendInput:
-      type: object
-      additionalProperties: false
-      required: [audience]
-      properties:
-        audience:
-          type: string
-          enum: [customer, recipient]
-    SmsResend:
-      type: object
-      additionalProperties: false
-      required: [event, audience]
-      properties:
-        event:
-          type: string
-          enum: [booked, in_transit, delivered, failed_attempt, returned]
-        audience:
-          type: string
-          enum: [customer, recipient]
     ShopStatementLine:
       type: object
       additionalProperties: false
@@ -3459,6 +3507,78 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Anomaly"
+    OpsCourier:
+      type: object
+      additionalProperties: false
+      required: [id, name, zoneCode]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        zoneCode:
+          type: [string, "null"]
+          description: The courier's home zone, if any.
+    OpsCourierList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpsCourier"
+    AssignCourierInput:
+      type: object
+      additionalProperties: false
+      required: [courierId, version]
+      properties:
+        courierId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 0
+          description: The order version you read.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: Optional code, e.g. `courier_sick` for a reassignment.
+    OpsStatusInput:
+      type: object
+      additionalProperties: false
+      required: [to, version, reason]
+      properties:
+        to:
+          type: string
+          enum: [booked, picked_up, in_transit, delivered, failed_attempt, returned, cancelled]
+        version:
+          type: integer
+          minimum: 0
+          description: The order version you read.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: A code, never free text (e.g. `courier_called`, `recipient_absent`).
+    OpsOrderChange:
+      type: object
+      additionalProperties: false
+      required: [id, status, version, courierId, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        version:
+          type: integer
+        courierId:
+          type: [string, "null"]
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
     OrderEvent:
       type: object
       additionalProperties: false
@@ -3752,6 +3872,68 @@ components:
         deletedAt:
           type: [string, "null"]
           format: date-time
+    SupportOrderSearch:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/OpsOrder"
+    OrderNoteInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    OrderNote:
+      type: object
+      additionalProperties: false
+      required: [id, body, authorRole, createdAt]
+      properties:
+        id:
+          type: string
+        body:
+          type: string
+        authorRole:
+          type: string
+          description: The author's staff role (`support`, `ops`, `admin`); never their identity.
+        createdAt:
+          type: string
+          format: date-time
+    OrderNoteList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderNote"
+    SmsResendInput:
+      type: object
+      additionalProperties: false
+      required: [audience]
+      properties:
+        audience:
+          type: string
+          enum: [customer, recipient]
+    SmsResend:
+      type: object
+      additionalProperties: false
+      required: [event, audience]
+      properties:
+        event:
+          type: string
+          enum: [booked, in_transit, delivered, failed_attempt, returned]
+        audience:
+          type: string
+          enum: [customer, recipient]
   parameters:
     WebhookId:
       name: webhookId
