@@ -216,8 +216,8 @@ Their APIs (`identitytoolkit`, `firebaseappcheck`, `recaptchaenterprise`) are in
 | Google and Email/Password providers (ADR 0016, #303) | Sign-in method → Google; Email/Password | enabled (email link sign-in off). Keep **one account per email address** (User account linking, default). Templates → set the sender name and French text of the password-reset and verification emails |
 | SMS region policy | Settings → SMS region policy | **Allow** list: Tunisia (TN) only (SMS-pumping defence, #130) |
 | Authorized domains | Settings → Authorized domains | `localhost`, `dropi-tn.firebaseapp.com`, `dropi-tn.web.app` (add the custom domain when bought, #199) |
-| Staff MFA: TOTP (#104) | Not in the console UI: enable it once with the Identity Toolkit API (below) | TOTP enabled, 5 adjacent intervals (SMS second factor stays off) |
-| Password policy (#374, ASVS 6.2.1) | Settings → Password policy | **Require enforcement**, minimum length **8**, no character-class rules (ASVS 6.2.5). Common passwords (6.2.4) are not checked: Firebase has no list; accepted risk in the [security baseline](engineering/security-baseline.md) (F6). **Pending: Owner to apply** (check below) |
+| Staff MFA: TOTP (#104) | Not in the console UI: enable it once with the Identity Toolkit API (below) | TOTP enabled, 5 adjacent intervals (SMS second factor stays off). Applied 2026-12-12; the config check on that day showed it had not been applied on 2026-12-09 |
+| Password policy (#374, ASVS 6.2.1) | Settings → Password policy | **Require enforcement**, minimum length **8**, no character-class rules (ASVS 6.2.5). Common passwords (6.2.4) are not checked: Firebase has no list; accepted risk in the [security baseline](engineering/security-baseline.md) (F6). Applied 2026-12-12: a 7-character sign-up answers `PASSWORD_DOES_NOT_MEET_REQUIREMENTS` |
 | Test phone number | Sign-in method → Phone → Phone numbers for testing | `+216 20000001`, code `123456`: no SMS is sent, used for manual checks |
 
 The API needs no extra IAM to verify ID tokens (public keys). Check from any machine
