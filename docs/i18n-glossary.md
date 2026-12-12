@@ -19,6 +19,7 @@ Applies to every user-facing string: the landing page `copy` dictionary today, t
 - **Arabic script only.** No Arabizi (Latin letters or digits like 3, 7, 9 used as Arabic letters).
 - **Brand:** `Dropi` stays in Latin letters in every language and is never transliterated.
 - **Direction:** `dir="rtl"` for Arabic. Phone numbers, emails, order and tracking codes, URLs and amounts are wrapped in an LTR isolate (`<bdi>` or `dir="ltr"`), as the email input already is.
+- **Times:** 24-hour clock in Arabic, and a range reads left to right (`08:00 – 10:00`), never `8:00 ص` (native review, #149). `formatDateTime()` does it.
 - **Digits:** the landing page uses Western digits (0–9) in all languages; final confirmation belongs to #134.
 - **Gender:** address the user in the masculine singular imperative, as the landing page does (`اختار`, `حضّر`, `خلّص`), unless a native reviewer proposes a neutral form for a string.
 - **French:** vouvoiement (`vous`), typographic apostrophe `’`, non-breaking space before `: ; ? !`.
@@ -29,14 +30,14 @@ One concept, one word per language. **Arabic entries marked “proposed” are d
 
 | Concept | French | English | Arabic — Derja (UI, SMS) | Arabic — MSA (legal, money) | Notes |
 |---|---|---|---|---|---|
-| parcel | colis | parcel (not “package”) | طرد / طرود (current) | طرد / طرود | landing EN currently mixes “package” and “parcel” |
+| parcel | colis | parcel (not “package”) | كولي / كوليات (native review, #149) | طرد / طرود | the landing page and the SMS still say طرد: landing in #123; landing EN currently mixes “package” and “parcel” |
 | send, shipment | envoyer, envoi | send, shipment | يبعث، بعث (current) | إرسال | |
-| pickup (courier collects from the sender) | enlèvement (UI: retrait) | pickup | الاستلام (current) — proposed | استلام الطرد من المُرسِل | ⚠ the same word appears in the MSA cash on delivery term below; reviewer to confirm whether pickup needs a distinct word (e.g. “يجي يهز الطرد”) |
+| pickup (courier collects from the sender) | enlèvement (UI: retrait) | pickup | الاستلام (current) — proposed | استلام الطرد من المُرسِل | ⚠ the same word appears in the MSA cash on delivery term below; reviewer to confirm whether pickup needs a distinct word (e.g. “يجي يهز الكولي”) |
 | delivery | livraison | delivery | توصيل (current) | توصيل | |
-| cash on delivery (COD) | contre-remboursement (paiement à la livraison) | cash on delivery | — (money text: use MSA) | الدفع عند الاستلام — proposed | money text, so MSA everywhere |
-| courier | coursier | courier | الموصّل (current) | عون التوصيل — proposed | never “livreur” in French UI |
+| cash on delivery (COD) | contre-remboursement (paiement à la livraison) | cash on delivery | — (money text: use MSA) | الدفع عند الاستلام — proposed | money text, so MSA; one exception, the booking flow’s yes/no question is in Derja (`app.book.cod.question`, native review, #149) |
+| courier | coursier | courier | اللي باش يوصّلك (native review, #149) | عون التوصيل — proposed | never “livreur” in French UI |
 | sender | expéditeur | sender | اللي يبعث — proposed | المُرسِل | |
-| recipient | destinataire | recipient | اللي يستلم — proposed | المُرسَل إليه | landing uses “proche” for the calculator’s recipient |
+| recipient | destinataire | recipient | اللي باش ياخذو (native review, #149) | المُرسَل إليه | before the word parcel, without the pronoun: اللي باش ياخذ الكولي; landing uses “proche” for the calculator’s recipient |
 | time slot | créneau | time slot | الوقت، الموعد (current) | موعد | |
 | tracking | suivi | tracking | تابع، تتبّع (current) | تتبّع | |
 | tracking link / page | lien de suivi | tracking link | رابط التتبّع — proposed | رابط التتبّع | |
