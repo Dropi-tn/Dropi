@@ -6,7 +6,8 @@ import { E2E_ZONES, hasDatabase, seedBooking } from "./staff";
 // End-to-end booking journey (#155), nothing stubbed: phone sign-in (Auth emulator),
 // two addresses through the address book, a server quote from the seeded price table,
 // a pickup slot, cash on delivery, terms, booking (POST /v1/orders on the throwaway
-// Postgres), then the order in "My orders". Needs DATABASE_URL (CI or local Docker).
+// Postgres), the order in "My orders", then moving it to another slot and cancelling it
+// (#154). Needs DATABASE_URL (CI or local Docker).
 
 test.skip(!hasDatabase, "needs the emulators' throwaway Postgres (DATABASE_URL)");
 test.describe.configure({ timeout: 150_000 });
@@ -36,7 +37,7 @@ async function addAddress(
   await expect(page).toHaveURL(/\/app\/addresses\?done=saved$/);
 }
 
-test("booking journey: sign in, addresses, quote, slot, book, my orders", async ({ page, lang, pageErrors: _ }) => {
+test("booking journey: sign in, addresses, quote, slot, book, my orders, move, cancel", async ({ page, lang, pageErrors: _ }) => {
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
   await signIn(page, lang);
 
@@ -106,5 +107,27 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders", async 
 
   // My orders lists it.
   await page.goto("/app/orders");
-  await expect(page.getByRole("link", { name: new RegExp(code!) })).toBeVisible();
+  await page.getByRole("link", { name: new RegExp(code!) }).click();
+
+  // Move it to the day after tomorrow, then cancel it.
+  await page.getByRole("button", { name: t("orderChange.reschedule"), exact: true }).click();
+  const move = page.getByRole("dialog", { name: t("orderChange.rescheduleTitle") });
+  await expect(move.getByText(t("orderChange.slotIsCurrent"), { exact: true })).toBeVisible();
+  await move
+    .getByRole("group", { name: t("book.day") })
+    .getByRole("button")
+    .nth(2)
+    .click();
+  await move.getByRole("radio").first().locator("xpath=ancestor::label[1]").click();
+  await move.getByRole("button", { name: t("orderChange.rescheduleConfirm") }).click();
+  await expect(page.getByText(t("orderChange.rescheduled"))).toBeVisible();
+
+  await page.getByRole("button", { name: t("orderChange.cancel"), exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: t("orderChange.cancelConfirm") })
+    .click();
+  await expect(page.getByText(t("orderChange.cancelled"))).toBeVisible();
+  await page.reload(); // from the server, not from memory
+  await expect(page.getByText(t("orderStatusCancelled")).first()).toBeVisible();
 });
