@@ -1,4 +1,4 @@
-import type { OrderCash } from "@workspace/api-client-react";
+import type { CashClose, OrderCash } from "@workspace/api-client-react";
 import { parseTnd } from "../grid";
 
 // The console's cash page (#449), on the pilot cash API (#169).
@@ -25,3 +25,11 @@ export const isRemittanceRef = (text: string) => /^[A-Za-z0-9._/-]{1,64}$/.test(
 
 /** Reason codes offered for a correction (the API takes any short code). */
 export const CORRECTION_REASONS = ["courier_miscounted", "recipient_paid_less", "recipient_paid_more", "entry_error"] as const;
+
+export type CloseState = "open" | "declared" | "confirmed";
+
+/** A courier's daily close (#451): nothing declared yet, declared (waiting for a second count), or confirmed (final). */
+export function closeState(close: Pick<CashClose, "confirmed"> | null): CloseState {
+  if (!close) return "open";
+  return close.confirmed ? "confirmed" : "declared";
+}
