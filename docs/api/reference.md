@@ -627,6 +627,71 @@ Every customer's orders, most recently changed first (`updatedAt`, then `id`), f
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/couriers`
+
+Active couriers ops can assign orders to (#158).
+
+The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the ops console. Phones are not listed (ops call couriers from their own contacts). Roles `ops`, `admin`.
+
+- Operation: `listOpsCouriers` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The active couriers, by name | [OpsCourierList](#opscourierlist) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/orders/{id}/assignment`
+
+Assign or reassign an order's courier, audited (#158).
+
+A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet) moves to the other courier and keeps its status. Send the `version` you read: if the order changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
+
+- Operation: `assignOrderCourier` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [AssignCourierInput](#assigncourierinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The order after the change | [OpsOrderChange](#opsorderchange) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/orders/{id}/status`
+
+Change an order's status on a courier's or customer's behalf, audited (#158).
+
+For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+
+- Operation: `setOrderStatusAsOps` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [OpsStatusInput](#opsstatusinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The order after the change | [OpsOrderChange](#opsorderchange) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/addresses`
 
 The signed-in user's addresses, newest first (#136).
@@ -1126,6 +1191,14 @@ Error body for every endpoint (ADR 0006). Every error sends `error`, `code` and 
 | `details` | object | no | Optional structured details (e.g. field errors). Never stack traces. |
 | `requestId` | string | no | Correlates the response with server logs. |
 
+### AssignCourierInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `courierId` | string (uuid) | yes |  |
+| `version` | integer | yes | The order version you read.; min `0` |
+| `reason` | string | no | Optional code, e.g. `courier_sick` for a reassignment.; pattern `^[a-z0-9_]{1,40}$` |
+
 ### CalculatorReport
 
 Time-calculator answers (#122), required with tag `time-calculator`. Bounded: explicit properties only. `hoursPerYear` is recomputed by the server from the answers.
@@ -1311,6 +1384,20 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `createdAt` | string (date-time) | yes |  |
 | `staffMfa` | `not_required`, `satisfied`, `required` | yes | Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. |
 
+### OpsCourier
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `zoneCode` | string \| null | yes | The courier's home zone, if any. |
+
+### OpsCourierList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OpsCourier](#opscourier)[] | yes |  |
+
 ### OpsOrder
 
 | Field | Type | Required | Notes |
@@ -1331,6 +1418,16 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 
+### OpsOrderChange
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `status` | [OrderStatus](#orderstatus) | yes |  |
+| `version` | integer | yes |  |
+| `courierId` | string (uuid) \| null (uuid) | yes |  |
+| `updatedAt` | string (date-time) | yes |  |
+
 ### OpsOrderList
 
 | Field | Type | Required | Notes |
@@ -1338,6 +1435,14 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `items` | [OpsOrder](#opsorder)[] | yes |  |
 | `nextCursor` | string \| null | yes |  |
 | `asOf` | string (date-time) | yes | Send as `updatedSince` on the next poll (already includes a safety overlap). |
+
+### OpsStatusInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `to` | `booked`, `picked_up`, `in_transit`, `delivered`, `failed_attempt`, `returned`, `cancelled` | yes |  |
+| `version` | integer | yes | The order version you read.; min `0` |
+| `reason` | string | yes | A code, never free text (e.g. `courier_called`, `recipient_absent`).; pattern `^[a-z0-9_]{1,40}$` |
 
 ### Order
 

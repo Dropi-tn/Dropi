@@ -1165,6 +1165,70 @@ export interface AnomalyReport {
   items: Anomaly[];
 }
 
+export interface OpsCourier {
+  id: string;
+  name: string;
+  /**
+     * The courier's home zone, if any.
+     * @nullable
+     */
+  zoneCode: string | null;
+}
+
+export interface OpsCourierList {
+  items: OpsCourier[];
+}
+
+export interface AssignCourierInput {
+  courierId: string;
+  /**
+     * The order version you read.
+     * @minimum 0
+     */
+  version: number;
+  /**
+     * Optional code, e.g. `courier_sick` for a reassignment.
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason?: string;
+}
+
+export type OpsStatusInputTo = typeof OpsStatusInputTo[keyof typeof OpsStatusInputTo];
+
+
+export const OpsStatusInputTo = {
+  booked: 'booked',
+  picked_up: 'picked_up',
+  in_transit: 'in_transit',
+  delivered: 'delivered',
+  failed_attempt: 'failed_attempt',
+  returned: 'returned',
+  cancelled: 'cancelled',
+} as const;
+
+export interface OpsStatusInput {
+  to: OpsStatusInputTo;
+  /**
+     * The order version you read.
+     * @minimum 0
+     */
+  version: number;
+  /**
+     * A code, never free text (e.g. `courier_called`, `recipient_absent`).
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason: string;
+}
+
+export interface OpsOrderChange {
+  id: string;
+  status: OrderStatus;
+  version: number;
+  /** @nullable */
+  courierId: string | null;
+  updatedAt: string;
+}
+
 export interface OrderEvent {
   seq: number;
   fromStatus: OrderStatus | null;

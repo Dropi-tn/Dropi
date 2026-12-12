@@ -103,7 +103,7 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
       "insert into order_events (order_id, seq, to_status, actor_id, actor_role) values ($1, 1, 'booked', $2, 'customer')",
       [order, user],
     );
-    await q("insert into payment_customers (user_id, provider_customer_id) values ($1, $2)", [user, `cus_${name}${n}`]);
+    await q("insert into payment_customers (user_id, provider_customer_id) values ($1, $2)", [user, `cus_${run}_${name}${n}`]);
     const application = (
       await q<{ id: string }>(
         `insert into courier_applications (user_id, name, phone_e164, zone_id, vehicle, status)
@@ -164,7 +164,7 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
     expect(body.orders[0].order).toMatchObject({ id: me.order, pickup: { recipientName: "Amel Sender" } });
     expect(body.orders[0].events).toEqual([expect.objectContaining({ seq: 1, toStatus: "booked" })]);
     expect(body.paymentCustomers).toEqual([
-      expect.objectContaining({ provider: "stripe", customerId: expect.stringMatching(/^cus_Amel/) }),
+      expect.objectContaining({ provider: "stripe", customerId: expect.stringMatching(new RegExp(`^cus_${run}_Amel`)) }),
     ]);
     expect(body.courierApplications).toEqual([
       expect.objectContaining({
