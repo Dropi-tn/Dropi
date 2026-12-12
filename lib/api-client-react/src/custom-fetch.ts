@@ -1,5 +1,7 @@
 export type CustomFetchOptions = RequestInit & {
   responseType?: "json" | "text" | "blob" | "auto";
+  /** Called with every response (also non-2xx) before its body is read, e.g. to keep its `ETag` (#162). */
+  onResponse?: (response: Response) => void;
 };
 
 export type ErrorType<T = unknown> = ApiError<T>;
@@ -312,7 +314,7 @@ async function parseSuccessBody(
 
 export async function customFetch<T = unknown>(input: RequestInfo | URL, options: CustomFetchOptions = {}): Promise<T> {
   input = applyBaseUrl(input);
-  const { responseType = "auto", headers: headersInit, ...init } = options;
+  const { responseType = "auto", headers: headersInit, onResponse, ...init } = options;
 
   const method = resolveMethod(input, init.method);
 
@@ -349,6 +351,7 @@ export async function customFetch<T = unknown>(input: RequestInfo | URL, options
   const requestInfo = { method, url: resolveUrl(input) };
 
   const response = await fetch(input, { ...init, method, headers });
+  onResponse?.(response);
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

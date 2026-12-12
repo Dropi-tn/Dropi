@@ -187,6 +187,12 @@ function DeleteSection({ onClosed }: { onClosed: (d: AccountDeletion) => void })
     },
     onError: (err) => {
       const reason = apiReason(err);
+      // The API wants a sign-in from the last 5 minutes (#417): ask for the SMS code again.
+      if (reason === "reauth_required") {
+        setProblem("account.reauthExpired");
+        setStep("reauth");
+        return;
+      }
       setStep("idle");
       setProblem(
         reason === "orders_in_progress"

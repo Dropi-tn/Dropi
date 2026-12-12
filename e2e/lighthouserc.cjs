@@ -14,7 +14,9 @@ const baseURL = (process.env.E2E_BASE_URL ?? "http://127.0.0.1:5000").replace(/\
 module.exports = {
   ci: {
     collect: {
-      url: [`${baseURL}/`],
+      // The landing page, and the tracking page (#162) with a token the emulator does not
+      // know: it renders the "link not found" view, the same shell and JS as a real parcel.
+      url: [`${baseURL}/`, `${baseURL}/t/lighthouseUnknownToken0`],
       numberOfRuns: 3,
       chromePath: process.env.CHROME_PATH ?? "google-chrome",
       settings: {
@@ -25,10 +27,23 @@ module.exports = {
       },
     },
     assert: {
-      assertions: {
-        "categories:accessibility": ["error", { minScore: 0.95, aggregationMethod: "median-run" }],
-        "categories:performance": ["error", { minScore: 0.85, aggregationMethod: "median-run" }],
-      },
+      assertMatrix: [
+        {
+          matchingUrlPattern: "^(?!.*/t/).*$",
+          assertions: {
+            "categories:accessibility": ["error", { minScore: 0.95, aggregationMethod: "median-run" }],
+            "categories:performance": ["error", { minScore: 0.85, aggregationMethod: "median-run" }],
+          },
+        },
+        {
+          // #162: Lighthouse mobile >= 90 for the recipient's page.
+          matchingUrlPattern: "/t/",
+          assertions: {
+            "categories:accessibility": ["error", { minScore: 0.95, aggregationMethod: "median-run" }],
+            "categories:performance": ["error", { minScore: 0.9, aggregationMethod: "median-run" }],
+          },
+        },
+      ],
     },
     upload: {
       target: "filesystem",

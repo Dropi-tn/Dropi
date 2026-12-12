@@ -136,7 +136,7 @@ Keys are proposals for `lib/i18n/catalogs`. Arabic is **Derja (UI)** or **MSA (m
 | `app.book.closed` | La réservation ouvre bientôt | Booking opens soon | الحجز يتحل قريب |
 
 ## Moderated test (acceptance criterion of #149)
-**Who:** 5 people, mixing senders who use social-media shops and people sending to family; at least 2 sessions in Arabic and 1 on a low-end Android phone. **This needs a person to recruit and moderate**; the plan is shared with #168.
+**Who:** 5 people, mixing senders who use social-media shops and people sending to family; at least 2 sessions in Arabic and 1 on a low-end Android phone. **This needs a person to recruit and moderate**; the full pilot plan (real app, recipients, TalkBack) is [pilot-usability-test.md](pilot-usability-test.md) (#168).
 
 **Script** (prototype in a phone browser, think aloud, about 20 min):
 1. "Envoyez une paire de chaussures depuis chez vous à votre sœur à La Marsa, demain matin." Measures **time to booked**; target under 3 min, with addresses already saved in the prototype.

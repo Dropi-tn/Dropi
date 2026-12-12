@@ -13,7 +13,7 @@ What the pilot relies on, how each part is checked, and the findings of the slim
 | Tokens and codes | Tracking links: 128-bit random, SHA-256 stored, expire 7 days after the final status; delivery codes scrypt-salted, locked after 5 wrong tries (#103) | `tracking.test.ts`, `tracking.integration.test.ts` |
 | Rate limits | Shared Postgres counters (#119): `POST /waitlist` (per IP and email), `POST /v1/me` (per IP), `POST /v1/quotes` (per user), `POST /v1/tracking` (per IP), contact reveal (per staff member); Firebase Auth SMS limits and the Tunisia-only SMS region policy (#130); App Check on every `/v1` request in production | `rate-limit.integration.test.ts`, route tests |
 | Headers | HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP, CSP (**enforced** since #359); `/app` and `/ops` `no-store`, `/ops` `noindex`; API `private, no-store` | `infra/validate-firebase-config.mjs` (CI and every deploy; refuses a Report-Only CSP), post-deploy smoke test (CSP header on `/`, `/app`, `/ops`), Playwright fails on any CSP violation |
-| Secrets | Only in Secret Manager and GitHub Environment secrets; none in the repository or client bundles | Review scan of tree and history (2026-12-11: nothing found); see F2 |
+| Secrets | Only in Secret Manager and GitHub Environment secrets; none in the repository or client bundles | GitHub secret scanning and push protection (enabled 2026-12-12, #360); review scan of tree and history (2026-12-11: nothing found) |
 | Database | Runtime role `dropi_app` with DML only; migrations as the owner from the deploy job | `app-role.integration.test.ts` |
 | Logs | Method, path (no query) and status only; redaction of emails, phones, addresses, tokens and codes | `logger.app.test.ts`, `log-severity-request-id.test.ts` |
 
@@ -24,11 +24,11 @@ No **high**-severity finding is open.
 | # | Finding | Severity | Follow-up |
 |---|---|---|---|
 | F1 | The CSP was `Report-Only` on every path: violations were reported, nothing was blocked | medium, **fixed** | #359 (PR #362) |
-| F2 | GitHub secret scanning and push protection can't be confirmed with the review token; CI has no secret scanner | medium until confirmed | #360 |
+| F2 | GitHub secret scanning and push protection can't be confirmed with the review token; CI has no secret scanner | medium, **fixed** | #360: both enabled 2026-12-12; the one alert was the public Standard Webhooks test vector (resolved as used in tests) |
 | F3 | `POST /v1/orders`, `POST /v1/addresses` and `PATCH /v1/me` have no rate limit of their own: orders need a fresh quote (rate-limited per user), addresses are capped at 50 per user, `/me` changes only the caller's preferences | low, accepted | — |
 | F4 | The deployer service account still has escalation paths | known | #92 |
 | F5 | ASVS level-1 review and a ZAP baseline scan | **done** (below) | #183 |
-| F6 | Email/password sign-up: the 8-character minimum is checked only in the browser; Firebase accepts 6 through its REST API, and common passwords aren't rejected (ASVS 6.2.1, 6.2.4) | medium | #374 (Owner: Firebase password policy) |
+| F6 | Email/password sign-up: the 8-character minimum is checked only in the browser; Firebase accepts 6 through its REST API, and common passwords aren't rejected (ASVS 6.2.1, 6.2.4) | medium, **fixed** (length) | #374: Firebase password policy *enforced, minimum 8*, applied 2026-12-12 (step and check in [firebase-deployment.md §3 D](../firebase-deployment.md#d-firebase-authentication-console-only-128)). **Accepted risk:** common passwords (6.2.4) aren't rejected, because Firebase has no built-in list; revisit with a blocking function or when email/password sign-up matters for the pilot (phone sign-in is the main path) |
 | F7 | No `Cross-Origin-Resource-Policy` header (ZAP 90004) | low, **fixed** | #375: `same-origin` on every response, required by the validator |
 | F8 | No `Cross-Origin-Embedder-Policy`; `/app` sends COOP `same-origin-allow-popups` (ZAP 90004) | low, **accepted** | COEP `require-corp` would block the Firebase Auth and Google sign-in frames; the popup value is needed for Google sign-in (ADR 0016) |
 

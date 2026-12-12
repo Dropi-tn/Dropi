@@ -6,6 +6,7 @@ import { clientVersionGate } from "../../middlewares/client-version";
 import addressesRouter from "./addresses";
 import catalogRouter from "./catalog";
 import configRouter from "./config";
+import courierRouter from "./courier";
 import meRouter from "./me";
 import meDataRouter from "./me-data";
 import opsAnomaliesRouter from "./ops-anomalies";
@@ -68,6 +69,8 @@ export const V1_ROUTES: V1Routes = {
     shopApiKeysRouter,
     // Support tools (#185): support and admin.
     supportRouter,
+    // The courier app (#177): role `courier` with an active courier profile.
+    courierRouter,
   ],
 };
 

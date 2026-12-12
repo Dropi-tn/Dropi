@@ -1703,7 +1703,7 @@ export const TrackParcelResponse = zod.object({
 
 
 /**
- * Needs `{"confirm": true}`. Signs the user out everywhere at once and closes the account: from now on every call answers 401. Personal data is anonymised after a 14-day grace period (support can still restore the account until then): phone number, addresses and quotes are removed and the Firebase sign-in is deleted. Orders and cash records stay as the retention register requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for staff or courier accounts (`staff_account`: an admin removes those).
+ * Needs `{"confirm": true}`. Signs the user out everywhere at once and closes the account: from now on every call answers 401. Personal data is anonymised after a 14-day grace period (support can still restore the account until then): phone number, addresses and quotes are removed and the Firebase sign-in is deleted. Orders and cash records stay as the retention register requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for staff or courier accounts (`staff_account`: an admin removes those). Needs a recent sign-in (#417): a token whose `auth_time` is more than 5 minutes old answers 401 `unauthenticated` with `details.reason = reauth_required`; re-authenticate (SMS code), refresh the ID token and retry.
  * @summary Delete the signed-in user's account (#165)
  */
 export const DeleteMeBody = zod.object({
@@ -1827,6 +1827,127 @@ export const ExportMyDataResponse = zod.object({
   "deletedAt": zod.coerce.date().nullable()
 }))
 })).describe('Courier applications, with the metadata of their documents (never the files).')
+})
+
+
+/**
+ * Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
+ * @summary Start the signed-in courier's shift (#177)
+ */
+export const StartCourierShiftHeader = zod.object({
+  "Idempotency-Key": zod.uuid().describe('Client-generated UUID; a replay returns the stored response (the app queues actions offline,')
+})
+
+export const StartCourierShiftResponse = zod.object({
+  "id": zod.string(),
+  "startedAt": zod.coerce.date(),
+  "endedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * 409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
+ * @summary End the signed-in courier's open shift (#177)
+ */
+export const EndCourierShiftHeader = zod.object({
+  "Idempotency-Key": zod.uuid().describe('Client-generated UUID; a replay returns the stored response (the app queues actions offline,')
+})
+
+export const EndCourierShiftResponse = zod.object({
+  "id": zod.string(),
+  "startedAt": zod.coerce.date(),
+  "endedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export const listCourierJobsResponseItemsItemVersionMin = 0;
+
+export const listCourierJobsResponseItemsItemCodMillimesMin = 0;
+
+
+
+export const ListCourierJobsResponse = zod.object({
+  "shift": zod.union([zod.object({
+  "id": zod.string(),
+  "startedAt": zod.coerce.date(),
+  "endedAt": zod.coerce.date().nullable()
+}),zod.null()]),
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "publicCode": zod.string(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int().min(listCourierJobsResponseItemsItemVersionMin),
+  "pickup": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "delivery": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "landmark": zod.string(),
+  "street": zod.string().nullable(),
+  "lat": zod.number().nullable(),
+  "lng": zod.number().nullable(),
+  "recipientName": zod.string(),
+  "recipientPhoneE164": zod.string()
+}).describe('An address as it was when the order was booked.'),
+  "slot": zod.union([zod.object({
+  "id": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date()
+}),zod.null()]),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "codMillimes": zod.int().min(listCourierJobsResponseItemsItemCodMillimesMin).describe('Cash to collect from the recipient (0 = none).'),
+  "needsDeliveryCode": zod.boolean().describe('Delivering needs the recipient\'s code.')
+}))
+})
+
+
+/**
+ * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
+ * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
+ */
+export const SetCourierJobStatusParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const SetCourierJobStatusHeader = zod.object({
+  "Idempotency-Key": zod.uuid().describe('Client-generated UUID; a replay returns the stored response (the app queues actions offline,')
+})
+
+export const setCourierJobStatusBodyVersionMin = 0;
+
+export const setCourierJobStatusBodyDeliveryCodeRegExp = new RegExp('^[0-9]{6}$');
+export const setCourierJobStatusBodyReasonRegExp = new RegExp('^[a-z0-9_]{1,40}$');
+
+
+export const SetCourierJobStatusBody = zod.object({
+  "to": zod.enum(['picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned']),
+  "version": zod.int().min(setCourierJobStatusBodyVersionMin),
+  "deliveryCode": zod.string().regex(setCourierJobStatusBodyDeliveryCodeRegExp).optional().describe('The recipient\'s 6-digit code, for `delivered`.'),
+  "reason": zod.string().regex(setCourierJobStatusBodyReasonRegExp).optional().describe('A code, required for `failed_attempt` and `returned` (e.g. `recipient_absent`).')
+})
+
+export const setCourierJobStatusResponseVersionMin = 0;
+
+
+
+export const SetCourierJobStatusResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int().min(setCourierJobStatusResponseVersionMin)
 })
 
 
