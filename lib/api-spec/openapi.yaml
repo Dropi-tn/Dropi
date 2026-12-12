@@ -1718,6 +1718,75 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/me/deletion:
+    post:
+      operationId: deleteMe
+      tags: [me]
+      summary: Delete the signed-in user's account (#165)
+      description: >-
+        Needs `{"confirm": true}`. Signs the user out everywhere at once and closes the account: from now on every call
+        answers 401. Personal data is anonymised after a 14-day grace period (support can still
+        restore the account until then): phone number, addresses and quotes are removed and the
+        Firebase sign-in is deleted. Orders and cash records stay as the retention register
+        requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not
+        finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for
+        staff or courier accounts (`staff_account`: an admin removes those).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountDeletionInput"
+      responses:
+        "202":
+          description: The account is closed; anonymisation is scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletion"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/me/export:
+    get:
+      operationId: exportMyData
+      tags: [me]
+      summary: Download everything Dropi stores about the signed-in user (#165)
+      description: >-
+        The account, its roles, every address (deleted ones included until they are purged),
+        quotes, every order with its timeline, the payment provider customer id and courier
+        applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The export (sent as a file download)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountExport"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: >-
+            More than 5 exports in an hour. `code: rate_limited`, with a `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 webhooks:
   orderStatusChanged:
     post:
@@ -3257,6 +3326,199 @@ components:
         - out_of_area
         - internal
         - unavailable
+    AccountDeletionInput:
+      type: object
+      additionalProperties: false
+      required: [confirm]
+      properties:
+        confirm:
+          type: boolean
+          enum: [true]
+          description: The user confirmed the deletion in the app.
+    AccountDeletion:
+      type: object
+      additionalProperties: false
+      required: [deletedAt, anonymiseAfter]
+      properties:
+        deletedAt:
+          type: string
+          format: date-time
+        anonymiseAfter:
+          type: string
+          format: date-time
+          description: When the personal data is anonymised (end of the grace period).
+    AccountExport:
+      type: object
+      additionalProperties: false
+      required: [exportedAt, account, addresses, quotes, orders, paymentCustomers, courierApplications]
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        account:
+          type: object
+          additionalProperties: false
+          required: [id, phoneE164, lang, roles, createdAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            phoneE164:
+              type: [string, "null"]
+            lang:
+              type: [string, "null"]
+            roles:
+              type: array
+              items:
+                type: string
+            createdAt:
+              type: string
+              format: date-time
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedAddress"
+        quotes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, size, totalMillimes, expiresAt, createdAt]
+            properties:
+              id:
+                type: string
+                format: uuid
+              size:
+                $ref: "#/components/schemas/ParcelSize"
+              totalMillimes:
+                type: integer
+              expiresAt:
+                type: string
+                format: date-time
+              createdAt:
+                type: string
+                format: date-time
+        orders:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [order, events]
+            properties:
+              order:
+                $ref: "#/components/schemas/Order"
+              events:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderEvent"
+        paymentCustomers:
+          type: array
+          description: The user's customer id at the payment provider (#110).
+          items:
+            type: object
+            additionalProperties: false
+            required: [provider, customerId, createdAt]
+            properties:
+              provider:
+                type: string
+              customerId:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+        courierApplications:
+          type: array
+          description: Courier applications, with the metadata of their documents (never the files).
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, phoneE164, zoneCode, vehicle, status, rejectionReason, reviewedAt, createdAt, updatedAt, documents]
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              phoneE164:
+                type: string
+              zoneCode:
+                type: [string, "null"]
+              vehicle:
+                type: string
+              status:
+                type: string
+              rejectionReason:
+                type: [string, "null"]
+              reviewedAt:
+                type: [string, "null"]
+                format: date-time
+              createdAt:
+                type: string
+                format: date-time
+              updatedAt:
+                type: string
+                format: date-time
+              documents:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, type, status, createdAt, reviewedAt, deletedAt]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    type:
+                      type: string
+                    status:
+                      type: string
+                    createdAt:
+                      type: string
+                      format: date-time
+                    reviewedAt:
+                      type: [string, "null"]
+                      format: date-time
+                    deletedAt:
+                      type: [string, "null"]
+                      format: date-time
+    ExportedAddress:
+      type: object
+      additionalProperties: false
+      required:
+        [id, label, governorate, delegation, area, landmark, street, lat, lng, recipientName, recipientPhoneE164, createdAt, updatedAt, deletedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: [string, "null"]
+        governorate:
+          type: string
+        delegation:
+          type: [string, "null"]
+        area:
+          type: [string, "null"]
+        landmark:
+          type: string
+        street:
+          type: [string, "null"]
+        lat:
+          type: [number, "null"]
+        lng:
+          type: [number, "null"]
+        recipientName:
+          type: string
+        recipientPhoneE164:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type: [string, "null"]
+          format: date-time
   parameters:
     WebhookId:
       name: webhookId
