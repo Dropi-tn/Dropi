@@ -4049,7 +4049,7 @@ export const getTrackParcelUrl = () => {
 }
 
 /**
- * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot and the status timeline; never names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address.
+ * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot, the status timeline, the courier's first name while a courier carries the parcel and the recipient's initials (#161); never full names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address. The answer has an `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed (the tracking page polls; a list of tags, `*` and weak `W/` tags are accepted). The generated client (`customFetch`) throws `ApiError` for a 304 because it is not `ok`: callers treat `ApiError` with `status === 304` as "keep the current data".
  * @summary Follow a parcel with the token from the recipient's SMS link
  */
 export const trackParcel = async (trackingLookupInput: TrackingLookupInput, options?: Parameters<typeof customFetch>[1]): Promise<TrackedParcel> => {
@@ -4069,7 +4069,7 @@ export const trackParcel = async (trackingLookupInput: TrackingLookupInput, opti
 
 export const getTrackParcelMutationKey = () => ['trackParcel'] as const;
 
-export const getTrackParcelMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
+export const getTrackParcelMutationOptions = <TError = ErrorType<void | ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackParcel>>, TError,TrackParcelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof trackParcel>>, TError,TrackParcelMutationVariables, TContext> => {
 
@@ -4098,14 +4098,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TrackParcelMutationResult = NonNullable<Awaited<ReturnType<typeof trackParcel>>>
     export type TrackParcelMutationBody = BodyType<TrackingLookupInput>
-    export type TrackParcelMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>
+    export type TrackParcelMutationError = ErrorType<void | ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>
     export type TrackParcelMutationVariables = {data: BodyType<TrackingLookupInput>}
 
     /**
- * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot and the status timeline; never names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address.
+ * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot, the status timeline, the courier's first name while a courier carries the parcel and the recipient's initials (#161); never full names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address. The answer has an `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed (the tracking page polls; a list of tags, `*` and weak `W/` tags are accepted). The generated client (`customFetch`) throws `ApiError` for a 304 because it is not `ok`: callers treat `ApiError` with `status === 304` as "keep the current data".
  * @summary Follow a parcel with the token from the recipient's SMS link
  */
-export const useTrackParcel = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
+export const useTrackParcel = <TError = ErrorType<void | ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackParcel>>, TError,TrackParcelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof trackParcel>>,

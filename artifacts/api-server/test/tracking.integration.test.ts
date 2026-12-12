@@ -26,7 +26,11 @@ describe.skipIf(!hasDb)("tracking and delivery codes (#103)", () => {
   let n = 0;
   const q = <T extends Record<string, unknown> = Record<string, unknown>>(text: string, values: unknown[] = []) =>
     dbModule.pool.query<T>(text, values);
-  const track = (token: unknown) => request(app).post("/api/v1/tracking").send({ token });
+  // Lookups are rate-limited per IP (30 per 10 minutes) and CI runs the suite twice
+  // against one database: each run uses its own client address.
+  const ip = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+  const lookup = () => request(app).post("/api/v1/tracking").set("X-Forwarded-For", ip);
+  const track = (token: unknown) => lookup().send({ token });
 
   const newOrder = async () => {
     const { rows } = await q<{ id: string }>(
@@ -73,11 +77,64 @@ describe.skipIf(!hasDb)("tracking and delivery codes (#103)", () => {
       deliveryZoneCode: run.toLowerCase(),
       slot: null,
       timeline: [{ status: "booked" }],
+      courierFirstName: null,
+      recipientInitials: "L. R.",
     });
     const text = JSON.stringify(res.body);
-    for (const secret of ["Leila", "98765432", "Rue secrète", "stade", "Sfax", orderId, ids.customer]) {
+    for (const secret of ["Leila", "Recipient", "98765432", "Rue secrète", "stade", "Sfax", orderId, ids.customer]) {
       expect(text).not.toContain(secret);
     }
+  });
+
+  it("shows the courier's first name only while they carry the parcel (#161)", async () => {
+    const orderId = await newOrder();
+    const token = await tracking.issueTrackingToken(dbModule.db, orderId);
+    const ops = (await q<{ id: string }>("insert into users (firebase_uid) values ($1) returning id", [`${run}-ops`])).rows[0].id;
+    const courierId = (
+      await q<{ id: string }>("insert into couriers (name, phone_e164) values ('Amine Ben Salah', $1) returning id", [
+        `+2165${String(Date.now()).slice(-7)}`,
+      ])
+    ).rows[0].id;
+    const { applyTransition } = await import("../src/lib/orders/apply-transition");
+    const step = (to: "assigned" | "picked_up" | "in_transit" | "delivered", version: number) =>
+      applyTransition({ orderId, expectedVersion: version, to, courierId, actor: { role: "ops", userId: ops } });
+    await step("assigned", 0);
+    const assigned = await track(token);
+    expect(assigned.body).toMatchObject({ status: "assigned", courierFirstName: "Amine" });
+    expect(JSON.stringify(assigned.body)).not.toMatch(/Ben Salah|\+2165/);
+    await step("picked_up", 1);
+    await step("in_transit", 2);
+    expect((await track(token)).body.courierFirstName).toBe("Amine");
+    await step("delivered", 3);
+    expect((await track(token)).body).toMatchObject({ status: "delivered", courierFirstName: null });
+    await q("update couriers set active = false where id = $1", [courierId]);
+  });
+
+  it("answers 304 without a body while the ETag still matches (#161)", async () => {
+    const orderId = await newOrder();
+    const token = await tracking.issueTrackingToken(dbModule.db, orderId);
+    const first = await track(token);
+    const etag = first.headers.etag as string;
+    expect(etag).toMatch(/^W\/"[A-Za-z0-9_-]{27}"$/);
+    expect((await track(token)).headers.etag).toBe(etag); // stable while nothing changes
+    const same = await lookup().set("If-None-Match", etag).send({ token });
+    expect(same.status).toBe(304);
+    expect(same.text ?? "").toBe("");
+    const { applyTransition } = await import("../src/lib/orders/apply-transition");
+    await applyTransition({ orderId, expectedVersion: 0, to: "cancelled", actor: { role: "customer", userId: ids.customer } });
+    const changed = await lookup().set("If-None-Match", etag).send({ token });
+    expect(changed.status).toBe(200);
+    expect(changed.body.status).toBe("cancelled");
+    expect(changed.headers.etag).not.toBe(etag);
+    // A list, a bare (strong) form of the weak tag, and * all match (RFC 9110 weak comparison).
+    const current = changed.headers.etag as string;
+    for (const header of [`W/"other", ${current}`, current.replace(/^W\//, ""), "*"]) {
+      const res = await lookup().set("If-None-Match", header).send({ token });
+      expect(res.status, header).toBe(304);
+    }
+    // Another parcel never matches this ETag.
+    const other = await tracking.issueTrackingToken(dbModule.db, await newOrder());
+    expect((await lookup().set("If-None-Match", etag).send({ token: other })).status).toBe(200);
   });
 
   it("answers 404 alike for unknown, malformed and expired tokens; 400 without one", async () => {

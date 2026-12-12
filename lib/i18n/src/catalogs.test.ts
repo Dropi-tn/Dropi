@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { dirOf, formatMillimes, isLang, LANGS, ltr } from "./index";
+import { dirOf, formatDateTime, formatMillimes, isLang, LANGS, ltr } from "./index";
 import { compileCatalog } from "./vite-plugin";
 
 const catalog = (lang: string) =>
@@ -40,6 +40,15 @@ describe("formatting", () => {
       expect(text, lang).not.toMatch(/[٠-٩]/); // no Arabic-Indic digits
     }
     expect(() => formatMillimes(1.5, "fr")).toThrow();
+  });
+
+  it("writes Arabic times on the 24-hour clock, in Tunis time (#149)", () => {
+    const at = (iso: string) => formatDateTime(new Date(iso), "ar", { timeStyle: "short" });
+    expect(at("2026-12-14T07:00:00Z")).toBe("08:00");
+    expect(at("2026-12-14T13:30:00Z")).toBe("14:30");
+    expect(at("2026-12-13T23:00:00Z")).toBe("00:00"); // not "24:00"
+    expect(formatDateTime(new Date("2026-12-14T07:00:00Z"), "ar")).toMatch(/08:00$/);
+    expect(formatDateTime(new Date("2026-12-14T07:00:00Z"), "ar", { dateStyle: "medium" })).not.toContain(":");
   });
 
   it("direction and helpers", () => {

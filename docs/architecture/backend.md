@@ -61,6 +61,8 @@ artifacts/api-server/
   src/lib/courier/          courierOf (active profile), start/endShift, listJobs, setJobStatus (open shift, delivery
                             code via lib/tracking, then applyTransition) (#177)
   src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103)
+  src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103);
+                            ETag / If-None-Match → 304 for the polling tracking page (#161)
   src/lib/tracking/         link tokens (128-bit, SHA-256 stored, expire 7 days after the final status), delivery
                             codes (6 digits, scrypt-salted; 5 wrong → locked, 429, audited, ERROR log) (#103).
                             The SMS sender (#164) calls issueTrackingToken()/issueDeliveryCode() right before sending
