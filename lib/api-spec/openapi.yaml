@@ -39,6 +39,8 @@ tags:
     description: Public parcel tracking for recipients, by link token (#103)
   - name: courier
     description: The courier app (#177)
+  - name: support
+    description: Support tools (#185)
 paths:
   /healthz:
     get:
@@ -2119,6 +2121,184 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/support/orders/search:
+    post:
+      operationId: searchSupportOrders
+      tags: [support]
+      summary: Find orders by phone number or order code, contacts masked (#185)
+      description: >-
+        Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the
+        customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number
+        travels in the body, so request logs never hold it (as for tracking tokens). At most 50
+        orders, newest first; older ones are not returned (search by code to reach them). Names
+        and phones are masked; the full details come only from the audited `contact-reveal`.
+        Every search is audited (`support.order_search`: whether by phone or code and how many
+        results, never the number). At most 60 searches per hour per staff member. Roles
+        `support`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportSearchInput"
+      responses:
+        "200":
+          description: The matching orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportOrderSearch"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: >-
+            More than 60 searches in an hour by one staff member. `code: rate_limited`, with a
+            `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/support/orders/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      operationId: listSupportOrderEvents
+      tags: [support]
+      summary: An order's status timeline, for support (#185)
+      description: Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The timeline, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEventList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/support/orders/{id}/notes:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      operationId: listOrderNotes
+      tags: [support]
+      summary: Internal notes on an order, oldest first (#185)
+      description: Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderNoteList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+    post:
+      operationId: addOrderNote
+      tags: [support]
+      summary: Add an internal note to an order (#185)
+      description: >-
+        Notes cannot be edited or deleted (write a new one to correct). Write the minimum
+        personal data. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderNoteInput"
+      responses:
+        "201":
+          description: The new note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderNote"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/support/orders/{id}/sms-resend:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: resendOrderSms
+      tags: [support]
+      summary: Send the SMS of the order's current status again, audited (#185)
+      description: >-
+        Queues the message of the current status (booked, in transit, delivered, failed attempt,
+        returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking
+        link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses.
+        Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour.
+        Send an `Idempotency-Key` so a retried request never queues a second (paid) message.
+        Sent only while the `sms` setting is on. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsResendInput"
+      responses:
+        "202":
+          description: The message is queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsResend"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          description: >-
+            More than 3 resends for this order, or 30 by this staff member, in an hour.
+            `code: rate_limited`, with a `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
 webhooks:
   orderStatusChanged:
     post:
@@ -4034,6 +4214,79 @@ components:
           type: string
           pattern: "^[a-z0-9_]{1,40}$"
           description: A code, required for `failed_attempt` and `returned` (e.g. `recipient_absent`).
+    SupportSearchInput:
+      type: object
+      additionalProperties: false
+      description: Exactly one of `phone` or `code`.
+      properties:
+        phone:
+          type: string
+          maxLength: 20
+        code:
+          type: string
+          pattern: "^[A-Za-z0-9-]{6,20}$"
+    SupportOrderSearch:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/OpsOrder"
+    OrderNoteInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    OrderNote:
+      type: object
+      additionalProperties: false
+      required: [id, body, authorRole, createdAt]
+      properties:
+        id:
+          type: string
+        body:
+          type: string
+        authorRole:
+          type: string
+          description: The author's staff role (`support`, `ops`, `admin`); never their identity.
+        createdAt:
+          type: string
+          format: date-time
+    OrderNoteList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderNote"
+    SmsResendInput:
+      type: object
+      additionalProperties: false
+      required: [audience]
+      properties:
+        audience:
+          type: string
+          enum: [customer, recipient]
+    SmsResend:
+      type: object
+      additionalProperties: false
+      required: [event, audience]
+      properties:
+        event:
+          type: string
+          enum: [booked, in_transit, delivered, failed_attempt, returned]
+        audience:
+          type: string
+          enum: [customer, recipient]
   parameters:
     WebhookId:
       name: webhookId

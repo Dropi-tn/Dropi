@@ -137,6 +137,9 @@ export const ordersTable = pgTable(
     // Ops list by status, and its "changed since" polling cursor (#156).
     index("orders_status_updated_idx").on(table.status, table.updatedAt),
     index("orders_updated_idx").on(table.updatedAt),
+    // Support search by phone (#185): the sender's and the recipient's numbers in the snapshots.
+    index("orders_pickup_phone_idx").on(sql`(${table.pickup} ->> 'recipientPhoneE164')`),
+    index("orders_dropoff_phone_idx").on(sql`(${table.dropoff} ->> 'recipientPhoneE164')`),
     // A courier's current jobs.
     index("orders_courier_status_idx")
       .on(table.courierId, table.status)

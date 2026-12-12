@@ -203,7 +203,7 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `delivery_code_locked_at` | timestamptz, nullable | set when the attempt limit is reached; ops unlocks |
 | `created_at`, `updated_at` | timestamptz | `updated_at` drives the ops polling cursor (#156) |
 
-Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, updated_at)`, `(updated_at)`, `(courier_id, status)` where a courier is set.
+Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, updated_at)`, `(updated_at)`, `(courier_id, status)` where a courier is set, and the snapshot phones `(pickup ->> 'recipientPhoneE164')`, `(dropoff ->> 'recipientPhoneE164')` for the support search (#185, migration `0025`).
 
 ### `order_events` — same file (#101)
 | Column | Type | Notes |
@@ -219,6 +219,18 @@ Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, u
 | `at` | timestamptz | |
 
 **Append-only**, as `audit_events`: `dropi_app` has INSERT and SELECT only, and triggers reject UPDATE, DELETE and TRUNCATE for every role (migration `0015_orders.sql`). An order with events therefore cannot be deleted: retention anonymises its snapshots instead (#115, #165).
+
+### `order_notes` — `lib/db/src/schema/order-notes.ts` (#185)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial PK | |
+| `order_id` | uuid, FK `orders` | |
+| `author_id` | uuid, nullable, FK `users` **on delete set null** | |
+| `author_role` | text `^[a-z_]{1,30}$` | the staff role the note was written with; shown instead of the author's identity |
+| `body` | text, 1–1 000 characters after trimming | free text by support staff: **personal data possible** (retention register) |
+| `created_at` | timestamptz | |
+
+Index `(order_id, created_at)`. The API only adds notes (no edit or delete); the retention job removes them with the order's anonymisation (#115).
 
 ### `tracking_tokens` — `lib/db/src/schema/tracking.ts` (#102, epic #16)
 | Column | Type | Notes |

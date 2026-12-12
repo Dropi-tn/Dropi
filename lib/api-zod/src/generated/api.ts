@@ -1969,3 +1969,143 @@ export const SetCourierJobStatusResponse = zod.object({
 })
 
 
+/**
+ * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number travels in the body, so request logs never hold it (as for tracking tokens). At most 50 orders, newest first; older ones are not returned (search by code to reach them). Names and phones are masked; the full details come only from the audited `contact-reveal`. Every search is audited (`support.order_search`: whether by phone or code and how many results, never the number). At most 60 searches per hour per staff member. Roles `support`, `admin`.
+ * @summary Find orders by phone number or order code, contacts masked (#185)
+ */
+export const searchSupportOrdersBodyPhoneMax = 20;
+
+export const searchSupportOrdersBodyCodeRegExp = new RegExp('^[A-Za-z0-9-]{6,20}$');
+
+
+export const SearchSupportOrdersBody = zod.object({
+  "phone": zod.string().max(searchSupportOrdersBodyPhoneMax).optional(),
+  "code": zod.string().regex(searchSupportOrdersBodyCodeRegExp).optional()
+}).describe('Exactly one of `phone` or `code`.')
+
+export const searchSupportOrdersResponseItemsMax = 50;
+
+
+
+export const SearchSupportOrdersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "publicCode": zod.string(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "version": zod.int(),
+  "courierId": zod.uuid().nullable().describe('The assigned courier, if any.'),
+  "pickupZoneCode": zod.string(),
+  "deliveryZoneCode": zod.string(),
+  "pickup": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "recipientName": zod.string().describe('Initials only, e.g. `L. B. A.`'),
+  "recipientPhone": zod.string().describe('Country code and the last 3 digits, e.g. `+216 •• ••• 432`.')
+}).describe('What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.'),
+  "delivery": zod.object({
+  "governorate": zod.string(),
+  "delegation": zod.string().nullable(),
+  "area": zod.string().nullable(),
+  "recipientName": zod.string().describe('Initials only, e.g. `L. B. A.`'),
+  "recipientPhone": zod.string().describe('Country code and the last 3 digits, e.g. `+216 •• ••• 432`.')
+}).describe('What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.'),
+  "slot": zod.union([zod.object({
+  "id": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date()
+}),zod.null()]),
+  "size": zod.enum(['small', 'medium', 'large']),
+  "priceMillimes": zod.int(),
+  "codMillimes": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).max(searchSupportOrdersResponseItemsMax)
+})
+
+
+/**
+ * Roles `support`, `admin`.
+ * @summary An order's status timeline, for support (#185)
+ */
+export const ListSupportOrderEventsParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ListSupportOrderEventsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "seq": zod.int(),
+  "fromStatus": zod.union([zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),zod.null()]),
+  "toStatus": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "actorRole": zod.string().describe('Who made the change (`customer`, `courier`, `ops`, `admin`, `system`); never a person\'s identity.'),
+  "reason": zod.string().nullable().describe('A code such as `recipient_absent`.'),
+  "at": zod.coerce.date()
+}))
+})
+
+
+/**
+ * Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+ * @summary Internal notes on an order, oldest first (#185)
+ */
+export const ListOrderNotesParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ListOrderNotesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "authorRole": zod.string().describe('The author\'s staff role (`support`, `ops`, `admin`); never their identity.'),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * Notes cannot be edited or deleted (write a new one to correct). Write the minimum personal data. Roles `support`, `admin`.
+ * @summary Add an internal note to an order (#185)
+ */
+export const AddOrderNoteParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const addOrderNoteBodyBodyMin = 1;
+export const addOrderNoteBodyBodyMax = 1000;
+
+
+
+export const AddOrderNoteBody = zod.object({
+  "body": zod.string().min(addOrderNoteBodyBodyMin).max(addOrderNoteBodyBodyMax)
+})
+
+export const AddOrderNoteResponse = zod.object({
+  "id": zod.string(),
+  "body": zod.string(),
+  "authorRole": zod.string().describe('The author\'s staff role (`support`, `ops`, `admin`); never their identity.'),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour. Send an `Idempotency-Key` so a retried request never queues a second (paid) message. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+ * @summary Send the SMS of the order's current status again, audited (#185)
+ */
+export const ResendOrderSmsParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ResendOrderSmsHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const ResendOrderSmsBody = zod.object({
+  "audience": zod.enum(['customer', 'recipient'])
+})
+
+export const ResendOrderSmsResponse = zod.object({
+  "event": zod.enum(['booked', 'in_transit', 'delivered', 'failed_attempt', 'returned']),
+  "audience": zod.enum(['customer', 'recipient'])
+})
+
+
