@@ -837,6 +837,114 @@ export const GetCashReportResponse = zod.object({
 
 
 /**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export const listCashClosesQueryDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const ListCashClosesQueryParams = zod.object({
+  "date": zod.coerce.string().regex(listCashClosesQueryDateRegExp).describe('The day in Tunis, YYYY-MM-DD (today or earlier).')
+})
+
+export const ListCashClosesResponse = zod.object({
+  "date": zod.string(),
+  "items": zod.array(zod.object({
+  "courierId": zod.uuid(),
+  "courierName": zod.string(),
+  "holdingMillimes": zod.int().describe('Cash the courier holds at the end of the day, before that day\'s handover.'),
+  "close": zod.union([zod.object({
+  "courierId": zod.uuid(),
+  "businessDate": zod.string(),
+  "declaredMillimes": zod.int(),
+  "declaredAt": zod.coerce.date(),
+  "declaredByRole": zod.enum(['courier', 'staff']),
+  "confirmed": zod.boolean(),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "expectedMillimes": zod.int().nullable().describe('What the ledger expected the courier to hand over; set at confirmation.'),
+  "discrepancyMillimes": zod.int().nullable().describe('Expected minus counted; positive = cash missing. Set at confirmation.')
+}),zod.null()])
+}))
+})
+
+
+/**
+ * For couriers without the app (pilot): ops declare the counted cash for the courier's day. Until confirmed, declaring again replaces it (409 `already_confirmed` afterwards). The declarer cannot confirm. Audited (`cash.close_declared`). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Declare a courier's handed-over cash on their behalf (#180)
+ */
+export const declareCashClosePathDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const DeclareCashCloseParams = zod.object({
+  "courierId": zod.uuid(),
+  "date": zod.coerce.string().regex(declareCashClosePathDateRegExp).describe('The day in Tunis, YYYY-MM-DD (today or earlier).')
+})
+
+export const DeclareCashCloseHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const declareCashCloseBodyCountedMillimesMin = 0;
+export const declareCashCloseBodyCountedMillimesMax = 100000000;
+
+
+
+export const DeclareCashCloseBody = zod.object({
+  "countedMillimes": zod.int().min(declareCashCloseBodyCountedMillimesMin).max(declareCashCloseBodyCountedMillimesMax).describe('The cash counted, in millimes.')
+})
+
+export const DeclareCashCloseResponse = zod.object({
+  "courierId": zod.uuid(),
+  "businessDate": zod.string(),
+  "declaredMillimes": zod.int(),
+  "declaredAt": zod.coerce.date(),
+  "declaredByRole": zod.enum(['courier', 'staff']),
+  "confirmed": zod.boolean(),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "expectedMillimes": zod.int().nullable().describe('What the ledger expected the courier to hand over; set at confirmation.'),
+  "discrepancyMillimes": zod.int().nullable().describe('Expected minus counted; positive = cash missing. Set at confirmation.')
+})
+
+
+/**
+ * Dual confirmation: a second person (never the declarer, 409 `same_person`) counts again and sends the same amount (409 `counts_differ` otherwise; nothing declared: 409 `not_declared`). Fixes the expected amount (the courier's ledger balance up to that day) and the discrepancy, and posts the `cash_handover` journal. Final: confirming again with the same amount returns the same close; another amount answers 409 `already_confirmed`. A discrepancy is audited as `cash.close_discrepancy` and raises the error alert. A refused ledger posting answers 409 `ledger_day_closed`. Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Confirm a courier's close with a second count (#180)
+ */
+export const confirmCashClosePathDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const ConfirmCashCloseParams = zod.object({
+  "courierId": zod.uuid(),
+  "date": zod.coerce.string().regex(confirmCashClosePathDateRegExp).describe('The day in Tunis, YYYY-MM-DD (today or earlier).')
+})
+
+export const ConfirmCashCloseHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const confirmCashCloseBodyCountedMillimesMin = 0;
+export const confirmCashCloseBodyCountedMillimesMax = 100000000;
+
+
+
+export const ConfirmCashCloseBody = zod.object({
+  "countedMillimes": zod.int().min(confirmCashCloseBodyCountedMillimesMin).max(confirmCashCloseBodyCountedMillimesMax).describe('The cash counted, in millimes.')
+})
+
+export const ConfirmCashCloseResponse = zod.object({
+  "courierId": zod.uuid(),
+  "businessDate": zod.string(),
+  "declaredMillimes": zod.int(),
+  "declaredAt": zod.coerce.date(),
+  "declaredByRole": zod.enum(['courier', 'staff']),
+  "confirmed": zod.boolean(),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "expectedMillimes": zod.int().nullable().describe('What the ledger expected the courier to hand over; set at confirmation.'),
+  "discrepancyMillimes": zod.int().nullable().describe('Expected minus counted; positive = cash missing. Set at confirmation.')
+})
+
+
+/**
  * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
  * @summary All orders for the ops console, filtered, with masked contacts (#156)
  */
@@ -1966,6 +2074,71 @@ export const SetCourierJobStatusResponse = zod.object({
   "id": zod.uuid(),
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
   "version": zod.int().min(setCourierJobStatusResponseVersionMin)
+})
+
+
+/**
+ * The courier's own delivered order with cash on delivery (any other order answers 404; 409 `not_delivered`, `no_cod`). Once: the same amount again returns the record, another amount answers 409 `already_recorded` (ops correct it). Posts the `cod_collected` ledger journal (the courier now holds the cash; the fee is Dropi's; the rest is owed to the sender). Audited (`order.cash_collected`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Record the cash the courier collected for a delivered order (#180)
+ */
+export const RecordCourierCashCollectionParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RecordCourierCashCollectionHeader = zod.object({
+  "Idempotency-Key": zod.uuid().describe('Client-generated UUID; a replay returns the stored response (the app queues actions offline,')
+})
+
+export const recordCourierCashCollectionBodyAmountMillimesMin = 0;
+export const recordCourierCashCollectionBodyAmountMillimesMax = 10000000;
+
+
+
+export const RecordCourierCashCollectionBody = zod.object({
+  "amountMillimes": zod.int().min(recordCourierCashCollectionBodyAmountMillimesMin).max(recordCourierCashCollectionBodyAmountMillimesMax).describe('Cash actually collected from the recipient, in millimes.')
+})
+
+export const RecordCourierCashCollectionResponse = zod.object({
+  "orderId": zod.uuid(),
+  "publicCode": zod.string(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "codMillimes": zod.int(),
+  "feeMillimes": zod.int().describe('The delivery price, kept by Dropi from the collected cash.'),
+  "cashCollectedMillimes": zod.int().nullable(),
+  "collectedAt": zod.coerce.date().nullable(),
+  "dueToSenderMillimes": zod.int().nullable().describe('Collected minus fee; negative when the sender owes Dropi.'),
+  "remittedAt": zod.coerce.date().nullable(),
+  "remittanceRef": zod.string().nullable()
+})
+
+
+/**
+ * The courier declares the cash they hand over for today (Tunis). Until a second person confirms it, declaring again replaces the amount; after that it answers 409 `already_confirmed` (the same amount returns the close). Audited (`cash.close_declared`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Declare the cash handed over at the end of today (#180)
+ */
+export const DeclareCourierCashCloseHeader = zod.object({
+  "Idempotency-Key": zod.uuid().describe('Client-generated UUID; a replay returns the stored response (the app queues actions offline,')
+})
+
+export const declareCourierCashCloseBodyCountedMillimesMin = 0;
+export const declareCourierCashCloseBodyCountedMillimesMax = 100000000;
+
+
+
+export const DeclareCourierCashCloseBody = zod.object({
+  "countedMillimes": zod.int().min(declareCourierCashCloseBodyCountedMillimesMin).max(declareCourierCashCloseBodyCountedMillimesMax).describe('The cash counted, in millimes.')
+})
+
+export const DeclareCourierCashCloseResponse = zod.object({
+  "courierId": zod.uuid(),
+  "businessDate": zod.string(),
+  "declaredMillimes": zod.int(),
+  "declaredAt": zod.coerce.date(),
+  "declaredByRole": zod.enum(['courier', 'staff']),
+  "confirmed": zod.boolean(),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "expectedMillimes": zod.int().nullable().describe('What the ledger expected the courier to hand over; set at confirmation.'),
+  "discrepancyMillimes": zod.int().nullable().describe('Expected minus counted; positive = cash missing. Set at confirmation.')
 })
 
 

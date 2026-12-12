@@ -320,7 +320,24 @@ Enforced by Postgres (migration 0023), for every role:
 - no journal on a closed day;
 - a correction is a **reversal**: `reversal_of` points to the original, the entries must be its exact mirror, each journal is reversed at most once, and a reversal is never reversed (post a new journal instead).
 
-Account codes in use: `payable:shop:<shopId>` (liability, what Dropi owes a shop: credited by cash collected for it net of the fee, debited by payouts, #192) and `cash:dropi` (asset, Dropi's own cash and bank, from which shops are paid). Shop statements are read from the shop's account (`src/lib/payouts`, [runbook](../runbooks/shop-payouts.md)).
+Account codes in use:
+- `cash:courier:<courierId>` (asset): cash a courier holds. Debited by each collection, credited by the daily handover (#180).
+- `cash:dropi` (asset): Dropi's own cash and bank. It receives the handovers and pays shops.
+- `revenue:delivery` (revenue): the delivery fee kept from collected cash (#180).
+- `payable:shop:<shopId>` (liability): what Dropi owes a shop. Credited by cash collected for it net of the fee (#180), debited by payouts (#192).
+- `payable:sender:<userId>` (liability): the same for an individual sender (#180). Paid per order through the pilot remittance (#169) until payouts cover individuals.
+
+Journal kinds: `cod_collected` (one per recorded collection, key `cod_collected:<orderId>:<revision>`), `reversal`, `cash_handover` (key `cash_handover:<courierId>:<date>`), `cod_remitted` (the per-order payment to the sender, #169, key `cod_remitted:<orderId>`) and `shop_payout`. Shop statements are read from the shop's account (`src/lib/payouts`, [runbook](../runbooks/shop-payouts.md)).
+
+### `courier_cash_closes` — `lib/db/src/schema/courier-cash-closes.ts` (#180, E2)
+One row per courier and Tunis day (primary key):
+- `declared_millimes`, `declared_by`, `declared_at`: the counted handover. It can be declared again until it is confirmed.
+- `expected_millimes`, `discrepancy_millimes` (expected minus counted), `confirmed_by`, `confirmed_at` and `handover_journal_id`: set together at confirmation.
+
+Postgres enforces:
+- the confirmer is never the declarer;
+- the discrepancy arithmetic;
+- a confirmed close never changes, and no row is deleted or truncated, for every role (trigger, migration 0026). The only exception is the foreign keys' `SET NULL` when a user is purged.
 
 ### Online payments — `lib/db/src/schema/payments.ts` (#110, ADR 0009)
 Stripe ids, amounts and statuses only: card data never reaches Dropi (Payment Element, PCI SAQ A). Writing to these tables (checkout #207, webhooks and reconciliation #208, retries #209, ledger postings #210) is done by those issues.

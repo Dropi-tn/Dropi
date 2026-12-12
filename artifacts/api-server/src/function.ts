@@ -5,6 +5,7 @@ import { setGlobalOptions } from "firebase-functions/v2";
 import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { eveningCloseCheck } from "./lib/cash/closes";
 import { flags } from "./lib/flags";
 import { runRetention } from "./lib/retention";
 import app from "./app";
@@ -47,5 +48,17 @@ export const retentionPurge = onSchedule(
     const report = await runRetention({ apply: (await flags.get()).retention_apply });
     // A failed rule must turn the run red so the error alert (#61) fires.
     if (report.failed.length > 0) throw new Error(`retention rules failed: ${report.failed.join(", ")}`);
+  },
+);
+
+// Evening cash check (#180): couriers still holding cash with no confirmed close for the
+// day. A missing close turns the run red, so the error alert (#61) fires. Only with the
+// `courier_cash` setting on.
+export const cashCloseCheck = onSchedule(
+  { schedule: "every day 21:30", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0, timeoutSeconds: 120 },
+  async () => {
+    if (!(await flags.get()).courier_cash) return;
+    const report = await eveningCloseCheck();
+    if (report.unclosed.length > 0) throw new Error(`cash not closed for ${report.unclosed.length} courier(s)`);
   },
 );

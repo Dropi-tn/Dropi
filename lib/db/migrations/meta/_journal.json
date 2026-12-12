@@ -183,6 +183,13 @@
       "when": 1797012260264,
       "tag": "0025_order_notes_support_search",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797075547051,
+      "tag": "0026_courier_cash_closes",
+      "breakpoints": true
     }
   ]
 }

@@ -79,6 +79,24 @@ Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; D
 6. **Safekeeping:** cash is kept in the locked box at the end of the day and banked the next working day; two people count it when it leaves the box.
 7. Repeated shortfalls from the same courier go to the ops lead; the courier is paused until it is explained.
 
+## 5a. Daily close per courier (#180)
+With the `courier_cash` setting on, every recorded collection also goes into the ledger, and each courier's day is closed by **two people**.
+
+1. **During the day:**
+   - A courier with the app records the cash of each delivered order (`POST /api/v1/courier/jobs/{id}/cash-collection`).
+   - Otherwise, ops record it as in §5 step 4.
+   - Corrections stay with ops (§5 step 5). In the ledger, a correction reverses the first record and posts the new one.
+2. **Declare:** at the handover, the courier declares the amount handed over (`POST /api/v1/courier/cash/close`). Without the app, the ops lead declares it for them (`POST /api/v1/ops/cash/closes/{courierId}/{date}/declaration` with `{"countedMillimes": …}`).
+3. **Confirm:** a **second person** (ops or admin, never the one who declared) counts again and confirms with the same amount (`…/confirmation`).
+   - If the two counts differ, the API refuses (`counts_differ`): count again together.
+   - Confirming posts the handover in the ledger. The close is then **final**; repeating the same confirmation changes nothing.
+4. **Discrepancy:** the confirmed close shows what the ledger expected and the difference (positive = cash missing).
+   - A difference is audited (`cash.close_discrepancy`) and raises the error alert by e-mail.
+   - The missing amount stays on the courier's account until it is explained. Settle it as in §5 step 7.
+5. **Check the day:** `GET /api/v1/ops/cash/closes?date=YYYY-MM-DD` lists every courier holding cash and their close.
+   - At 21:30 the evening check fails (alert) if a courier still holds cash without a confirmed close.
+   - Close them the same evening, or the next morning with the past date.
+
 ## 6. Daily report and paying senders
 1. `GET /api/v1/ops/cash-report?date=YYYY-MM-DD` (Tunis day): totals, per courier (compare with the handover count of §5) and per sender (collected, fees, due, already paid).
 2. **The total collected must equal the cash counted in the box.** If not, stop and reconcile before paying anyone.

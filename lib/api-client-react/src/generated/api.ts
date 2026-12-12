@@ -35,12 +35,16 @@ import type {
   AppVersionUnsupportedResponse,
   AssignCourierInput,
   CancelOrderInput,
+  CashClose,
+  CashCloseDay,
   CashCollectionInput,
+  CashCountInput,
   CashRemittanceInput,
   CashReport,
   ClientConfig,
   ClientErrorReport,
   ConflictResponse,
+  CourierCashCollectionInput,
   CourierJobChange,
   CourierJobList,
   CourierShift,
@@ -56,6 +60,7 @@ import type {
   GetShopStatementParams,
   HealthStatus,
   ListAddressesParams,
+  ListCashClosesParams,
   ListOpsOrdersParams,
   ListOrdersParams,
   ListPriceTablesParams,
@@ -3128,6 +3133,285 @@ export function useGetCashReport<TData = Awaited<ReturnType<typeof getCashReport
 
 
 
+export const getListCashClosesUrl = (params: ListCashClosesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/cash/closes?${stringifiedParams}` : `/api/v1/ops/cash/closes`
+}
+
+/**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export const listCashCloses = async (params: ListCashClosesParams, options?: Parameters<typeof customFetch>[1]): Promise<CashCloseDay> => {
+
+  return customFetch<CashCloseDay>(getListCashClosesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCashClosesQueryKey = (params?: ListCashClosesParams,) => {
+    return [
+    `/api/v1/ops/cash/closes`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCashClosesQueryOptions = <TData = Awaited<ReturnType<typeof listCashCloses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>>(params: ListCashClosesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCashClosesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCashCloses>>> = ({ signal }) => listCashCloses(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCashClosesQueryResult = NonNullable<Awaited<ReturnType<typeof listCashCloses>>>
+export type ListCashClosesQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+
+
+/**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export function useListCashCloses<TData = Awaited<ReturnType<typeof listCashCloses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashClosesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCashCloses>>,
+          TError,
+          Awaited<ReturnType<typeof listCashCloses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export function useListCashCloses<TData = Awaited<ReturnType<typeof listCashCloses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashClosesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCashCloses>>,
+          TError,
+          Awaited<ReturnType<typeof listCashCloses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export function useListCashCloses<TData = Awaited<ReturnType<typeof listCashCloses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashClosesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export function useListCashCloses<TData = Awaited<ReturnType<typeof listCashCloses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashClosesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCashClosesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeclareCashCloseUrl = (courierId: string,
+    date: string,) => {
+
+
+
+
+  return `/api/v1/ops/cash/closes/${courierId}/${date}/declaration`
+}
+
+/**
+ * For couriers without the app (pilot): ops declare the counted cash for the courier's day. Until confirmed, declaring again replaces it (409 `already_confirmed` afterwards). The declarer cannot confirm. Audited (`cash.close_declared`). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Declare a courier's handed-over cash on their behalf (#180)
+ */
+export const declareCashClose = async (courierId: string,
+    date: string,
+    cashCountInput: CashCountInput, options?: Parameters<typeof customFetch>[1]): Promise<CashClose> => {
+
+  return customFetch<CashClose>(getDeclareCashCloseUrl(courierId,date),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cashCountInput)
+  }
+);}
+
+
+
+
+
+export const getDeclareCashCloseMutationKey = () => ['declareCashClose'] as const;
+
+export const getDeclareCashCloseMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declareCashClose>>, TError,DeclareCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof declareCashClose>>, TError,DeclareCashCloseMutationVariables, TContext> => {
+
+const mutationKey = getDeclareCashCloseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof declareCashClose>>, DeclareCashCloseMutationVariables> = (props) => {
+          const {courierId,date,data} = props ?? {};
+
+          return  declareCashClose(courierId,date,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeclareCashCloseMutationResult = NonNullable<Awaited<ReturnType<typeof declareCashClose>>>
+    export type DeclareCashCloseMutationBody = BodyType<CashCountInput>
+    export type DeclareCashCloseMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type DeclareCashCloseMutationVariables = {courierId: string;date: string;data: BodyType<CashCountInput>}
+
+    /**
+ * For couriers without the app (pilot): ops declare the counted cash for the courier's day. Until confirmed, declaring again replaces it (409 `already_confirmed` afterwards). The declarer cannot confirm. Audited (`cash.close_declared`). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Declare a courier's handed-over cash on their behalf (#180)
+ */
+export const useDeclareCashClose = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declareCashClose>>, TError,DeclareCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof declareCashClose>>,
+        TError,
+        DeclareCashCloseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeclareCashCloseMutationOptions(options), queryClient);
+    }
+
+export const getConfirmCashCloseUrl = (courierId: string,
+    date: string,) => {
+
+
+
+
+  return `/api/v1/ops/cash/closes/${courierId}/${date}/confirmation`
+}
+
+/**
+ * Dual confirmation: a second person (never the declarer, 409 `same_person`) counts again and sends the same amount (409 `counts_differ` otherwise; nothing declared: 409 `not_declared`). Fixes the expected amount (the courier's ledger balance up to that day) and the discrepancy, and posts the `cash_handover` journal. Final: confirming again with the same amount returns the same close; another amount answers 409 `already_confirmed`. A discrepancy is audited as `cash.close_discrepancy` and raises the error alert. A refused ledger posting answers 409 `ledger_day_closed`. Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Confirm a courier's close with a second count (#180)
+ */
+export const confirmCashClose = async (courierId: string,
+    date: string,
+    cashCountInput: CashCountInput, options?: Parameters<typeof customFetch>[1]): Promise<CashClose> => {
+
+  return customFetch<CashClose>(getConfirmCashCloseUrl(courierId,date),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cashCountInput)
+  }
+);}
+
+
+
+
+
+export const getConfirmCashCloseMutationKey = () => ['confirmCashClose'] as const;
+
+export const getConfirmCashCloseMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCashClose>>, TError,ConfirmCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmCashClose>>, TError,ConfirmCashCloseMutationVariables, TContext> => {
+
+const mutationKey = getConfirmCashCloseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmCashClose>>, ConfirmCashCloseMutationVariables> = (props) => {
+          const {courierId,date,data} = props ?? {};
+
+          return  confirmCashClose(courierId,date,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmCashCloseMutationResult = NonNullable<Awaited<ReturnType<typeof confirmCashClose>>>
+    export type ConfirmCashCloseMutationBody = BodyType<CashCountInput>
+    export type ConfirmCashCloseMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type ConfirmCashCloseMutationVariables = {courierId: string;date: string;data: BodyType<CashCountInput>}
+
+    /**
+ * Dual confirmation: a second person (never the declarer, 409 `same_person`) counts again and sends the same amount (409 `counts_differ` otherwise; nothing declared: 409 `not_declared`). Fixes the expected amount (the courier's ledger balance up to that day) and the discrepancy, and posts the `cash_handover` journal. Final: confirming again with the same amount returns the same close; another amount answers 409 `already_confirmed`. A discrepancy is audited as `cash.close_discrepancy` and raises the error alert. A refused ledger posting answers 409 `ledger_day_closed`. Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Confirm a courier's close with a second count (#180)
+ */
+export const useConfirmCashClose = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCashClose>>, TError,ConfirmCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmCashClose>>,
+        TError,
+        ConfirmCashCloseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmCashCloseMutationOptions(options), queryClient);
+    }
+
 export const getListOpsOrdersUrl = (params?: ListOpsOrdersParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -5536,6 +5820,159 @@ export const useSetCourierJobStatus = <TError = ErrorType<ValidationFailedRespon
         TContext
       > => {
       return useMutation(getSetCourierJobStatusMutationOptions(options), queryClient);
+    }
+
+export const getRecordCourierCashCollectionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/courier/jobs/${id}/cash-collection`
+}
+
+/**
+ * The courier's own delivered order with cash on delivery (any other order answers 404; 409 `not_delivered`, `no_cod`). Once: the same amount again returns the record, another amount answers 409 `already_recorded` (ops correct it). Posts the `cod_collected` ledger journal (the courier now holds the cash; the fee is Dropi's; the rest is owed to the sender). Audited (`order.cash_collected`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Record the cash the courier collected for a delivered order (#180)
+ */
+export const recordCourierCashCollection = async (id: string,
+    courierCashCollectionInput: CourierCashCollectionInput, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
+
+  return customFetch<OrderCash>(getRecordCourierCashCollectionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(courierCashCollectionInput)
+  }
+);}
+
+
+
+
+
+export const getRecordCourierCashCollectionMutationKey = () => ['recordCourierCashCollection'] as const;
+
+export const getRecordCourierCashCollectionMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCourierCashCollection>>, TError,RecordCourierCashCollectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordCourierCashCollection>>, TError,RecordCourierCashCollectionMutationVariables, TContext> => {
+
+const mutationKey = getRecordCourierCashCollectionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordCourierCashCollection>>, RecordCourierCashCollectionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  recordCourierCashCollection(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordCourierCashCollectionMutationResult = NonNullable<Awaited<ReturnType<typeof recordCourierCashCollection>>>
+    export type RecordCourierCashCollectionMutationBody = BodyType<CourierCashCollectionInput>
+    export type RecordCourierCashCollectionMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type RecordCourierCashCollectionMutationVariables = {id: string;data: BodyType<CourierCashCollectionInput>}
+
+    /**
+ * The courier's own delivered order with cash on delivery (any other order answers 404; 409 `not_delivered`, `no_cod`). Once: the same amount again returns the record, another amount answers 409 `already_recorded` (ops correct it). Posts the `cod_collected` ledger journal (the courier now holds the cash; the fee is Dropi's; the rest is owed to the sender). Audited (`order.cash_collected`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Record the cash the courier collected for a delivered order (#180)
+ */
+export const useRecordCourierCashCollection = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCourierCashCollection>>, TError,RecordCourierCashCollectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordCourierCashCollection>>,
+        TError,
+        RecordCourierCashCollectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordCourierCashCollectionMutationOptions(options), queryClient);
+    }
+
+export const getDeclareCourierCashCloseUrl = () => {
+
+
+
+
+  return `/api/v1/courier/cash/close`
+}
+
+/**
+ * The courier declares the cash they hand over for today (Tunis). Until a second person confirms it, declaring again replaces the amount; after that it answers 409 `already_confirmed` (the same amount returns the close). Audited (`cash.close_declared`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Declare the cash handed over at the end of today (#180)
+ */
+export const declareCourierCashClose = async (cashCountInput: CashCountInput, options?: Parameters<typeof customFetch>[1]): Promise<CashClose> => {
+
+  return customFetch<CashClose>(getDeclareCourierCashCloseUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cashCountInput)
+  }
+);}
+
+
+
+
+
+export const getDeclareCourierCashCloseMutationKey = () => ['declareCourierCashClose'] as const;
+
+export const getDeclareCourierCashCloseMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declareCourierCashClose>>, TError,DeclareCourierCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof declareCourierCashClose>>, TError,DeclareCourierCashCloseMutationVariables, TContext> => {
+
+const mutationKey = getDeclareCourierCashCloseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof declareCourierCashClose>>, DeclareCourierCashCloseMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  declareCourierCashClose(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeclareCourierCashCloseMutationResult = NonNullable<Awaited<ReturnType<typeof declareCourierCashClose>>>
+    export type DeclareCourierCashCloseMutationBody = BodyType<CashCountInput>
+    export type DeclareCourierCashCloseMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type DeclareCourierCashCloseMutationVariables = {data: BodyType<CashCountInput>}
+
+    /**
+ * The courier declares the cash they hand over for today (Tunis). Until a second person confirms it, declaring again replaces the amount; after that it answers 409 `already_confirmed` (the same amount returns the close). Audited (`cash.close_declared`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Declare the cash handed over at the end of today (#180)
+ */
+export const useDeclareCourierCashClose = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declareCourierCashClose>>, TError,DeclareCourierCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof declareCourierCashClose>>,
+        TError,
+        DeclareCourierCashCloseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeclareCourierCashCloseMutationOptions(options), queryClient);
     }
 
 export const getSearchSupportOrdersUrl = () => {

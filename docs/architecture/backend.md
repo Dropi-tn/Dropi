@@ -37,9 +37,15 @@ artifacts/api-server/
                             purgeDeletedAccounts after a 14-day grace period (#165); CLI src/cli/purge-deleted-accounts.ts
   src/routes/v1/me-data.ts  GET /v1/me/export, POST /v1/me/deletion (#165)
   src/routes/v1/ops-cash.ts POST /v1/ops/orders/{id}/cash-collection, /cash-remittance, GET /v1/ops/cash-report:
-                            pilot cash on delivery, ops/admin, `pilot_cash` setting (#169)
+                            pilot cash on delivery, ops/admin, `pilot_cash` setting (#169); GET /v1/ops/cash/closes,
+                            POST /v1/ops/cash/closes/{courierId}/{date}/declaration|confirmation (#180, `courier_cash`)
   src/lib/cash/             recordCashCollection (corrections need a reason, frozen once remitted), recordRemittance,
-                            dailyCashReport (Tunis day, per courier and per sender; fee deducted from the cash); audited
+                            dailyCashReport (Tunis day, per courier and per sender; fee deducted from the cash); audited.
+                            With `courier_cash` (#180): recordCourierCollection; ledger.ts posts each collection as a
+                            `cod_collected` journal (a correction = reversal + new journal), remittances as
+                            `cod_remitted`; closes.ts: declareClose,
+                            confirmClose (a second person, same count; posts `cash_handover`; a discrepancy is audited
+                            and logged at ERROR), closesForDay, eveningCloseCheck (scheduled `cashCloseCheck`, 21:30)
   src/routes/v1/ops-shop-payouts.ts GET /v1/ops/shop-statement (+ /export CSV), POST /v1/ops/shops/{shopId}/payouts:
                             ops/admin (#192); lib/payouts: statements from `payable:shop:<id>`, payouts as ledger journals
                             (never above what is owed, advisory lock per shop, audited), `shop_payouts` setting

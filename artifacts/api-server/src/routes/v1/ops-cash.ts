@@ -1,6 +1,13 @@
 import { Router, type IRouter, type Request } from "express";
 import {
+  ConfirmCashCloseBody,
+  ConfirmCashCloseResponse,
+  DeclareCashCloseBody,
+  DeclareCashCloseParams,
+  DeclareCashCloseResponse,
   GetCashReportQueryParams,
+  ListCashClosesQueryParams,
+  ListCashClosesResponse,
   GetCashReportResponse,
   RecordCashCollectionBody,
   RecordCashCollectionParams,
@@ -11,6 +18,7 @@ import {
 import { ApiHttpError, notFound } from "../../lib/api-error";
 import { hasRole } from "../../lib/auth/principal";
 import { dailyCashReport, recordCashCollection, recordRemittance, type CashActor } from "../../lib/cash";
+import { closesForDay, confirmClose, declareClose } from "../../lib/cash/closes";
 import { flags } from "../../lib/flags";
 import { principalOf, requireRole } from "../../middlewares/auth";
 import { idempotent } from "../../middlewares/idempotency";
@@ -33,6 +41,15 @@ router.use(
     next();
   },
 );
+
+// Daily closes per courier (#180): ops and admin, only with the `courier_cash` setting on.
+router.use("/ops/cash/closes", requireRole("ops", "admin"), async (_req, _res, next) => {
+  if (!(await flags.get()).courier_cash) {
+    next(new ApiHttpError(503, "unavailable", "Cash recording is not open.", { reason: "cash_disabled" }));
+    return;
+  }
+  next();
+});
 
 const invalid = (paths: string[]) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: paths });
 const issuesOf = (error: { issues: { path: PropertyKey[] }[] }) => error.issues.slice(0, 50).map((i) => i.path.join("."));
@@ -64,6 +81,38 @@ router.get("/ops/cash-report", async (req, res) => {
   const query = GetCashReportQueryParams.safeParse(req.query);
   if (!query.success) throw invalid(issuesOf(query.error));
   res.json(GetCashReportResponse.parse(await dailyCashReport(query.data.date)));
+});
+
+router.get("/ops/cash/closes", async (req, res) => {
+  const query = ListCashClosesQueryParams.safeParse(req.query);
+  if (!query.success) throw invalid(issuesOf(query.error));
+  const items = await closesForDay(query.data.date);
+  res.json(ListCashClosesResponse.parse({ date: query.data.date, items }));
+});
+
+// Declaration and confirmation share the same path parameters (courier id, Tunis day).
+const closeTarget = (req: Request) => {
+  const params = DeclareCashCloseParams.safeParse(req.params);
+  if (!params.success) {
+    // A malformed courier id cannot exist; a malformed date is a validation error.
+    if (params.error.issues.some((i) => i.path[0] === "courierId")) throw notFound();
+    throw invalid(["date"]);
+  }
+  return params.data;
+};
+
+router.post("/ops/cash/closes/:courierId/:date/declaration", idempotent(), async (req, res) => {
+  const { courierId, date } = closeTarget(req);
+  const body = DeclareCashCloseBody.safeParse(req.body ?? {});
+  if (!body.success) throw invalid(issuesOf(body.error));
+  res.json(DeclareCashCloseResponse.parse(await declareClose(courierId, date, body.data.countedMillimes, actorOf(req), req)));
+});
+
+router.post("/ops/cash/closes/:courierId/:date/confirmation", idempotent(), async (req, res) => {
+  const { courierId, date } = closeTarget(req);
+  const body = ConfirmCashCloseBody.safeParse(req.body ?? {});
+  if (!body.success) throw invalid(issuesOf(body.error));
+  res.json(ConfirmCashCloseResponse.parse(await confirmClose(courierId, date, body.data.countedMillimes, actorOf(req), req)));
 });
 
 export default router;

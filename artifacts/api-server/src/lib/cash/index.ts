@@ -3,15 +3,20 @@ import { couriersTable, db, ordersTable, type Order } from "@workspace/db";
 import type { Request } from "express";
 import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
+import { flags } from "../flags";
+import { postCodCollection, postRemittance } from "./ledger";
 
 // Pilot cash on delivery (#169, decision #52 item 7). The courier collects cash from
 // the recipient; Dropi keeps the delivery fee (the order price) and remits the rest
 // to the sender. Ops record both steps here, each audited in the same transaction
 // (E2: a correction is a new audited change with a reason, never a silent edit;
 // nothing changes once the sender has been paid). The double-entry ledger (#107)
-// replaces this after the pilot.
+// replaces this after the pilot: with the `courier_cash` setting on (#180), every
+// recorded collection also posts its ledger journal (./ledger.ts), and couriers record
+// their own collections; daily closes are in ./closes.ts.
 
-export type CashActor = { userId: string; role: "ops" | "admin" };
+export type CashActor = { userId: string; role: "ops" | "admin" | "courier" };
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type OrderCash = {
   orderId: string;
@@ -65,34 +70,74 @@ export async function recordCashCollection(
     if (correction && !input.reason) {
       throw new ApiHttpError(400, "validation_failed", "A correction needs a reason.", { invalid: ["reason"] });
     }
-    const [updated] = await tx
-      .update(ordersTable)
-      .set({
-        cashCollectedMillimes: input.amountMillimes,
-        cashCollectedAt: order.cashCollectedAt ?? now,
-        cashCollectedBy: actor.userId,
-        updatedAt: now,
-      })
-      .where(eq(ordersTable.id, orderId))
-      .returning();
-    await recordAuditEvent(
-      tx,
-      {
-        actorId: actor.userId,
-        actorRole: actor.role,
-        action: correction ? "order.cash_corrected" : "order.cash_collected",
-        entityType: "order",
-        entityId: orderId,
-        summary: {
-          amountMillimes: input.amountMillimes,
-          codMillimes: order.codMillimes,
-          ...(correction ? { previousMillimes: order.cashCollectedMillimes, reason: input.reason } : {}),
-        },
-      },
-      req,
-    );
-    return toOrderCash(updated!);
+    return applyCollection(tx, order, input, actor, req, now);
   });
+}
+
+/**
+ * The courier records the cash they collected for their own delivered COD order (#180).
+ * Once: a repeat with the same amount returns the record, another amount is refused
+ * (ops correct it). Only with the `courier_cash` setting on.
+ */
+export async function recordCourierCollection(
+  courierId: string,
+  orderId: string,
+  amountMillimes: number,
+  actor: CashActor,
+  req?: Pick<Request, "id">,
+  now = new Date(),
+): Promise<OrderCash> {
+  return db.transaction(async (tx) => {
+    const [order] = await tx.select().from(ordersTable).where(eq(ordersTable.id, orderId)).for("update");
+    if (!order || order.courierId !== courierId) throw notFound(); // another courier's order does not exist for them
+    if (order.status !== "delivered") throw conflict("not_delivered", "Cash is recorded for delivered orders only.");
+    if (order.codMillimes === 0) throw conflict("no_cod", "This order has no cash to collect.");
+    if (order.cashCollectedMillimes !== null) {
+      if (order.cashCollectedMillimes === amountMillimes) return toOrderCash(order);
+      throw conflict("already_recorded", "The cash for this order is already recorded. Call ops to correct it.");
+    }
+    return applyCollection(tx, order, { amountMillimes }, actor, req, now);
+  });
+}
+
+async function applyCollection(
+  tx: Tx,
+  order: Order,
+  input: { amountMillimes: number; reason?: string },
+  actor: CashActor,
+  req: Pick<Request, "id"> | undefined,
+  now: Date,
+): Promise<OrderCash> {
+  const orderId = order.id;
+  const correction = order.cashCollectedMillimes !== null;
+  const [updated] = await tx
+    .update(ordersTable)
+    .set({
+      cashCollectedMillimes: input.amountMillimes,
+      cashCollectedAt: order.cashCollectedAt ?? now,
+      cashCollectedBy: actor.userId,
+      updatedAt: now,
+    })
+    .where(eq(ordersTable.id, orderId))
+    .returning();
+  await recordAuditEvent(
+    tx,
+    {
+      actorId: actor.userId,
+      actorRole: actor.role,
+      action: correction ? "order.cash_corrected" : "order.cash_collected",
+      entityType: "order",
+      entityId: orderId,
+      summary: {
+        amountMillimes: input.amountMillimes,
+        codMillimes: order.codMillimes,
+        ...(correction ? { previousMillimes: order.cashCollectedMillimes, reason: input.reason } : {}),
+      },
+    },
+    req,
+  );
+  if ((await flags.get()).courier_cash) await postCodCollection(tx, updated!, input.amountMillimes, actor.userId, now);
+  return toOrderCash(updated!);
 }
 
 /** Record that Dropi paid the sender (bank transfer or receipt reference). Once only. */
@@ -125,6 +170,9 @@ export async function recordRemittance(
       },
       req,
     );
+    if ((await flags.get()).courier_cash) {
+      await postRemittance(tx, order, order.cashCollectedMillimes - order.priceMillimes, actor.userId, now);
+    }
     return toOrderCash(updated!);
   });
 }
