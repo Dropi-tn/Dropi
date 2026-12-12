@@ -795,6 +795,75 @@ For members of the shop and admins (others: 404). The key stops working immediat
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/shops/{shopId}/pickup-address`
+
+The shop's pickup address (#190).
+
+Where couriers pick up the shop's parcels; every imported order copies it. `address` is null until it is set. Members of the shop and admins; anyone else gets 404.
+
+- Operation: `getShopPickupAddress` · Tag: shops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `shopId` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The pickup address, or null | [ShopPickupAddressState](#shoppickupaddressstate) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `PUT /api/v1/shops/{shopId}/pickup-address`
+
+Set the shop's pickup address (#190).
+
+Replaces the pickup address. `zoneCode` must be an active zone; `contactPhone` accepts the usual Tunisian forms and is stored in E.164. Orders already imported keep their own copy. Audited (`shop.pickup_address_set`, no address in the audit). Members of the shop and admins; anyone else gets 404.
+
+- Operation: `setShopPickupAddress` · Tag: shops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `shopId` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [ShopPickupAddressInput](#shoppickupaddressinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The pickup address | [ShopPickupAddressState](#shoppickupaddressstate) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/shops/{shopId}/imports`
+
+Create orders in bulk from a parsed CSV file, with a dry run (#190).
+
+The browser parses the CSV and sends its rows (at most 500). Every row is checked on its own and answered with a status: `invalid` rows carry error codes per field and are never created; with `dryRun: true` nothing is written and valid rows answer `would_create`. Otherwise each valid row becomes an order in its own transaction (partial import): picked up at the shop's pickup address in the one pickup slot `slotId`, priced server-side from the active price table (shop zone → row zone, size). Rows are idempotent by `externalRef` (the shop's own order id): a reference the shop already used answers `duplicate` with the existing order, so re-importing a file creates nothing twice. A row that loses the last slot place answers `failed` with `slot_full`. The request itself fails (no row is processed) when booking is closed (503), the terms version is outdated (409 `terms_outdated`), the shop has no pickup address (409 `pickup_address_missing`), its zone is not served (400 `out_of_area`), the shop is inactive (409 `shop_inactive`) or the slot is not one of the shop's zone in the future (400, `details.invalid = ["slotId"]`). Real imports are audited (`shop.import`, counts only). Members of the shop and admins; anyone else gets 404.
+
+- Operation: `importShopOrders` · Tag: shops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `shopId` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [ShopImportInput](#shopimportinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | One result per row, in order | [ShopImportResult](#shopimportresult) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | Booking is closed or no price table is active (`details.reason`). | [ApiError](#apierror) (`application/json`) |
+
 ### `POST /api/v1/quotes`
 
 Price a delivery before booking (#146).
@@ -1495,6 +1564,60 @@ Type: `customer`, `courier`, `ops`, `support`, `admin`, `shop_member`.
 
 Type: `orders:read`, `orders:write`, `webhooks:manage`.
 
+### ShopImportInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `dryRun` | boolean | yes | Check every row and write nothing. |
+| `slotId` | string | yes | The pickup slot for every order of the file (in the shop's zone).; pattern `^[0-9]{1,15}$` |
+| `termsVersion` | string | yes | The terms of service version the shop member accepted (`termsVersion` of /v1/config).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `rows` | [ShopImportRow](#shopimportrow)[] | yes | max items `500` |
+
+### ShopImportResult
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `dryRun` | boolean | yes |  |
+| `counts` | object | yes |  |
+| `rows` | [ShopImportRowResult](#shopimportrowresult)[] | yes |  |
+
+### ShopImportRow
+
+One CSV row, as parsed by the browser. Fields are loosely typed on purpose: each row is validated on its own and answered with error codes, so one bad row never rejects the file.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `externalRef` | string \| null | no | max length `500` |
+| `recipientName` | string \| null | no | max length `500` |
+| `recipientPhone` | string \| null | no | max length `500` |
+| `governorate` | string \| null | no | max length `500` |
+| `delegation` | string \| null | no | max length `500` |
+| `area` | string \| null | no | max length `500` |
+| `landmark` | string \| null | no | max length `500` |
+| `street` | string \| null | no | max length `500` |
+| `zoneCode` | string \| null | no | max length `500` |
+| `size` | string \| null | no | max length `500` |
+| `codMillimes` | integer \| string \| null | no | Cash to collect from the recipient in millimes; empty or 0 for none. |
+
+### ShopImportRowError
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `field` | string | yes | The row field, or `row` for the whole row. |
+| `code` | string | yes | `required`, `too_long`, `invalid_format`, `invalid_phone`, `unknown_zone`, `zone_not_served`, `route_not_served`, `invalid_size`, `invalid_amount`, `cod_too_high`, `cod_not_enabled`, `duplicate_in_file` or `slot_full`. |
+
+### ShopImportRowResult
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `row` | integer | yes | 1-based position of the row in `rows`. |
+| `externalRef` | string \| null | yes |  |
+| `status` | `created`, `would_create`, `duplicate`, `invalid`, `failed` | yes |  |
+| `orderId` | string (uuid) \| null (uuid) | yes | The new order (`created`) or the existing one (`duplicate`). |
+| `publicCode` | string \| null | yes |  |
+| `priceMillimes` | integer \| null | yes | The delivery price (`created`, `would_create`). |
+| `errors` | [ShopImportRowError](#shopimportrowerror)[] | yes |  |
+
 ### ShopPayout
 
 | Field | Type | Required | Notes |
@@ -1511,6 +1634,40 @@ Type: `orders:read`, `orders:write`, `webhooks:manage`.
 |---|---|---|---|
 | `amountMillimes` | integer | yes | min `1`, max `1000000000` |
 | `reference` | string | yes | Bank transfer or receipt reference (letters, digits, `-`, `_`, `/`, `.`; no personal data).; pattern `^[A-Za-z0-9._/-]{1,64}$` |
+
+### ShopPickupAddress
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `zoneCode` | string | yes |  |
+| `governorate` | string | yes |  |
+| `delegation` | string \| null | yes |  |
+| `area` | string \| null | yes |  |
+| `landmark` | string | yes |  |
+| `street` | string \| null | yes |  |
+| `pin` | [AddressPin](#addresspin) \| null | yes |  |
+| `contactName` | string | yes |  |
+| `contactPhoneE164` | string | yes |  |
+
+### ShopPickupAddressInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `governorate` | string | yes | min length `1`, max length `60` |
+| `delegation` | string \| null | no | max length `80` |
+| `area` | string \| null | no | max length `80` |
+| `landmark` | string | yes | min length `1`, max length `200` |
+| `street` | string \| null | no | max length `200` |
+| `pin` | [AddressPin](#addresspin) \| null | no |  |
+| `zoneCode` | string | yes | min length `1`, max length `40` |
+| `contactName` | string | yes | The person couriers ask for at pickup.; min length `1`, max length `120` |
+| `contactPhone` | string | yes | min length `1`, max length `30` |
+
+### ShopPickupAddressState
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `address` | [ShopPickupAddress](#shoppickupaddress) \| null | yes |  |
 
 ### ShopStatement
 

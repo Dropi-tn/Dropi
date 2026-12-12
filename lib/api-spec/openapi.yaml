@@ -1397,6 +1397,141 @@ paths:
           $ref: "#/components/responses/NotFound"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/shops/{shopId}/pickup-address:
+    get:
+      operationId: getShopPickupAddress
+      tags: [shops]
+      summary: The shop's pickup address (#190)
+      description: >-
+        Where couriers pick up the shop's parcels; every imported order copies it. `address` is
+        null until it is set. Members of the shop and admins; anyone else gets 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The pickup address, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopPickupAddressState"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+    put:
+      operationId: setShopPickupAddress
+      tags: [shops]
+      summary: Set the shop's pickup address (#190)
+      description: >-
+        Replaces the pickup address. `zoneCode` must be an active zone; `contactPhone` accepts the
+        usual Tunisian forms and is stored in E.164. Orders already imported keep their own copy.
+        Audited (`shop.pickup_address_set`, no address in the audit). Members of the shop and
+        admins; anyone else gets 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShopPickupAddressInput"
+      responses:
+        "200":
+          description: The pickup address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopPickupAddressState"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/shops/{shopId}/imports:
+    post:
+      operationId: importShopOrders
+      tags: [shops]
+      summary: Create orders in bulk from a parsed CSV file, with a dry run (#190)
+      description: >-
+        The browser parses the CSV and sends its rows (at most 500). Every row is checked on its
+        own and answered with a status: `invalid` rows carry error codes per field and are never
+        created; with `dryRun: true` nothing is written and valid rows answer `would_create`.
+        Otherwise each valid row becomes an order in its own transaction (partial import): picked
+        up at the shop's pickup address in the one pickup slot `slotId`, priced server-side from
+        the active price table (shop zone → row zone, size). Rows are idempotent by `externalRef`
+        (the shop's own order id): a reference the shop already used answers `duplicate` with
+        the existing order, so re-importing a file creates nothing twice. A row that loses the
+        last slot place answers `failed` with `slot_full`. The request itself fails (no row is
+        processed) when booking is closed (503), the terms version is outdated (409
+        `terms_outdated`), the shop has no pickup address (409 `pickup_address_missing`), its
+        zone is not served (400 `out_of_area`), the shop is inactive (409 `shop_inactive`) or
+        the slot is not one of the shop's zone in the future (400, `details.invalid =
+        ["slotId"]`). Real imports are audited (`shop.import`, counts only). Members of the shop
+        and admins; anyone else gets 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShopImportInput"
+      responses:
+        "200":
+          description: One result per row, in order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopImportResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: Booking is closed or no price table is active (`details.reason`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/quotes:
     post:
       operationId: createQuote
@@ -3157,6 +3292,212 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Anomaly"
+    ShopPickupAddressInput:
+      type: object
+      additionalProperties: false
+      required: [governorate, landmark, zoneCode, contactName, contactPhone]
+      properties:
+        governorate:
+          type: string
+          minLength: 1
+          maxLength: 60
+        delegation:
+          type: [string, "null"]
+          maxLength: 80
+        area:
+          type: [string, "null"]
+          maxLength: 80
+        landmark:
+          type: string
+          minLength: 1
+          maxLength: 200
+        street:
+          type: [string, "null"]
+          maxLength: 200
+        pin:
+          oneOf:
+            - $ref: "#/components/schemas/AddressPin"
+            - type: "null"
+        zoneCode:
+          type: string
+          minLength: 1
+          maxLength: 40
+        contactName:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The person couriers ask for at pickup.
+        contactPhone:
+          type: string
+          minLength: 1
+          maxLength: 30
+    ShopPickupAddress:
+      type: object
+      additionalProperties: false
+      required: [zoneCode, governorate, delegation, area, landmark, street, pin, contactName, contactPhoneE164]
+      properties:
+        zoneCode:
+          type: string
+        governorate:
+          type: string
+        delegation:
+          type: [string, "null"]
+        area:
+          type: [string, "null"]
+        landmark:
+          type: string
+        street:
+          type: [string, "null"]
+        pin:
+          oneOf:
+            - $ref: "#/components/schemas/AddressPin"
+            - type: "null"
+        contactName:
+          type: string
+        contactPhoneE164:
+          type: string
+    ShopPickupAddressState:
+      type: object
+      additionalProperties: false
+      required: [address]
+      properties:
+        address:
+          oneOf:
+            - $ref: "#/components/schemas/ShopPickupAddress"
+            - type: "null"
+    ShopImportRow:
+      type: object
+      description: >-
+        One CSV row, as parsed by the browser. Fields are loosely typed on purpose: each row is
+        validated on its own and answered with error codes, so one bad row never rejects the file.
+      properties:
+        externalRef:
+          type: [string, "null"]
+          maxLength: 500
+        recipientName:
+          type: [string, "null"]
+          maxLength: 500
+        recipientPhone:
+          type: [string, "null"]
+          maxLength: 500
+        governorate:
+          type: [string, "null"]
+          maxLength: 500
+        delegation:
+          type: [string, "null"]
+          maxLength: 500
+        area:
+          type: [string, "null"]
+          maxLength: 500
+        landmark:
+          type: [string, "null"]
+          maxLength: 500
+        street:
+          type: [string, "null"]
+          maxLength: 500
+        zoneCode:
+          type: [string, "null"]
+          maxLength: 500
+        size:
+          type: [string, "null"]
+          maxLength: 500
+        codMillimes:
+          description: Cash to collect from the recipient in millimes; empty or 0 for none.
+          oneOf:
+            - type: integer
+            - type: string
+              maxLength: 20
+            - type: "null"
+    ShopImportInput:
+      type: object
+      additionalProperties: false
+      required: [dryRun, slotId, termsVersion, rows]
+      properties:
+        dryRun:
+          type: boolean
+          description: Check every row and write nothing.
+        slotId:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+          description: The pickup slot for every order of the file (in the shop's zone).
+        termsVersion:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          description: The terms of service version the shop member accepted (`termsVersion` of /v1/config).
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/ShopImportRow"
+    ShopImportRowError:
+      type: object
+      additionalProperties: false
+      required: [field, code]
+      properties:
+        field:
+          type: string
+          description: The row field, or `row` for the whole row.
+        code:
+          type: string
+          description: >-
+            `required`, `too_long`, `invalid_format`, `invalid_phone`, `unknown_zone`,
+            `zone_not_served`, `route_not_served`, `invalid_size`, `invalid_amount`,
+            `cod_too_high`, `cod_not_enabled`, `duplicate_in_file` or `slot_full`.
+    ShopImportRowResult:
+      type: object
+      additionalProperties: false
+      required: [row, externalRef, status, orderId, publicCode, priceMillimes, errors]
+      properties:
+        row:
+          type: integer
+          description: 1-based position of the row in `rows`.
+        externalRef:
+          type: [string, "null"]
+        status:
+          type: string
+          enum: [created, would_create, duplicate, invalid, failed]
+        orderId:
+          type: [string, "null"]
+          format: uuid
+          description: The new order (`created`) or the existing one (`duplicate`).
+        publicCode:
+          type: [string, "null"]
+        priceMillimes:
+          type: [integer, "null"]
+          description: The delivery price (`created`, `would_create`).
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopImportRowError"
+    ShopImportResult:
+      type: object
+      additionalProperties: false
+      required: [dryRun, counts, rows]
+      properties:
+        dryRun:
+          type: boolean
+        counts:
+          type: object
+          additionalProperties: false
+          required: [rows, created, wouldCreate, duplicate, invalid, failed]
+          properties:
+            rows:
+              type: integer
+            created:
+              type: integer
+            wouldCreate:
+              type: integer
+            duplicate:
+              type: integer
+            invalid:
+              type: integer
+            failed:
+              type: integer
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopImportRowResult"
     OrderEvent:
       type: object
       additionalProperties: false

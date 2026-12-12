@@ -253,6 +253,8 @@ Personal data: applications (`name`, `phone_e164`) and the documents. Statuses a
 | `name` | text | 1–120 characters |
 | `contact_phone_e164` | text, nullable | E.164 |
 | `active` | boolean, default true | shops are deactivated, never deleted (orders reference them) |
+| `pickup_address` | jsonb, nullable | where couriers pick up the shop's parcels (#190), an address snapshot whose `recipientName` / `recipientPhoneE164` are the contact to ask for; copied into every imported order. Null until set |
+| `pickup_zone_id` | uuid, nullable, FK `zones` | the zone of `pickup_address`; both are null or both set (`shops_pickup_address_consistent`, migration `0025`) |
 | `created_at`, `updated_at` | timestamptz | |
 
 **Membership is not a separate table:** a shop's members are `user_roles` rows with `role = shop_member` and its `shop_id` (ADR 0007), read by the API on each request. The FK from `user_roles.shop_id` to `shops` comes later as a contract migration (E4), because it tightens an existing column.

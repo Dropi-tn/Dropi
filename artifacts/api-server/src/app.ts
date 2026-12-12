@@ -4,7 +4,15 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger, serializeError } from "./lib/logger";
-import { allowedOrigins, JSON_BODY_LIMIT, PRICE_GRID_BODY_LIMIT, PRICE_GRID_PATH, TRUSTED_PROXIES } from "./lib/http-config";
+import {
+  allowedOrigins,
+  JSON_BODY_LIMIT,
+  PRICE_GRID_BODY_LIMIT,
+  PRICE_GRID_PATH,
+  SHOP_IMPORT_BODY_LIMIT,
+  SHOP_IMPORT_PATH,
+  TRUSTED_PROXIES,
+} from "./lib/http-config";
 import { apiNotFound, errorHandler } from "./middlewares/errors";
 
 const app: Express = express();
@@ -52,6 +60,7 @@ app.use(cors({ origin: allowedOrigins() }));
 // Note: in the deployed function the Cloud Functions framework parses JSON before
 // Express (and applies its own limit); this limit applies to the local server.
 app.use(PRICE_GRID_PATH, express.json({ limit: PRICE_GRID_BODY_LIMIT })); // parsed once: the next parser skips it
+app.use(SHOP_IMPORT_PATH, express.json({ limit: SHOP_IMPORT_BODY_LIMIT }));
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 app.use("/api", router);

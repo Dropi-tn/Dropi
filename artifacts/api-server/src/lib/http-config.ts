@@ -41,3 +41,10 @@ export const JSON_BODY_LIMIT = "32kb";
  */
 export const PRICE_GRID_PATH = /^\/api\/v1\/ops\/price-tables\/[^/]+\/prices$/;
 export const PRICE_GRID_BODY_LIMIT = "512kb";
+
+/**
+ * Larger limit for a shop's CSV import (#190, up to 500 rows of bounded fields).
+ * Only this path; the route requires a member of that shop or an admin.
+ */
+export const SHOP_IMPORT_PATH = /^\/api\/v1\/shops\/[^/]+\/imports$/;
+export const SHOP_IMPORT_BODY_LIMIT = "1mb";

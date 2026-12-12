@@ -75,6 +75,10 @@ const MATRIX: Record<string, Rule> = {
   "GET /v1/shops/{shopId}/api-keys": { allowed: ["admin"] },
   "POST /v1/shops/{shopId}/api-keys": { allowed: ["admin"] },
   "DELETE /v1/shops/{shopId}/api-keys/{keyId}": { allowed: ["admin"] },
+  // Shop pickup address and CSV import (#190): shop members of that shop (see shop-import.integration.test.ts) and admins.
+  "GET /v1/shops/{shopId}/pickup-address": { allowed: ["admin"] },
+  "PUT /v1/shops/{shopId}/pickup-address": { allowed: ["admin"] },
+  "POST /v1/shops/{shopId}/imports": { allowed: ["admin"] },
   "GET /v1/addresses": ANY_USER,
   "POST /v1/addresses": ANY_USER,
   "GET /v1/addresses/{id}": ANY_USER,
