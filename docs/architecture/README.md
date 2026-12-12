@@ -21,6 +21,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [../runbooks/shop-payouts.md](../runbooks/shop-payouts.md) | Shop cash-on-delivery statements and recording payouts in the ledger (#192) |
 | [../runbooks/go-live.md](../runbooks/go-live.md) | Pilot go-live checklist, evidence and sign-off (#172) |
 | [../runbooks/incident.md](../runbooks/incident.md) | Security incidents and personal-data breaches: severity, containment, notification, drills |
+| [../runbooks/demo-data.md](../runbooks/demo-data.md) | Demo data for walking through every role: seed, refresh, take down (#441) |
 | [../privacy/retention.md](../privacy/retention.md) | Data retention register (personal data, purpose, retention, removal) |
 
 ## Accepted decisions
