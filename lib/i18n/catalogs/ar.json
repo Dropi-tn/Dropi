@@ -24,6 +24,7 @@
   "app.account.langHint": "لغة التطبيق والـ SMS اللي يبعثهم Dropi.",
   "app.account.langSaved": "تسجّلت اللغة.",
   "app.account.langTitle": "اللغة",
+  "app.account.reauthExpired": "باش نتأكّدو اللي إنت، أكّد مرّة أخرى بالكود اللي يجيك في SMS.",
   "app.account.reauthIntro": "نبعثولك كود في SMS للنومرو متاع حسابك.",
   "app.account.reauthTitle": "أكّد اللي إنت هو",
   "app.account.title": "حسابي",

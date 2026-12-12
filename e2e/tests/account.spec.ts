@@ -78,3 +78,34 @@ test("account: closing needs the account's own SMS code, then a confirmation", a
   await page.goto("/app/");
   await expect(page.getByRole("link", { name: t("signInCta") })).toBeVisible();
 });
+
+test("account: a stale sign-in asks for the SMS code again (#417)", async ({ page, lang, pageErrors: _ }) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  const phone = await signIn(page, lang);
+  await page.goto("/app/account");
+  // The API refuses once as if the re-authentication were more than 5 minutes old.
+  let refused = false;
+  await page.route("**/api/v1/me/deletion", async (route) => {
+    if (refused) return route.fallback();
+    refused = true;
+    return route.fulfill({
+      status: 401,
+      json: { code: "unauthenticated", error: "Confirm it's you.", details: { reason: "reauth_required" } },
+    });
+  });
+  const confirmWithCode = async () => {
+    await page.locator("#phone").fill(phone.replace("+216", ""));
+    await page.locator("form button[type=submit]").click();
+    await expect(page.locator("#code")).toBeVisible();
+    await page.locator("#code").fill(await smsCode(phone));
+  };
+  await page.getByRole("button", { name: t("account.deleteButton") }).click();
+  await confirmWithCode();
+  const dialog = page.getByRole("dialog", { name: t("account.confirmTitle") });
+  await dialog.getByRole("button", { name: t("account.confirmYes") }).click();
+  await expect(page.getByText(t("account.reauthExpired"))).toBeVisible();
+  await expect(page.locator("#phone")).toBeVisible();
+  await confirmWithCode();
+  await dialog.getByRole("button", { name: t("account.confirmYes") }).click();
+  await expect(page.getByRole("heading", { name: t("account.closedTitle") })).toBeVisible();
+});
