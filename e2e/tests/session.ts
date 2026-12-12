@@ -18,7 +18,7 @@ export function message(lang: Lang, id: string, values: Record<string, string | 
   return catalogs[lang][id].replace(/\{(\w+)\}/g, (_, key: string) => String(values[key]));
 }
 
-async function smsCode(e164: string): Promise<string> {
+export async function smsCode(e164: string): Promise<string> {
   for (let i = 0; i < 50; i++) {
     const res = await fetch(`${AUTH_EMULATOR}/emulator/v1/projects/demo-dropi/verificationCodes`);
     const { verificationCodes = [] } = (await res.json()) as { verificationCodes?: { phoneNumber: string; code: string }[] };
