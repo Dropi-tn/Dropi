@@ -13,6 +13,7 @@ import { StaffMfa } from "./StaffMfa";
 // Same origin as the customer app, so the Firebase session is shared: staff sign in
 // at /app, then come here. The roles shown here only decide what to render; every
 // /v1/ops endpoint checks the role in Postgres again (ADR 0007).
+const OrdersPage = lazy(() => import("./pages/Orders"));
 const PriceTablesPage = lazy(() => import("./pages/PriceTables"));
 const PriceTableEditorPage = lazy(() => import("./pages/PriceTableEditor"));
 
@@ -28,8 +29,9 @@ export function OpsApp() {
                 <Suspense fallback={<OpsLoading />}>
                   <Switch>
                     <Route path="/">
-                      <Redirect to="/price-tables" replace />
+                      <Redirect to="/orders" replace />
                     </Route>
+                    <Route path="/orders" component={OrdersPage} />
                     <Route path="/price-tables" component={PriceTablesPage} />
                     <Route path="/price-tables/:id" component={PriceTableEditorPage} />
                     <Route component={NotFound} />
@@ -94,6 +96,9 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
         {user && (
           <nav aria-label={t("navLabel")} className="mx-auto flex max-w-6xl gap-5 px-5 pb-2 text-sm font-bold">
+            <Link href="/orders" className={(active) => (active ? "text-green underline" : "text-muted no-underline")}>
+              {t("navOrders")}
+            </Link>
             <Link href="/price-tables" className={(active) => (active ? "text-green underline" : "text-muted no-underline")}>
               {t("navPriceTables")}
             </Link>
@@ -169,5 +174,5 @@ function OpsLoading() {
 }
 
 function NotFound() {
-  return <Redirect to="/price-tables" replace />;
+  return <Redirect to="/orders" replace />;
 }
