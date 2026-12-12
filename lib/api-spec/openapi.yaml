@@ -1054,6 +1054,48 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/cash/orders:
+    get:
+      operationId: listCashOrders
+      tags: [ops]
+      summary: Cash-on-delivery orders delivered on a day, with their cash state (#449)
+      description: >-
+        The orders with cash on delivery delivered on one Tunis day (their latest `delivered`
+        event), with what was recorded and paid (`OrderCash`), the courier and the delivery time;
+        ordered by courier, then delivery time. For the console's cash page: what is still to
+        record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`,
+        `admin`; behind the `pilot_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day in Tunis, YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The day's orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashOrderDay"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/ops/cash-report:
     get:
       operationId: getCashReport
@@ -3652,6 +3694,30 @@ components:
           format: date-time
         remittanceRef:
           type: [string, "null"]
+    CashOrderDay:
+      type: object
+      additionalProperties: false
+      required: [date, items]
+      properties:
+        date:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [order, courierId, courierName, deliveredAt]
+            properties:
+              order:
+                $ref: "#/components/schemas/OrderCash"
+              courierId:
+                type: [string, "null"]
+                format: uuid
+              courierName:
+                type: [string, "null"]
+              deliveredAt:
+                type: string
+                format: date-time
     CashReport:
       type: object
       additionalProperties: false

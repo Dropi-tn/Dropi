@@ -799,6 +799,39 @@ export const GetAnomalyReportResponse = zod.object({
 
 
 /**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export const listCashOrdersQueryDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const ListCashOrdersQueryParams = zod.object({
+  "date": zod.coerce.string().regex(listCashOrdersQueryDateRegExp).describe('The day in Tunis, YYYY-MM-DD.')
+})
+
+export const ListCashOrdersResponse = zod.object({
+  "date": zod.string(),
+  "items": zod.array(zod.object({
+  "order": zod.object({
+  "orderId": zod.uuid(),
+  "publicCode": zod.string(),
+  "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
+  "codMillimes": zod.int(),
+  "feeMillimes": zod.int().describe('The delivery price, kept by Dropi from the collected cash.'),
+  "cashCollectedMillimes": zod.int().nullable(),
+  "collectedAt": zod.coerce.date().nullable(),
+  "dueToSenderMillimes": zod.int().nullable().describe('Collected minus fee; negative when the sender owes Dropi.'),
+  "remittedAt": zod.coerce.date().nullable(),
+  "remittanceRef": zod.string().nullable()
+}),
+  "courierId": zod.uuid().nullable(),
+  "courierName": zod.string().nullable(),
+  "deliveredAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * Collections recorded on one day in Tunis time, grouped per courier and per sender, with the delivery fees kept, the amounts due to senders and what was already remitted. The totals are the sums of the recorded collections. Roles `ops`, `admin`.
  * @summary Daily cash report per courier and per sender (#169)
  */

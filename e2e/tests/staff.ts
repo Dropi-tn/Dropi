@@ -118,3 +118,24 @@ export function seedOpsOrder(tag: string): { code: string; courier: string; day:
   const out = apiServer(["tsx", "--input-type=module", "-e", script], { SEED_TAG: tag });
   return JSON.parse(out.slice(out.indexOf("{"))) as { code: string; courier: string; day: string; recipientPhone: string };
 }
+
+/**
+ * Marks a seeded order (seedOpsOrder) delivered now by its courier, with the timeline event
+ * a real delivery writes, and opens pilot cash recording (`pilot_cash`) for the whole run
+ * (throwaway database). For the console's cash page (#449). The API reads settings
+ * through a 60 s cache: wait for it after the first call.
+ */
+export function deliverForCash(code: string, courier: string): void {
+  const script = `
+    import { pool } from "@workspace/db";
+    const q = (text, values = []) => pool.query(text, values);
+    const courierId = (await q("select id from couriers where name = $1", [process.env.COURIER])).rows[0].id;
+    const order = (await q(
+      "update orders set status = 'delivered', courier_id = $2, version = version + 1, updated_at = now() where public_code = $1 returning id",
+      [process.env.CODE, courierId],
+    )).rows[0].id;
+    await q("insert into order_events (order_id, seq, from_status, to_status, actor_role) values ($1, 2, 'in_transit', 'delivered', 'ops')", [order]);
+    await q("insert into runtime_config (key, value, updated_by) values ('pilot_cash', 'true', 'e2e') on conflict (key) do update set value = 'true'");
+    await pool.end();`;
+  apiServer(["tsx", "--input-type=module", "-e", script], { CODE: code, COURIER: courier });
+}
