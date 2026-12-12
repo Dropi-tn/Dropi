@@ -18,3 +18,7 @@ attached_assets
 *.html
 *.yml
 *.yaml
+
+# Courier app: compiled catalogs and the generated Android project (#173)
+artifacts/courier/src/i18n/messages.*.ts
+artifacts/courier/android/
