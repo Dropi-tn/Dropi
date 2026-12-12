@@ -441,8 +441,10 @@ export function BookPage() {
               {t(SIZE_LABEL[size])}
             </Summary>
             <Summary label={t("book.step.slot")} onEdit={() => go("slot")} edit={t("book.edit")}>
-              {ltr(formatDateTime(new Date(slot.startsAt), lang, { dateStyle: "medium" }))}, {time(slot.startsAt)} –{" "}
-              {time(slot.endsAt)}
+              {ltr(formatDateTime(new Date(slot.startsAt), lang, { dateStyle: "medium" }))},{" "}
+              <span dir="ltr">
+                {time(slot.startsAt)} – {time(slot.endsAt)}
+              </span>
             </Summary>
             <Summary label={t("book.price.total")} onEdit={() => go("size")} edit={t("book.edit")}>
               {quote ? money(quote.totalMillimes) : "…"}
