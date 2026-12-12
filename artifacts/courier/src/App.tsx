@@ -1,10 +1,12 @@
 import { useLingui } from "@lingui/react";
 import { getAuth, onAuthStateChanged, signInWithPhoneNumber, signOut, type User } from "@react-native-firebase/auth";
 import {
+  declareCourierCashClose,
   endCourierShift,
   getConfig,
   listCourierJobs,
   provisionMe,
+  recordCourierCashCollection,
   setBaseUrl,
   setClientHeader,
   setCourierJobStatus,
@@ -52,6 +54,9 @@ const send: Send = (payload, key) => {
   const options = { headers: { "Idempotency-Key": key } };
   if (payload.kind === "shiftStart") return startCourierShift(options);
   if (payload.kind === "shiftEnd") return endCourierShift(options);
+  if (payload.kind === "cashCollection")
+    return recordCourierCashCollection(payload.orderId, { amountMillimes: payload.amountMillimes }, options);
+  if (payload.kind === "cashClose") return declareCourierCashClose({ countedMillimes: payload.countedMillimes }, options);
   return setCourierJobStatus(payload.orderId, payload.input, options);
 };
 
@@ -85,7 +90,7 @@ function Root() {
           provisionMe: () => provisionMe({ lang }),
           getConfig: () => getConfig(),
           listJobs: () => listCourierJobs(),
-          save: (list) => saveJobs(list),
+          save: (list, courierCash) => saveJobs(list, courierCash),
           load: loadJobs,
           now: () => new Date(),
         }),

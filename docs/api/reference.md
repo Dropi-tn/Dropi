@@ -1653,6 +1653,7 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 | `shopCod` | boolean | yes | Shop cash-on-delivery flows are open. |
 | `liveMap` | boolean | yes | Live courier position on the tracking page. |
 | `courierApp` | boolean | yes | The courier Android app is open to couriers (#173). |
+| `courierCash` | boolean | yes | Cash is in the ledger (#180): couriers record the cash they collect and declare their daily handover in the app (#451). Off = those endpoints answer 503. |
 | `pilotCities` | string[] | yes | Zone or city codes open for booking. |
 | `supportPhone` | string \| null | yes | Support contact in E.164 (+216…), or null when none is configured. |
 | `supportWhatsapp` | boolean | yes | The support number also answers on WhatsApp. |

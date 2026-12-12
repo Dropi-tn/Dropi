@@ -10,7 +10,11 @@ import {
   conflicts,
   COURIER_REASONS,
   courierMoves,
+  dinarsInput,
   expectedVersion,
+  MAX_COLLECTED_MILLIMES,
+  MAX_COUNTED_MILLIMES,
+  parseDinars,
   pending,
   type ActionPayload,
   type QueuedAction,
@@ -54,6 +58,7 @@ export function JobsScreen({
   const shift = shown?.list.shift;
   const onShift = !!shift && !shift.endedAt;
   const waiting = pending(queue.actions).length;
+  const cash = !!jobs?.courierCash;
   return (
     <Screen>
       <Title>{i18n._("courier.jobs.title")}</Title>
@@ -100,7 +105,8 @@ export function JobsScreen({
             <JobCard
               job={item}
               canAct={onShift}
-              onMove={(to, extra) =>
+              cash={cash}
+              onMove={(to, extra, collected) => {
                 onAction({
                   kind: "status",
                   orderId: item.id,
@@ -113,12 +119,16 @@ export function JobsScreen({
                     ),
                     ...extra,
                   },
-                })
-              }
+                });
+                // Queued right after the delivery: sent once the order is delivered (#451).
+                if (collected !== undefined)
+                  onAction({ kind: "cashCollection", orderId: item.id, publicCode: item.publicCode, amountMillimes: collected });
+              }}
             />
           )}
         />
       )}
+      {cash && jobs ? <Handover onDeclare={(countedMillimes) => onAction({ kind: "cashClose", countedMillimes })} /> : null}
       <Button variant="secondary" label={i18n._("courier.jobs.refresh")} busy={refreshing} onPress={onRefresh} />
       <Button variant="secondary" label={i18n._("courier.signOut")} onPress={onSignOut} />
     </Screen>
@@ -139,6 +149,15 @@ export function conflictMessageId(a: QueuedAction): string {
       return "courier.conflict.changed";
     case "not_found":
       return "courier.conflict.notYours";
+    case "cash_disabled":
+      return "courier.conflict.cashOff";
+    case "already_recorded":
+      return "courier.conflict.cashRecorded";
+    case "not_delivered":
+      return "courier.conflict.cashNotDelivered";
+    case "already_confirmed":
+    case "ledger_day_closed":
+      return "courier.conflict.dayClosed";
     default:
       return "courier.conflict.other";
   }
@@ -146,13 +165,15 @@ export function conflictMessageId(a: QueuedAction): string {
 
 function Conflict({ action, onDismiss }: { action: QueuedAction; onDismiss: () => void }) {
   const { i18n } = useLingui();
+  const p = action.payload;
   const what =
-    action.payload.kind === "status"
-      ? i18n._("courier.queue.what.status", {
-          code: ltr(action.payload.publicCode),
-          status: i18n._(`courier.status.${action.payload.input.to}`),
-        })
-      : i18n._(action.payload.kind === "shiftStart" ? "courier.shift.start" : "courier.shift.end");
+    p.kind === "status"
+      ? i18n._("courier.queue.what.status", { code: ltr(p.publicCode), status: i18n._(`courier.status.${p.input.to}`) })
+      : p.kind === "cashCollection"
+        ? i18n._("courier.queue.what.cashCollection", { code: ltr(p.publicCode) })
+        : p.kind === "cashClose"
+          ? i18n._("courier.queue.what.cashClose")
+          : i18n._(p.kind === "shiftStart" ? "courier.shift.start" : "courier.shift.end");
   return (
     <View style={s.conflict} accessible accessibilityRole="alert">
       <Text style={s.bannerText}>{i18n._("courier.queue.refused", { what })}</Text>
@@ -169,20 +190,30 @@ type Extra = Pick<CourierStatusInput, "deliveryCode" | "reason">;
 function JobCard({
   job,
   canAct,
+  cash,
   onMove,
 }: {
   job: ShownJob;
   canAct: boolean;
-  onMove: (to: CourierStatusInput["to"], extra: Extra) => void;
+  cash: boolean;
+  /** `collected`: the cash collected at delivery, in millimes (#451), when asked. */
+  onMove: (to: CourierStatusInput["to"], extra: Extra, collected?: number) => void;
 }) {
   const { i18n } = useLingui();
   const { lang } = useLang();
-  const [asking, setAsking] = useState<null | "code" | "failed_attempt" | "returned">(null);
+  const [asking, setAsking] = useState<null | "deliver" | "failed_attempt" | "returned">(null);
   const [code, setCode] = useState("");
+  // Cash on delivery with the ledger on: the amount collected, prefilled with what is due.
+  const asksCash = cash && job.codMillimes > 0;
+  const [collected, setCollected] = useState("");
+  const collectedMillimes = parseDinars(collected, MAX_COLLECTED_MILLIMES);
   const step = nextStep(job.status);
   const stop = step === "pickUp" ? job.pickup : job.delivery;
   const move = (to: CourierStatusInput["to"]) => {
-    if (to === "delivered" && job.needsDeliveryCode) return setAsking("code");
+    if (to === "delivered" && (job.needsDeliveryCode || asksCash)) {
+      setCollected(dinarsInput(job.codMillimes));
+      return setAsking("deliver");
+    }
     if (to === "failed_attempt" || to === "returned") return setAsking(to);
     onMove(to, {});
   };
@@ -215,22 +246,43 @@ function JobCard({
       ) : null}
       {job.needsDeliveryCode ? <Text style={s.text}>{i18n._("courier.jobs.codeNeeded")}</Text> : null}
 
-      {asking === "code" ? (
+      {asking === "deliver" ? (
         <View style={s.ask}>
-          <TextInput
-            accessibilityLabel={i18n._("courier.action.codeLabel")}
-            placeholder={i18n._("courier.action.codeLabel")}
-            value={code}
-            onChangeText={(v) => setCode(v.replace(/\D/g, ""))}
-            keyboardType="number-pad"
-            maxLength={6}
-            style={ui.input}
-          />
+          {job.needsDeliveryCode ? (
+            <TextInput
+              accessibilityLabel={i18n._("courier.action.codeLabel")}
+              placeholder={i18n._("courier.action.codeLabel")}
+              value={code}
+              onChangeText={(v) => setCode(v.replace(/\D/g, ""))}
+              keyboardType="number-pad"
+              maxLength={6}
+              style={ui.input}
+            />
+          ) : null}
+          {asksCash ? (
+            <>
+              <Text style={s.label}>{i18n._("courier.cash.collectedLabel")}</Text>
+              <TextInput
+                accessibilityLabel={i18n._("courier.cash.collectedLabel")}
+                value={collected}
+                onChangeText={setCollected}
+                keyboardType="decimal-pad"
+                style={[ui.input, s.ltr]}
+              />
+              {collectedMillimes === null ? (
+                <Text style={s.waiting}>{i18n._("courier.cash.invalid")}</Text>
+              ) : collectedMillimes !== job.codMillimes ? (
+                <Text style={s.waiting}>
+                  {i18n._("courier.cash.differs", { due: ltr(formatMillimes(job.codMillimes, lang)) })}
+                </Text>
+              ) : null}
+            </>
+          ) : null}
           <Button
             label={i18n._("courier.action.confirmDelivered")}
-            disabled={code.length !== 6}
+            disabled={(job.needsDeliveryCode && code.length !== 6) || (asksCash && collectedMillimes === null)}
             onPress={() => {
-              onMove("delivered", { deliveryCode: code });
+              onMove("delivered", job.needsDeliveryCode ? { deliveryCode: code } : {}, asksCash ? collectedMillimes! : undefined);
               setAsking(null);
               setCode("");
             }}
@@ -275,7 +327,54 @@ function JobCard({
   );
 }
 
+/** End of day (#451): the courier counts the cash and declares the handover; ops confirm it. */
+function Handover({ onDeclare }: { onDeclare: (countedMillimes: number) => void }) {
+  const { i18n } = useLingui();
+  const [open, setOpen] = useState(false);
+  const [counted, setCounted] = useState(""); // a fresh count, never prefilled
+  const [sent, setSent] = useState(false);
+  const millimes = parseDinars(counted, MAX_COUNTED_MILLIMES);
+  return (
+    <View style={s.card}>
+      <Text style={s.code}>{i18n._("courier.cash.handoverTitle")}</Text>
+      <Text style={s.text}>{i18n._("courier.cash.handoverText")}</Text>
+      {sent ? (
+        <Text style={s.status} accessibilityLiveRegion="polite">
+          {i18n._("courier.cash.handoverSent")}
+        </Text>
+      ) : null}
+      {open ? (
+        <View style={s.ask}>
+          <Text style={s.label}>{i18n._("courier.cash.countedLabel")}</Text>
+          <TextInput
+            accessibilityLabel={i18n._("courier.cash.countedLabel")}
+            value={counted}
+            onChangeText={setCounted}
+            keyboardType="decimal-pad"
+            style={[ui.input, s.ltr]}
+          />
+          {counted !== "" && millimes === null ? <Text style={s.waiting}>{i18n._("courier.cash.invalid")}</Text> : null}
+          <Button
+            label={i18n._("courier.cash.declare")}
+            disabled={millimes === null}
+            onPress={() => {
+              onDeclare(millimes!);
+              setOpen(false);
+              setCounted("");
+              setSent(true);
+            }}
+          />
+          <Button variant="secondary" label={i18n._("courier.action.cancel")} onPress={() => setOpen(false)} />
+        </View>
+      ) : (
+        <Button variant="secondary" label={i18n._("courier.cash.handover")} onPress={() => setOpen(true)} />
+      )}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  ltr: { writingDirection: "ltr", textAlign: "left" },
   banner: { backgroundColor: colors.coralTint, borderRadius: 8, padding: 12 },
   pending: { backgroundColor: colors.lime, borderRadius: 8, padding: 12, gap: 8 },
   conflict: {

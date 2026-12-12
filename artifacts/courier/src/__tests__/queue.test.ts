@@ -3,8 +3,10 @@ import {
   backoffMs,
   classify,
   courierMoves,
+  dinarsInput,
   expectedVersion,
   nextToSend,
+  parseDinars,
   recover,
   type QueuedAction,
 } from "../queue/logic";
@@ -139,5 +141,30 @@ describe("drain", () => {
     expect(await q.list()).toEqual([
       expect.objectContaining({ state: "conflict", error: { code: "conflict", reason: "wrong_delivery_code", attemptsLeft: 4 } }),
     ]);
+  });
+});
+
+describe("cash (#451)", () => {
+  it.each([
+    ["35", 35_000],
+    ["7.5", 7_500],
+    ["35,500", 35_500],
+    [" 1 250 ", 1_250_000],
+    ["0", 0],
+    ["10000", 10_000_000],
+  ])("parseDinars(%j) = %d millimes", (input, millimes) => expect(parseDinars(input, 10_000_000)).toBe(millimes));
+
+  it.each(["", "abc", "-5", "1.2345", "10000.001", "1e3", "3,5,0"])("parseDinars refuses %j", (input) =>
+    expect(parseDinars(input, 10_000_000)).toBeNull(),
+  );
+
+  it("prefills the amount due as dinars the courier can edit", () => {
+    expect(dinarsInput(7_500)).toBe("7.5");
+    expect(parseDinars(dinarsInput(35_250), 10_000_000)).toBe(35_250);
+  });
+
+  it("shows a refused action instead of retrying forever when cash is turned off", () => {
+    expect(classify(apiError(503, { code: "cash_disabled" }))).toMatchObject({ kind: "conflict", code: "cash_disabled" });
+    expect(classify(apiError(503, null))).toEqual({ kind: "retry" });
   });
 });

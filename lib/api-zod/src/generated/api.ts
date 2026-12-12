@@ -321,6 +321,7 @@ export const GetConfigResponse = zod.object({
   "shopCod": zod.boolean().describe('Shop cash-on-delivery flows are open.'),
   "liveMap": zod.boolean().describe('Live courier position on the tracking page.'),
   "courierApp": zod.boolean().describe('The courier Android app is open to couriers (#173).'),
+  "courierCash": zod.boolean().describe('Cash is in the ledger (#180): couriers record the cash they collect and declare their daily handover in the app (#451). Off = those endpoints answer 503.'),
   "pilotCities": zod.array(zod.string()).describe('Zone or city codes open for booking.'),
   "supportPhone": zod.string().nullable().describe('Support contact in E.164 (+216…), or null when none is configured.'),
   "supportWhatsapp": zod.boolean().describe('The support number also answers on WhatsApp.'),

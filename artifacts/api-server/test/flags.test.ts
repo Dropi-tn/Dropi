@@ -68,6 +68,7 @@ describe("parseRuntimeConfig", () => {
       shopCod: false,
       liveMap: false,
       courierApp: false,
+      courierCash: false,
       pilotCities: ["tunis"],
       supportPhone: null,
       supportWhatsapp: false,

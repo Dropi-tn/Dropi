@@ -683,5 +683,20 @@
   "ops.cash.close.errors.counts_differ": "Les deux comptages diffèrent. Recomptez ensemble, puis déclarez à nouveau si besoin.",
   "ops.cash.close.errors.already_confirmed": "Ce jour est déjà clôturé.",
   "ops.cash.close.errors.not_declared": "Rien n’est encore déclaré pour ce jour.",
-  "ops.cash.close.errors.ledger_day_closed": "Le registre de ce jour est fermé ; contactez un administrateur."
+  "ops.cash.close.errors.ledger_day_closed": "Le registre de ce jour est fermé ; contactez un administrateur.",
+  "courier.conflict.cashOff": "L’enregistrement de l’argent est désactivé. Remettez l’argent à l’équipe Dropi, elle l’enregistrera.",
+  "courier.conflict.cashRecorded": "Un autre montant est déjà enregistré pour cette course. Appelez l’équipe Dropi pour le corriger.",
+  "courier.conflict.cashNotDelivered": "La livraison n’est pas enregistrée, donc l’argent non plus. Réglez d’abord la livraison.",
+  "courier.conflict.dayClosed": "La journée est déjà clôturée. Voyez l’équipe Dropi.",
+  "courier.queue.what.cashCollection": "Argent encaissé pour {code}",
+  "courier.queue.what.cashClose": "Remise de l’argent du jour",
+  "courier.cash.collectedLabel": "Argent encaissé (TND)",
+  "courier.cash.invalid": "Montant invalide (ex. 35 ou 35,500).",
+  "courier.cash.differs": "Différent du montant dû ({due}) : l’équipe Dropi verra l’écart.",
+  "courier.cash.handoverTitle": "Argent du jour",
+  "courier.cash.handoverText": "En fin de journée, comptez l’argent que vous remettez et déclarez-le. Une personne de l’équipe le recompte et confirme.",
+  "courier.cash.handover": "Déclarer la remise",
+  "courier.cash.countedLabel": "Montant compté (TND)",
+  "courier.cash.declare": "Déclarer",
+  "courier.cash.handoverSent": "Déclaré. L’équipe Dropi va confirmer."
 }

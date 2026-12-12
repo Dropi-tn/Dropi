@@ -1,7 +1,10 @@
 import type { CourierJob, CourierJobList, OrderStatus } from "@workspace/api-client-react";
 
-/** Today's jobs as last fetched, with when (shown when offline). */
-export type CachedJobs = { list: CourierJobList; fetchedAt: string };
+/**
+ * Today's jobs as last fetched, with when (shown when offline), and whether the cash steps
+ * were on then (#451), so they still show offline.
+ */
+export type CachedJobs = { list: CourierJobList; fetchedAt: string; courierCash?: boolean };
 
 /** Unfinished jobs first, by slot start; then the rest. Stable for equal keys. */
 export function sortJobs(items: readonly CourierJob[]): CourierJob[] {
@@ -18,8 +21,8 @@ export function nextStep(status: OrderStatus): "pickUp" | "deliver" | null {
 }
 
 /** Serialise for the cache; parse back, refusing anything that isn't a job list. */
-export function toCache(list: CourierJobList, now: Date): string {
-  return JSON.stringify({ list, fetchedAt: now.toISOString() } satisfies CachedJobs);
+export function toCache(list: CourierJobList, now: Date, courierCash = false): string {
+  return JSON.stringify({ list, fetchedAt: now.toISOString(), courierCash } satisfies CachedJobs);
 }
 
 export function fromCache(raw: string | null | undefined): CachedJobs | null {
