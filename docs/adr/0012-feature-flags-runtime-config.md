@@ -38,6 +38,7 @@ The constraints:
 | `shop_cod` | boolean | yes | shop cash-on-delivery flows (#189–#192) |
 | `auto_dispatch` | boolean | no | automatic courier assignment |
 | `live_map` | boolean | yes | live courier position on tracking |
+| `courier_app` | boolean | yes | the courier Android app lets couriers in (#173, added later) |
 | `email` | boolean | no | outbox email relay (ADR 0011, #226) |
 | `sms` | boolean | no | the SMS worker sends booking and delivery messages (ADR 0017, #164, added later); off = they wait in the outbox |
 | `webhooks` | boolean | no | enqueue shop webhook events on order status changes (#194, ADR 0021) |
