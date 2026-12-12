@@ -32,6 +32,7 @@ Not written: payments, ledger or cash rows (they can never be deleted), tracking
 
 - **One shared passphrase**, held by the project owner. It is a credential: never in the repo, an issue or a chat channel. It goes in with `DEMO_PASSWORD` or at the prompt; rerunning `create` sets it again (rotation).
 - The support, ops and admin accounts see **real** customers' data once the pilot runs. Remove them (`infra/demo-accounts.sh remove`) before real customers arrive, or rotate the passphrase whenever someone who had it leaves.
+- Until the seed has run with these accounts, they sign in with no roles. Their phones (`+216 00 100 000`, `00 300 000`, `00 200 001`, `00 500 001`…`003`) are numbers no earlier seed gave out, so they never collide with an older demo user (`409 conflict`).
 - `infra/demo-accounts.sh status` lists the accounts and the test numbers. `remove` deletes the accounts and the courier's test number; take the data down with `--remove` as below.
 
 ## Taking it down: orders are retired, not deleted

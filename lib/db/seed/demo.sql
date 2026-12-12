@@ -220,7 +220,10 @@ begin
   -- Customer 1 and the shop owner are sign-in accounts (demo-login-…): kept between runs.
   for i in 1..6 loop
     insert into users (firebase_uid, phone_e164, lang)
-    values (case when i = 1 then 'demo-login-customer' else 'demo-customer-' || i end, '+2160010000' || i,
+    -- The sign-in accounts have numbers no earlier seed gave out (+…100000, +…300000),
+    -- so they never collide with a demo user still on a database seeded before them.
+    values (case when i = 1 then 'demo-login-customer' else 'demo-customer-' || i end,
+            case when i = 1 then '+21600100000' else '+2160010000' || i end,
             (array['fr', 'ar', 'fr', 'en', 'ar', 'fr'])[i])
     on conflict (firebase_uid) do update set phone_e164 = excluded.phone_e164, deleted_at = null, updated_at = now()
     returning id into customer;
@@ -229,7 +232,7 @@ begin
   end loop;
 
   insert into shops (name, contact_phone_e164) values ('Boutique Yasmine (démo)', '+21600300001') returning id into shop;
-  insert into users (firebase_uid, phone_e164, lang) values ('demo-login-shop', '+21600300002', 'fr')
+  insert into users (firebase_uid, phone_e164, lang) values ('demo-login-shop', '+21600300000', 'fr')
   on conflict (firebase_uid) do update set phone_e164 = excluded.phone_e164, deleted_at = null, updated_at = now()
   returning id into shop_owner;
   insert into user_roles (user_id, role) values (shop_owner, 'customer');

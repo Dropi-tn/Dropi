@@ -22,8 +22,8 @@ courier_phone="+21600200001"
 code="${COURIER_TEST_CODE:-123456}"
 # role|phone (must match lib/db/seed/demo.sql)
 accounts=(
-  "customer|+21600100001"
-  "shop|+21600300002"
+  "customer|+21600100000"
+  "shop|+21600300000"
   "courier|$courier_phone"
   "support|+21600500001"
   "ops|+21600500002"
