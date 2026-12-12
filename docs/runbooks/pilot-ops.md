@@ -2,7 +2,7 @@
 
 The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so ops run every step by phone and in the ops console (`/ops`) on the courier's behalf. This runbook is the daily procedure. For outages use [firebase-deployment.md §8](../firebase-deployment.md#8-manual-deployments-and-rollback); for anything touching security or personal data use [incident.md](incident.md).
 
-> **Status (2026-12-11).** The order lifecycle, cash recording (#169) and tracking are in the API. The ops console screens for orders, assignment and status changes (#158 API, #159 UI) are **not merged yet**: the pilot cannot start before they are (go-live gate #172). Do not work around a missing screen by editing the database by hand: it skips the audit trail (E2).
+> **Status (2026-12-11).** The order lifecycle, cash recording (#169) and tracking are in the API. Assignment and status changes on the courier's behalf are in the API (#158: `POST /api/v1/ops/orders/{id}/assignment` and `/status`, `GET /api/v1/ops/couriers`); the console screens for them (#159 UI) are **not merged yet**: the pilot cannot start before they are (go-live gate #172). Do not work around a missing screen by editing the database by hand: it skips the audit trail (E2).
 >
 > Items marked **(proposed)** are policy choices this runbook suggests; the team confirms them in #198 before go-live.
 
@@ -26,7 +26,7 @@ The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so op
 1. Assign by **zone first**: a courier works one or two neighbouring zones per window. Avoid crossing the city for one parcel.
 2. Then by **pickup window**: orders sharing a pickup address and window go to the same courier.
 3. **Load cap (proposed):** at most 12 parcels per courier per half day, and at most **1 000 TND of cash on delivery** in a courier's hands at once (cap per order: 500 TND, setting `max_cod_millimes`).
-4. Call the courier before assigning; assign only once they confirm. Reassign (`assigned` → `booked` → `assigned`) if they cannot make the window, and tell the sender if the window moves.
+4. Call the courier before assigning; assign only once they confirm. Reassign (assign the other courier directly; the order stays `assigned`, audited as `order.reassign`) if they cannot make the window, and tell the sender if the window moves.
 5. A courier must have a **vetted, active profile** (§7) and an open shift.
 
 ## 3. Courier shifts
@@ -49,7 +49,7 @@ Lifecycle: `in_transit` → `failed_attempt` → `in_transit` (retry) or `return
 Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; Dropi keeps the **delivery fee** from it and pays the rest to the sender.
 
 1. **At the door:** the courier collects **exactly** the amount shown when ops confirm the delivery by phone. No partial payment, no change of amount without calling ops first.
-2. **Delivery confirmation:** ops ask the courier for the recipient's **delivery code** (sent to the recipient by SMS) before recording `delivered`. Five wrong codes lock the order: escalate to the ops lead.
+2. **Delivery confirmation (ops marking `delivered` on a courier's behalf):** ops may record `delivered` only (a) during the pilot, while couriers have no app, (b) on a call with the courier who has the parcel, and (c) once the courier confirms the recipient read them the **delivery code** sent by SMS. The ops status action (`POST /api/v1/ops/orders/{id}/status`, #158) does **not** check the code: it is stored hashed, so ops cannot verify it. Every such change is **audited** (`order.status` with the ops user, the reason code and the time), so use the reason `courier_confirmed_code`; a delivery recorded without that confirmation is a policy breach reviewed in the weekly fraud review (§6 step 5). Once couriers use the app, delivery goes through it, which checks the code and locks the order after five wrong codes (#177, PR #396); a locked code goes to the ops lead.
 3. **End-of-day handover:** each courier hands over all the cash to the ops lead, **counted together**, order by order, against the courier's list of delivered orders.
 4. **Recording:** for each order, record the amount actually handed over: `POST /api/v1/ops/orders/{id}/cash-collection` (setting `pilot_cash` must be on).
 5. **Differences:** if the cash does not match `codMillimes`, record what was actually handed over, note the difference in the daily log and ask the courier for an explanation. A later fix is a **correction** with a reason code (`courier_miscounted`, `recipient_paid_less`, …); it is audited with the previous amount.
