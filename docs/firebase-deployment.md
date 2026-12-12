@@ -217,6 +217,7 @@ Their APIs (`identitytoolkit`, `firebaseappcheck`, `recaptchaenterprise`) are in
 | SMS region policy | Settings → SMS region policy | **Allow** list: Tunisia (TN) only (SMS-pumping defence, #130) |
 | Authorized domains | Settings → Authorized domains | `localhost`, `dropi-tn.firebaseapp.com`, `dropi-tn.web.app` (add the custom domain when bought, #199) |
 | Staff MFA: TOTP (#104) | Not in the console UI: enable it once with the Identity Toolkit API (below) | TOTP enabled, 5 adjacent intervals (SMS second factor stays off) |
+| Password policy (#374, ASVS 6.2.1) | Settings → Password policy | **Require enforcement**, minimum length **8**, no character-class rules (ASVS 6.2.5). Common passwords (6.2.4) are not checked: Firebase has no list; accepted risk in the [security baseline](engineering/security-baseline.md) (F6). **Pending: Owner to apply** (check below) |
 | Test phone number | Sign-in method → Phone → Phone numbers for testing | `+216 20000001`, code `123456`: no SMS is sent, used for manual checks |
 
 The API needs no extra IAM to verify ID tokens (public keys). Check from any machine
@@ -239,6 +240,16 @@ curl -s -X PATCH "https://identitytoolkit.googleapis.com/admin/v2/projects/dropi
 curl -s "https://identitytoolkit.googleapis.com/admin/v2/projects/dropi-tn/config" \
   -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "X-Goog-User-Project: dropi-tn" | grep -A6 '"mfa"'
 ```
+Password policy (#374), the same way, then check that a 7-character password is refused (`PASSWORD_DOES_NOT_MEET_REQUIREMENTS`) with a throwaway address, and delete nothing else:
+
+```bash
+curl -s -X PATCH "https://identitytoolkit.googleapis.com/admin/v2/projects/dropi-tn/config?updateMask=passwordPolicyConfig" \
+  -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "X-Goog-User-Project: dropi-tn" -H 'content-type: application/json' \
+  -d '{"passwordPolicyConfig":{"passwordPolicyEnforcementState":"ENFORCE","passwordPolicyVersions":[{"customStrengthOptions":{"minPasswordLength":8}}]}}'
+curl -s -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$KEY" -H 'content-type: application/json' \
+  -d '{"email":"policy-check-'$RANDOM'@example.com","password":"Abc1234","returnSecureToken":false}' | grep -o '"message": "[A-Z_]*'
+```
+
 Enrolment is optional until the `staff_mfa_required` flag is on (§8, *Turning a feature flag on or off*).
 
 CI and local tests use the **Auth emulator** (`firebase emulators:exec --only auth`), never this project.
