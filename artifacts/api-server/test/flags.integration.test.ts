@@ -73,7 +73,9 @@ describe.skipIf(!hasDb)("runtime_config (#75)", () => {
     expect((await dbModule.pool.query("select count(*)::int as n from runtime_config")).rows[0].n).toBe(0);
   });
 
-  it("runs as a command (the workflow's entry point)", async () => {
+  // Two cold `pnpm exec tsx` starts (each compiles the CLI): close to vitest's 5 s
+  // default on a loaded CI runner, so this test gets its own budget.
+  it("runs as a command (the workflow's entry point)", { timeout: 30_000 }, async () => {
     const env = { ...process.env, CONFIG_KEY: "live_map", CONFIG_VALUE: "true", CONFIG_OPERATOR: "Bouchiba43" };
     const ok = await run("pnpm", ["exec", "tsx", "src/cli/set-config.ts"], { cwd: apiServerDir, env });
     expect(ok.stdout).toContain("live_map: default -> true (audited)");
