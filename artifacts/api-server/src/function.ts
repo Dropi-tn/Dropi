@@ -5,6 +5,7 @@ import { setGlobalOptions } from "firebase-functions/v2";
 import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { firestoreMailQueue, runEmailRelay } from "./lib/email";
 import { flags } from "./lib/flags";
 import { runRetention } from "./lib/retention";
 import app from "./app";
@@ -47,5 +48,15 @@ export const retentionPurge = onSchedule(
     const report = await runRetention({ apply: (await flags.get()).retention_apply });
     // A failed rule must turn the run red so the error alert (#61) fires.
     if (report.failed.length > 0) throw new Error(`retention rules failed: ${report.failed.join(", ")}`);
+  },
+);
+
+// Email relay (#226, ADR 0011): every minute, hands due `email` outbox rows to the Firestore
+// `mail` collection read by Trigger Email. Does nothing unless the runtime flag `email` is on
+// (default off; rows wait in the outbox). Needs roles/datastore.user on the runtime account (#224).
+export const emailRelay = onSchedule(
+  { schedule: "every 1 minutes", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0, timeoutSeconds: 60 },
+  async () => {
+    await runEmailRelay({ queue: firestoreMailQueue(), flags: await flags.get() });
   },
 );
