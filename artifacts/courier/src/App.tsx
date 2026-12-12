@@ -1,14 +1,28 @@
 import { useLingui } from "@lingui/react";
 import { getAuth, onAuthStateChanged, signInWithPhoneNumber, signOut, type User } from "@react-native-firebase/auth";
-import { getConfig, listCourierJobs, provisionMe, setBaseUrl, setClientHeader } from "@workspace/api-client-react";
+import {
+  endCourierShift,
+  getConfig,
+  listCourierJobs,
+  provisionMe,
+  setBaseUrl,
+  setClientHeader,
+  setCourierJobStatus,
+  startCourierShift,
+} from "@workspace/api-client-react";
 import * as Application from "expo-application";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useState } from "react";
+import { Alert } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { apiBaseUrl, clientHeader } from "./client";
 import { setUpFirebase } from "./firebase";
 import { LangProvider, useLang } from "./i18n";
 import { clearJobs, loadJobs, saveJobs } from "./jobs/cache";
+import type { ActionPayload } from "./queue/logic";
+import type { Send } from "./queue/runner";
+import { sqliteQueue } from "./queue/store";
+import { useQueue } from "./queue/useQueue";
 import { JobsScreen } from "./screens/JobsScreen";
 import { SignInScreen, type PhoneSignIn } from "./screens/SignInScreen";
 import { loadSession, type SessionState } from "./session";
@@ -31,6 +45,14 @@ const phoneSignIn: PhoneSignIn = {
       await confirmation.confirm(code);
     };
   },
+};
+
+/** One queued action to its API call, with the key it was queued with (#174, #145). */
+const send: Send = (payload, key) => {
+  const options = { headers: { "Idempotency-Key": key } };
+  if (payload.kind === "shiftStart") return startCourierShift(options);
+  if (payload.kind === "shiftEnd") return endCourierShift(options);
+  return setCourierJobStatus(payload.orderId, payload.input, options);
 };
 
 export default function App() {
@@ -73,11 +95,17 @@ function Root() {
     }
   }, [lang]);
 
+  const queue = useQueue(sqliteQueue, send, () => void refresh(), !!user && state?.kind === "jobs");
+
   useEffect(() => {
     if (user) void refresh();
-    else {
+    // `undefined` = Firebase is still restoring the session at start-up: keep the cache and
+    // the queue (offline restarts must find them, #174). Only a real sign-out clears them.
+    else if (user === null) {
       setState(null);
       void clearJobs(); // signed out by any path (token revoked, account deleted)
+      // Unsent actions belong to the account that made them: never replay them for another one.
+      void sqliteQueue.clear();
     }
   }, [user, refresh]);
 
@@ -88,8 +116,20 @@ function Root() {
 
   const leave = useCallback(async () => {
     await clearJobs(); // recipients' details must not outlive the session
+    await sqliteQueue.clear();
     await signOut(getAuth());
   }, []);
+
+  // Unsent actions are lost at sign-out: say so first (#174).
+  const unsent = queue.actions.filter((a) => a.state !== "conflict").length;
+  const confirmLeave = useCallback(() => {
+    if (unsent === 0) return void leave();
+    Alert.alert(i18n._("courier.queue.signOutTitle"), i18n._("courier.queue.signOutBody", { count: unsent }), [
+      { text: i18n._("courier.action.cancel"), style: "cancel" },
+      { text: i18n._("courier.signOut"), style: "destructive", onPress: () => void leave() },
+    ]);
+  }, [unsent, leave, i18n]);
+  const act = useCallback((payload: ActionPayload) => void queue.enqueue(payload), [queue]);
 
   if (user === undefined || (user && !state)) {
     return (
@@ -101,7 +141,22 @@ function Root() {
   if (!user) return <SignInScreen signIn={phoneSignIn} />;
   if (!state) return null;
   if (state.kind === "jobs") {
-    return <JobsScreen jobs={state.jobs} offline={state.offline} refreshing={refreshing} onRefresh={refresh} onSignOut={leave} />;
+    return (
+      <JobsScreen
+        jobs={state.jobs}
+        offline={state.offline}
+        refreshing={refreshing}
+        onRefresh={refresh}
+        onSignOut={confirmLeave}
+        queue={{
+          actions: queue.actions,
+          sending: queue.sending,
+          sendNow: () => void queue.sendNow(),
+          dismiss: (k) => void queue.dismiss(k),
+        }}
+        onAction={act}
+      />
+    );
   }
   const [title, body] =
     state.kind === "update"
