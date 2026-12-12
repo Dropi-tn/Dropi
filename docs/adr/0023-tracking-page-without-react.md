@@ -21,7 +21,8 @@ So a React tracking page cannot meet the budget, however small its own code is. 
 2. **The API is still called only through the generated code (ADR 0004):** `lib/api-client-react` gets a second, React-free export, `@workspace/api-client-react/fetch`, which exposes `customFetch` and the URL helpers. The page uses the generated `TrackedParcel` and `TrackingLookupInput` types. Nothing is hand-written beyond one `customFetch` call.
 3. **Strings come from the same catalogs** (`lib/i18n/catalogs`, keys `track.*`) through `@lingui/core` without its React bindings. Only the visitor's language is loaded.
 4. **Budget enforced in CI:** the build fails if the tracking entry's JS (all the chunks it loads) goes over 50 KB gzip. Expected size is about 15 KB.
-5. Everything else in ADR 0013 stays: React for `/app` and `/ops`, one package, no Firebase SDK on `/t`.
+5. **App Check, but no Firebase Auth, on `/t`.** `/v1` refuses requests without an App Check token in production (#130), public routes included. So `/t` loads only `firebase/app` + `firebase/app-check` (reCAPTCHA Enterprise), on demand and only when the site key is built in; Firebase Auth is never loaded. Measured: about 37 KB gzip in all with App Check, under the budget. (Clarified at acceptance: exempting `/v1/tracking` from App Check would weaken the scraping protection of #130.)
+6. Everything else in ADR 0013 stays: React for `/app` and `/ops`, one package.
 
 ## Alternatives considered
 - **React, with the budget raised to about 90 KB:** one way of writing UI everywhere, and a Lighthouse score of 90 is probably still reachable. But it is close to twice the issue's budget, on the one page meant for slow phones and first-time users. Not recommended.
