@@ -5178,13 +5178,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useStartCourierShift = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof startCourierShift>>,
         TError,
         void,
         TContext
       > => {
-      return useMutation(getStartCourierShiftMutationOptions(options));
+      return useMutation(getStartCourierShiftMutationOptions(options), queryClient);
     }
 
 export const getEndCourierShiftUrl = () => {
@@ -5254,13 +5254,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useEndCourierShift = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof endCourierShift>>,
         TError,
         void,
         TContext
       > => {
-      return useMutation(getEndCourierShiftMutationOptions(options));
+      return useMutation(getEndCourierShiftMutationOptions(options), queryClient);
     }
 
 export const getListCourierJobsUrl = () => {
@@ -5297,7 +5297,7 @@ export const getListCourierJobsQueryKey = () => {
     }
 
 
-export const getListCourierJobsQueryOptions = <TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListCourierJobsQueryOptions = <TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -5312,7 +5312,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListCourierJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listCourierJobs>>>
@@ -5324,13 +5324,49 @@ export type ListCourierJobsQueryError = ErrorType<UnauthenticatedResponse | Forb
  * @summary The signed-in courier's current jobs and shift (#177)
  */
 export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCourierJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listCourierJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCourierJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listCourierJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListCourierJobsQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -5409,12 +5445,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useSetCourierJobStatus = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCourierJobStatus>>, TError,SetCourierJobStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof setCourierJobStatus>>,
         TError,
         SetCourierJobStatusMutationVariables,
         TContext
       > => {
-      return useMutation(getSetCourierJobStatusMutationOptions(options));
+      return useMutation(getSetCourierJobStatusMutationOptions(options), queryClient);
     }
 
