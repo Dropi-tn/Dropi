@@ -104,7 +104,8 @@ describe.skipIf(!hasDb)("grant-role CLI (#160)", () => {
     );
   });
 
-  it("runs as a command (the workflow's entry point) and exits non-zero on errors", async () => {
+  // Two cold `pnpm exec tsx` starts: own budget, as in flags.integration.test.ts.
+  it("runs as a command (the workflow's entry point) and exits non-zero on errors", { timeout: 30_000 }, async () => {
     const user = await newUser();
     const env = { ...process.env, ROLE_UID: user.uid, ROLE_NAME: "support", ROLE_ACTION: "grant", ROLE_OPERATOR: "Bouchiba43" };
     const ok = await run("pnpm", ["exec", "tsx", "src/cli/grant-role.ts"], { cwd: apiServerDir, env });
