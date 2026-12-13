@@ -1854,6 +1854,7 @@ Type: map of string.
 | `deliveryAddressId` | string (uuid) | no | One of the user's addresses. Give this or `deliveryZoneCode`. |
 | `deliveryZoneCode` | string | no | pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `slotId` | string | no | A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.; pattern `^[0-9]{1,15}$` |
 
 ### DropoffInput
@@ -1960,6 +1961,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `delivery` | [MaskedAddress](#maskedaddress) | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `priceMillimes` | integer | yes |  |
 | `codMillimes` | integer | yes |  |
 | `createdAt` | string (date-time) | yes |  |
@@ -2006,6 +2008,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `delivery` | [AddressSnapshot](#addresssnapshot) | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `priceMillimes` | integer | yes | Delivery price in millimes, fixed at booking. |
 | `codMillimes` | integer | yes |  |
 | `createdAt` | string (date-time) | yes |  |
@@ -2132,6 +2135,7 @@ Type: `small`, `medium`, `large`.
 | `from` | string | yes | Pickup zone code.; pattern `^[a-z0-9-]{1,40}$` |
 | `to` | string | yes | Delivery zone code.; pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `amountMillimes` | integer | yes | Price in millimes (1 TND = 1000), integer.; min `0`, max `10000000` |
 
 ### PriceTable
@@ -2180,6 +2184,7 @@ Type: `draft`, `active`, `archived`.
 | `pickupAddressId` | string (uuid) \| null (uuid) | yes |  |
 | `deliveryAddressId` | string (uuid) \| null (uuid) | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `slotId` | string \| null | yes |  |
 | `lines` | [QuoteLine](#quoteline)[] | yes | Price breakdown; the lines add up to `totalMillimes`. |
 | `totalMillimes` | integer | yes | Total in millimes (1 TND = 1000).; min `0`, max `9007199254740991` |
@@ -2479,6 +2484,12 @@ Type: `order.status_changed`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `items` | [WebhookSubscription](#webhooksubscription)[] | yes |  |
+
+### WeightBracket
+
+Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.
+
+Type: `w2`, `w5`, `w10`, `w20`.
 
 ### Zone
 
