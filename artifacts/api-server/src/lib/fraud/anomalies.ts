@@ -127,7 +127,8 @@ export async function anomalyReport(from: string, to: string, now: Date = new Da
       )
       .groupBy(ordersTable.id, couriersTable.name),
     // Sender pays (ADR 0025), picked up a day ago and finished (delivered or returned), no
-    // fee recorded at pickup, and no delivery cash that could cover it: nobody paid.
+    // fee recorded at pickup, and no delivery cash that could cover it: nobody paid. A
+    // returned parcel has no delivery cash at all, whatever its goods value.
     db
       .select({
         orderId: ordersTable.id,
@@ -147,7 +148,7 @@ export async function anomalyReport(from: string, to: string, now: Date = new Da
           lt(orderEventsTable.at, uncollectedBefore),
           eq(ordersTable.payer, "sender"),
           sql`${ordersTable.priceMillimes} > 0`,
-          sql`${ordersTable.codMillimes} < ${ordersTable.priceMillimes}`,
+          sql`(${ordersTable.status} = 'returned' or ${ordersTable.codMillimes} < ${ordersTable.priceMillimes})`,
           isNull(ordersTable.feeCollectedAt),
           isNull(ordersTable.cashCollectedAt),
           sql`${ordersTable.status} in ('delivered', 'returned')`,

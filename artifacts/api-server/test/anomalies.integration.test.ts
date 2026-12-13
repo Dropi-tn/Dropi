@@ -194,6 +194,15 @@ describe.skipIf(!hasDb)("anomaly report (#108)", () => {
     const unpaid = await order({ courier: c, path, at: day, payer: "recipient" });
     // Sender pays, no goods, no fee recorded at pickup: nobody paid the 7.
     const noFee = await order({ courier: c, path, at: day });
+    // Sender pays, goods 50 > fee 7, returned with no fee recorded: no delivery cash can pay it.
+    const returned = await order({
+      courier: c,
+      path: ["assigned", "picked_up", "in_transit", "failed_attempt", "returned"],
+      at: day,
+      cod: 50_000,
+    });
+    // Sender pays, goods 50 > fee 7, delivered: the fee is taken from the delivery cash, nothing to flag.
+    await order({ courier: c, path, at: day, cod: 50_000, collected: { millimes: 50_000, at: day } });
     // Sender pays at pickup, recorded: nothing to flag.
     await order({ courier: c, path, at: day, feeAt: day });
     const res = await report("2019-04-01", "2019-04-10");
@@ -203,9 +212,10 @@ describe.skipIf(!hasDb)("anomaly report (#108)", () => {
         { type: "cash_shortfall", orderId: short, amountMillimes: 7000 },
         { type: "cash_not_collected", orderId: unpaid, amountMillimes: 7000 },
         { type: "cash_not_collected", orderId: noFee, amountMillimes: 7000 },
+        { type: "cash_not_collected", orderId: returned, amountMillimes: 7000 },
       ]),
     );
-    expect(ours).toHaveLength(3);
+    expect(ours).toHaveLength(4);
   });
 
   it("counts Tunis days, not UTC days", async () => {
