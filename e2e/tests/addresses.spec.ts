@@ -18,11 +18,15 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
   await page.locator('a[href="/app/addresses"]').click();
   await expect(page.getByText(m("addressesEmpty"))).toBeVisible();
 
-  // Required fields are checked before anything is sent.
+  // Required fields are checked before anything is sent. The contact at the user's own
+  // address is optional (ADR 0025, #462).
   await page.locator('a[href="/app/addresses/new"]').click();
   await page.getByRole("button", { name: m("addressSave") }).click();
-  for (const field of ["governorate", "landmark", "recipientName", "recipientPhone"]) {
+  for (const field of ["governorate", "landmark"]) {
     await expect(page.locator(`#${field}`)).toHaveAttribute("aria-invalid", "true");
+  }
+  for (const field of ["recipientName", "recipientPhone"]) {
+    await expect(page.locator(`#${field}`)).not.toHaveAttribute("aria-invalid", "true");
   }
   await expect(page.locator("#governorate")).toBeFocused(); // the first invalid field
 
