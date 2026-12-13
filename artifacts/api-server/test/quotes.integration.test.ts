@@ -191,8 +191,14 @@ describe.skipIf(!hasDb)("POST /api/v1/quotes (#146)", () => {
     expect(unpriced.body).toMatchObject({ code: "out_of_area", details: { side: "route" } });
   });
 
-  it("refuses a quote without a weight bracket, or over 20 kg (#466)", async () => {
-    for (const weightBracket of [undefined, "w30", "", "W2", 5]) {
+  it("reads a missing weight bracket as w2, for clients built before brackets (#466, ADR 0025)", async () => {
+    const res = await quote("alice", { ...zones, weightBracket: undefined });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ size: "small", weightBracket: "w2" });
+  });
+
+  it("refuses an unknown weight bracket, or over 20 kg (#466)", async () => {
+    for (const weightBracket of ["w30", "", "W2", 5, null]) {
       const res = await quote("alice", { ...zones, weightBracket });
       expect(res.status, String(weightBracket)).toBe(400);
       expect(res.body).toMatchObject({ code: "validation_failed", details: { invalid: ["weightBracket"] } });

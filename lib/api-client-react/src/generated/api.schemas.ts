@@ -813,7 +813,8 @@ export interface CreateQuoteInput {
   /** @pattern ^[a-z0-9-]{1,40}$ */
   deliveryZoneCode?: string;
   size: ParcelSize;
-  weightBracket: WeightBracket;
+  /** The parcel's weight bracket (#466). Optional for one release so clients built before weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg). */
+  weightBracket?: WeightBracket;
   /**
      * A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.
      * @pattern ^[0-9]{1,15}$

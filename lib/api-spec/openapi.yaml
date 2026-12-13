@@ -3656,7 +3656,7 @@ components:
     CreateQuoteInput:
       type: object
       additionalProperties: false
-      required: [size, weightBracket]
+      required: [size]
       properties:
         pickupAddressId:
           type: string
@@ -3675,7 +3675,12 @@ components:
         size:
           $ref: "#/components/schemas/ParcelSize"
         weightBracket:
-          $ref: "#/components/schemas/WeightBracket"
+          allOf:
+            - $ref: "#/components/schemas/WeightBracket"
+          default: w2
+          description: >-
+            The parcel's weight bracket (#466). Optional for one release so clients built before
+            weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg).
         slotId:
           type: string
           pattern: "^[0-9]{1,15}$"

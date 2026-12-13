@@ -1526,6 +1526,7 @@ export const RevokeShopApiKeyResponse = zod.void()
  */
 export const createQuoteBodyPickupZoneCodeRegExp = new RegExp('^[a-z0-9-]{1,40}$');
 export const createQuoteBodyDeliveryZoneCodeRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const createQuoteBodyWeightBracketDefault = `w2`;
 export const createQuoteBodySlotIdRegExp = new RegExp('^[0-9]{1,15}$');
 
 
@@ -1535,7 +1536,7 @@ export const CreateQuoteBody = zod.object({
   "deliveryAddressId": zod.uuid().optional().describe('One of the user\'s addresses. Give this or `deliveryZoneCode`.'),
   "deliveryZoneCode": zod.string().regex(createQuoteBodyDeliveryZoneCodeRegExp).optional(),
   "size": zod.enum(['small', 'medium', 'large']),
-  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.').default(createQuoteBodyWeightBracketDefault).describe('The parcel\'s weight bracket (#466). Optional for one release so clients built before weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg).'),
   "slotId": zod.string().regex(createQuoteBodySlotIdRegExp).optional().describe('A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.')
 })
 

@@ -1854,7 +1854,7 @@ Type: map of string.
 | `deliveryAddressId` | string (uuid) | no | One of the user's addresses. Give this or `deliveryZoneCode`. |
 | `deliveryZoneCode` | string | no | pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
-| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | no | The parcel's weight bracket (#466). Optional for one release so clients built before weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg).; default `w2` |
 | `slotId` | string | no | A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.; pattern `^[0-9]{1,15}$` |
 
 ### DropoffInput
