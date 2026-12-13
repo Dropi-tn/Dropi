@@ -13,6 +13,7 @@ import {
   type ParcelSize,
   type Quote,
   type Slot,
+  type WeightBracket,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Hint, Input, inputClass, Label, Loading, Notice, PageTitle } from "@workspace/ui";
@@ -25,7 +26,7 @@ import { AddressForm } from "../addresses/AddressFormPage";
 import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
 import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
-import { errorMessageId, type MessageId } from "../messages";
+import { errorMessageId, WEIGHT_LABEL, type MessageId } from "../messages";
 import { ORDERS_QUERY_KEY } from "../orders/OrdersPage";
 import { createKeyRing, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
 import {
@@ -38,8 +39,8 @@ import {
   type RecipientValues,
 } from "./recipient";
 
-// Booking flow (#151), following docs/ux/booking-flow.md: addresses -> size -> slot
-// -> price -> cash on delivery -> confirm. Prices, capacity and the COD cap are the
+// Booking flow (#151), following docs/ux/booking-flow.md: addresses -> size and
+// weight (#467) -> slot -> price -> cash on delivery -> confirm. Prices, capacity and the COD cap are the
 // server's; every refusal of POST /v1/orders maps to a state here (spec "States").
 // The pickup is one of the sender's own addresses; the recipient is typed for this
 // order and never saved to the address book (#463, ADR 0025).
@@ -51,6 +52,10 @@ const SIZE_HINT: Record<ParcelSize, MessageId> = {
   medium: "book.size.mediumHint",
   large: "book.size.largeHint",
 };
+// Weight brackets (#466): the price depends on size, weight and route. Over 20 kg is
+// a choice too, so the sender learns it is not accepted instead of guessing a bracket.
+const WEIGHTS: WeightBracket[] = ["w2", "w5", "w10", "w20"];
+type WeightChoice = WeightBracket | "over";
 const STEP_LABEL: Record<Step, MessageId> = {
   addresses: "book.step.addresses",
   size: "book.step.size",
@@ -82,6 +87,8 @@ export function BookPage() {
   const [serverRecipientErrors, setServerRecipientErrors] = useState<RecipientErrors>({});
   const zones = useListZones({ query: { queryKey: getListZonesQueryKey() } });
   const [size, setSize] = useState<ParcelSize | null>(null);
+  const [weight, setWeight] = useState<WeightChoice | null>(null);
+  const bracket = weight === null || weight === "over" ? null : weight;
   const [day, setDay] = useState(() => tunisDays(new Date())[0]);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [codOn, setCodOn] = useState(false);
@@ -103,13 +110,14 @@ export function BookPage() {
   const recipientReady = Object.keys(recipientErrors).length === 0;
   const toZone = recipient.zoneCode;
 
-  // One quote per size, so the size cards show their price (spec principle 3).
-  const quoteKey = (s: ParcelSize) => ["book", "quote", fromId, toZone, s] as const;
+  // One quote per size for the chosen weight, so the size cards show their price
+  // (spec principle 3) and change with the weight.
+  const quoteKey = (s: ParcelSize) => ["book", "quote", fromId, toZone, s, bracket] as const;
   const quotes = useQueries({
     queries: SIZES.map((s) => ({
       queryKey: quoteKey(s),
-      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s, weightBracket: "w2" }),
-      enabled: Boolean(from && recipientReady && step !== "addresses"),
+      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s, weightBracket: bracket! }),
+      enabled: Boolean(from && recipientReady && bracket && step !== "addresses"),
       staleTime: Infinity,
       retry: false,
     })),
@@ -119,7 +127,7 @@ export function BookPage() {
   const requote = (s: ParcelSize) =>
     queryClient.fetchQuery({
       queryKey: quoteKey(s),
-      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s, weightBracket: "w2" }),
+      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s, weightBracket: bracket! }),
       staleTime: 0,
     });
 
@@ -231,7 +239,7 @@ export function BookPage() {
   const canNext =
     // Not while the inline address form is open: its input would be lost silently (#491 review).
     (step === "addresses" && Boolean(from) && !addingAddress) ||
-    (step === "size" && Boolean(quote)) ||
+    (step === "size" && Boolean(bracket && quote)) ||
     (step === "slot" && Boolean(slot)) ||
     (step === "price" && Boolean(quote)) ||
     (step === "cod" && !codError);
@@ -321,50 +329,85 @@ export function BookPage() {
       )}
 
       {step === "size" && (
-        <fieldset className="space-y-3">
-          <legend>{title("book.step.size")}</legend>
-          {SIZES.map((s, i) => {
-            const q = quotes[i];
-            const unavailable = q.isError;
-            return (
-              <label
-                key={s}
-                className={cx(
-                  "flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-white p-4",
-                  size === s ? "border-green ring-2 ring-green" : "border-line",
-                  unavailable && "cursor-not-allowed opacity-60",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="size"
-                  className="sr-only"
-                  disabled={unavailable || !q.data}
-                  checked={size === s}
-                  onChange={() => setSize(s)}
-                />
-                <span className="flex-1">
-                  <span className="block font-bold">{t(SIZE_LABEL[s])}</span>
-                  <span className="block text-sm text-muted">{t(SIZE_HINT[s])}</span>
-                </span>
-                <span className="font-bold">
-                  {q.isPending ? (
-                    <Loading>{t("loading")}</Loading>
-                  ) : q.data ? (
-                    money(q.data.totalMillimes)
-                  ) : (
-                    t("book.size.unavailable")
+        <div className="space-y-6">
+          <fieldset className="space-y-3" aria-describedby="weight-hint">
+            <legend>{title("book.weight.legend")}</legend>
+            <p id="weight-hint" className="text-sm text-muted">
+              {t("book.weight.hint")}
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {[...WEIGHTS, "over" as const].map((w) => (
+                <label
+                  key={w}
+                  className={cx(
+                    "flex min-h-11 cursor-pointer items-center justify-center rounded-xl border bg-white px-3 py-2 text-center font-bold has-focus-visible:outline-2 has-focus-visible:outline-green",
+                    weight === w ? "border-green ring-2 ring-green" : "border-line",
                   )}
-                </span>
-              </label>
-            );
-          })}
-          {quotes.every((q) => q.isError) && (
-            <Alert>
-              {t(apiReason(quotes[0].error) === "out_of_area" ? "book.notServed" : errorMessageId(apiReason(quotes[0].error)))}
-            </Alert>
-          )}
-        </fieldset>
+                >
+                  <input type="radio" name="weight" className="sr-only" checked={weight === w} onChange={() => setWeight(w)} />
+                  {t(w === "over" ? "book.weight.over" : WEIGHT_LABEL[w])}
+                </label>
+              ))}
+            </div>
+            {weight === "over" && <Alert>{t("book.weight.overNotice")}</Alert>}
+          </fieldset>
+          <fieldset className="space-y-3">
+            <legend>
+              <h3 className="text-xl font-bold">{t("book.step.size")}</h3>
+            </legend>
+            {!bracket ? (
+              weight === null && <Notice>{t("book.weight.first")}</Notice>
+            ) : (
+              <>
+                {SIZES.map((s, i) => {
+                  const q = quotes[i];
+                  const unavailable = q.isError;
+                  return (
+                    <label
+                      key={s}
+                      className={cx(
+                        "flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-white p-4",
+                        size === s ? "border-green ring-2 ring-green" : "border-line",
+                        unavailable && "cursor-not-allowed opacity-60",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="size"
+                        className="sr-only"
+                        disabled={unavailable || !q.data}
+                        checked={size === s}
+                        onChange={() => setSize(s)}
+                      />
+                      <span className="flex-1">
+                        <span className="block font-bold">{t(SIZE_LABEL[s])}</span>
+                        <span className="block text-sm text-muted">{t(SIZE_HINT[s])}</span>
+                      </span>
+                      <span className="font-bold">
+                        {q.isPending ? (
+                          <Loading>{t("loading")}</Loading>
+                        ) : q.data ? (
+                          money(q.data.totalMillimes)
+                        ) : (
+                          t("book.size.unavailable")
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+                {quotes.every((q) => q.isError) && (
+                  <Alert>
+                    {t(
+                      apiReason(quotes[0].error) === "out_of_area"
+                        ? "book.notServed"
+                        : errorMessageId(apiReason(quotes[0].error)),
+                    )}
+                  </Alert>
+                )}
+              </>
+            )}
+          </fieldset>
+        </div>
       )}
 
       {step === "slot" && (
@@ -456,6 +499,11 @@ export function BookPage() {
             <Summary label={t("book.step.size")} onEdit={() => go("size")} edit={t("book.edit")}>
               {t(SIZE_LABEL[size])}
             </Summary>
+            {bracket && (
+              <Summary label={t("orderWeight")} onEdit={() => go("size")} edit={t("book.edit")}>
+                {t(WEIGHT_LABEL[bracket])}
+              </Summary>
+            )}
             <Summary label={t("book.step.slot")} onEdit={() => go("slot")} edit={t("book.edit")}>
               {ltr(formatDateTime(new Date(slot.startsAt), lang, { dateStyle: "medium" }))}
               {t("listSeparator")}

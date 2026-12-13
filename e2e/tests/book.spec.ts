@@ -3,8 +3,8 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, setBookingFlag, test } from "./fixtures";
 import { catalogs, message, signIn } from "./session";
 
-// Booking flow (#151): addresses -> size -> slot -> price -> COD -> confirm. The pickup
-// is one of the sender's own addresses; the recipient is typed (#463, ADR 0025). Sign-in
+// Booking flow (#151): addresses -> weight and size (#467) -> slot -> price -> COD -> confirm.
+// The pickup is one of the sender's own addresses; the recipient is typed (#463, ADR 0025). Sign-in
 // and the app are real; the booking API answers are stubbed (prices and slots are
 // ops data, and other specs activate price tables in parallel). The order endpoint
 // answers slowly so a double tap lands while the first request is in flight.
@@ -28,6 +28,8 @@ const HOME = ADDR("aaaaaaaa-0000-4000-8000-000000000001", "Maison", "e2e-nord");
 const SHOP = ADDR("aaaaaaaa-0000-4000-8000-000000000002", "Boutique", "e2e-sud");
 const FAR = ADDR("aaaaaaaa-0000-4000-8000-000000000003", "Loin", null);
 const PRICES = { small: 7000, medium: 9000, large: 12000 } as const;
+// Extra by weight bracket (#466), so the size cards change with the weight.
+const WEIGHT_EXTRA = { w2: 0, w5: 1000, w10: 3000, w20: 6000 } as const;
 const SLOT_FREE = {
   id: "bbbbbbbb-0000-4000-8000-000000000001",
   startsAt: "2030-01-01T08:00:00Z",
@@ -59,6 +61,14 @@ async function fillRecipient(page: Page) {
   await page.locator("#recipient-zoneCode").selectOption("e2e-sud");
 }
 
+/** The weight choices and the size cards of the size step (#467). */
+function sizeStep(page: Page, t: (id: string) => string) {
+  return {
+    weights: page.getByRole("group", { name: t("book.weight.legend") }).getByRole("radio"),
+    sizes: page.getByRole("group", { name: t("book.step.size") }).getByRole("radio"),
+  };
+}
+
 async function stubBooking(page: Page) {
   const posted: { key: string | null; body: Record<string, unknown> }[] = [];
   await page.route("**/api/v1/config", async (route) => {
@@ -78,14 +88,14 @@ async function stubBooking(page: Page) {
   await page.route("**/api/v1/quotes", (route) => {
     const body = route.request().postDataJSON() as {
       size: keyof typeof PRICES;
-      weightBracket: string;
+      weightBracket: keyof typeof WEIGHT_EXTRA;
       pickupAddressId: string;
       deliveryZoneCode: string;
     };
     return route.fulfill({
       status: 201,
       json: {
-        id: `q-${body.size}`,
+        id: `q-${body.size}${body.weightBracket === "w2" ? "" : `-${body.weightBracket}`}`,
         pickupZoneCode: "e2e-nord",
         deliveryZoneCode: "e2e-sud",
         pickupAddressId: body.pickupAddressId,
@@ -93,8 +103,8 @@ async function stubBooking(page: Page) {
         size: body.size,
         weightBracket: body.weightBracket,
         slotId: null,
-        lines: [{ kind: "base", amountMillimes: PRICES[body.size] }],
-        totalMillimes: PRICES[body.size],
+        lines: [{ kind: "base", amountMillimes: PRICES[body.size] + WEIGHT_EXTRA[body.weightBracket] }],
+        totalMillimes: PRICES[body.size] + WEIGHT_EXTRA[body.weightBracket],
         expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
         createdAt: new Date().toISOString(),
       },
@@ -169,10 +179,24 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await page.locator("#recipient-phone").fill(RECIPIENT.phone);
   await next.click();
 
-  // Size: every card shows its server price.
-  await expect(page.getByRole("radio")).toHaveCount(3);
-  await expect(page.getByText(/9[.,]000/)).toBeVisible();
-  await pick(page.getByRole("radio").nth(1));
+  // Weight, then size: no price before a weight; over 20 kg is refused; every card
+  // shows its server price for the chosen weight, and changes with it.
+  const { weights, sizes } = sizeStep(page, t);
+  await expect(page.getByRole("heading", { name: t("book.weight.legend") })).toBeFocused();
+  await expect(weights).toHaveCount(5);
+  await expect(sizes).toHaveCount(0);
+  await expect(page.getByText(t("book.weight.first"))).toBeVisible();
+  await expect(next).toBeDisabled();
+  await pick(weights.nth(4));
+  await expect(page.getByRole("alert")).toHaveText(t("book.weight.overNotice"));
+  await expect(sizes).toHaveCount(0);
+  await expect(next).toBeDisabled();
+  await pick(weights.nth(1));
+  await expect(sizes).toHaveCount(3);
+  await expect(page.getByText(/10[.,]000/)).toBeVisible(); // medium, 2 to 5 kg
+  await pick(weights.nth(0));
+  await expect(page.getByText(/9[.,]000/)).toBeVisible(); // medium, up to 2 kg
+  await pick(sizes.nth(1));
   await next.click();
 
   // Slot: the full one is disabled; the free one shows how few places are left.
@@ -195,7 +219,8 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   // Confirm: the recipient's name, phone and landmark are shown before booking.
   await expect(page.getByText(new RegExp(`${RECIPIENT.name} · \\W*\\+216 98 765 432`))).toBeVisible(); // the phone is an LTR isolate
   await expect(page.getByText(RECIPIENT.landmark)).toBeVisible();
-  // Terms required; a double tap posts once.
+  // The weight is in the summary; terms required; a double tap posts once.
+  await expect(page.getByText(t("orderWeightW2"))).toBeVisible();
   const confirm = page.getByRole("button", { name: t("book.confirm") });
   await expect(confirm).toBeDisabled();
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -305,7 +330,8 @@ test("booking: a full slot sends back to the slots", async ({ page, lang, pageEr
   );
   await fillRecipient(page);
   await next.click();
-  await pick(page.getByRole("radio").nth(0));
+  await pick(sizeStep(page, t).weights.nth(0));
+  await pick(sizeStep(page, t).sizes.nth(0));
   await next.click();
   await pick(page.getByRole("radio").nth(0));
   await next.click();
@@ -361,7 +387,8 @@ test("booking: an expired quote at a new price asks before booking", async ({ pa
   );
   await fillRecipient(page);
   await next.click();
-  await pick(page.getByRole("radio").nth(1));
+  await pick(sizeStep(page, t).weights.nth(0));
+  await pick(sizeStep(page, t).sizes.nth(1));
   await next.click();
   await pick(page.getByRole("radio").nth(0));
   await next.click();

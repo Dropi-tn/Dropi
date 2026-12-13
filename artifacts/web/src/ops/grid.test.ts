@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisCodes, diffCells, formatTnd, isDirty, parseTnd, toCells, toTexts } from "./grid";
+import { axisCodes, diffCells, formatTnd, isDirty, missingCells, parseTnd, SIZES, toCells, toTexts, WEIGHTS } from "./grid";
 
 const cell = (
   from: string,
@@ -69,6 +69,31 @@ describe("weight brackets (#466)", () => {
   it("orders changes by route, size, then weight from light to heavy", () => {
     const after = [cell("a", "b", "small", 1, "w20"), cell("a", "b", "small", 1, "w10"), cell("a", "b", "small", 1, "w2")];
     expect(diffCells([], after).map((c) => c.weightBracket)).toEqual(["w2", "w10", "w20"]);
+  });
+});
+
+describe("missingCells (#466)", () => {
+  const full = (from: string, to: string) => SIZES.flatMap((size) => WEIGHTS.map((weight) => cell(from, to, size, 1000, weight)));
+
+  it("is empty for an empty grid and for complete routes", () => {
+    expect(missingCells([])).toEqual([]);
+    expect(missingCells([...full("a", "b"), ...full("b", "a")])).toEqual([]);
+  });
+
+  it("lists every size × weight a priced route lacks, in route, size and weight order", () => {
+    const cells = [
+      ...full("a", "b").filter((c) => !(c.size === "large" && c.weightBracket !== "w2")),
+      cell("c", "a", "small", 1),
+    ];
+    const missing = missingCells(cells);
+    expect(missing.slice(0, 3)).toEqual([
+      { from: "a", to: "b", size: "large", weightBracket: "w5" },
+      { from: "a", to: "b", size: "large", weightBracket: "w10" },
+      { from: "a", to: "b", size: "large", weightBracket: "w20" },
+    ]);
+    // c -> a has 1 of its 12 cells.
+    expect(missing).toHaveLength(3 + 11);
+    expect(missing.every((m) => !(m.from === "c" && m.size === "small" && m.weightBracket === "w2"))).toBe(true);
   });
 });
 

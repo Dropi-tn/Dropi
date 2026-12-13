@@ -1,8 +1,17 @@
+import type { WeightBracket } from "@workspace/api-client-react";
 import type { MessageId } from "../shared/i18n";
 
 // The customer app's strings live in the shared catalogs (lib/i18n/catalogs,
 // ids `app.*`, #134). This file maps error codes to message ids.
 export type { MessageId };
+
+/** Label of each parcel weight bracket (#466), for booking and the order page. */
+export const WEIGHT_LABEL: Record<WeightBracket, MessageId> = {
+  w2: "orderWeightW2",
+  w5: "orderWeightW5",
+  w10: "orderWeightW10",
+  w20: "orderWeightW20",
+};
 
 /** Message for a Firebase Auth error code or an API reason (`details.reason`). */
 export function errorMessageId(code: string | null | undefined): MessageId {

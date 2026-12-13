@@ -45,9 +45,12 @@ test("ops console: edit and activate a price table", async ({ page, lang, pageEr
   await page.getByRole("button", { name: m("newDraftCreate") }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 
-  // Edit two cells of the small-parcel grid; a bad value blocks the save.
+  // Edit two cells of the small-parcel, up-to-2-kg grid; a bad value blocks the save.
   const [north, south] = E2E_ZONES.map((z) => z[lang]);
-  const cell = (from: string, to: string) => page.getByLabel(m("cellLabel", { from, to, size: m("sizeSmall") }), { exact: true });
+  const sizes = ["Small", "Medium", "Large"] as const;
+  const weights = ["W2", "W5", "W10", "W20"] as const;
+  const cell = (from: string, to: string, size: (typeof sizes)[number] = "Small", weight: (typeof weights)[number] = "W2") =>
+    page.getByLabel(m("cellLabel", { from, to, size: m(`size${size}`), weight: m(`weight${weight}`) }), { exact: true });
   await cell(north, south).fill("7,5");
   await cell(south, north).fill("abc");
   await expect(cell(south, north)).toHaveAttribute("aria-invalid", "true");
@@ -69,15 +72,37 @@ test("ops console: edit and activate a price table", async ({ page, lang, pageEr
   await testInfo.attach(`axe-ops-editor-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
   expect(blocking, "serious/critical axe violations in the price table editor").toEqual([]);
 
-  // Review the differences. #466: the API activates a table only when every route it prices
-  // has every size × weight; this editor edits the up-to-2-kg grid only until #467 adds the
-  // weight tabs, so activation is refused (409 incomplete) and the table stays a draft.
-  await page.getByRole("button", { name: m("review") }).click();
-  const review = page.getByRole("region", { name: m("diffTitle") });
-  await expect(review).toBeVisible();
-  await review.getByRole("button", { name: m("activate") }).click();
-  await expect(review.getByRole("alert")).toBeVisible();
-  await expect(page).toHaveURL(/\/ops\/price-tables\/[0-9a-f-]{36}$/);
-  await page.getByRole("link", { name: m("editorBack") }).click();
-  await expect(page.getByRole("row").filter({ hasText: name })).toContainText(m("statusDraft"));
+  // #466: both routes are priced, but only for small parcels up to 2 kg, so the table
+  // can't be activated yet: the editor says how many prices are missing.
+  const review = page.getByRole("button", { name: m("review") });
+  const firstGap = m("cellLabel", { from: north, to: south, size: m("sizeSmall"), weight: m("weightW5") });
+  await expect(page.getByRole("alert")).toHaveText(m("incomplete", { n: 22, example: firstGap }));
+  await expect(review).toBeDisabled();
+  // Fill every size × weight of both routes, tab by tab (#467).
+  for (const [s, size] of sizes.entries()) {
+    await page.getByRole("tab", { name: m(`size${size}`), exact: true }).click();
+    for (const [w, weight] of weights.entries()) {
+      await page.getByRole("tab", { name: m(`weight${weight}`), exact: true }).click();
+      await expect(page.getByRole("tab", { name: m(`weight${weight}`), exact: true })).toHaveAttribute("aria-selected", "true");
+      if (size === "Small" && weight === "W2") continue; // already priced
+      await cell(north, south, size, weight).fill(String(7 + s * 2 + w));
+      await cell(south, north, size, weight).fill(String(8 + s * 2 + w));
+    }
+  }
+  await page.getByRole("button", { name: m("save"), exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText(m("saved"));
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  // Review the differences (with the weight of each change), then activate.
+  await review.click();
+  const diff = page.getByRole("region", { name: m("diffTitle") });
+  await expect(diff).toBeVisible();
+  await expect(diff.getByRole("columnheader", { name: m("diffColWeight") })).toBeVisible();
+  await diff.getByRole("button", { name: m("activate") }).click();
+  await expect(page).toHaveURL(/\/ops\/price-tables\?activated=1$/);
+  await expect(page.getByRole("status")).toHaveText(m("activated"));
+  // Other language projects may activate their own draft right after: ours is no longer a draft.
+  const row = page.getByRole("row").filter({ hasText: name });
+  await expect(row).not.toContainText(m("statusDraft"));
+  await expect(row.getByRole("cell").nth(1)).toHaveText("24"); // 2 routes × 3 sizes × 4 weights
 });

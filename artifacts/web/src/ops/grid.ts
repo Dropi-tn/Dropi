@@ -90,3 +90,23 @@ export function axisCodes(activeZones: readonly string[], cells: readonly PriceC
   for (const c of cells) for (const code of [c.from, c.to]) if (!activeZones.includes(code)) extra.add(code);
   return [...activeZones, ...[...extra].sort()];
 }
+
+export type MissingCell = { from: string; to: string; size: ParcelSize; weightBracket: WeightBracket };
+
+/**
+ * The cells a grid lacks to be activated (#466): every route that has at least one
+ * price needs one for each size × weight bracket. Same rule as the API's 409
+ * `incomplete`, so ops see it before they try. In route, size, weight order.
+ */
+export function missingCells(cells: readonly PriceCell[]): MissingCell[] {
+  const have = new Set(cells.map((c) => cellKey(c.from, c.to, c.size, c.weightBracket)));
+  const routes = [...new Set(cells.map((c) => `${c.from}|${c.to}`))].sort();
+  const missing: MissingCell[] = [];
+  for (const route of routes) {
+    const [from, to] = route.split("|") as [string, string];
+    for (const size of SIZES)
+      for (const weightBracket of WEIGHTS)
+        if (!have.has(cellKey(from, to, size, weightBracket))) missing.push({ from, to, size, weightBracket });
+  }
+  return missing;
+}
