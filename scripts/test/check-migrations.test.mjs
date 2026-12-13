@@ -125,6 +125,9 @@ const LABELLED_ON_MAIN = {
       text: 'ALTER TABLE "shop_api_keys" DROP CONSTRAINT IF EXISTS "shop_api_keys_scopes_valid";--> statement-breakpoint',
     },
   ],
+  // #466 (ADR 0025): prices_pkey gains weight_bracket. Rollback-safe for writes: old code
+  // never uses the key as an ON CONFLICT target and its inserts get the `w2` default.
+  "0027_price_weight_brackets.sql": [{ rule: "DROP", text: 'ALTER TABLE "prices" DROP CONSTRAINT "prices_pkey";' }],
 };
 
 describe("existing migrations on main", () => {

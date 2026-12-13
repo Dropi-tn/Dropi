@@ -38,7 +38,10 @@ export const pricesTable = pgTable(
     amountMillimes: integer("amount_millimes").notNull(),
   },
   (table) => [
-    primaryKey({ name: "prices_pkey", columns: [table.priceTableId, table.fromZoneId, table.toZoneId, table.size, table.weightBracket] }),
+    primaryKey({
+      name: "prices_pkey",
+      columns: [table.priceTableId, table.fromZoneId, table.toZoneId, table.size, table.weightBracket],
+    }),
     check("prices_amount_non_negative", sql`${table.amountMillimes} >= 0`),
     check("prices_size_format", sql`${table.size} ~ '^[a-z0-9_]{1,20}$'`),
     check("prices_weight_bracket_format", sql`${table.weightBracket} ~ '^[a-z0-9_]{1,20}$'`),
