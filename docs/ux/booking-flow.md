@@ -186,7 +186,7 @@ Keys are proposals for `lib/i18n/catalogs`. Arabic is **Derja**, or **MSA** wher
 | `app.book.payer.senderHint` | en espèces, quand le coursier prend le colis | in cash, when the courier picks up the parcel | كاش، كي يجي اللي باش يوصّلك يهزّ الكولي | New |
 | `app.book.payer.recipient` | Le destinataire | The recipient | اللي باش ياخذو | New |
 | `app.book.payer.recipientHint` | en espèces, à la livraison | in cash, on delivery | كاش، كي يوصلو الكولي | New |
-| `app.book.value.on` | Le destinataire me paie aussi ce que j’envoie (facultatif) | The recipient also pays me for what I’m sending (optional) | اللي باش ياخذو يخلّصني زادة في السلعة (اختياري) | New |
+| `app.book.value.on` | Le destinataire me paie aussi ce que j’envoie (facultatif) | The recipient also pays me for what I’m sending (optional) | اللي باش ياخذو يخلّصني زادة في الحاجة (اختياري) | |
 | `app.book.value.amount` | Valeur de ce que vous envoyez (DT) | Value of what you send (TND) | قدّاش تسوى الحاجة اللي باش تبعثها؟ (د.ت) | |
 | `app.book.value.help` | Nous vous reversons ce montant après la livraison. | We pay you this amount after the delivery. | المبلغ هذا يرجعلك بعد ما يوصل الكولي. | New |
 | `app.book.value.invalid` | Entrez un montant, par exemple 85 ou 85,500. | Enter an amount, for example 85 or 85.500. | اكتب مبلغ، مثلا 85 ولا 85,500. | New |
