@@ -1,7 +1,17 @@
 import type { Request } from "express";
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, priceTablesTable, pricesTable, zonesTable, type ParcelSize, type PriceTableStatus } from "@workspace/db";
+import {
+  db,
+  DEFAULT_WEIGHT_BRACKET,
+  priceTablesTable,
+  pricesTable,
+  WEIGHT_BRACKETS,
+  zonesTable,
+  type ParcelSize,
+  type PriceTableStatus,
+  type WeightBracket,
+} from "@workspace/db";
 import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { decodeCursor, encodeCursor } from "../pagination";
@@ -14,7 +24,13 @@ import { decodeCursor, encodeCursor } from "../pagination";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Actor = { userId: string; role: "ops" | "admin" };
-export type PriceCellInput = { from: string; to: string; size: ParcelSize; amountMillimes: number };
+export type PriceCellInput = {
+  from: string;
+  to: string;
+  size: ParcelSize;
+  weightBracket?: WeightBracket;
+  amountMillimes: number;
+};
 
 const conflict = (message: string, details?: Record<string, unknown>) => new ApiHttpError(409, "conflict", message, details);
 const invalid = (paths: string[]) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: paths });
@@ -37,12 +53,18 @@ export async function getPriceTable(id: string, executor: Tx | typeof db = db) {
   const fromZone = alias(zonesTable, "from_zone");
   const toZone = alias(zonesTable, "to_zone");
   const prices = await executor
-    .select({ from: fromZone.code, to: toZone.code, size: pricesTable.size, amountMillimes: pricesTable.amountMillimes })
+    .select({
+      from: fromZone.code,
+      to: toZone.code,
+      size: pricesTable.size,
+      weightBracket: pricesTable.weightBracket,
+      amountMillimes: pricesTable.amountMillimes,
+    })
     .from(pricesTable)
     .innerJoin(fromZone, eq(fromZone.id, pricesTable.fromZoneId))
     .innerJoin(toZone, eq(toZone.id, pricesTable.toZoneId))
     .where(eq(pricesTable.priceTableId, id))
-    .orderBy(fromZone.code, toZone.code, pricesTable.size);
+    .orderBy(fromZone.code, toZone.code, pricesTable.size, pricesTable.weightBracket);
   return { ...table, prices };
 }
 
@@ -86,8 +108,8 @@ export async function createPriceTable(input: { name: string; copyFrom?: string 
     let cells = 0;
     if (input.copyFrom) {
       const copied = await tx.execute(sql`
-        insert into ${pricesTable} (price_table_id, from_zone_id, to_zone_id, size, amount_millimes)
-        select ${created.id}, from_zone_id, to_zone_id, size, amount_millimes from ${pricesTable}
+        insert into ${pricesTable} (price_table_id, from_zone_id, to_zone_id, size, weight_bracket, amount_millimes)
+        select ${created.id}, from_zone_id, to_zone_id, size, weight_bracket, amount_millimes from ${pricesTable}
         where price_table_id = ${input.copyFrom}`);
       cells = copied.rowCount ?? 0;
     }
@@ -132,7 +154,7 @@ export async function replacePrices(id: string, cells: PriceCellInput[], actor: 
     cells.forEach((c, i) => {
       if (!zoneId.has(c.from)) bad.push(`prices.${i}.from`);
       if (!zoneId.has(c.to)) bad.push(`prices.${i}.to`);
-      const key = `${c.from}|${c.to}|${c.size}`;
+      const key = `${c.from}|${c.to}|${c.size}|${c.weightBracket ?? DEFAULT_WEIGHT_BRACKET}`;
       if (seen.has(key)) bad.push(`prices.${i}`);
       seen.add(key);
     });
@@ -144,6 +166,7 @@ export async function replacePrices(id: string, cells: PriceCellInput[], actor: 
       fromZoneId: zoneId.get(c.from)!,
       toZoneId: zoneId.get(c.to)!,
       size: c.size,
+      weightBracket: c.weightBracket ?? DEFAULT_WEIGHT_BRACKET,
       amountMillimes: c.amountMillimes,
     }));
     for (let i = 0; i < rows.length; i += 1000) await tx.insert(pricesTable).values(rows.slice(i, i + 1000));
@@ -176,6 +199,26 @@ export async function activatePriceTable(id: string, actor: Actor, req?: Pick<Re
       .from(pricesTable)
       .where(eq(pricesTable.priceTableId, id));
     if (cells === 0) throw conflict("An empty price table cannot be activated.", { reason: "empty" });
+    // Price = size × weight × route (ADR 0025): every route and size needs every weight bracket.
+    const [{ incomplete }] = await tx
+      .select({
+        incomplete: sql<number>`count(*) filter (where n < ${WEIGHT_BRACKETS.length})`.mapWith(Number),
+      })
+      .from(
+        tx
+          .select({ n: sql<number>`count(distinct ${pricesTable.weightBracket})`.as("n") })
+          .from(pricesTable)
+          .where(eq(pricesTable.priceTableId, id))
+          .groupBy(pricesTable.fromZoneId, pricesTable.toZoneId, pricesTable.size)
+          .as("cells"),
+      );
+    if (incomplete > 0) {
+      throw conflict("Every route and size needs a price for every weight bracket.", {
+        reason: "incomplete_grid",
+        incompleteCells: incomplete,
+        weightBrackets: WEIGHT_BRACKETS,
+      });
+    }
 
     const previous = await tx
       .update(priceTablesTable)

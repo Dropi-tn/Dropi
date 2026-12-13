@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ParcelSize } from './parcelSize';
+import type { WeightBracket } from './weightBracket';
 
 export interface PriceCell {
   /**
@@ -19,6 +20,8 @@ export interface PriceCell {
      */
   to: string;
   size: ParcelSize;
+  /** Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. A table is activated only with every bracket for each route and size. */
+  weightBracket?: WeightBracket;
   /**
      * Price in millimes (1 TND = 1000), integer.
      * @minimum 0

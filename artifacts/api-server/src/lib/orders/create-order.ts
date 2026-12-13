@@ -141,6 +141,7 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
               dropoff: snapshotOf(delivery.address),
               slotId: claimed.id,
               size: quote.size,
+              weightBracket: quote.weightBracket,
               quoteId: quote.id,
               priceTableId: quote.priceTableId,
               priceMillimes: quote.totalMillimes,

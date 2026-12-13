@@ -149,6 +149,7 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
       pickupZoneCode: zone("a"),
       deliveryZoneCode: zone("b"),
       size: "small",
+      weightBracket: "w2", // copied from the quote (no bracket asked = w2, ADR 0025)
       priceMillimes: 7000, // from the quote: the client's `priceMillimes` is not even accepted
       codMillimes: 45000,
       slot: { id: slot.open },

@@ -17,7 +17,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { couriersTable } from "./couriers";
 import { priceTablesTable } from "./price-tables";
-import type { ParcelSize } from "./prices";
+import type { ParcelSize, WeightBracket } from "./prices";
 import { quotesTable } from "./quotes";
 import { shopsTable } from "./shops";
 import { slotsTable } from "./slots";
@@ -92,6 +92,8 @@ export const ordersTable = pgTable(
     dropoff: jsonb("dropoff").$type<AddressSnapshot>().notNull(),
     slotId: bigint("slot_id", { mode: "number" }).references(() => slotsTable.id),
     size: text("size").$type<ParcelSize>().notNull(),
+    // Weight bracket priced (ADR 0025, #466); rows from before it read as `w2`.
+    weightBracket: text("weight_bracket").$type<WeightBracket>().notNull().default("w2"),
     // The quote the customer accepted (#146), at most once; set to null when quotes are purged.
     quoteId: uuid("quote_id").references(() => quotesTable.id, { onDelete: "set null" }),
     priceTableId: uuid("price_table_id")

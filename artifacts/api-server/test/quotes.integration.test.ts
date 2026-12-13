@@ -75,15 +75,18 @@ describe.skipIf(!hasDb)("POST /api/v1/quotes (#146)", () => {
     tableId = (await q<{ id: string }>("insert into price_tables (name, status) values ($1, 'active') returning id", [run]))
       .rows[0].id;
     // a->b and b->a priced; a->c (c not in the pilot) and b->b not priced.
-    for (const [from, to, size, amount] of [
-      ["a", "b", "small", 7000],
-      ["a", "b", "large", 12500],
-      ["b", "a", "small", 7500],
-      ["a", "c", "small", 9000],
+    // Weight brackets (ADR 0025): a->b small also priced at w5 and w20, not w10.
+    for (const [from, to, size, amount, weight] of [
+      ["a", "b", "small", 7000, "w2"],
+      ["a", "b", "small", 8000, "w5"],
+      ["a", "b", "small", 13000, "w20"],
+      ["a", "b", "large", 12500, "w2"],
+      ["b", "a", "small", 7500, "w2"],
+      ["a", "c", "small", 9000, "w2"],
     ] as const) {
       await q(
-        "insert into prices (price_table_id, from_zone_id, to_zone_id, size, amount_millimes) values ($1, $2, $3, $4, $5)",
-        [tableId, zoneId[from], zoneId[to], size, amount],
+        "insert into prices (price_table_id, from_zone_id, to_zone_id, size, weight_bracket, amount_millimes) values ($1, $2, $3, $4, $5, $6)",
+        [tableId, zoneId[from], zoneId[to], size, weight, amount],
       );
     }
     const future = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
@@ -156,6 +159,21 @@ describe.skipIf(!hasDb)("POST /api/v1/quotes (#146)", () => {
     expect(Date.parse(res.body.createdAt)).toBeGreaterThanOrEqual(before - 1000);
     const { rows } = await q("select user_id, price_table_id, total_millimes from quotes where id = $1", [res.body.id]);
     expect(rows[0]).toEqual({ user_id: userId.alice, price_table_id: tableId, total_millimes: 12500 });
+  });
+
+  it("prices by weight bracket; no bracket = w2; a bracket without a price is out_of_area (ADR 0025, #466)", async () => {
+    const w5 = await quote("alice", { ...zones, size: "small", weightBracket: "w5" });
+    expect(w5.status).toBe(201);
+    expect(w5.body).toMatchObject({ weightBracket: "w5", totalMillimes: 8000 });
+    expect((await quote("alice", { ...zones, size: "small", weightBracket: "w20" })).body.totalMillimes).toBe(13000);
+    const none = await quote("alice", { ...zones, size: "small" });
+    expect(none.body).toMatchObject({ weightBracket: "w2", totalMillimes: 7000 });
+    const missing = await quote("alice", { ...zones, size: "small", weightBracket: "w10" });
+    expect(missing.status).toBe(400);
+    expect(missing.body.details).toEqual({ side: "route" });
+    expect((await quote("alice", { ...zones, size: "small", weightBracket: "w50" })).status).toBe(400);
+    const { rows } = await q("select weight_bracket from quotes where id = $1", [w5.body.id]);
+    expect(rows[0].weight_bracket).toBe("w5");
   });
 
   it("ignores any price sent by the client", async () => {

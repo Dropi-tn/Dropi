@@ -33,8 +33,14 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
   const as = (who: "ops" | "admin" | "customer" | "courier") => `Bearer tok-${run}-${who}`;
   const q = <T extends Record<string, unknown> = Record<string, unknown>>(text: string, values: unknown[] = []) =>
     dbModule.pool.query<T>(text, values);
+  // A complete grid: every route × size `small` × every weight bracket (ADR 0025): 2 × 2 × 4 = 16 cells.
+  const brackets = ["w2", "w5", "w10", "w20"] as const;
   const grid = (amount: number) =>
-    zoneCodes.flatMap((from) => zoneCodes.map((to) => ({ from, to, size: "small", amountMillimes: amount })));
+    zoneCodes.flatMap((from) =>
+      zoneCodes.flatMap((to) =>
+        brackets.map((weightBracket, i) => ({ from, to, size: "small", weightBracket, amountMillimes: amount + i * 1000 })),
+      ),
+    );
   const createDraft = async (body: object = { name: `${run} draft` }) =>
     request(app).post("/api/v1/ops/price-tables").set("Authorization", as("ops")).send(body);
   const activeIds = async () =>
@@ -88,13 +94,26 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
       .set("Authorization", as("admin"))
       .send({ prices: grid(7000) });
     expect(put.status).toBe(200);
-    expect(put.body.cellCount).toBe(4);
-    expect(put.body.prices).toContainEqual({ from: zoneCodes[0], to: zoneCodes[1], size: "small", amountMillimes: 7000 });
+    expect(put.body.cellCount).toBe(16);
+    expect(put.body.prices).toContainEqual({
+      from: zoneCodes[0],
+      to: zoneCodes[1],
+      size: "small",
+      weightBracket: "w2",
+      amountMillimes: 7000,
+    });
+    expect(put.body.prices).toContainEqual({
+      from: zoneCodes[0],
+      to: zoneCodes[1],
+      size: "small",
+      weightBracket: "w20",
+      amountMillimes: 10000,
+    });
 
     const audit = await q("select action, actor_role, summary from audit_events where entity_id = $1 order by id", [id]);
     expect(audit.rows).toEqual([
       { action: "price_table.create", actor_role: "ops", summary: { copyFrom: null, cells: 0 } },
-      { action: "price_table.update", actor_role: "admin", summary: { cellsBefore: 0, cellsAfter: 4 } },
+      { action: "price_table.update", actor_role: "admin", summary: { cellsBefore: 0, cellsAfter: 16 } },
     ]);
   });
 
@@ -196,11 +215,39 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     ).toBe(409);
   });
 
+  it("activates only a complete grid: every route and size needs every weight bracket (ADR 0025)", async () => {
+    const id = (await createDraft({ name: `${run} incomplete` })).body.id as string;
+    // A cell without a bracket is w2; the other brackets are missing for every route.
+    const put = await request(app)
+      .put(`/api/v1/ops/price-tables/${id}/prices`)
+      .set("Authorization", as("ops"))
+      .send({ prices: [{ from: zoneCodes[0], to: zoneCodes[1], size: "small", amountMillimes: 7000 }] });
+    expect(put.status).toBe(200);
+    expect(put.body.prices[0].weightBracket).toBe("w2");
+    const before = await activeIds();
+    const res = await request(app).post(`/api/v1/ops/price-tables/${id}/activate`).set("Authorization", as("ops"));
+    expect(res.status).toBe(409);
+    expect(res.body.details).toMatchObject({ reason: "incomplete_grid", incompleteCells: 1 });
+    expect(await activeIds()).toEqual(before);
+    // The same route and size twice in one bracket is a duplicate.
+    const dup = await request(app)
+      .put(`/api/v1/ops/price-tables/${id}/prices`)
+      .set("Authorization", as("ops"))
+      .send({
+        prices: [
+          { from: zoneCodes[0], to: zoneCodes[1], size: "small", weightBracket: "w5", amountMillimes: 1 },
+          { from: zoneCodes[0], to: zoneCodes[1], size: "small", weightBracket: "w5", amountMillimes: 2 },
+        ],
+      });
+    expect(dup.status).toBe(400);
+  });
+
   it("copies the active table into a new draft", async () => {
     const active = (await activeIds())[0];
     const copy = await createDraft({ name: `${run} copy`, copyFrom: active });
     expect(copy.status).toBe(201);
-    expect(copy.body.cellCount).toBe(4);
+    expect(copy.body.cellCount).toBe(16);
+    expect(new Set(copy.body.prices.map((c: { weightBracket: string }) => c.weightBracket))).toEqual(new Set(brackets));
     expect((await createDraft({ name: `${run} copy`, copyFrom: randomUUID() })).status).toBe(404);
   });
 

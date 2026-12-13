@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ParcelSize } from './parcelSize';
+import type { WeightBracket } from './weightBracket';
 
 export interface CreateQuoteInput {
   /** One of the user's addresses. Give this or `pickupZoneCode`. */
@@ -17,6 +18,8 @@ export interface CreateQuoteInput {
   /** @pattern ^[a-z0-9-]{1,40}$ */
   deliveryZoneCode?: string;
   size: ParcelSize;
+  /** The parcel's weight bracket (ADR 0025, #466). Absent = `w2` (up to 2 kg), for clients that don't ask for the weight yet. */
+  weightBracket?: WeightBracket;
   /**
      * A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.
      * @pattern ^[0-9]{1,15}$

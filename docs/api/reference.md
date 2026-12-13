@@ -1778,6 +1778,7 @@ Type: map of string.
 | `deliveryAddressId` | string (uuid) | no | One of the user's addresses. Give this or `deliveryZoneCode`. |
 | `deliveryZoneCode` | string | no | pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | no | The parcel's weight bracket (ADR 0025, #466). Absent = `w2` (up to 2 kg), for clients that don't ask for the weight yet. |
 | `slotId` | string | no | A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.; pattern `^[0-9]{1,15}$` |
 
 ### ErrorCode
@@ -1914,6 +1915,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `delivery` | [AddressSnapshot](#addresssnapshot) | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `priceMillimes` | integer | yes | Delivery price in millimes, fixed at booking. |
 | `codMillimes` | integer | yes |  |
 | `createdAt` | string (date-time) | yes |  |
@@ -2021,6 +2023,7 @@ Type: `small`, `medium`, `large`.
 | `from` | string | yes | Pickup zone code.; pattern `^[a-z0-9-]{1,40}$` |
 | `to` | string | yes | Delivery zone code.; pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | no | Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. A table is activated only with every bracket for each route and size. |
 | `amountMillimes` | integer | yes | Price in millimes (1 TND = 1000), integer.; min `0`, max `10000000` |
 
 ### PriceTable
@@ -2069,6 +2072,7 @@ Type: `draft`, `active`, `archived`.
 | `pickupAddressId` | string (uuid) \| null (uuid) | yes |  |
 | `deliveryAddressId` | string (uuid) \| null (uuid) | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `slotId` | string \| null | yes |  |
 | `lines` | [QuoteLine](#quoteline)[] | yes | Price breakdown; the lines add up to `totalMillimes`. |
 | `totalMillimes` | integer | yes | Total in millimes (1 TND = 1000).; min `0`, max `9007199254740991` |
@@ -2367,6 +2371,12 @@ Type: `order.status_changed`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `items` | [WebhookSubscription](#webhooksubscription)[] | yes |  |
+
+### WeightBracket
+
+Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.
+
+Type: `w2`, `w5`, `w10`, `w20`.
 
 ### Zone
 

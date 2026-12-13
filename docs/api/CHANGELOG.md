@@ -16,6 +16,10 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-13
+- **Added:** price by size, weight and route (ADR 0025, #466). `POST /api/v1/quotes` takes an optional `weightBracket` (`w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg; absent = `w2`). A bracket without a price answers 400 `out_of_area` (`side: route`). `Quote` and `Order` return `weightBracket`, and the order copies it from the quote.
+- **Added:** ops price tables: `PriceCell.weightBracket` (absent in a request = `w2`; always returned). `POST /api/v1/ops/price-tables/{id}/activate` answers 409 `conflict` with `reason: incomplete_grid` unless every route and size has a price for every weight bracket.
+
 ## 2026-12-12
 - **Added:** `GET /api/v1/config` answers `courierCash` (setting `courier_cash`, off by default; #451): the courier app offers its cash steps (record the cash collected, declare the day's handover) only when it is on.
 - **Added:** `GET /api/v1/ops/cash/orders?date=YYYY-MM-DD` (#449), roles `ops`/`admin`, behind `pilot_cash`: the cash-on-delivery orders delivered on a Tunis day with their cash state (`OrderCash`), courier and delivery time, for the console's cash page.

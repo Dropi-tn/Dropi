@@ -558,6 +558,19 @@ export const ParcelSize = {
   large: 'large',
 } as const;
 
+/**
+ * Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.
+ */
+export type WeightBracket = typeof WeightBracket[keyof typeof WeightBracket];
+
+
+export const WeightBracket = {
+  w2: 'w2',
+  w5: 'w5',
+  w10: 'w10',
+  w20: 'w20',
+} as const;
+
 export interface PriceCell {
   /**
      * Pickup zone code.
@@ -570,6 +583,8 @@ export interface PriceCell {
      */
   to: string;
   size: ParcelSize;
+  /** Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. A table is activated only with every bracket for each route and size. */
+  weightBracket?: WeightBracket;
   /**
      * Price in millimes (1 TND = 1000), integer.
      * @minimum 0
@@ -783,6 +798,8 @@ export interface CreateQuoteInput {
   /** @pattern ^[a-z0-9-]{1,40}$ */
   deliveryZoneCode?: string;
   size: ParcelSize;
+  /** The parcel's weight bracket (ADR 0025, #466). Absent = `w2` (up to 2 kg), for clients that don't ask for the weight yet. */
+  weightBracket?: WeightBracket;
   /**
      * A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.
      * @pattern ^[0-9]{1,15}$
@@ -1073,6 +1090,7 @@ export interface Order {
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** Delivery price in millimes, fixed at booking. */
   priceMillimes: number;
   codMillimes: number;
@@ -1361,6 +1379,7 @@ export interface Quote {
   /** @nullable */
   deliveryAddressId: string | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** @nullable */
   slotId: string | null;
   /** Price breakdown; the lines add up to `totalMillimes`. */

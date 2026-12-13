@@ -115,7 +115,7 @@ Reference data, no personal data. The tables ship empty; the reviewed pilot zone
 |---|---|---|
 | `zones` (`zones.ts`) | `id` uuid PK, `code`, `name_fr`, `name_ar`, `name_en`, `active`, `sort_order`, `created_at` | `code` unique, `^[a-z0-9-]{1,40}$` (the same codes as the `pilot_cities` setting) |
 | `price_tables` (`price-tables.ts`) | `id` uuid PK, `name`, `status`, `activated_at`, `created_at`, `created_by` | `status` ∈ `draft`, `active`, `archived`; partial unique index `price_tables_one_active`, so **at most one active table**. Activation (`POST /v1/ops/price-tables/{id}/activate`, #140) archives the old one and activates the new one in one transaction, serialized by an advisory lock; only drafts are editable |
-| `prices` (`prices.ts`) | PK (`price_table_id` FK cascade, `from_zone_id` FK, `to_zone_id` FK, `size`), `amount_millimes` integer | `amount_millimes >= 0`; `size` from `PARCEL_SIZES` (`small`, `medium`, `large`) checked in TypeScript, and only its format in SQL, so a new size needs no contract migration |
+| `prices` (`prices.ts`) | PK (`price_table_id` FK cascade, `from_zone_id` FK, `to_zone_id` FK, `size`, `weight_bracket`), `amount_millimes` integer | `amount_millimes >= 0`; `size` from `PARCEL_SIZES` (`small`, `medium`, `large`) and `weight_bracket` from `WEIGHT_BRACKETS` (`w2` ≤ 2 kg, `w5` 2–5, `w10` 5–10, `w20` 10–20; default `w2`; ADR 0025, migration `0027`) checked in TypeScript, and only their format in SQL, so a new value needs no contract migration. A table is activated only when every route and size has every bracket (`incomplete_grid`) |
 | `slots` (`slots.ts`) | `id` bigserial PK, `zone_id` FK, `starts_at`, `ends_at`, `capacity`, `booked`, `created_at` | `ends_at > starts_at`; unique (`zone_id`, `starts_at`); `0 <= booked <= capacity`, so **overbooking is impossible**. Book with `UPDATE slots SET booked = booked + 1 WHERE id = $1 AND booked < capacity` (0 rows = full) |
 
 Orders (#101) store a snapshot of their price, so archiving or editing a price table never changes an existing order.
@@ -170,6 +170,7 @@ The assignment endpoint (#158) must refuse inactive couriers.
 | `pickup_address_id`, `delivery_address_id` | uuid, nullable, FK `addresses` **on delete set null** | set when the client quoted from saved addresses; never blocks the address purge |
 | `slot_id` | bigint, nullable, FK `slots` | checked, not reserved |
 | `size` | text | `ParcelSize` |
+| `weight_bracket` | text, default `w2` | `WeightBracket` priced (ADR 0025, #466); rows from before it read as `w2` |
 | `delivery_fee_millimes`, `total_millimes` | integer, ≥ 0 | computed server-side; today the total is the delivery fee |
 | `expires_at` | timestamptz | `created_at` + 30 minutes (check `expires_at > created_at`) |
 | `created_at` | timestamptz | |
@@ -191,6 +192,7 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `pickup`, `dropoff` | jsonb objects | `AddressSnapshot`: the address and recipient **copied** at booking |
 | `slot_id` | bigint, nullable, FK `slots` | booked pickup slot |
 | `size` | text | `ParcelSize` |
+| `weight_bracket` | text, default `w2` | `WeightBracket` priced (ADR 0025, #466); rows from before it read as `w2` |
 | `quote_id` | uuid, nullable, FK `quotes` **on delete set null** | the accepted quote; **unique** when set (a quote books one order); the quote purge never blocks |
 | `price_table_id` | uuid, FK `price_tables` | where the price came from |
 | `price_millimes` | integer ≥ 0 | the delivery price, copied from the quote |

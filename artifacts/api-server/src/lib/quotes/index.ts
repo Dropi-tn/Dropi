@@ -7,7 +7,9 @@ import {
   quotesTable,
   slotsTable,
   zonesTable,
+  DEFAULT_WEIGHT_BRACKET,
   type ParcelSize,
+  type WeightBracket,
 } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
 import type { Flags } from "../flags";
@@ -23,7 +25,14 @@ import type { Flags } from "../flags";
 export const QUOTE_TTL_MS = 30 * 60_000;
 
 export type Side = { addressId?: string; zoneCode?: string };
-export type CreateQuoteFields = { pickup: Side; delivery: Side; size: ParcelSize; slotId?: string };
+export type CreateQuoteFields = {
+  pickup: Side;
+  delivery: Side;
+  size: ParcelSize;
+  /** Absent = `w2` (up to 2 kg) for clients that don't ask for the weight yet (ADR 0025). */
+  weightBracket?: WeightBracket;
+  slotId?: string;
+};
 
 const invalid = (paths: string[]) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: paths });
 const outOfArea = (side: "pickup" | "delivery" | "route") =>
@@ -77,6 +86,7 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
     .from(priceTablesTable)
     .where(eq(priceTablesTable.status, "active"));
   if (!table) throw new ApiHttpError(503, "unavailable", "Prices are not available right now. Please try again later.");
+  const weightBracket = input.weightBracket ?? DEFAULT_WEIGHT_BRACKET;
   const [price] = await db
     .select({ amount: pricesTable.amountMillimes })
     .from(pricesTable)
@@ -86,6 +96,7 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
         eq(pricesTable.fromZoneId, from.id),
         eq(pricesTable.toZoneId, to.id),
         eq(pricesTable.size, input.size),
+        eq(pricesTable.weightBracket, weightBracket),
       ),
     );
   if (!price) throw outOfArea("route");
@@ -104,6 +115,7 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
       deliveryAddressId: input.delivery.addressId ?? null,
       slotId: input.slotId === undefined ? null : Number(input.slotId),
       size: input.size,
+      weightBracket,
       deliveryFeeMillimes: deliveryFee,
       totalMillimes: deliveryFee,
       createdAt: now,
@@ -117,6 +129,7 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
     pickupAddressId: quote.pickupAddressId,
     deliveryAddressId: quote.deliveryAddressId,
     size: quote.size,
+    weightBracket: quote.weightBracket,
     slotId: quote.slotId === null ? null : String(quote.slotId),
     lines: [{ kind: "delivery_fee", amountMillimes: quote.deliveryFeeMillimes }],
     totalMillimes: quote.totalMillimes,

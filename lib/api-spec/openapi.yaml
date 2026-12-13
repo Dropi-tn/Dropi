@@ -3257,6 +3257,12 @@ components:
     ParcelSize:
       type: string
       enum: [small, medium, large]
+    WeightBracket:
+      type: string
+      enum: [w2, w5, w10, w20]
+      description: >-
+        Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20`
+        10–20 kg. Heavier parcels are not accepted in the pilot.
     PriceCell:
       type: object
       additionalProperties: false
@@ -3272,6 +3278,12 @@ components:
           pattern: "^[a-z0-9-]{1,40}$"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          allOf:
+            - $ref: "#/components/schemas/WeightBracket"
+          description: >-
+            Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in
+            responses. A table is activated only with every bracket for each route and size.
         amountMillimes:
           type: integer
           minimum: 0
@@ -3514,6 +3526,12 @@ components:
           pattern: "^[a-z0-9-]{1,40}$"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          allOf:
+            - $ref: "#/components/schemas/WeightBracket"
+          description: >-
+            The parcel's weight bracket (ADR 0025, #466). Absent = `w2` (up to 2 kg), for clients
+            that don't ask for the weight yet.
         slotId:
           type: string
           pattern: "^[0-9]{1,15}$"
@@ -3886,7 +3904,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt]
+        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, weightBracket, priceMillimes, codMillimes, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -3913,6 +3931,8 @@ components:
             - type: "null"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         priceMillimes:
           type: integer
           description: Delivery price in millimes, fixed at booking.
@@ -4297,7 +4317,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, pickupZoneCode, deliveryZoneCode, pickupAddressId, deliveryAddressId, size, slotId, lines, totalMillimes, expiresAt, createdAt]
+        [id, pickupZoneCode, deliveryZoneCode, pickupAddressId, deliveryAddressId, size, weightBracket, slotId, lines, totalMillimes, expiresAt, createdAt]
       properties:
         id:
           type: string
@@ -4314,6 +4334,8 @@ components:
           format: uuid
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         slotId:
           type: [string, "null"]
         lines:

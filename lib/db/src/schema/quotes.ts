@@ -4,7 +4,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { addressesTable } from "./addresses";
 import { priceTablesTable } from "./price-tables";
-import type { ParcelSize } from "./prices";
+import type { ParcelSize, WeightBracket } from "./prices";
 import { slotsTable } from "./slots";
 import { usersTable } from "./users";
 import { zonesTable } from "./zones";
@@ -38,6 +38,8 @@ export const quotesTable = pgTable(
     deliveryAddressId: uuid("delivery_address_id").references(() => addressesTable.id, { onDelete: "set null" }),
     slotId: bigint("slot_id", { mode: "number" }).references(() => slotsTable.id),
     size: text("size").$type<ParcelSize>().notNull(),
+    // Weight bracket priced (ADR 0025, #466); rows from before it read as `w2`.
+    weightBracket: text("weight_bracket").$type<WeightBracket>().notNull().default("w2"),
     deliveryFeeMillimes: integer("delivery_fee_millimes").notNull(),
     totalMillimes: integer("total_millimes").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
