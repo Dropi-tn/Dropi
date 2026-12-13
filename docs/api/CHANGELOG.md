@@ -18,7 +18,7 @@ Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, *
 
 ## 2026-12-13
 - **Added:** price by size, weight and route (ADR 0025, #466). `POST /api/v1/quotes` takes an optional `weightBracket` (`w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg; absent = `w2`). A bracket without a price answers 400 `out_of_area` (`side: route`). `Quote` and `Order` return `weightBracket`, and the order copies it from the quote.
-- **Added:** ops price tables: `PriceCell.weightBracket` (absent in a request = `w2`; always returned). `POST /api/v1/ops/price-tables/{id}/activate` answers 409 `conflict` with `reason: incomplete_grid` unless every route and size has a price for every weight bracket.
+- **Added:** ops price tables: `PriceCell.weightBracket` (absent in a request = `w2`; always returned). `POST /api/v1/ops/price-tables/{id}/activate` answers 409 `conflict` with `reason: incomplete_grid` when a table uses weight brackets but some route and size lacks one. A table with `w2` cells only is weight-agnostic: every weight costs the same, as before.
 
 ## 2026-12-12
 - **Added:** `GET /api/v1/config` answers `courierCash` (setting `courier_cash`, off by default; #451): the courier app offers its cash steps (record the cash collected, declare the day's handover) only when it is on.

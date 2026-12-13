@@ -87,8 +87,10 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
     .where(eq(priceTablesTable.status, "active"));
   if (!table) throw new ApiHttpError(503, "unavailable", "Prices are not available right now. Please try again later.");
   const weightBracket = input.weightBracket ?? DEFAULT_WEIGHT_BRACKET;
-  const [price] = await db
-    .select({ amount: pricesTable.amountMillimes })
+  // The cell for this weight; a table without weight brackets (w2 cells only) prices
+  // every weight the same (ADR 0025, #466).
+  const cells = await db
+    .select({ amount: pricesTable.amountMillimes, weightBracket: pricesTable.weightBracket })
     .from(pricesTable)
     .where(
       and(
@@ -96,9 +98,10 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
         eq(pricesTable.fromZoneId, from.id),
         eq(pricesTable.toZoneId, to.id),
         eq(pricesTable.size, input.size),
-        eq(pricesTable.weightBracket, weightBracket),
       ),
     );
+  const weightAgnostic = cells.length > 0 && cells.every((c) => c.weightBracket === DEFAULT_WEIGHT_BRACKET);
+  const price = cells.find((c) => c.weightBracket === weightBracket) ?? (weightAgnostic ? cells[0] : undefined);
   if (!price) throw outOfArea("route");
 
   if (input.slotId !== undefined) await checkSlot(input.slotId, from.id, now);

@@ -2023,7 +2023,7 @@ Type: `small`, `medium`, `large`.
 | `from` | string | yes | Pickup zone code.; pattern `^[a-z0-9-]{1,40}$` |
 | `to` | string | yes | Delivery zone code.; pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
-| `weightBracket` | [WeightBracket](#weightbracket) | no | Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. A table is activated only with every bracket for each route and size. |
+| `weightBracket` | [WeightBracket](#weightbracket) | no | Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. Once a table uses brackets, it is activated only with every bracket for each route and size; a table with `w2` cells only prices every weight the same. |
 | `amountMillimes` | integer | yes | Price in millimes (1 TND = 1000), integer.; min `0`, max `10000000` |
 
 ### PriceTable

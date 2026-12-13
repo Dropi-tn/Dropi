@@ -199,14 +199,22 @@ export async function activatePriceTable(id: string, actor: Actor, req?: Pick<Re
       .from(pricesTable)
       .where(eq(pricesTable.priceTableId, id));
     if (cells === 0) throw conflict("An empty price table cannot be activated.", { reason: "empty" });
-    // Price = size × weight × route (ADR 0025): every route and size needs every weight bracket.
+    // Price = size × weight × route (ADR 0025): once a table uses weight brackets, every
+    // route and size needs every bracket. A table with `w2` cells only is weight-agnostic
+    // (tables from before brackets, editors that don't ask yet): every weight costs the same.
     const [{ incomplete }] = await tx
       .select({
-        incomplete: sql<number>`count(*) filter (where n < ${WEIGHT_BRACKETS.length})`.mapWith(Number),
+        incomplete:
+          sql<number>`case when bool_and(only_w2) then 0 else count(*) filter (where n < ${WEIGHT_BRACKETS.length}) end`.mapWith(
+            Number,
+          ),
       })
       .from(
         tx
-          .select({ n: sql<number>`count(distinct ${pricesTable.weightBracket})`.as("n") })
+          .select({
+            n: sql<number>`count(distinct ${pricesTable.weightBracket})`.as("n"),
+            onlyW2: sql<boolean>`bool_and(${pricesTable.weightBracket} = ${DEFAULT_WEIGHT_BRACKET})`.as("only_w2"),
+          })
           .from(pricesTable)
           .where(eq(pricesTable.priceTableId, id))
           .groupBy(pricesTable.fromZoneId, pricesTable.toZoneId, pricesTable.size)

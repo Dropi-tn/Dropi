@@ -440,7 +440,7 @@ export const CreatePriceTableResponse = zod.object({
   "from": zod.string().regex(createPriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(createPriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
-  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.').optional().describe('Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. A table is activated only with every bracket for each route and size.'),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.').optional().describe('Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. Once a table uses brackets, it is activated only with every bracket for each route and size; a table with `w2` cells only prices every weight the same.'),
   "amountMillimes": zod.int().min(createPriceTableResponseTwoPricesItemAmountMillimesMin).max(createPriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -472,7 +472,7 @@ export const GetPriceTableResponse = zod.object({
   "from": zod.string().regex(getPriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(getPriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
-  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.').optional().describe('Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. A table is activated only with every bracket for each route and size.'),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.').optional().describe('Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. Once a table uses brackets, it is activated only with every bracket for each route and size; a table with `w2` cells only prices every weight the same.'),
   "amountMillimes": zod.int().min(getPriceTableResponseTwoPricesItemAmountMillimesMin).max(getPriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -500,7 +500,7 @@ export const ReplacePriceTablePricesBody = zod.object({
   "from": zod.string().regex(replacePriceTablePricesBodyPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(replacePriceTablePricesBodyPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
-  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.').optional().describe('Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. A table is activated only with every bracket for each route and size.'),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.').optional().describe('Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. Once a table uses brackets, it is activated only with every bracket for each route and size; a table with `w2` cells only prices every weight the same.'),
   "amountMillimes": zod.int().min(replacePriceTablePricesBodyPricesItemAmountMillimesMin).max(replacePriceTablePricesBodyPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 })).max(replacePriceTablePricesBodyPricesMax)
 })
@@ -524,7 +524,7 @@ export const ReplacePriceTablePricesResponse = zod.object({
   "from": zod.string().regex(replacePriceTablePricesResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(replacePriceTablePricesResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
-  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.').optional().describe('Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. A table is activated only with every bracket for each route and size.'),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.').optional().describe('Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. Once a table uses brackets, it is activated only with every bracket for each route and size; a table with `w2` cells only prices every weight the same.'),
   "amountMillimes": zod.int().min(replacePriceTablePricesResponseTwoPricesItemAmountMillimesMin).max(replacePriceTablePricesResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -561,7 +561,7 @@ export const ActivatePriceTableResponse = zod.object({
   "from": zod.string().regex(activatePriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(activatePriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
-  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.').optional().describe('Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. A table is activated only with every bracket for each route and size.'),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (ADR 0025): `w2` up to 2 kg, `w5` 2–5 kg, `w10` 5–10 kg, `w20` 10–20 kg. Heavier parcels are not accepted in the pilot.').optional().describe('Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. Once a table uses brackets, it is activated only with every bracket for each route and size; a table with `w2` cells only prices every weight the same.'),
   "amountMillimes": zod.int().min(activatePriceTableResponseTwoPricesItemAmountMillimesMin).max(activatePriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))

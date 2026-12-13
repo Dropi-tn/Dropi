@@ -215,19 +215,25 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     ).toBe(409);
   });
 
-  it("activates only a complete grid: every route and size needs every weight bracket (ADR 0025)", async () => {
+  it("activates only a complete grid once a table uses weight brackets (ADR 0025)", async () => {
     const id = (await createDraft({ name: `${run} incomplete` })).body.id as string;
-    // A cell without a bracket is w2; the other brackets are missing for every route.
+    // Two routes: one with w2 and w5 only, one with w2 only. Brackets are used, so both are incomplete.
     const put = await request(app)
       .put(`/api/v1/ops/price-tables/${id}/prices`)
       .set("Authorization", as("ops"))
-      .send({ prices: [{ from: zoneCodes[0], to: zoneCodes[1], size: "small", amountMillimes: 7000 }] });
+      .send({
+        prices: [
+          { from: zoneCodes[0], to: zoneCodes[1], size: "small", amountMillimes: 7000 },
+          { from: zoneCodes[0], to: zoneCodes[1], size: "small", weightBracket: "w5", amountMillimes: 8000 },
+          { from: zoneCodes[1], to: zoneCodes[0], size: "small", amountMillimes: 7000 },
+        ],
+      });
     expect(put.status).toBe(200);
-    expect(put.body.prices[0].weightBracket).toBe("w2");
+    expect(put.body.prices.find((c: { to: string }) => c.to === zoneCodes[0]).weightBracket).toBe("w2"); // absent = w2
     const before = await activeIds();
     const res = await request(app).post(`/api/v1/ops/price-tables/${id}/activate`).set("Authorization", as("ops"));
     expect(res.status).toBe(409);
-    expect(res.body.details).toMatchObject({ reason: "incomplete_grid", incompleteCells: 1 });
+    expect(res.body.details).toMatchObject({ reason: "incomplete_grid", incompleteCells: 2 });
     expect(await activeIds()).toEqual(before);
     // The same route and size twice in one bracket is a duplicate.
     const dup = await request(app)
@@ -240,6 +246,23 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
         ],
       });
     expect(dup.status).toBe(400);
+  });
+
+  it("activates a table without weight brackets (w2 only): every weight costs the same", async () => {
+    const id = (await createDraft({ name: `${run} flat` })).body.id as string;
+    const flat = zoneCodes.flatMap((from) => zoneCodes.map((to) => ({ from, to, size: "small", amountMillimes: 6500 })));
+    await request(app).put(`/api/v1/ops/price-tables/${id}/prices`).set("Authorization", as("ops")).send({ prices: flat });
+    const res = await request(app).post(`/api/v1/ops/price-tables/${id}/activate`).set("Authorization", as("ops"));
+    expect(res.status).toBe(200);
+    // Leave a complete grid active for the next tests (the copy test counts 16 cells).
+    const full = (await createDraft({ name: `${run} full again` })).body.id as string;
+    await request(app)
+      .put(`/api/v1/ops/price-tables/${full}/prices`)
+      .set("Authorization", as("ops"))
+      .send({ prices: grid(5000) });
+    expect((await request(app).post(`/api/v1/ops/price-tables/${full}/activate`).set("Authorization", as("ops"))).status).toBe(
+      200,
+    );
   });
 
   it("copies the active table into a new draft", async () => {

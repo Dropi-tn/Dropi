@@ -3283,7 +3283,8 @@ components:
             - $ref: "#/components/schemas/WeightBracket"
           description: >-
             Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in
-            responses. A table is activated only with every bracket for each route and size.
+            responses. Once a table uses brackets, it is activated only with every bracket for each route and
+            size; a table with `w2` cells only prices every weight the same.
         amountMillimes:
           type: integer
           minimum: 0

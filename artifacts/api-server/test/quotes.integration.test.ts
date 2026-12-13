@@ -172,6 +172,11 @@ describe.skipIf(!hasDb)("POST /api/v1/quotes (#146)", () => {
     expect(missing.status).toBe(400);
     expect(missing.body.details).toEqual({ side: "route" });
     expect((await quote("alice", { ...zones, size: "small", weightBracket: "w50" })).status).toBe(400);
+    // a->b large has a w2 cell only: weight-agnostic, every weight costs the same.
+    expect((await quote("alice", { ...zones, size: "large", weightBracket: "w10" })).body).toMatchObject({
+      weightBracket: "w10",
+      totalMillimes: 12500,
+    });
     const { rows } = await q("select weight_bracket from quotes where id = $1", [w5.body.id]);
     expect(rows[0].weight_bracket).toBe("w5");
   });

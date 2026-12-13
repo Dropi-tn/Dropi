@@ -583,7 +583,7 @@ export interface PriceCell {
      */
   to: string;
   size: ParcelSize;
-  /** Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. A table is activated only with every bracket for each route and size. */
+  /** Weight bracket of this cell (ADR 0025). Absent in a request = `w2`; always present in responses. Once a table uses brackets, it is activated only with every bracket for each route and size; a table with `w2` cells only prices every weight the same. */
   weightBracket?: WeightBracket;
   /**
      * Price in millimes (1 TND = 1000), integer.
