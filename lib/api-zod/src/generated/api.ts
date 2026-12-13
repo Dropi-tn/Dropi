@@ -377,6 +377,87 @@ export const ListSlotsResponse = zod.object({
 
 
 /**
+ * Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+ * @summary One day's pickup slots with capacity and places booked (#469)
+ */
+export const listOpsSlotsQueryDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const listOpsSlotsQueryZoneRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+
+
+export const ListOpsSlotsQueryParams = zod.object({
+  "date": zod.coerce.string().regex(listOpsSlotsQueryDateRegExp),
+  "zone": zod.coerce.string().regex(listOpsSlotsQueryZoneRegExp).optional()
+})
+
+export const ListOpsSlotsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "zoneCode": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "capacity": zod.int(),
+  "booked": zod.int(),
+  "closed": zod.boolean().describe('No place left for new bookings.')
+}))
+})
+
+
+/**
+ * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). Idempotent: existing slots are never changed, a repeat creates nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+ * @summary Create the standard pickup slots for the coming days (#469)
+ */
+export const GenerateSlotsHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const generateSlotsBodyDaysMin = 1;
+export const generateSlotsBodyDaysMax = 14;
+
+
+
+export const GenerateSlotsBody = zod.object({
+  "days": zod.int().min(generateSlotsBodyDaysMin).max(generateSlotsBodyDaysMax).describe('How many days from today (Tunis), for example 7.')
+})
+
+export const GenerateSlotsResponse = zod.object({
+  "created": zod.int(),
+  "zones": zod.int(),
+  "days": zod.int()
+})
+
+
+/**
+ * `capacity` equal to the places booked closes the slot to new bookings; a higher value reopens it. Never below the places booked (409 `capacity_below_booked`). Audited (`slot.update`). Roles `ops`, `admin`.
+ * @summary Change a pickup slot's capacity, to close or reopen it (#469)
+ */
+export const updateSlotPathSlotIdRegExp = new RegExp('^[0-9]{1,15}$');
+
+
+export const UpdateSlotParams = zod.object({
+  "slotId": zod.coerce.string().regex(updateSlotPathSlotIdRegExp)
+})
+
+export const updateSlotBodyCapacityMin = 0;
+export const updateSlotBodyCapacityMax = 10000;
+
+
+
+export const UpdateSlotBody = zod.object({
+  "capacity": zod.int().min(updateSlotBodyCapacityMin).max(updateSlotBodyCapacityMax)
+})
+
+export const UpdateSlotResponse = zod.object({
+  "id": zod.string(),
+  "zoneCode": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "capacity": zod.int(),
+  "booked": zod.int(),
+  "closed": zod.boolean().describe('No place left for new bookings.')
+})
+
+
+/**
  * @summary Price tables, newest first (#140)
  */
 export const listPriceTablesQueryLimitDefault = 20;

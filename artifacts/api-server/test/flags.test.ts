@@ -25,6 +25,13 @@ describe("parseRuntimeConfig", () => {
       pilot_cash: false,
       courier_cash: false,
       max_cod_millimes: 500_000,
+      pickup_windows: [
+        { start: "09:00", end: "12:00" },
+        { start: "12:00", end: "15:00" },
+        { start: "15:00", end: "18:00" },
+      ],
+      pickup_days: [1, 2, 3, 4, 5, 6],
+      pickup_slot_capacity: 20,
       change_cutoff_minutes: 120,
       client_min_version: {},
       client_latest_version: {},

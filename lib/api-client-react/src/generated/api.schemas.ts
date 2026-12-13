@@ -33,6 +33,44 @@ export interface Slot {
   remaining: number;
 }
 
+export interface OpsSlot {
+  id: string;
+  zoneCode: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  booked: number;
+  /** No place left for new bookings. */
+  closed: boolean;
+}
+
+export interface OpsSlotList {
+  items: OpsSlot[];
+}
+
+export interface GenerateSlotsInput {
+  /**
+     * How many days from today (Tunis), for example 7.
+     * @minimum 1
+     * @maximum 14
+     */
+  days: number;
+}
+
+export interface GenerateSlotsResult {
+  created: number;
+  zones: number;
+  days: number;
+}
+
+export interface UpdateSlotInput {
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  capacity: number;
+}
+
 export interface SlotList {
   items: Slot[];
 }
@@ -1696,6 +1734,13 @@ export type ListSlotsParams = {
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */
   date: string;
+};
+
+export type ListOpsSlotsParams = {
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  date: string;
+  /** @pattern ^[a-z0-9-]{1,40}$ */
+  zone?: string;
 };
 
 export type ListPriceTablesParams = {

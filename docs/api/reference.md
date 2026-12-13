@@ -306,6 +306,70 @@ Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/slots`
+
+One day's pickup slots with capacity and places booked (#469).
+
+Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+
+- Operation: `listOpsSlots` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `date` | query | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `zone` | query | string | no | pattern `^[a-z0-9-]{1,40}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The day's slots | [OpsSlotList](#opsslotlist) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/slots/generate`
+
+Create the standard pickup slots for the coming days (#469).
+
+Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). Idempotent: existing slots are never changed, a repeat creates nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+
+- Operation: `generateSlots` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [GenerateSlotsInput](#generateslotsinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | How many slots were created | [GenerateSlotsResult](#generateslotsresult) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+
+### `PATCH /api/v1/ops/slots/{slotId}`
+
+Change a pickup slot's capacity, to close or reopen it (#469).
+
+`capacity` equal to the places booked closes the slot to new bookings; a higher value reopens it. Never below the places booked (409 `capacity_below_booked`). Audited (`slot.update`). Roles `ops`, `admin`.
+
+- Operation: `updateSlot` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `slotId` | path | string | yes | pattern `^[0-9]{1,15}$` |
+
+Request body (`application/json`, required): [UpdateSlotInput](#updateslotinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The slot | [OpsSlot](#opsslot) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/ops/price-tables`
 
 Price tables, newest first (#140).
@@ -1805,6 +1869,20 @@ Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_
 | `updatedAt` | string (date-time) | yes |  |
 | `deletedAt` | string (date-time) \| null (date-time) | yes |  |
 
+### GenerateSlotsInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `days` | integer | yes | How many days from today (Tunis), for example 7.; min `1`, max `14` |
+
+### GenerateSlotsResult
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `created` | integer | yes |  |
+| `zones` | integer | yes |  |
+| `days` | integer | yes |  |
+
 ### HealthStatus
 
 | Field | Type | Required | Notes |
@@ -1891,6 +1969,24 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `items` | [OpsOrder](#opsorder)[] | yes |  |
 | `nextCursor` | string \| null | yes |  |
 | `asOf` | string (date-time) | yes | Send as `updatedSince` on the next poll (already includes a safety overlap). |
+
+### OpsSlot
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `zoneCode` | string | yes |  |
+| `startsAt` | string (date-time) | yes |  |
+| `endsAt` | string (date-time) | yes |  |
+| `capacity` | integer | yes |  |
+| `booked` | integer | yes |  |
+| `closed` | boolean | yes | No place left for new bookings. |
+
+### OpsSlotList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OpsSlot](#opsslot)[] | yes |  |
 
 ### OpsStatusInput
 
@@ -2287,6 +2383,12 @@ Exactly one of `phone` or `code`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `lang` | [Lang](#lang) | yes |  |
+
+### UpdateSlotInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `capacity` | integer | yes | min `0`, max `10000` |
 
 ### WaitlistSignupInput
 

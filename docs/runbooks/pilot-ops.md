@@ -16,6 +16,7 @@ The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so op
 
 | When | Who | What |
 |---|---|---|
+| Every Monday morning (and after changing the pickup settings) | ops lead | Create the standard pickup slots for the coming week: `POST /api/v1/ops/slots/generate` with `{ "days": 7 }` (ADR 0025, #469). It is safe to repeat: existing slots are never changed. Senders can only book these slots. Close a slot (no driver, holiday) by setting its capacity to the places already booked: `PATCH /api/v1/ops/slots/{id}`. A console screen follows. |
 | Before the first pickup window | ops lead | Check `/api/healthz` and the console load. Check the couriers on shift today (§3) and their phones. Open **`/ops/orders`**: it shows today's pickup day; filter *Status: Booked*. |
 | Through the day, every 15 min | ops | Keep *Live updates* on (the table refreshes every 20 s, changed rows highlighted, never reordered). Assign new `booked` orders (§2). Follow `assigned`, `picked_up` and `in_transit` orders by phone; update the status as the courier reports it. |
 | Each courier call | ops | Record the step **at the time it happens** (pickup, in transit, delivered, failed attempt). A late status misleads the tracking page and the SMS. |

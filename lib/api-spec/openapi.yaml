@@ -557,6 +557,116 @@ paths:
           $ref: "#/components/responses/AppVersionUnsupported"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/ops/slots:
+    get:
+      operationId: listOpsSlots
+      tags: [ops]
+      summary: One day's pickup slots with capacity and places booked (#469)
+      description: >-
+        Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for
+        new bookings (capacity reached). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: zone
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: "^[a-z0-9-]{1,40}$"
+      responses:
+        "200":
+          description: The day's slots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsSlotList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/ops/slots/generate:
+    post:
+      operationId: generateSlots
+      tags: [ops]
+      summary: Create the standard pickup slots for the coming days (#469)
+      description: >-
+        Creates the missing standard slots (settings `pickup_windows`, `pickup_days`,
+        `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for
+        `days` days (1 to 14, required so an empty request changes nothing). Idempotent: existing slots are never changed, a
+        repeat creates nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateSlotsInput"
+      responses:
+        "200":
+          description: How many slots were created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateSlotsResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/ops/slots/{slotId}:
+    parameters:
+      - name: slotId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+    patch:
+      operationId: updateSlot
+      tags: [ops]
+      summary: Change a pickup slot's capacity, to close or reopen it (#469)
+      description: >-
+        `capacity` equal to the places booked closes the slot to new bookings; a higher value
+        reopens it. Never below the places booked (409 `capacity_below_booked`). Audited
+        (`slot.update`). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSlotInput"
+      responses:
+        "200":
+          description: The slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsSlot"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /v1/ops/price-tables:
     get:
       operationId: listPriceTables
@@ -2766,6 +2876,67 @@ components:
           type: integer
           minimum: 0
           description: Places left; 0 when full.
+    OpsSlot:
+      type: object
+      additionalProperties: false
+      required: [id, zoneCode, startsAt, endsAt, capacity, booked, closed]
+      properties:
+        id:
+          type: string
+        zoneCode:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        capacity:
+          type: integer
+        booked:
+          type: integer
+        closed:
+          type: boolean
+          description: No place left for new bookings.
+    OpsSlotList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpsSlot"
+    GenerateSlotsInput:
+      type: object
+      additionalProperties: false
+      required: [days]
+      properties:
+        days:
+          type: integer
+          minimum: 1
+          maximum: 14
+          description: How many days from today (Tunis), for example 7.
+    GenerateSlotsResult:
+      type: object
+      additionalProperties: false
+      required: [created, zones, days]
+      properties:
+        created:
+          type: integer
+        zones:
+          type: integer
+        days:
+          type: integer
+    UpdateSlotInput:
+      type: object
+      additionalProperties: false
+      required: [capacity]
+      properties:
+        capacity:
+          type: integer
+          minimum: 0
+          maximum: 10000
     SlotList:
       type: object
       additionalProperties: false

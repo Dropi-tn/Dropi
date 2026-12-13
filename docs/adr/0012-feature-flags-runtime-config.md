@@ -52,6 +52,9 @@ The constraints:
 | `pilot_cash` | boolean | no | ops record cash collections and remittances and read the daily cash report (#169, added later) |
 | `courier_cash` | boolean | yes (since #451, so the courier app shows its cash steps) | recorded collections post their ledger journal, couriers record their own collections, and each courier's day is closed by two people (#180, added later); off until the E2 sign-off (#52) |
 | `max_cod_millimes` | integer 0–10 000 000, default 500 000 | yes (`maxCodMillimes`) | largest cash-on-delivery amount per order; booking above it answers 400 `cod_too_high` (#169, decision #52 item 7) |
+| `pickup_windows` | array of `{ start, end }` (`HH:MM`, Africa/Tunis), 1–12, default 09:00–12:00, 12:00–15:00, 15:00–18:00 | no | the standard daily pickup windows (ADR 0025, #469); ops create the slots from them with `POST /v1/ops/slots/generate` |
+| `pickup_days` | array of ISO weekdays 1–7, default `[1, 2, 3, 4, 5, 6]` (Monday to Saturday) | no | the days the standard windows run (#469) |
+| `pickup_slot_capacity` | integer 1–10 000, default 20 | no | places per generated slot (#469); ops change one slot with `PATCH /v1/ops/slots/{slotId}` |
 | `change_cutoff_minutes` | integer 0–2 880, default 120 (proposed) | yes (`changeCutoffMinutes`) | customers can cancel or reschedule until this many minutes before the pickup slot starts; later answers 409 `cutoff_passed` (#153; ADR 0009: the cutoff is configuration) |
 | `client_min_version` | object app → `x.y.z` | yes (`minVersion`) | below it, `/v1` answers 426 (#181, ADR 0014 §9; added later) |
 | `client_latest_version` | object app → `x.y.z` | yes (`latestVersion`) | the app suggests an update (#181; added later) |

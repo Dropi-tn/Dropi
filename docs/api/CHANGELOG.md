@@ -16,6 +16,13 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-13
+- **Added:** standard pickup slots (ADR 0025, #469), for ops and admins:
+  - `POST /api/v1/ops/slots/generate` (`{ days }`, 1–14, required) creates the missing slots of every open pilot zone from the settings `pickup_windows`, `pickup_days` and `pickup_slot_capacity`. It is idempotent and never changes an existing slot.
+  - `GET /api/v1/ops/slots?date=&zone=` lists a day's slots with `capacity`, `booked` and `closed`.
+  - `PATCH /api/v1/ops/slots/{slotId}` (`{ capacity }`) closes a slot (capacity = places booked) or reopens it. It answers 409 `capacity_below_booked` below the places booked.
+  - All three are audited (`slots.generate`, `slot.update`).
+
 ## 2026-12-12
 - **Added:** `GET /api/v1/config` answers `courierCash` (setting `courier_cash`, off by default; #451): the courier app offers its cash steps (record the cash collected, declare the day's handover) only when it is on.
 - **Added:** `GET /api/v1/ops/cash/orders?date=YYYY-MM-DD` (#449), roles `ops`/`admin`, behind `pilot_cash`: the cash-on-delivery orders delivered on a Tunis day with their cash state (`OrderCash`), courier and delivery time, for the console's cash page.
