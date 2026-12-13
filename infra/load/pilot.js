@@ -136,7 +136,13 @@ export function book(data) {
   const slotId = data.slotIds[(Math.random() * data.slotIds.length) | 0];
   const quote = http.post(
     `${BASE}/api/v1/quotes`,
-    JSON.stringify({ pickupAddressId: user.pickup, deliveryAddressId: user.delivery, size: "small", slotId }),
+    JSON.stringify({
+      pickupAddressId: user.pickup,
+      deliveryAddressId: user.delivery,
+      size: "small",
+      weightBracket: "w2",
+      slotId,
+    }),
     json(user.token),
   );
   if (!check(quote, { "POST /v1/quotes 201": (r) => r.status === 201 })) return;
