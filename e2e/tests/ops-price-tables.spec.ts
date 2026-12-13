@@ -76,7 +76,13 @@ test("ops console: edit and activate a price table", async ({ page, lang, pageEr
   // can't be activated yet: the editor says how many prices are missing.
   const review = page.getByRole("button", { name: m("review") });
   const firstGap = m("cellLabel", { from: north, to: south, size: m("sizeSmall"), weight: m("weightW5") });
-  await expect(page.getByRole("alert")).toHaveText(m("incomplete", { n: 22, example: firstGap }));
+  // message() fills {placeholders} but not ICU plurals: take the `other` branch, as the app
+  // does for 22 in every language (Arabic has no `many` branch in this message).
+  const incomplete = m("incomplete", { example: firstGap }).replace(
+    /\{n, plural, one \{[^}]*\} other \{([^}]*)\}\}/,
+    (_, other: string) => other.replace("#", "22"),
+  );
+  await expect(page.getByRole("alert")).toHaveText(incomplete);
   await expect(review).toBeDisabled();
   // Fill every size × weight of both routes, tab by tab (#467).
   for (const [s, size] of sizes.entries()) {
