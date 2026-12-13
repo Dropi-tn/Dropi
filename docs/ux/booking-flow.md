@@ -167,9 +167,9 @@ Keys are proposals for `lib/i18n/catalogs`. Arabic is **Derja**, or **MSA** wher
 | `app.book.weight.w5` | 2 à 5 kg | 2 to 5 kg | من 2 لـ 5 كيلو | New |
 | `app.book.weight.w5Hint` | deux paires de chaussures | two pairs of shoes | زوز صبابط | New |
 | `app.book.weight.w10` | 5 à 10 kg | 5 to 10 kg | من 5 لـ 10 كيلو | New |
-| `app.book.weight.w10Hint` | une petite valise | a small suitcase | فاليجة صغيرة | New |
+| `app.book.weight.w10Hint` | une petite valise | a small suitcase | فاليجة صغيرة | |
 | `app.book.weight.w20` | 10 à 20 kg | 10 to 20 kg | من 10 لـ 20 كيلو | New |
-| `app.book.weight.w20Hint` | une grande valise | a large suitcase | فاليجة كبيرة | New |
+| `app.book.weight.w20Hint` | une grande valise | a large suitcase | فاليجة كبيرة | |
 | `app.book.weight.over` | Plus de 20 kg | Over 20 kg | أكثر من 20 كيلو | New |
 | `app.book.weight.notAccepted` | Pas encore accepté | Not accepted yet | مازلنا ما نقبلوهش | New |
 | `app.book.weight.overHelp` | Nous n’acceptons pas encore les colis de plus de 20 kg. | We don’t accept parcels over 20 kg yet. | الكولي اللي يوزن أكثر من 20 كيلو مازلنا ما نقبلوهش. | New |
@@ -180,14 +180,14 @@ Keys are proposals for `lib/i18n/catalogs`. Arabic is **Derja**, or **MSA** wher
 | `app.book.slot.full` | Complet | Full | كامل | |
 | `app.book.slot.fewLeft` | Plus que {n} places | Only {n} left | مازال {n} بلايص | |
 | `app.book.slot.none` | Pas de créneau ce jour-là. | No time slot that day. | ما فماش موعد في النهار هذا. | |
-| `app.book.step.payer` | Qui paie la livraison ? | Who pays the delivery? | شكون يخلّص التوصيل؟ | New |
-| `app.book.payer.samePrice` | Le prix est le même dans les deux cas. | The price is the same either way. | السعر هو بيدو في الحالتين. | New |
+| `app.book.step.payer` | Qui paie la livraison ? | Who pays the delivery? | شكون يخلّص التوصيل؟ | |
+| `app.book.payer.samePrice` | Le prix est le même dans les deux cas. | The price is the same either way. | السعر هو بيدو في الحالتين. | |
 | `app.book.payer.sender` | Moi | Me | أنا | New |
 | `app.book.payer.senderHint` | en espèces, quand le coursier prend le colis | in cash, when the courier picks up the parcel | كاش، كي يجي اللي باش يوصّلك يهزّ الكولي | New |
 | `app.book.payer.recipient` | Le destinataire | The recipient | اللي باش ياخذو | New |
 | `app.book.payer.recipientHint` | en espèces, à la livraison | in cash, on delivery | كاش، كي يوصلو الكولي | New |
 | `app.book.value.on` | Le destinataire me paie aussi ce que j’envoie (facultatif) | The recipient also pays me for what I’m sending (optional) | اللي باش ياخذو يخلّصني زادة في السلعة (اختياري) | New |
-| `app.book.value.amount` | Valeur de ce que vous envoyez (DT) | Value of what you send (TND) | حقّ السلعة اللي تبعث فيها (د.ت) | New |
+| `app.book.value.amount` | Valeur de ce que vous envoyez (DT) | Value of what you send (TND) | قدّاش تسوى الحاجة اللي باش تبعثها؟ (د.ت) | |
 | `app.book.value.help` | Nous vous reversons ce montant après la livraison. | We pay you this amount after the delivery. | المبلغ هذا يرجعلك بعد ما يوصل الكولي. | New |
 | `app.book.value.invalid` | Entrez un montant, par exemple 85 ou 85,500. | Enter an amount, for example 85 or 85.500. | اكتب مبلغ، مثلا 85 ولا 85,500. | New |
 | `app.book.pay.sender` | Vous payez à l’enlèvement | You pay at pickup | إنت تخلّص كي نهزّو الكولي | New |
@@ -204,7 +204,7 @@ Keys are proposals for `lib/i18n/catalogs`. Arabic is **Derja**, or **MSA** wher
 
 Progress bar labels:
 
-| Step | FR | EN | AR (New) |
+| Step | FR | EN | AR (New, except الخلاص: reviewed) |
 |---|---|---|---|
 | `from` | Départ | Pickup | منين |
 | `to` | Destinataire | Recipient | لشكون |

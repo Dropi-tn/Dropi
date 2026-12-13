@@ -47,8 +47,8 @@ One concept, one word per language. **Arabic entries marked “proposed” are d
 | price | prix | price | — (money text: use MSA) | السعر | |
 | delivery fee | frais de livraison | delivery fee | — (money text: use MSA) | معلوم التوصيل — proposed | “معلوم” is the usual Tunisian administrative term for a fee |
 | cash | espèces | cash | — (money text: use MSA) | نقدًا (current) | |
-| payer, “who pays?” | payeur, « Qui paie ? » | payer, “who pays?” | شكون يخلّص؟ — proposed (ADR 0025, #149) | المُرسِل أو المُرسَل إليه | options: أنا / اللي باش ياخذو |
-| value of the goods | valeur de ce que vous envoyez | value of what you send | حقّ السلعة — proposed (#149) | قيمة البضاعة — proposed | never shown to the recipient or the courier as a separate line (ADR 0025 §2) |
+| payer, “who pays?” | payeur, « Qui paie ? » | payer, “who pays?” | شكون يخلّص؟ (native review, #149) | المُرسِل أو المُرسَل إليه | options: أنا / اللي باش ياخذو |
+| value of the goods | valeur de ce que vous envoyez | value of what you send | قدّاش تسوى الحاجة (native review, #149) | قيمة البضاعة — proposed | never shown to the recipient or the courier as a separate line (ADR 0025 §2) |
 | weight | poids | weight | يوزن، كيلو — proposed (#149) | الوزن | brackets: up to 2, 2–5, 5–10, 10–20 kg |
 | refund | remboursement | refund | — (money text: use MSA) | استرجاع المبلغ — proposed | do not confuse with COD (contre-remboursement) |
 | cancel | annuler | cancel | بطّل — proposed | إلغاء | |
