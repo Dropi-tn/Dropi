@@ -112,6 +112,9 @@ async function stubBooking(page: Page) {
     size: "medium",
     priceMillimes: PRICES.medium,
     codMillimes: 85500,
+    deliveryAttempts: 0,
+    maxDeliveryAttempts: 3,
+    returnFeeMillimes: null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };

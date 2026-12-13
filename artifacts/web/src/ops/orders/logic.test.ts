@@ -1,6 +1,6 @@
 import type { OpsOrder } from "@workspace/api-client-react";
 import { describe, expect, it } from "vitest";
-import { canAssign, mergeOrders, MOVE_REASONS, OPS_MOVES, sortOrders, tunisToday } from "./logic";
+import { canAssign, mergeOrders, MOVE_REASONS, movesFor, OPS_MOVES, sortOrders, tunisToday } from "./logic";
 
 const o = (id: string, version: number, extra: Partial<OpsOrder> = {}): OpsOrder => ({
   id,
@@ -17,6 +17,9 @@ const o = (id: string, version: number, extra: Partial<OpsOrder> = {}): OpsOrder
   priceMillimes: 7000,
   codMillimes: 0,
   payer: "sender",
+  deliveryAttempts: 0,
+  maxDeliveryAttempts: 3,
+  returnFeeMillimes: null,
   createdAt: "2030-01-01T08:00:00Z",
   updatedAt: "2030-01-01T08:00:00Z",
   ...extra,
@@ -36,6 +39,16 @@ describe("ops moves (#159)", () => {
     expect(OPS_MOVES.cancelled).toEqual([]);
     expect(canAssign("booked") && canAssign("assigned")).toBe(true);
     expect(canAssign("picked_up")).toBe(false);
+  });
+  it("after the last delivery attempt, only the return is offered (#468)", () => {
+    const at = (deliveryAttempts: number) => movesFor({ status: "failed_attempt", deliveryAttempts, maxDeliveryAttempts: 3 });
+    expect(at(1)).toEqual(["in_transit", "returned"]);
+    expect(at(2)).toEqual(["in_transit", "returned"]);
+    expect(at(3)).toEqual(["returned"]);
+    expect(movesFor({ status: "in_transit", deliveryAttempts: 3, maxDeliveryAttempts: 3 })).toEqual([
+      "delivered",
+      "failed_attempt",
+    ]);
   });
 });
 

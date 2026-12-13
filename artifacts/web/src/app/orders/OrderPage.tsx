@@ -115,6 +115,14 @@ function OrderDetail({
           {t(order.size === "small" ? "orderSizeSmall" : order.size === "medium" ? "orderSizeMedium" : "orderSizeLarge")}
         </Row>
         <Row label={t("orderPrice")}>{ltr(formatMillimes(order.priceMillimes, lang))}</Row>
+        {order.deliveryAttempts > 0 && (
+          <Row label={t("orderAttempts")}>
+            {t("orderAttemptsValue", { n: order.deliveryAttempts, max: order.maxDeliveryAttempts })}
+          </Row>
+        )}
+        {order.returnFeeMillimes !== null && (
+          <Row label={t("orderReturnFee")}>{ltr(formatMillimes(order.returnFeeMillimes, lang))}</Row>
+        )}
         <Row label={t("orderCod")}>
           {order.codMillimes > 0 ? ltr(formatMillimes(order.codMillimes, lang)) : t("orderCodNone")}
         </Row>
