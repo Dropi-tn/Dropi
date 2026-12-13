@@ -69,15 +69,15 @@ test("ops console: edit and activate a price table", async ({ page, lang, pageEr
   await testInfo.attach(`axe-ops-editor-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
   expect(blocking, "serious/critical axe violations in the price table editor").toEqual([]);
 
-  // Review the differences, then activate.
+  // Review the differences. #466: the API activates a table only when every route it prices
+  // has every size × weight; this editor edits the up-to-2-kg grid only until #467 adds the
+  // weight tabs, so activation is refused (409 incomplete) and the table stays a draft.
   await page.getByRole("button", { name: m("review") }).click();
   const review = page.getByRole("region", { name: m("diffTitle") });
   await expect(review).toBeVisible();
   await review.getByRole("button", { name: m("activate") }).click();
-  await expect(page).toHaveURL(/\/ops\/price-tables\?activated=1$/);
-  await expect(page.getByRole("status")).toHaveText(m("activated"));
-  // Other language projects may activate their own draft right after: ours is no longer a draft.
-  const row = page.getByRole("row").filter({ hasText: name });
-  await expect(row).not.toContainText(m("statusDraft"));
-  await expect(row.getByRole("cell").nth(1)).toHaveText("2"); // two prices
+  await expect(review.getByRole("alert")).toBeVisible();
+  await expect(page).toHaveURL(/\/ops\/price-tables\/[0-9a-f-]{36}$/);
+  await page.getByRole("link", { name: m("editorBack") }).click();
+  await expect(page.getByRole("row").filter({ hasText: name })).toContainText(m("statusDraft"));
 });
