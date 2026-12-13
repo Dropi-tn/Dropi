@@ -137,9 +137,14 @@ export async function postFeeCollection(
 ): Promise<void> {
   if (order.priceMillimes === 0) return;
   const holder = order.courierId ? courierCashAccount(order.courierId) : DROPI_CASH;
+  // A fee recorded again after a reversal is a new journal.
+  const [{ revisions }] = await tx
+    .select({ revisions: sql<number>`count(*)::int` })
+    .from(ledgerJournalsTable)
+    .where(and(eq(ledgerJournalsTable.orderId, order.id), eq(ledgerJournalsTable.kind, "fee_collected")));
   try {
     await postJournal(tx, {
-      idemKey: `fee_collected:${order.id}`,
+      idemKey: `fee_collected:${order.id}:${revisions + 1}`,
       businessDate: tunisBusinessDate(now),
       kind: "fee_collected",
       orderId: order.id,
@@ -152,4 +157,36 @@ export async function postFeeCollection(
   } catch (err) {
     ledgerConflict(err);
   }
+}
+
+/**
+ * Reverses the fee-at-pickup journal of an order (ops correction, #464) in the caller's
+ * transaction; then, if the delivery cash is already recorded, re-posts it so the fee is
+ * taken from it again. Nothing is edited: reversals only.
+ */
+export async function postFeeReversal(
+  tx: Tx,
+  order: LedgerOrder & { cashCollectedMillimes: number | null },
+  createdBy: string | null,
+  now = new Date(),
+): Promise<void> {
+  const businessDate = tunisBusinessDate(now);
+  const open = await tx
+    .select({ id: ledgerJournalsTable.id })
+    .from(ledgerJournalsTable)
+    .where(
+      and(
+        eq(ledgerJournalsTable.orderId, order.id),
+        eq(ledgerJournalsTable.kind, "fee_collected"),
+        sql`not exists (select 1 from ${ledgerJournalsTable} r where r.reversal_of = ${ledgerJournalsTable.id})`,
+      ),
+    );
+  try {
+    for (const j of open) {
+      await reverseJournal(tx, { journalId: j.id, idemKey: `fee_reversal:${order.id}:${j.id}`, businessDate, createdBy });
+    }
+  } catch (err) {
+    ledgerConflict(err);
+  }
+  if (order.cashCollectedMillimes !== null) await postCodCollection(tx, order, order.cashCollectedMillimes, createdBy, now);
 }

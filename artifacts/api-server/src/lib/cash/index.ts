@@ -5,7 +5,7 @@ import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { flags } from "../flags";
 import { amountDueMillimes, feeFromDeliveryCashMillimes, pickupFeeMillimes } from "../orders/amounts";
-import { postCodCollection, postFeeCollection, postRemittance } from "./ledger";
+import { postCodCollection, postFeeCollection, postFeeReversal, postRemittance } from "./ledger";
 
 // Pilot cash on delivery (#169, decision #52 item 7). The courier collects cash from
 // the recipient; Dropi keeps the delivery fee (the order price) and remits the rest
@@ -190,9 +190,10 @@ export async function recordRemittance(
   });
 }
 
-// Statuses in which the parcel is with the courier or past them: the sender has handed
-// it over, so the fee collected at pickup can be recorded (assigned: at the door).
-const PICKUP_FEE_STATUSES = new Set(["assigned", "picked_up", "in_transit", "failed_attempt", "delivered", "returned"]);
+// Statuses from pickup onwards: the sender has handed the parcel over, so the fee paid at
+// pickup can be recorded. Not `assigned`: an assigned order can still be cancelled or
+// unassigned, and a fee recorded then would outlive it.
+const PICKUP_FEE_STATUSES = new Set(["picked_up", "in_transit", "failed_attempt", "delivered", "returned"]);
 
 /**
  * Record that the sender paid the delivery price at pickup (`payer = sender`, ADR 0025).
@@ -233,6 +234,45 @@ export async function recordPickupFee(
       options.req,
     );
     if ((await flags.get()).courier_cash) await postFeeCollection(tx, updated!, actor.userId, now);
+    return toOrderCash(updated!);
+  });
+}
+
+/**
+ * Ops correction of a fee recorded at pickup by mistake (E2): needs a reason code, is
+ * audited, reverses the `fee_collected` journal, and refused once the sender was paid.
+ * If the delivery cash is already recorded, the fee is then taken from it again.
+ */
+export async function reversePickupFee(
+  orderId: string,
+  reason: string,
+  actor: CashActor,
+  req?: Pick<Request, "id">,
+  now = new Date(),
+): Promise<OrderCash> {
+  return db.transaction(async (tx) => {
+    const [order] = await tx.select().from(ordersTable).where(eq(ordersTable.id, orderId)).for("update");
+    if (!order) throw notFound();
+    if (!order.feeCollectedAt) throw conflict("no_pickup_fee", "No fee paid at pickup is recorded for this order.");
+    if (order.cashRemittedAt) throw conflict("already_remitted", "The sender has already been paid for this order.");
+    const [updated] = await tx
+      .update(ordersTable)
+      .set({ feeCollectedAt: null, feeCollectedBy: null, updatedAt: now })
+      .where(eq(ordersTable.id, orderId))
+      .returning();
+    await recordAuditEvent(
+      tx,
+      {
+        actorId: actor.userId,
+        actorRole: actor.role,
+        action: "order.fee_reversed",
+        entityType: "order",
+        entityId: orderId,
+        summary: { amountMillimes: order.priceMillimes, reason },
+      },
+      req,
+    );
+    if ((await flags.get()).courier_cash) await postFeeReversal(tx, updated!, actor.userId, now);
     return toOrderCash(updated!);
   });
 }
@@ -299,40 +339,43 @@ export async function cashOrdersForDay(date: string): Promise<CashOrderLine[]> {
 /** Collections recorded on one day in Tunis (UTC+1, no daylight saving), per courier and per sender. */
 export async function dailyCashReport(date: string): Promise<CashReport> {
   const { from, to } = tunisDay(date);
-  const day = and(
-    isNotNull(ordersTable.cashCollectedAt),
-    gte(ordersTable.cashCollectedAt, from),
-    lt(ordersTable.cashCollectedAt, to),
-  );
-  const collected = sql<number>`coalesce(sum(${ordersTable.cashCollectedMillimes}), 0)::int`;
-  // The fee kept out of the delivery cash: none when the sender paid it at pickup (ADR 0025).
-  const feeFromCash = sql`(case when ${ordersTable.feeCollectedAt} is null then ${ordersTable.priceMillimes} else 0 end)`;
-  const fee = sql<number>`coalesce(sum(${feeFromCash}), 0)::int`;
-  const remitted = sql<number>`coalesce(sum(${ordersTable.cashCollectedMillimes} - ${feeFromCash}) filter (where ${ordersTable.cashRemittedAt} is not null), 0)::int`;
-  const count = sql<number>`count(*)::int`;
-
+  // Cash events of the day (ADR 0025): the delivery cash recorded that day, and the fees
+  // senders paid at pickup that day. A pickup fee is all fee (nothing owed to the sender);
+  // the delivery cash keeps the fee only when it wasn't paid at pickup.
+  const events = sql`(
+    select o.id as order_id, o.courier_id, o.customer_id, o.shop_id,
+      o.cash_collected_millimes as collected,
+      case when o.fee_collected_at is null then o.price_millimes else 0 end as fee,
+      case when o.cash_remitted_at is not null
+        then o.cash_collected_millimes - case when o.fee_collected_at is null then o.price_millimes else 0 end
+        else 0 end as remitted
+    from ${ordersTable} o
+    where o.cash_collected_at >= ${from} and o.cash_collected_at < ${to}
+    union all
+    select o.id, o.courier_id, o.customer_id, o.shop_id, o.price_millimes, o.price_millimes, 0
+    from ${ordersTable} o
+    where o.fee_collected_at >= ${from} and o.fee_collected_at < ${to}
+  ) e`;
   const [couriers, senders] = await Promise.all([
-    db
-      .select({ courierId: ordersTable.courierId, courierName: couriersTable.name, orders: count, collectedMillimes: collected })
-      .from(ordersTable)
-      .leftJoin(couriersTable, eq(couriersTable.id, ordersTable.courierId))
-      .where(day)
-      .groupBy(ordersTable.courierId, couriersTable.name)
-      .orderBy(couriersTable.name),
-    db
-      .select({
-        customerId: ordersTable.customerId,
-        shopId: ordersTable.shopId,
-        orders: count,
-        collectedMillimes: collected,
-        feeMillimes: fee,
-        remittedMillimes: remitted,
-      })
-      .from(ordersTable)
-      .where(day)
-      .groupBy(ordersTable.customerId, ordersTable.shopId)
-      .orderBy(ordersTable.customerId),
-  ]);
+    db.execute<{ courierId: string | null; courierName: string | null; orders: number; collectedMillimes: number }>(sql`
+      select e.courier_id as "courierId", c.name as "courierName", count(distinct e.order_id)::int as orders,
+        coalesce(sum(e.collected), 0)::int as "collectedMillimes"
+      from ${events} left join ${couriersTable} c on c.id = e.courier_id
+      group by e.courier_id, c.name order by c.name`),
+    db.execute<{
+      customerId: string;
+      shopId: string | null;
+      orders: number;
+      collectedMillimes: number;
+      feeMillimes: number;
+      remittedMillimes: number;
+    }>(sql`
+      select e.customer_id as "customerId", e.shop_id as "shopId", count(distinct e.order_id)::int as orders,
+        coalesce(sum(e.collected), 0)::int as "collectedMillimes", coalesce(sum(e.fee), 0)::int as "feeMillimes",
+        coalesce(sum(e.remitted), 0)::int as "remittedMillimes"
+      from ${events}
+      group by e.customer_id, e.shop_id order by e.customer_id`),
+  ]).then(([c, s]) => [c.rows, s.rows] as const);
   const bySender = senders.map((s) => ({ ...s, dueMillimes: s.collectedMillimes - s.feeMillimes }));
   const sum = (k: "orders" | "collectedMillimes" | "feeMillimes" | "dueMillimes" | "remittedMillimes") =>
     bySender.reduce((total, s) => total + s[k], 0);

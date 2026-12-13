@@ -17,6 +17,8 @@ import {
   RecordCashRemittanceBody,
   RecordCashRemittanceResponse,
   RecordPickupFeeResponse,
+  ReversePickupFeeBody,
+  ReversePickupFeeResponse,
 } from "@workspace/api-zod";
 import { ApiHttpError, notFound } from "../../lib/api-error";
 import { hasRole } from "../../lib/auth/principal";
@@ -26,6 +28,7 @@ import {
   recordCashCollection,
   recordPickupFee,
   recordRemittance,
+  reversePickupFee,
   type CashActor,
 } from "../../lib/cash";
 import { closesForDay, confirmClose, declareClose } from "../../lib/cash/closes";
@@ -41,6 +44,7 @@ const PILOT_CASH_PATHS = [
   "/ops/orders/:id/cash-collection",
   "/ops/orders/:id/cash-remittance",
   "/ops/orders/:id/pickup-fee",
+  "/ops/orders/:id/pickup-fee/reversal",
   "/ops/cash-report",
   "/ops/cash/orders",
 ];
@@ -84,6 +88,13 @@ router.post("/ops/orders/:id/cash-collection", idempotent(), async (req, res) =>
 router.post("/ops/orders/:id/pickup-fee", idempotent(), async (req, res) => {
   const id = orderIdOf(req);
   res.json(RecordPickupFeeResponse.parse(await recordPickupFee(id, actorOf(req), { req })));
+});
+
+router.post("/ops/orders/:id/pickup-fee/reversal", idempotent(), async (req, res) => {
+  const id = orderIdOf(req);
+  const body = ReversePickupFeeBody.safeParse(req.body ?? {});
+  if (!body.success) throw invalid(issuesOf(body.error));
+  res.json(ReversePickupFeeResponse.parse(await reversePickupFee(id, body.data.reason, actorOf(req), req)));
 });
 
 router.post("/ops/orders/:id/cash-remittance", idempotent(), async (req, res) => {

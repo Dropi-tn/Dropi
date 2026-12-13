@@ -108,6 +108,7 @@ export * from './orderStatusChangedEventApiVersion';
 export * from './orderStatusChangedEventData';
 export * from './orderStatusChangedEventType';
 export * from './parcelSize';
+export * from './pickupFeeReversalInput';
 export * from './priceCell';
 export * from './priceTable';
 export * from './priceTableList';

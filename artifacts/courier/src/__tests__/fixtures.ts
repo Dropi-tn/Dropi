@@ -33,6 +33,7 @@ export const job = (over: Partial<CourierJob> = {}): CourierJob => ({
   payer: "sender",
   collectAtPickupMillimes: 7000,
   collectAtDeliveryMillimes: 0,
+  pickupFeeCollectedAt: null,
   needsDeliveryCode: false,
   ...over,
 });

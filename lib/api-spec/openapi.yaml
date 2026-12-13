@@ -796,6 +796,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/ops/orders/{id}/pickup-fee/reversal:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: reversePickupFee
+      tags: [ops]
+      summary: Reverse a fee recorded at pickup by mistake (#464)
+      description: >-
+        Ops correction (E2): needs a `reason` code. It reverses the `fee_collected` ledger journal
+        (with `courier_cash` on) and is audited (`order.fee_reversed`). If the delivery cash is
+        already recorded, the fee is taken from it again. 409 `no_pickup_fee` or
+        `already_remitted`. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PickupFeeReversalInput"
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/ops/orders/{id}/cash-collection:
     parameters:
       - $ref: "#/components/parameters/OrderId"
@@ -2379,7 +2424,7 @@ paths:
         The courier's own order with `payer = sender` (ADR 0025): the courier collected the
         delivery price from the sender. The amount is the order's price, computed by the server;
         there is no body. Once: a repeat returns the record. Any other courier's order answers
-        404; 409 `recipient_pays`, `not_picked_up` (still booked or cancelled) or
+        404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
         `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the
         `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`;
         behind the `courier_cash` setting.
@@ -3677,6 +3722,15 @@ components:
           type: string
           pattern: "^[a-z0-9_]{1,40}$"
           description: Required for a correction (a code, e.g. `courier_miscounted`).
+    PickupFeeReversalInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: Why the fee is reversed (a code, e.g. `recorded_by_mistake`).
     CourierCashCollectionInput:
       type: object
       additionalProperties: false
@@ -4110,7 +4164,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer]
       properties:
         id:
           type: string
@@ -4149,6 +4203,8 @@ components:
         updatedAt:
           type: string
           format: date-time
+        payer:
+          $ref: "#/components/schemas/OrderPayer"
     OpsOrderList:
       type: object
       additionalProperties: false
@@ -4686,7 +4742,7 @@ components:
     CourierJob:
       type: object
       additionalProperties: false
-      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, payer, collectAtPickupMillimes, collectAtDeliveryMillimes]
+      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt]
       properties:
         id:
           type: string
@@ -4710,8 +4766,10 @@ components:
           $ref: "#/components/schemas/ParcelSize"
         codMillimes:
           type: integer
-          minimum: 0
-          description: Cash to collect from the recipient (0 = none).
+          deprecated: true
+          description: >-
+            Deprecated (ADR 0025, #464): the goods value only. Show and collect
+            `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.
         needsDeliveryCode:
           type: boolean
           description: Delivering needs the recipient's code.
@@ -4723,6 +4781,10 @@ components:
         collectAtDeliveryMillimes:
           type: integer
           description: Cash to collect from the recipient at delivery, as one amount (ADR 0025).
+        pickupFeeCollectedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).
     CourierJobChange:
       type: object
       additionalProperties: false

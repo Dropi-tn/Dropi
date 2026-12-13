@@ -47,11 +47,13 @@ describe.skipIf(!hasDb)("anomaly report (#108)", () => {
     at: string;
     cod?: number;
     collected?: { millimes: number; at: string };
+    payer?: "sender" | "recipient";
+    feeAt?: string;
   }) => {
     const status = opts.path.at(-1) ?? "booked";
     const { rows } = await q<{ id: string }>(
-      `insert into orders (public_code, status, customer_id, courier_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, cod_millimes, cash_collected_millimes, cash_collected_at, cash_collected_by)
-       values ($1, $2, $3, $4, $5, $5, $6, $6, 'small', $7, 7000, $8, $9, $10, $11) returning id`,
+      `insert into orders (public_code, status, customer_id, courier_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, cod_millimes, cash_collected_millimes, cash_collected_at, cash_collected_by, payer, fee_collected_at)
+       values ($1, $2, $3, $4, $5, $5, $6, $6, 'small', $7, 7000, $8, $9, $10, $11, $12, $13) returning id`,
       [
         `${run.toUpperCase()}-${++n}`,
         status,
@@ -64,6 +66,8 @@ describe.skipIf(!hasDb)("anomaly report (#108)", () => {
         opts.collected?.millimes ?? null,
         opts.collected?.at ?? null,
         opts.collected ? userId.ops : null,
+        opts.payer ?? "sender",
+        opts.feeAt ?? null,
       ],
     );
     const id = rows[0].id;
@@ -151,7 +155,8 @@ describe.skipIf(!hasDb)("anomaly report (#108)", () => {
       });
     }
     for (let i = 0; i < 3; i++) await order({ courier: ids.honest, path: [...toDeliver, "failed_attempt"], at: day });
-    await order({ courier: ids.honest, path: [...toDeliver, "delivered"], at: day }); // no cash to collect
+    // No goods value: the sender paid the fee at pickup (ADR 0025).
+    await order({ courier: ids.honest, path: [...toDeliver, "delivered"], at: day, feeAt: day });
 
     const res = await report("2019-03-01", "2019-03-10");
     expect(res.status).toBe(200);
@@ -170,6 +175,37 @@ describe.skipIf(!hasDb)("anomaly report (#108)", () => {
       { type: "courier_failure_rate", courierId: ids.cheat, orderId: null, count: 3, amountMillimes: null },
       { type: "repeated_failed_attempts", courierId: ids.cheat, orderId: twice, count: 2, amountMillimes: null },
     ]);
+  });
+
+  it("compares with the one amount due and flags an unpaid pickup fee (ADR 0025, #464)", async () => {
+    const day = "2019-04-05T10:00:00Z";
+    const path = ["assigned", "picked_up", "in_transit", "delivered"];
+    const c = await courier("Payer", 3);
+    // Recipient pays: goods 20 + fee 7 = 27 due, 20 recorded: 7 missing.
+    const short = await order({
+      courier: c,
+      path,
+      at: day,
+      cod: 20_000,
+      payer: "recipient",
+      collected: { millimes: 20_000, at: day },
+    });
+    // Recipient pays, no goods: 7 due at delivery, nothing recorded a day later.
+    const unpaid = await order({ courier: c, path, at: day, payer: "recipient" });
+    // Sender pays, no goods, no fee recorded at pickup: nobody paid the 7.
+    const noFee = await order({ courier: c, path, at: day });
+    // Sender pays at pickup, recorded: nothing to flag.
+    await order({ courier: c, path, at: day, feeAt: day });
+    const res = await report("2019-04-01", "2019-04-10");
+    const ours = (res.body.items as Item[]).filter((i) => i.courierId === c);
+    expect(ours.map(({ type, orderId, amountMillimes }) => ({ type, orderId, amountMillimes }))).toEqual(
+      expect.arrayContaining([
+        { type: "cash_shortfall", orderId: short, amountMillimes: 7000 },
+        { type: "cash_not_collected", orderId: unpaid, amountMillimes: 7000 },
+        { type: "cash_not_collected", orderId: noFee, amountMillimes: 7000 },
+      ]),
+    );
+    expect(ours).toHaveLength(3);
   });
 
   it("counts Tunis days, not UTC days", async () => {

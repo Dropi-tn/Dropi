@@ -81,6 +81,7 @@ import type {
   OrderNoteInput,
   OrderNoteList,
   OrderShare,
+  PickupFeeReversalInput,
   PriceTable,
   PriceTableList,
   ProvisionMeInput,
@@ -2494,6 +2495,83 @@ export const useRecordPickupFee = <TError = ErrorType<UnauthenticatedResponse | 
         TContext
       > => {
       return useMutation(getRecordPickupFeeMutationOptions(options), queryClient);
+    }
+
+export const getReversePickupFeeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/orders/${id}/pickup-fee/reversal`
+}
+
+/**
+ * Ops correction (E2): needs a `reason` code. It reverses the `fee_collected` ledger journal (with `courier_cash` on) and is audited (`order.fee_reversed`). If the delivery cash is already recorded, the fee is taken from it again. 409 `no_pickup_fee` or `already_remitted`. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Reverse a fee recorded at pickup by mistake (#464)
+ */
+export const reversePickupFee = async (id: string,
+    pickupFeeReversalInput: PickupFeeReversalInput, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
+
+  return customFetch<OrderCash>(getReversePickupFeeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pickupFeeReversalInput)
+  }
+);}
+
+
+
+
+
+export const getReversePickupFeeMutationKey = () => ['reversePickupFee'] as const;
+
+export const getReversePickupFeeMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reversePickupFee>>, TError,ReversePickupFeeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reversePickupFee>>, TError,ReversePickupFeeMutationVariables, TContext> => {
+
+const mutationKey = getReversePickupFeeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reversePickupFee>>, ReversePickupFeeMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  reversePickupFee(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReversePickupFeeMutationResult = NonNullable<Awaited<ReturnType<typeof reversePickupFee>>>
+    export type ReversePickupFeeMutationBody = BodyType<PickupFeeReversalInput>
+    export type ReversePickupFeeMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError>
+    export type ReversePickupFeeMutationVariables = {id: string;data: BodyType<PickupFeeReversalInput>}
+
+    /**
+ * Ops correction (E2): needs a `reason` code. It reverses the `fee_collected` ledger journal (with `courier_cash` on) and is audited (`order.fee_reversed`). If the delivery cash is already recorded, the fee is taken from it again. 409 `no_pickup_fee` or `already_remitted`. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Reverse a fee recorded at pickup by mistake (#464)
+ */
+export const useReversePickupFee = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reversePickupFee>>, TError,ReversePickupFeeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reversePickupFee>>,
+        TError,
+        ReversePickupFeeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReversePickupFeeMutationOptions(options), queryClient);
     }
 
 export const getRecordCashCollectionUrl = (id: string,) => {
@@ -6030,7 +6108,7 @@ export const getRecordCourierPickupFeeUrl = (id: string,) => {
 }
 
 /**
- * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (still booked or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+ * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
  * @summary Record that the sender paid the delivery price at pickup (#464)
  */
 export const recordCourierPickupFee = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
@@ -6083,7 +6161,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RecordCourierPickupFeeMutationVariables = {id: string}
 
     /**
- * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (still booked or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+ * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
  * @summary Record that the sender paid the delivery price at pickup (#464)
  */
 export const useRecordCourierPickupFee = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,

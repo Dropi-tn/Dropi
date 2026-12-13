@@ -76,6 +76,7 @@ const toJob = ({ order, slot }: JobRow) => ({
   payer: order.payer,
   collectAtPickupMillimes: pickupFeeMillimes(order),
   collectAtDeliveryMillimes: amountDueMillimes(order),
+  pickupFeeCollectedAt: order.feeCollectedAt,
   needsDeliveryCode: order.deliveryCodeHash !== null,
 });
 

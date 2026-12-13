@@ -886,6 +886,14 @@ export interface CashCollectionInput {
   reason?: string;
 }
 
+export interface PickupFeeReversalInput {
+  /**
+     * Why the fee is reversed (a code, e.g. `recorded_by_mistake`).
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason: string;
+}
+
 export interface CourierCashCollectionInput {
   /**
      * Cash actually collected from the recipient, in millimes.
@@ -1177,6 +1185,7 @@ export interface OpsOrder {
   codMillimes: number;
   createdAt: string;
   updatedAt: string;
+  payer: OrderPayer;
 }
 
 export interface OpsOrderList {
@@ -1527,8 +1536,8 @@ export interface CourierJob {
   slot: OrderSlot | null;
   size: ParcelSize;
   /**
-     * Cash to collect from the recipient (0 = none).
-     * @minimum 0
+     * Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.
+     * @deprecated
      */
   codMillimes: number;
   /** Delivering needs the recipient's code. */
@@ -1538,6 +1547,11 @@ export interface CourierJob {
   collectAtPickupMillimes: number;
   /** Cash to collect from the recipient at delivery, as one amount (ADR 0025). */
   collectAtDeliveryMillimes: number;
+  /**
+     * When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).
+     * @nullable
+     */
+  pickupFeeCollectedAt: string | null;
 }
 
 export interface CourierJobChange {

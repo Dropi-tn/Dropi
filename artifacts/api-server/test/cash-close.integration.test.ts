@@ -319,4 +319,28 @@ describe.skipIf(!hasDb)("cash in the ledger and daily closes (#180)", () => {
     expect((await balance("revenue:delivery")) - revenueBefore).toBe(-7000);
     expect((await balance(holder)) - cashBefore).toBe(37_000);
   });
+
+  it("reverses the pickup-fee journal on a correction, and re-posts the delivery cash (#464)", async () => {
+    const id = await order({ courier: ids.rival, status: "picked_up", cod: 30_000 });
+    const holder = `cash:courier:${ids.rival}`;
+    const ops = (path: string, body: object = {}) =>
+      request(app).post(`/api/v1/ops/orders/${id}/${path}`).set("Authorization", as("ops")).send(body);
+    await ops("pickup-fee");
+    await q("update orders set status = 'delivered' where id = $1", [id]);
+    await opsCollect(id, { amountMillimes: 30_000 });
+    const [cashBefore, revenueBefore] = await Promise.all([balance(holder), balance("revenue:delivery")]);
+    const res = await ops("pickup-fee/reversal", { reason: "recorded_by_mistake" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ dueToSenderMillimes: 23_000 });
+    // fee_collected reversed; cod_collected reversed and re-posted keeping the fee from the cash.
+    expect((await journals(id)).map((j) => j.kind)).toEqual([
+      "fee_collected",
+      "cod_collected",
+      "reversal",
+      "reversal",
+      "cod_collected",
+    ]);
+    expect((await balance(holder)) - cashBefore).toBe(-7000); // the 7 TND were never at pickup
+    expect((await balance("revenue:delivery")) - revenueBefore).toBe(0); // earned once, now from the delivery cash
+  });
 });
