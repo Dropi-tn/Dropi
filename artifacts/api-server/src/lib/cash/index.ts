@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { couriersTable, db, orderEventsTable, ordersTable, type Order } from "@workspace/db";
 import type { Request } from "express";
 import { ApiHttpError, notFound } from "../api-error";
