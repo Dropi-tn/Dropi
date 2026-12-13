@@ -440,6 +440,7 @@ export const CreatePriceTableResponse = zod.object({
   "from": zod.string().regex(createPriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(createPriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "amountMillimes": zod.int().min(createPriceTableResponseTwoPricesItemAmountMillimesMin).max(createPriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -471,6 +472,7 @@ export const GetPriceTableResponse = zod.object({
   "from": zod.string().regex(getPriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(getPriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "amountMillimes": zod.int().min(getPriceTableResponseTwoPricesItemAmountMillimesMin).max(getPriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -498,6 +500,7 @@ export const ReplacePriceTablePricesBody = zod.object({
   "from": zod.string().regex(replacePriceTablePricesBodyPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(replacePriceTablePricesBodyPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "amountMillimes": zod.int().min(replacePriceTablePricesBodyPricesItemAmountMillimesMin).max(replacePriceTablePricesBodyPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 })).max(replacePriceTablePricesBodyPricesMax)
 })
@@ -521,6 +524,7 @@ export const ReplacePriceTablePricesResponse = zod.object({
   "from": zod.string().regex(replacePriceTablePricesResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(replacePriceTablePricesResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "amountMillimes": zod.int().min(replacePriceTablePricesResponseTwoPricesItemAmountMillimesMin).max(replacePriceTablePricesResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -557,6 +561,7 @@ export const ActivatePriceTableResponse = zod.object({
   "from": zod.string().regex(activatePriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(activatePriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "amountMillimes": zod.int().min(activatePriceTableResponseTwoPricesItemAmountMillimesMin).max(activatePriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -1107,6 +1112,7 @@ export const ListOpsOrdersResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int(),
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
@@ -1529,6 +1535,7 @@ export const CreateQuoteBody = zod.object({
   "deliveryAddressId": zod.uuid().optional().describe('One of the user\'s addresses. Give this or `deliveryZoneCode`.'),
   "deliveryZoneCode": zod.string().regex(createQuoteBodyDeliveryZoneCodeRegExp).optional(),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "slotId": zod.string().regex(createQuoteBodySlotIdRegExp).optional().describe('A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.')
 })
 
@@ -1547,6 +1554,7 @@ export const CreateQuoteResponse = zod.object({
   "pickupAddressId": zod.uuid().nullable(),
   "deliveryAddressId": zod.uuid().nullable(),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "slotId": zod.string().nullable(),
   "lines": zod.array(zod.object({
   "kind": zod.string().describe('What the line is for: `delivery_fee` (more kinds may be added).'),
@@ -1608,6 +1616,7 @@ export const ListOrdersResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
@@ -1717,6 +1726,7 @@ export const CreateOrderResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
@@ -1770,6 +1780,7 @@ export const GetOrderResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
@@ -1837,6 +1848,7 @@ export const CancelOrderResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
@@ -1921,6 +1933,7 @@ export const RescheduleOrderResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
@@ -2038,6 +2051,7 @@ export const ExportMyDataResponse = zod.object({
   "quotes": zod.array(zod.object({
   "id": zod.uuid(),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "totalMillimes": zod.int(),
   "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date()
@@ -2078,6 +2092,7 @@ export const ExportMyDataResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
@@ -2392,6 +2407,7 @@ export const SearchSupportOrdersResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int(),
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),

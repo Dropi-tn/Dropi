@@ -6,10 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ParcelSize } from './parcelSize';
+import type { WeightBracket } from './weightBracket';
 
 export type AccountExportQuotesItem = {
   id: string;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   totalMillimes: number;
   expiresAt: Date;
   createdAt: Date;

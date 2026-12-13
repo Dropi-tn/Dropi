@@ -170,6 +170,7 @@ export * from './webhookSubscriptionDisabledReason';
 export * from './webhookSubscriptionInput';
 export * from './webhookSubscriptionList';
 export * from './webhooksUnavailableResponse';
+export * from './weightBracket';
 export * from './zone';
 export * from './zoneList';
 export * from './zoneName';
