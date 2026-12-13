@@ -34,7 +34,7 @@
   },
   "devDependencies": {
     "@lingui/message-utils": "catalog:",
-    "@react-native/jest-preset": "0.88.2",
+    "@react-native/jest-preset": "0.89.0",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "catalog:",
