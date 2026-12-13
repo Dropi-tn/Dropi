@@ -72,6 +72,14 @@ export const FLAG_REGISTRY = {
     clientVisible: true,
     apiName: "maxCodMillimes",
   },
+  // Return fee (#468, decision #461): the share of the delivery price the sender pays when
+  // a parcel comes back after its last failed attempt, rounded up to the next 500 millimes.
+  return_fee_percent: {
+    schema: z.number().int().min(0).max(100),
+    default: 50,
+    clientVisible: false,
+    apiName: "returnFeePercent",
+  },
   // Customers can cancel or reschedule an order until this many minutes before its
   // pickup slot starts (#153; ADR 0009: the cutoff is configuration). Proposed: 2 hours.
   change_cutoff_minutes: {

@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db, ordersTable, slotsTable, zonesTable, type Order, type OrderStatus } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
 import { maskAddress } from "../privacy/mask";
+import { MAX_DELIVERY_ATTEMPTS } from "./transitions";
 
 // The ops console's order list (#156, used by #159): every customer's orders, most
 // recently changed first, with masked contacts (#104). Polling: the caller keeps the
@@ -94,6 +95,9 @@ export const toOpsOrder = ({ order, pickupZoneCode, deliveryZoneCode, slot }: Ma
   priceMillimes: order.priceMillimes,
   codMillimes: order.codMillimes,
   payer: order.payer,
+  deliveryAttempts: order.deliveryAttempts,
+  maxDeliveryAttempts: MAX_DELIVERY_ATTEMPTS,
+  returnFeeMillimes: order.returnFeeMillimes,
   createdAt: order.createdAt,
   updatedAt: order.updatedAt,
 });

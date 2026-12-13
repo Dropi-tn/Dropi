@@ -1527,7 +1527,10 @@ paths:
         lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g.
         `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit
         event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409
-        `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+        `transition_not_allowed` if the lifecycle forbids the move, 409 `attempts_exhausted` (with
+        `deliveryAttempts` and `maxDeliveryAttempts`) for another delivery after the last failed
+        attempt (#468): the order can then only be returned. `returned` sets `returnFeeMillimes`
+        (audited as `order.return_fee`). Roles `ops`, `admin`.
       security:
         - bearerAuth: []
       parameters:
@@ -2367,7 +2370,8 @@ paths:
         `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code`
         with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try
         answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one.
-        `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409
+        `failed_attempt` and `returned` need a `reason` code. After the 3rd failed attempt only
+        `returned` is possible (409 `attempts_exhausted`, #468). Send the `version` you read (409
         `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is
         stored with its key, 4xx included, so after a 4xx the app must send the corrected
         request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code
@@ -4052,7 +4056,7 @@ components:
     TrackedParcel:
       type: object
       additionalProperties: false
-      required: [publicCode, status, courierFirstName, recipientInitials, pickupZoneCode, deliveryZoneCode, slot, timeline, updatedAt, amountDueMillimes]
+      required: [publicCode, status, courierFirstName, recipientInitials, pickupZoneCode, deliveryZoneCode, slot, deliveryAttempts, maxDeliveryAttempts, timeline, updatedAt, amountDueMillimes]
       properties:
         publicCode:
           type: string
@@ -4072,6 +4076,14 @@ components:
           oneOf:
             - $ref: "#/components/schemas/OrderSlot"
             - type: "null"
+        deliveryAttempts:
+          type: integer
+          minimum: 0
+          description: Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+        maxDeliveryAttempts:
+          type: integer
+          minimum: 1
+          description: Attempts allowed before the parcel goes back to the sender (3, decision #461).
         timeline:
           type: array
           description: Status changes, oldest first (no actors, no reasons).
@@ -4122,7 +4134,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes, pickupFeeMillimes]
+        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, deliveryAttempts, maxDeliveryAttempts, returnFeeMillimes, createdAt, updatedAt, payer, amountDueMillimes, pickupFeeMillimes]
       properties:
         id:
           type: string
@@ -4154,6 +4166,20 @@ components:
           description: Delivery price in millimes, fixed at booking.
         codMillimes:
           type: integer
+        deliveryAttempts:
+          type: integer
+          minimum: 0
+          description: Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+        maxDeliveryAttempts:
+          type: integer
+          minimum: 1
+          description: Attempts allowed before the parcel goes back to the sender (3, decision #461).
+        returnFeeMillimes:
+          type: [integer, "null"]
+          minimum: 0
+          description: >-
+            Return fee the sender pays (#468), set once when the order is returned: half the
+            delivery price by default, rounded up to the next 500 millimes. Null otherwise.
         createdAt:
           type: string
           format: date-time
@@ -4229,7 +4255,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, deliveryAttempts, maxDeliveryAttempts, returnFeeMillimes, createdAt, updatedAt, payer]
       properties:
         id:
           type: string
@@ -4262,6 +4288,20 @@ components:
           type: integer
         codMillimes:
           type: integer
+        deliveryAttempts:
+          type: integer
+          minimum: 0
+          description: Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+        maxDeliveryAttempts:
+          type: integer
+          minimum: 1
+          description: Attempts allowed before the parcel goes back to the sender (3, decision #461).
+        returnFeeMillimes:
+          type: [integer, "null"]
+          minimum: 0
+          description: >-
+            Return fee the sender pays (#468), set once when the order is returned: half the
+            delivery price by default, rounded up to the next 500 millimes. Null otherwise.
         createdAt:
           type: string
           format: date-time
@@ -4809,7 +4849,7 @@ components:
     CourierJob:
       type: object
       additionalProperties: false
-      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt]
+      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, deliveryAttempts, maxDeliveryAttempts, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt]
       properties:
         id:
           type: string
@@ -4852,6 +4892,14 @@ components:
           type: [string, "null"]
           format: date-time
           description: When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).
+        deliveryAttempts:
+          type: integer
+          minimum: 0
+          description: Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+        maxDeliveryAttempts:
+          type: integer
+          minimum: 1
+          description: Attempts allowed before the parcel goes back to the sender (3, decision #461).
     CourierJobChange:
       type: object
       additionalProperties: false

@@ -4,6 +4,7 @@ import { ApiHttpError, forbidden, notFound } from "../api-error";
 import { isUniqueViolation } from "../db-errors";
 import { applyTransition } from "../orders/apply-transition";
 import { amountDueMillimes, pickupFeeMillimes } from "../orders/amounts";
+import { MAX_DELIVERY_ATTEMPTS } from "../orders/transitions";
 import { checkDeliveryCode } from "../tracking";
 
 // The courier app's API (#177, ADR 0014): shifts, the courier's current jobs and
@@ -78,6 +79,8 @@ const toJob = ({ order, slot }: JobRow) => ({
   collectAtDeliveryMillimes: amountDueMillimes(order),
   pickupFeeCollectedAt: order.feeCollectedAt,
   needsDeliveryCode: order.deliveryCodeHash !== null,
+  deliveryAttempts: order.deliveryAttempts,
+  maxDeliveryAttempts: MAX_DELIVERY_ATTEMPTS,
 });
 
 const selectJobs = () =>

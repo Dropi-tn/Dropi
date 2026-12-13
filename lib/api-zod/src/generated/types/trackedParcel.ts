@@ -22,6 +22,16 @@ export interface TrackedParcel {
   pickupZoneCode: string;
   deliveryZoneCode: string;
   slot: OrderSlot | null;
+  /**
+     * Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+     * @minimum 0
+     */
+  deliveryAttempts: number;
+  /**
+     * Attempts allowed before the parcel goes back to the sender (3, decision
+     * @minimum 1
+     */
+  maxDeliveryAttempts: number;
   /** Status changes, oldest first (no actors, no reasons). */
   timeline: TrackedParcelTimelineItem[];
   updatedAt: Date;

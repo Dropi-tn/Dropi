@@ -7,7 +7,15 @@ import { enqueueOutbox, type EnqueueOutboxInput } from "../outbox";
 import { expireTrackingTokens } from "../tracking";
 import { flags } from "../flags";
 import { enqueueOrderStatusChanged } from "../webhooks";
-import { canTransition, FINAL_STATUSES, type TransitionRole } from "./transitions";
+import { postReturnFee } from "../cash/ledger";
+import {
+  canRetryDelivery,
+  canTransition,
+  FINAL_STATUSES,
+  MAX_DELIVERY_ATTEMPTS,
+  returnFeeMillimes,
+  type TransitionRole,
+} from "./transitions";
 
 // Applies one status change (#143): checks the transition map and who the actor is
 // for this order, then in ONE transaction updates the order only if it still has the
@@ -16,6 +24,11 @@ import { canTransition, FINAL_STATUSES, type TransitionRole } from "./transition
 // cancelled order (#153) and, for staff acting on someone else's order, writes an
 // audit event. Two concurrent changes: exactly one wins; the
 // other gets 409 (`stale_version`) and nothing of it is written.
+//
+// Delivery attempts (#468): each `failed_attempt` counts one, a retry after the last
+// one is refused (409 `attempts_exhausted`), and `returned` sets the return fee once,
+// posts it to the ledger (with the `courier_cash` setting, like cash collections) and
+// audits it.
 
 export type TransitionActor = { role: TransitionRole; userId: string | null };
 
@@ -60,6 +73,17 @@ export async function applyTransition(input: TransitionInput, req?: Pick<Request
         .where(eq(couriersTable.id, input.courierId));
       if (!courier?.active) throw conflict("courier_unavailable");
     }
+    if (current.status === "failed_attempt" && to === "in_transit" && !canRetryDelivery(current.deliveryAttempts)) {
+      throw conflict("attempts_exhausted", {
+        deliveryAttempts: current.deliveryAttempts,
+        maxDeliveryAttempts: MAX_DELIVERY_ATTEMPTS,
+      });
+    }
+    // Set once: `returned` is final, so an order is returned at most once.
+    const returnFee =
+      to === "returned"
+        ? (current.returnFeeMillimes ?? returnFeeMillimes(current.priceMillimes, currentFlags.return_fee_percent))
+        : null;
 
     const [updated] = await tx
       .update(ordersTable)
@@ -70,6 +94,8 @@ export async function applyTransition(input: TransitionInput, req?: Pick<Request
         // Assigning sets the courier; back to `booked` (unassign) frees it.
         ...(to === "assigned" ? { courierId: input.courierId } : {}),
         ...(to === "booked" ? { courierId: null } : {}),
+        ...(to === "failed_attempt" ? { deliveryAttempts: sql`${ordersTable.deliveryAttempts} + 1` } : {}),
+        ...(returnFee !== null ? { returnFeeMillimes: returnFee } : {}),
       })
       .where(and(eq(ordersTable.id, orderId), eq(ordersTable.status, current.status), eq(ordersTable.version, expectedVersion)))
       .returning();
@@ -113,6 +139,28 @@ export async function applyTransition(input: TransitionInput, req?: Pick<Request
         .update(slotsTable)
         .set({ booked: sql`${slotsTable.booked} - 1` })
         .where(and(eq(slotsTable.id, current.slotId), sql`${slotsTable.booked} > 0`));
+    }
+    // The return fee (#468): in the ledger with cash on, and always audited.
+    if (returnFee !== null) {
+      if (currentFlags.courier_cash) await postReturnFee(tx, updated, returnFee, actor.userId);
+      await recordAuditEvent(
+        tx,
+        {
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: "order.return_fee",
+          entityType: "order",
+          entityId: orderId,
+          summary: {
+            returnFeeMillimes: returnFee,
+            percent: currentFlags.return_fee_percent,
+            priceMillimes: current.priceMillimes,
+            deliveryAttempts: updated.deliveryAttempts,
+            ledger: currentFlags.courier_cash,
+          },
+        },
+        req,
+      );
     }
     // Final status: tracking links keep working TRACKING_TTL_DAYS more, then stop (#103).
     if (FINAL_STATUSES.includes(to)) await expireTrackingTokens(tx, orderId);

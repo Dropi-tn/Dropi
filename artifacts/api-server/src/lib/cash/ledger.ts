@@ -190,3 +190,43 @@ export async function postFeeReversal(
   }
   if (order.cashCollectedMillimes !== null) await postCodCollection(tx, order, order.cashCollectedMillimes, createdBy, now);
 }
+
+export const RETURN_REVENUE_ACCOUNT = "revenue:return";
+
+/**
+ * The entries of a return fee (#468, decision #461): Dropi earns the fee, and the sender
+ * pays it. A shop owes it on its statement (its payable account goes down); an individual
+ * pays it in cash when the parcel is handed back, so it is in the cash of whoever hands it
+ * back (the courier, else Dropi) and the courier's daily close expects it. Nothing for 0.
+ */
+export function returnFeeEntries(order: Pick<Order, "courierId" | "shopId" | "customerId">, feeMillimes: number): EntryInput[] {
+  if (feeMillimes === 0) return [];
+  const payer: EntryInput = order.shopId
+    ? { account: senderPayableAccount(order), kind: "liability", amountMillimes: feeMillimes }
+    : { account: order.courierId ? courierCashAccount(order.courierId) : DROPI_CASH, kind: "asset", amountMillimes: feeMillimes };
+  return [payer, { account: RETURN_REVENUE_ACCOUNT, kind: "revenue", amountMillimes: -feeMillimes }];
+}
+
+/** Posts the return fee of an order in the caller's transaction (once per order). */
+export async function postReturnFee(
+  tx: Tx,
+  order: Pick<Order, "id" | "courierId" | "shopId" | "customerId">,
+  feeMillimes: number,
+  createdBy: string | null,
+  now = new Date(),
+): Promise<void> {
+  const entries = returnFeeEntries(order, feeMillimes);
+  if (entries.length === 0) return;
+  try {
+    await postJournal(tx, {
+      idemKey: `return_fee:${order.id}`,
+      businessDate: tunisBusinessDate(now),
+      kind: "return_fee",
+      orderId: order.id,
+      createdBy,
+      entries,
+    });
+  } catch (err) {
+    ledgerConflict(err);
+  }
+}
