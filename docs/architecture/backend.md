@@ -44,7 +44,7 @@ artifacts/api-server/
                             dailyCashReport (Tunis day, per courier and per sender; fee deducted from the cash); audited.
                             With `courier_cash` (#180): recordCourierCollection; ledger.ts posts each collection as a
                             `cod_collected` journal (a correction = reversal + new journal), remittances as
-                            `cod_remitted`; closes.ts: declareClose,
+                            `cod_remitted`, return fees (#468) as `return_fee`; closes.ts: declareClose,
                             confirmClose (a second person, same count; posts `cash_handover`; a discrepancy is audited
                             and logged at ERROR), closesForDay, eveningCloseCheck (scheduled `cashCloseCheck`, 21:30)
   src/routes/v1/ops-shop-payouts.ts GET /v1/ops/shop-statement (+ /export CSV), POST /v1/ops/shops/{shopId}/payouts:

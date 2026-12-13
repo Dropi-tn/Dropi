@@ -32,6 +32,8 @@ Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, *
 - **Deprecated:** `deliveryAddressId` on `POST /api/v1/orders` (ADR 0025). Send `dropoff` instead. It still works for an address that has a contact, and is removed in a later contract step.
 - **Changed:** saved addresses are the caller's own and hold no contact (ADR 0025 §3). On `POST`/`PATCH /api/v1/addresses`, `recipientName` and `recipientPhone` are no longer required, **deprecated and ignored**: they are still accepted so older clients don't get a 400, but never written. In `Address`, `recipientName` and `recipientPhoneE164` are deprecated and `null` on every address saved since; addresses saved before keep theirs. The booking uses the account holder's phone as the pickup contact when the address has none.
 - **Fixed:** `GET /api/v1/me/export`: `ExportedAddress.recipientName` and `recipientPhoneE164` are nullable, so the export no longer fails for an address saved without a contact.
+- **Added:** `Order`, `OpsOrder`, `TrackedParcel` and `CourierJob` answer `deliveryAttempts` and `maxDeliveryAttempts` (3); `Order` and `OpsOrder` answer `returnFeeMillimes`, set on a returned order (#468, ADR 0025 §5).
+- **Added:** a status change from `failed_attempt` to `in_transit` after the third failed attempt answers 409 with `details.reason: "attempts_exhausted"` (`POST /api/v1/ops/orders/{id}/status`, `POST /api/v1/courier/jobs/{id}/status`); only `returned` is left (#468).
 
 ## 2026-12-12
 - **Added:** `GET /api/v1/config` answers `courierCash` (setting `courier_cash`, off by default; #451): the courier app offers its cash steps (record the cash collected, declare the day's handover) only when it is on.
