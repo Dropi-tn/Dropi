@@ -16,6 +16,16 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-13
+- **Added:** who pays the delivery (ADR 0025, #464).
+  - `POST /api/v1/orders` takes an optional `payer` (`sender` | `recipient`; absent = `sender`).
+  - `Order` returns `payer`, `amountDueMillimes` (what the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it) and `pickupFeeMillimes`.
+  - `TrackedParcel` returns `amountDueMillimes`.
+  - `CourierJob` returns `payer`, `collectAtPickupMillimes` and `collectAtDeliveryMillimes`.
+  - `OrderCash` returns `payer`, `amountDueMillimes`, `pickupFeeMillimes` and `pickupFeeCollectedAt`.
+- **Added:** `POST /api/v1/courier/jobs/{id}/pickup-fee` (courier, `courier_cash`) and `POST /api/v1/ops/orders/{id}/pickup-fee` (ops/admin, `pilot_cash`) record that the sender paid the delivery price at pickup. There is no body, since the amount is the order's price. Errors: 409 `recipient_pays`, `not_picked_up`, `cash_already_recorded`.
+- **Changed:** `dueToSenderMillimes` no longer deducts the fee when the sender paid it at pickup. The courier's `cash-collection` also accepts an order whose recipient pays the fee and has no goods value.
+
 ## 2026-12-12
 - **Added:** `GET /api/v1/config` answers `courierCash` (setting `courier_cash`, off by default; #451): the courier app offers its cash steps (record the cash collected, declare the day's handover) only when it is on.
 - **Added:** `GET /api/v1/ops/cash/orders?date=YYYY-MM-DD` (#449), roles `ops`/`admin`, behind `pilot_cash`: the cash-on-delivery orders delivered on a Tunis day with their cash state (`OrderCash`), courier and delivery time, for the console's cash page.

@@ -99,6 +99,7 @@ export * from './orderList';
 export * from './orderNote';
 export * from './orderNoteInput';
 export * from './orderNoteList';
+export * from './orderPayer';
 export * from './orderShare';
 export * from './orderSlot';
 export * from './orderStatus';

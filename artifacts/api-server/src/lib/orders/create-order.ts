@@ -33,6 +33,8 @@ export type CreateOrderFields = {
   deliveryAddressId: string;
   slotId: string;
   codMillimes?: number;
+  /** Who pays the delivery (ADR 0025); absent = `sender`. */
+  payer?: "sender" | "recipient";
   termsVersion: string;
 };
 
@@ -145,6 +147,7 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
               priceTableId: quote.priceTableId,
               priceMillimes: quote.totalMillimes,
               codMillimes: input.codMillimes ?? 0,
+              payer: input.payer ?? "sender",
               termsVersion: input.termsVersion,
               createdAt: now,
               updatedAt: now,

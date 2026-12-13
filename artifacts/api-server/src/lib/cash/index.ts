@@ -4,7 +4,8 @@ import type { Request } from "express";
 import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { flags } from "../flags";
-import { postCodCollection, postRemittance } from "./ledger";
+import { amountDueMillimes, feeFromDeliveryCashMillimes, pickupFeeMillimes } from "../orders/amounts";
+import { postCodCollection, postFeeCollection, postRemittance } from "./ledger";
 
 // Pilot cash on delivery (#169, decision #52 item 7). The courier collects cash from
 // the recipient; Dropi keeps the delivery fee (the order price) and remits the rest
@@ -24,6 +25,13 @@ export type OrderCash = {
   status: string;
   codMillimes: number;
   feeMillimes: number;
+  /** Who pays the delivery (ADR 0025): `sender` at pickup, `recipient` at delivery. */
+  payer: "sender" | "recipient";
+  /** What the recipient pays at delivery, as one amount (goods value + fee if they pay it). */
+  amountDueMillimes: number;
+  /** What the sender pays at pickup (the fee when `payer = sender`), and when it was recorded. */
+  pickupFeeMillimes: number;
+  pickupFeeCollectedAt: string | null;
   cashCollectedMillimes: number | null;
   collectedAt: string | null;
   dueToSenderMillimes: number | null;
@@ -41,10 +49,15 @@ export function toOrderCash(order: Order): OrderCash {
     status: order.status,
     codMillimes: order.codMillimes,
     feeMillimes: order.priceMillimes,
+    payer: order.payer,
+    amountDueMillimes: amountDueMillimes(order),
+    pickupFeeMillimes: pickupFeeMillimes(order),
+    pickupFeeCollectedAt: order.feeCollectedAt?.toISOString() ?? null,
     cashCollectedMillimes: collected,
     collectedAt: order.cashCollectedAt?.toISOString() ?? null,
-    // Fee deducted from the collected cash; negative means the sender owes Dropi.
-    dueToSenderMillimes: collected === null ? null : collected - order.priceMillimes,
+    // Fee deducted from the collected cash unless the sender paid it at pickup; negative
+    // means the sender owes Dropi.
+    dueToSenderMillimes: collected === null ? null : collected - feeFromDeliveryCashMillimes(order),
     remittedAt: order.cashRemittedAt?.toISOString() ?? null,
     remittanceRef: order.cashRemittanceRef,
   };
@@ -91,7 +104,7 @@ export async function recordCourierCollection(
     const [order] = await tx.select().from(ordersTable).where(eq(ordersTable.id, orderId)).for("update");
     if (!order || order.courierId !== courierId) throw notFound(); // another courier's order does not exist for them
     if (order.status !== "delivered") throw conflict("not_delivered", "Cash is recorded for delivered orders only.");
-    if (order.codMillimes === 0) throw conflict("no_cod", "This order has no cash to collect.");
+    if (amountDueMillimes(order) === 0) throw conflict("no_cod", "This order has no cash to collect.");
     if (order.cashCollectedMillimes !== null) {
       if (order.cashCollectedMillimes === amountMillimes) return toOrderCash(order);
       throw conflict("already_recorded", "The cash for this order is already recorded. Call ops to correct it.");
@@ -166,13 +179,60 @@ export async function recordRemittance(
         action: "order.cash_remitted",
         entityType: "order",
         entityId: orderId,
-        summary: { reference, dueMillimes: order.cashCollectedMillimes - order.priceMillimes },
+        summary: { reference, dueMillimes: order.cashCollectedMillimes - feeFromDeliveryCashMillimes(order) },
       },
       req,
     );
     if ((await flags.get()).courier_cash) {
-      await postRemittance(tx, order, order.cashCollectedMillimes - order.priceMillimes, actor.userId, now);
+      await postRemittance(tx, order, order.cashCollectedMillimes - feeFromDeliveryCashMillimes(order), actor.userId, now);
     }
+    return toOrderCash(updated!);
+  });
+}
+
+// Statuses in which the parcel is with the courier or past them: the sender has handed
+// it over, so the fee collected at pickup can be recorded (assigned: at the door).
+const PICKUP_FEE_STATUSES = new Set(["assigned", "picked_up", "in_transit", "failed_attempt", "delivered", "returned"]);
+
+/**
+ * Record that the sender paid the delivery price at pickup (`payer = sender`, ADR 0025).
+ * The amount is the order's price, never a client value. Once: a repeat returns the
+ * record. Refused once the delivery cash is recorded (the fee was then taken from it;
+ * ops correct that instead). With `courierId`, only that courier's order exists.
+ */
+export async function recordPickupFee(
+  orderId: string,
+  actor: CashActor,
+  options: { courierId?: string; req?: Pick<Request, "id">; now?: Date } = {},
+): Promise<OrderCash> {
+  const now = options.now ?? new Date();
+  return db.transaction(async (tx) => {
+    const [order] = await tx.select().from(ordersTable).where(eq(ordersTable.id, orderId)).for("update");
+    if (!order || (options.courierId !== undefined && order.courierId !== options.courierId)) throw notFound();
+    if (order.payer !== "sender") throw conflict("recipient_pays", "The recipient pays this delivery, at delivery.");
+    if (order.feeCollectedAt) return toOrderCash(order);
+    if (!PICKUP_FEE_STATUSES.has(order.status)) throw conflict("not_picked_up", "The parcel has not been handed over yet.");
+    if (order.cashCollectedMillimes !== null) {
+      throw conflict("cash_already_recorded", "The fee was already taken from the cash collected at delivery.");
+    }
+    const [updated] = await tx
+      .update(ordersTable)
+      .set({ feeCollectedAt: now, feeCollectedBy: actor.userId, updatedAt: now })
+      .where(eq(ordersTable.id, orderId))
+      .returning();
+    await recordAuditEvent(
+      tx,
+      {
+        actorId: actor.userId,
+        actorRole: actor.role,
+        action: "order.fee_collected",
+        entityType: "order",
+        entityId: orderId,
+        summary: { amountMillimes: order.priceMillimes },
+      },
+      options.req,
+    );
+    if ((await flags.get()).courier_cash) await postFeeCollection(tx, updated!, actor.userId, now);
     return toOrderCash(updated!);
   });
 }
@@ -218,7 +278,12 @@ export async function cashOrdersForDay(date: string): Promise<CashOrderLine[]> {
     .innerJoin(orderEventsTable, eq(orderEventsTable.orderId, ordersTable.id))
     .leftJoin(couriersTable, eq(couriersTable.id, ordersTable.courierId))
     .where(
-      and(eq(ordersTable.status, "delivered"), sql`${ordersTable.codMillimes} > 0`, eq(orderEventsTable.toStatus, "delivered")),
+      and(
+        eq(ordersTable.status, "delivered"),
+        // Cash to collect at delivery: a goods value, or the fee when the recipient pays it.
+        sql`(${ordersTable.codMillimes} > 0 or ${ordersTable.payer} = 'recipient')`,
+        eq(orderEventsTable.toStatus, "delivered"),
+      ),
     )
     .groupBy(ordersTable.id, couriersTable.name)
     .having(and(gte(deliveredAt, from), lt(deliveredAt, to)))
@@ -240,8 +305,10 @@ export async function dailyCashReport(date: string): Promise<CashReport> {
     lt(ordersTable.cashCollectedAt, to),
   );
   const collected = sql<number>`coalesce(sum(${ordersTable.cashCollectedMillimes}), 0)::int`;
-  const fee = sql<number>`coalesce(sum(${ordersTable.priceMillimes}), 0)::int`;
-  const remitted = sql<number>`coalesce(sum(${ordersTable.cashCollectedMillimes} - ${ordersTable.priceMillimes}) filter (where ${ordersTable.cashRemittedAt} is not null), 0)::int`;
+  // The fee kept out of the delivery cash: none when the sender paid it at pickup (ADR 0025).
+  const feeFromCash = sql`(case when ${ordersTable.feeCollectedAt} is null then ${ordersTable.priceMillimes} else 0 end)`;
+  const fee = sql<number>`coalesce(sum(${feeFromCash}), 0)::int`;
+  const remitted = sql<number>`coalesce(sum(${ordersTable.cashCollectedMillimes} - ${feeFromCash}) filter (where ${ordersTable.cashRemittedAt} is not null), 0)::int`;
   const count = sql<number>`count(*)::int`;
 
   const [couriers, senders] = await Promise.all([

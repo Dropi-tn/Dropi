@@ -295,4 +295,28 @@ describe.skipIf(!hasDb)("cash in the ledger and daily closes (#180)", () => {
     expect((await opsClose("declaration", ids.courier, -1, "ops")).status).toBe(400);
     expect((await opsClose("declaration", ids.courier, 0, "courier")).status).toBe(403);
   });
+
+  it("posts the fee paid at pickup, then a delivery collection with no fee kept (ADR 0025, #464)", async () => {
+    const id = await order({ courier: ids.rival, status: "picked_up", cod: 30_000 });
+    const holder = `cash:courier:${ids.rival}`;
+    const [cashBefore, owedBefore, revenueBefore] = await Promise.all([
+      balance(holder),
+      balance(`payable:sender:${userId.sender}`),
+      balance("revenue:delivery"),
+    ]);
+    const fee = await request(app).post(`/api/v1/ops/orders/${id}/pickup-fee`).set("Authorization", as("ops")).send({});
+    expect(fee.status).toBe(200);
+    expect(await journals(id)).toEqual([{ kind: "fee_collected", reversal_of: null }]);
+    expect((await balance(holder)) - cashBefore).toBe(7000);
+    expect((await balance("revenue:delivery")) - revenueBefore).toBe(-7000);
+
+    await q("update orders set status = 'delivered' where id = $1", [id]);
+    const cash = await opsCollect(id, { amountMillimes: 30_000 });
+    expect(cash.body).toMatchObject({ dueToSenderMillimes: 30_000 });
+    expect((await journals(id)).map((j) => j.kind)).toEqual(["fee_collected", "cod_collected"]);
+    // The whole delivery cash is owed to the sender; the fee was earned once, at pickup.
+    expect((await balance(`payable:sender:${userId.sender}`)) - owedBefore).toBe(-30_000);
+    expect((await balance("revenue:delivery")) - revenueBefore).toBe(-7000);
+    expect((await balance(holder)) - cashBefore).toBe(37_000);
+  });
 });

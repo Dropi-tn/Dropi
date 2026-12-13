@@ -333,4 +333,15 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
       expect((await get("alice", "/orders/not-a-uuid")).status).toBe(404);
     });
   });
+
+  it("stores who pays; the recipient's amount is one total (ADR 0025, #464)", async () => {
+    const recipient = await book("alice", { ...(await order()), codMillimes: 20_000, payer: "recipient" });
+    expect(recipient.status).toBe(201);
+    expect(recipient.body).toMatchObject({ payer: "recipient", amountDueMillimes: 27_000, pickupFeeMillimes: 0 });
+    const sender = await book("alice", await order());
+    expect(sender.body).toMatchObject({ payer: "sender", amountDueMillimes: 0, pickupFeeMillimes: 7000 });
+    expect((await book("alice", { ...(await order()), payer: "nobody" })).status).toBe(400);
+    const { rows } = await q<{ payer: string }>("select payer from orders where id = $1", [recipient.body.id]);
+    expect(rows[0].payer).toBe("recipient");
+  });
 });

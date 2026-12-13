@@ -790,6 +790,17 @@ export interface CreateQuoteInput {
   slotId?: string;
 }
 
+/**
+ * Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.
+ */
+export type OrderPayer = typeof OrderPayer[keyof typeof OrderPayer];
+
+
+export const OrderPayer = {
+  sender: 'sender',
+  recipient: 'recipient',
+} as const;
+
 export interface CreateOrderInput {
   /** An unexpired quote of the caller (POST /v1/quotes). */
   quoteId: string;
@@ -813,6 +824,8 @@ export interface CreateOrderInput {
      * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
      */
   termsVersion: string;
+  /** Who pays the delivery (ADR 0025, #464). Absent = `sender`, for clients that don't ask yet. The price is the same either way. */
+  payer?: OrderPayer;
 }
 
 /**
@@ -961,6 +974,16 @@ export interface OrderCash {
   remittedAt: string | null;
   /** @nullable */
   remittanceRef: string | null;
+  payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount (ADR 0025). */
+  amountDueMillimes: number;
+  /** What the sender pays at pickup (the delivery price when `payer` is `sender`). */
+  pickupFeeMillimes: number;
+  /**
+     * When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).
+     * @nullable
+     */
+  pickupFeeCollectedAt: string | null;
 }
 
 export type CashOrderDayItemsItem = {
@@ -1048,6 +1071,8 @@ export interface TrackedParcel {
   /** Status changes, oldest first (no actors, no reasons). */
   timeline: TrackedParcelTimelineItem[];
   updatedAt: string;
+  /** What the recipient pays at delivery, as one amount (goods value plus the delivery price when the recipient pays it; ADR 0025). 0 = nothing to pay. Never split into parts. */
+  amountDueMillimes: number;
 }
 
 export interface OrderShare {
@@ -1078,6 +1103,11 @@ export interface Order {
   codMillimes: number;
   createdAt: string;
   updatedAt: string;
+  payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. */
+  amountDueMillimes: number;
+  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). */
+  pickupFeeMillimes: number;
 }
 
 export interface OrderList {
@@ -1503,6 +1533,11 @@ export interface CourierJob {
   codMillimes: number;
   /** Delivering needs the recipient's code. */
   needsDeliveryCode: boolean;
+  payer: OrderPayer;
+  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). */
+  collectAtPickupMillimes: number;
+  /** Cash to collect from the recipient at delivery, as one amount (ADR 0025). */
+  collectAtDeliveryMillimes: number;
 }
 
 export interface CourierJobChange {

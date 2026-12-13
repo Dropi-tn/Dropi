@@ -37,10 +37,17 @@ describe.skipIf(!hasDb)("pilot cash on delivery (#169)", () => {
     await q("insert into runtime_config (key, value) values ('pilot_cash', $1)", [JSON.stringify(on)]);
     flagsModule.flags.reset();
   };
-  const order = async (opts: { sender: Who; courier: string; status?: string; price?: number; cod?: number }) => {
+  const order = async (opts: {
+    sender: Who;
+    courier: string;
+    status?: string;
+    price?: number;
+    cod?: number;
+    payer?: "sender" | "recipient";
+  }) => {
     const { rows } = await q<{ id: string }>(
-      `insert into orders (public_code, status, customer_id, courier_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, cod_millimes)
-       values ($1, $2, $3, $4, $5, $5, $6, $6, 'small', $7, $8, $9) returning id`,
+      `insert into orders (public_code, status, customer_id, courier_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, cod_millimes, payer)
+       values ($1, $2, $3, $4, $5, $5, $6, $6, 'small', $7, $8, $9, $10) returning id`,
       [
         `${run.toUpperCase()}-${++n}`,
         opts.status ?? "delivered",
@@ -51,6 +58,7 @@ describe.skipIf(!hasDb)("pilot cash on delivery (#169)", () => {
         ids.table,
         opts.price ?? 7000,
         opts.cod ?? 50_000,
+        opts.payer ?? "sender",
       ],
     );
     return rows[0].id;
@@ -235,5 +243,61 @@ describe.skipIf(!hasDb)("pilot cash on delivery (#169)", () => {
     );
     await setCash(true);
     expect((await request(app).get("/api/v1/config")).body).toMatchObject({ maxCodMillimes: 500_000 });
+  });
+
+  describe("who pays (ADR 0025, #464)", () => {
+    const pickupFee = (id: string, who: Who = "ops") =>
+      request(app).post(`/api/v1/ops/orders/${id}/pickup-fee`).set("Authorization", as(who)).send({});
+
+    it("recipient pays: one amount at delivery (goods + fee), the fee is kept from it", async () => {
+      const id = await order({ sender: "sender1", courier: ids.courierA, price: 7000, cod: 20_000, payer: "recipient" });
+      const res = await collect(id, { amountMillimes: 27_000 });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        payer: "recipient",
+        amountDueMillimes: 27_000,
+        pickupFeeMillimes: 0,
+        pickupFeeCollectedAt: null,
+        dueToSenderMillimes: 20_000,
+      });
+      expect((await pickupFee(id)).body.details).toEqual({ reason: "recipient_pays" });
+    });
+
+    it("recipient pays with no goods value: the fee is still cash to collect at delivery", async () => {
+      const id = await order({ sender: "sender1", courier: ids.courierA, price: 7000, cod: 0, payer: "recipient" });
+      const res = await collect(id, { amountMillimes: 7000 });
+      expect(res.body).toMatchObject({ amountDueMillimes: 7000, dueToSenderMillimes: 0 });
+    });
+
+    it("sender pays at pickup: recorded once, then the whole delivery cash is the sender's", async () => {
+      const id = await order({ sender: "sender2", courier: ids.courierB, status: "picked_up", price: 8000, cod: 30_000 });
+      const first = await pickupFee(id);
+      expect(first.status).toBe(200);
+      expect(first.body).toMatchObject({ payer: "sender", pickupFeeMillimes: 8000, amountDueMillimes: 30_000 });
+      expect(first.body.pickupFeeCollectedAt).toEqual(expect.any(String));
+      const again = await pickupFee(id, "admin");
+      expect(again.body.pickupFeeCollectedAt).toBe(first.body.pickupFeeCollectedAt);
+      const audit = await q("select action, summary from audit_events where entity_id = $1 and action = 'order.fee_collected'", [
+        id,
+      ]);
+      expect(audit.rows).toEqual([{ action: "order.fee_collected", summary: { amountMillimes: 8000 } }]);
+      await q("update orders set status = 'delivered' where id = $1", [id]);
+      const delivered = await collect(id, { amountMillimes: 30_000 });
+      expect(delivered.body).toMatchObject({ dueToSenderMillimes: 30_000 });
+    });
+
+    it("sender pays but the fee was not collected at pickup: it is kept from the delivery cash, as before", async () => {
+      const id = await order({ sender: "sender2", courier: ids.courierB, price: 7000, cod: 30_000 });
+      expect((await collect(id, { amountMillimes: 30_000 })).body).toMatchObject({ dueToSenderMillimes: 23_000 });
+      // Too late to record a pickup fee: it was taken from the delivery cash.
+      expect((await pickupFee(id)).body.details).toEqual({ reason: "cash_already_recorded" });
+    });
+
+    it("refuses a pickup fee before the parcel was handed over, and for staff without the cash roles", async () => {
+      const id = await order({ sender: "sender1", courier: ids.courierA, status: "booked", cod: 0 });
+      expect((await pickupFee(id)).body.details).toEqual({ reason: "not_picked_up" });
+      expect((await pickupFee(id, "support")).status).toBe(403);
+      expect((await pickupFee(randomUUID())).status).toBe(404);
+    });
   });
 });

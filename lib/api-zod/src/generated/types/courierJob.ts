@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AddressSnapshot } from './addressSnapshot';
+import type { OrderPayer } from './orderPayer';
 import type { OrderSlot } from './orderSlot';
 import type { OrderStatus } from './orderStatus';
 import type { ParcelSize } from './parcelSize';
@@ -27,4 +28,9 @@ export interface CourierJob {
   codMillimes: number;
   /** Delivering needs the recipient's code. */
   needsDeliveryCode: boolean;
+  payer: OrderPayer;
+  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). */
+  collectAtPickupMillimes: number;
+  /** Cash to collect from the recipient at delivery, as one amount (ADR 0025). */
+  collectAtDeliveryMillimes: number;
 }

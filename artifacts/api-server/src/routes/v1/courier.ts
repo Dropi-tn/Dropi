@@ -7,13 +7,15 @@ import {
   RecordCourierCashCollectionBody,
   RecordCourierCashCollectionParams,
   RecordCourierCashCollectionResponse,
+  RecordCourierPickupFeeParams,
+  RecordCourierPickupFeeResponse,
   SetCourierJobStatusBody,
   SetCourierJobStatusParams,
   SetCourierJobStatusResponse,
   StartCourierShiftResponse,
 } from "@workspace/api-zod";
 import { ApiHttpError, notFound } from "../../lib/api-error";
-import { recordCourierCollection } from "../../lib/cash";
+import { recordCourierCollection, recordPickupFee } from "../../lib/cash";
 import { declareClose } from "../../lib/cash/closes";
 import { tunisBusinessDate } from "../../lib/ledger";
 import { courierOf, endShift, listJobs, setJobStatus, startShift } from "../../lib/courier";
@@ -34,7 +36,7 @@ const invalid = (error: { issues: { path: PropertyKey[] }[] }) =>
   });
 
 // Cash in the ledger (#180): only with the `courier_cash` setting on.
-router.use(["/courier/jobs/:id/cash-collection", "/courier/cash"], async (_req, _res, next) => {
+router.use(["/courier/jobs/:id/cash-collection", "/courier/jobs/:id/pickup-fee", "/courier/cash"], async (_req, _res, next) => {
   if (!(await flags.get()).courier_cash) {
     next(new ApiHttpError(503, "unavailable", "Cash recording is not open.", { reason: "cash_disabled" }));
     return;
@@ -82,6 +84,14 @@ router.post("/courier/jobs/:id/cash-collection", idempotent({ required: true }),
   const actor = { userId: principalOf(req).userId, role: "courier" as const };
   const cash = await recordCourierCollection(await courierIdOf(req), params.data.id, body.data.amountMillimes, actor, req);
   res.json(RecordCourierCashCollectionResponse.parse(cash));
+});
+
+router.post("/courier/jobs/:id/pickup-fee", idempotent({ required: true }), async (req, res) => {
+  const params = RecordCourierPickupFeeParams.safeParse(req.params);
+  if (!params.success) throw notFound();
+  const actor = { userId: principalOf(req).userId, role: "courier" as const };
+  const cash = await recordPickupFee(params.data.id, actor, { courierId: await courierIdOf(req), req });
+  res.json(RecordCourierPickupFeeResponse.parse(cash));
 });
 
 router.post("/courier/cash/close", idempotent({ required: true }), async (req, res) => {
