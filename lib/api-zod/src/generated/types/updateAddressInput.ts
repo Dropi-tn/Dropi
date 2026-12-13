@@ -45,13 +45,14 @@ export interface UpdateAddressInput {
      */
   zoneCode?: string | null;
   /**
-     * @minLength 1
+     * Optional contact at this address; null clears it (the account holder).
      * @maxLength 120
+     * @nullable
      */
-  recipientName?: string;
+  recipientName?: string | null;
   /**
-     * @minLength 8
      * @maxLength 30
+     * @nullable
      */
-  recipientPhone?: string;
+  recipientPhone?: string | null;
 }

@@ -31,12 +31,15 @@ describe("address form (#138)", () => {
     expect(validate({ ...filled, recipientPhone: "+216 20 123 456" })).toEqual({});
   });
 
-  it("requires governorate, landmark, recipient name and phone", () => {
+  it("requires governorate and landmark; the contact is optional (ADR 0025)", () => {
     expect(validate({ ...EMPTY, label: "x" })).toEqual({
       governorate: "fieldRequired",
       landmark: "fieldRequired",
-      recipientName: "fieldRequired",
-      recipientPhone: "fieldRequired",
+    });
+    expect(validate({ ...filled, recipientName: "", recipientPhone: "" })).toEqual({});
+    expect(toPayload({ ...filled, recipientName: " ", recipientPhone: "" })).toMatchObject({
+      recipientName: null,
+      recipientPhone: null,
     });
     expect(validate({ ...filled, landmark: "   " })).toEqual({ landmark: "fieldRequired" });
   });

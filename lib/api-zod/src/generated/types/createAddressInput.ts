@@ -46,14 +46,15 @@ export interface CreateAddressInput {
      */
   zoneCode?: string | null;
   /**
-     * @minLength 1
+     * Optional contact at this address; omit or null for the account holder (ADR 0025).
      * @maxLength 120
+     * @nullable
      */
-  recipientName: string;
+  recipientName?: string | null;
   /**
-     * Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.
-     * @minLength 8
+     * Optional contact phone; omit or null for the account holder's phone. Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.
      * @maxLength 30
+     * @nullable
      */
-  recipientPhone: string;
+  recipientPhone?: string | null;
 }

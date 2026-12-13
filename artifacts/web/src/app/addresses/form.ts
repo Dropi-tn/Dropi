@@ -42,8 +42,8 @@ export function fromAddress(a: Address): AddressFormValues {
     street: a.street ?? "",
     landmark: a.landmark,
     zoneCode: a.zoneCode ?? "",
-    recipientName: a.recipientName,
-    recipientPhone: a.recipientPhoneE164.replace(/^\+216/, ""),
+    recipientName: a.recipientName ?? "",
+    recipientPhone: (a.recipientPhoneE164 ?? "").replace(/^\+216/, ""),
   };
 }
 
@@ -58,8 +58,9 @@ export function toPayload(v: AddressFormValues): CreateAddressInput {
     street: opt(v.street),
     landmark: v.landmark.trim(),
     zoneCode: v.zoneCode || null,
-    recipientName: v.recipientName.trim(),
-    recipientPhone: v.recipientPhone.trim(),
+    // Optional contact at the user's own address (ADR 0025); blank = the account holder.
+    recipientName: opt(v.recipientName),
+    recipientPhone: opt(v.recipientPhone),
   };
 }
 
@@ -77,8 +78,9 @@ export function validate(v: AddressFormValues): FieldErrors {
       errors[field] = issue.code === "too_small" ? "fieldRequired" : issue.code === "too_big" ? "fieldTooLong" : "fieldInvalid";
     }
   }
-  if (!payload.recipientPhone) errors.recipientPhone = "fieldRequired";
-  else if (!/^[2-9]/.test(nationalDigits(payload.recipientPhone) ?? "")) errors.recipientPhone = "addressPhoneInvalid";
+  if (payload.recipientPhone && !/^[2-9]/.test(nationalDigits(payload.recipientPhone) ?? "")) {
+    errors.recipientPhone = "addressPhoneInvalid";
+  }
   return errors;
 }
 

@@ -87,9 +87,11 @@ function AddressItem({ address: a, onDeleted }: { address: Address; onDeleted: (
       </h2>
       {a.label && <p>{place}</p>}
       <p className="text-muted">{a.landmark}</p>
-      <p className="text-sm text-muted">
-        {t("addressFor", { name: a.recipientName })} · {ltr(formatPhone(a.recipientPhoneE164.replace(/^\+216/, "")))}
-      </p>
+      {a.recipientName && a.recipientPhoneE164 && (
+        <p className="text-sm text-muted">
+          {t("addressFor", { name: a.recipientName })} · {ltr(formatPhone(a.recipientPhoneE164.replace(/^\+216/, "")))}
+        </p>
+      )}
       {remove.isError && <Alert>{t(errorMessageId(apiReason(remove.error)))}</Alert>}
       <div className="flex flex-wrap items-center gap-4 pt-1">
         <Link href={`/addresses/${a.id}`} className={buttonClass("link")}>

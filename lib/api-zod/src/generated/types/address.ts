@@ -29,9 +29,16 @@ export interface Address {
      * @nullable
      */
   zoneCode: string | null;
-  recipientName: string;
-  /** Recipient phone in E.164 (Tunisian number). */
-  recipientPhoneE164: string;
+  /**
+     * Optional contact at this address (the sender's own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.
+     * @nullable
+     */
+  recipientName: string | null;
+  /**
+     * Optional contact phone at this address in E.164. Null = the account holder's phone.
+     * @nullable
+     */
+  recipientPhoneE164: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

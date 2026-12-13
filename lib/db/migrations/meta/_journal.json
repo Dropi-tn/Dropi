@@ -190,6 +190,13 @@
       "when": 1797075547051,
       "tag": "0026_courier_cash_closes",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797122222403,
+      "tag": "0027_addresses_own_contact_optional",
+      "breakpoints": true
     }
   ]
 }

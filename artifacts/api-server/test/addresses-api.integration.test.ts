@@ -112,9 +112,23 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
     }
     const missing = await request(app).post("/api/v1/addresses").set("Authorization", as("alice")).send({});
     expect(missing.status).toBe(400);
-    expect(missing.body.details.invalid).toEqual(
-      expect.arrayContaining(["governorate", "landmark", "recipientName", "recipientPhone"]),
-    );
+    // Own addresses (ADR 0025): only the place is required; the contact is optional.
+    expect([...missing.body.details.invalid].sort()).toEqual(["governorate", "landmark"]);
+  });
+
+  it("saves an own address without a contact (ADR 0025, #462)", async () => {
+    const res = await request(app)
+      .post("/api/v1/addresses")
+      .set("Authorization", as("alice"))
+      .send({ governorate: "Tunis", landmark: "Près de la poste", recipientName: null, recipientPhone: null });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ governorate: "Tunis", recipientName: null, recipientPhoneE164: null });
+    const bare = await request(app)
+      .post("/api/v1/addresses")
+      .set("Authorization", as("alice"))
+      .send({ governorate: "Tunis", landmark: "Près du lycée" });
+    expect(bare.status).toBe(201);
+    expect(bare.body).toMatchObject({ recipientName: null, recipientPhoneE164: null });
   });
 
   it("authorization matrix: another user's address is a 404 on every endpoint, and stays unchanged", async () => {
@@ -147,7 +161,7 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
     expect(unprovisioned.body.details).toEqual({ reason: "not_provisioned" });
   });
 
-  it("updates only the fields sent; null clears optional fields; required fields cannot be cleared", async () => {
+  it("updates only the fields sent; null clears optional fields (contact included); required fields cannot be cleared", async () => {
     const created = (await create("alice", { zoneCode: activeZone, pin: { lat: 36.8, lng: 10.1 }, street: "Rue 1" })).body;
     const auth = as("alice");
     const res = await request(app)
@@ -167,11 +181,18 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
     });
     expect(new Date(res.body.updatedAt).getTime()).toBeGreaterThanOrEqual(new Date(created.updatedAt).getTime());
 
-    for (const cleared of [{ landmark: null }, { governorate: null }, { recipientName: "  " }, { recipientPhone: null }]) {
+    for (const cleared of [{ landmark: null }, { governorate: null }]) {
       const bad = await request(app).patch(`/api/v1/addresses/${created.id}`).set("Authorization", auth).send(cleared);
       expect(bad.status, JSON.stringify(cleared)).toBe(400);
       expect(bad.body.code).toBe("validation_failed");
     }
+    // The optional contact can be cleared: null (or blank) means the account holder.
+    const noContact = await request(app)
+      .patch(`/api/v1/addresses/${created.id}`)
+      .set("Authorization", auth)
+      .send({ recipientName: "  ", recipientPhone: null });
+    expect(noContact.status).toBe(200);
+    expect(noContact.body).toMatchObject({ recipientName: null, recipientPhoneE164: null });
   });
 
   it("deletes softly: gone from the list and the API, kept in the table", async () => {

@@ -16,6 +16,11 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-13
+- **Added:** `POST /api/v1/orders` takes `dropoff`, the recipient's address, name and phone typed for this order (ADR 0025, #462). It is copied into the order and never saved to the caller's addresses, and its zone is the quote's delivery zone (quote with `deliveryZoneCode`). Give exactly one of `dropoff` and `deliveryAddressId`, otherwise 400 `validation_failed`.
+- **Deprecated:** `deliveryAddressId` on `POST /api/v1/orders` (ADR 0025). Send `dropoff` instead. It still works for an address that has a contact, and is removed in a later contract step.
+- **Changed:** saved addresses are the caller's own (ADR 0025). On `POST`/`PATCH /api/v1/addresses`, `recipientName` and `recipientPhone` are optional: a contact at that address, where null means the account holder. In `Address`, `recipientName` and `recipientPhoneE164` can be `null` for addresses saved without a contact. The booking uses the account holder's phone as the pickup contact when the address has none.
+
 ## 2026-12-12
 - **Added:** `GET /api/v1/config` answers `courierCash` (setting `courier_cash`, off by default; #451): the courier app offers its cash steps (record the cash collected, declare the day's handover) only when it is on.
 - **Added:** `GET /api/v1/ops/cash/orders?date=YYYY-MM-DD` (#449), roles `ops`/`admin`, behind `pilot_cash`: the cash-on-delivery orders delivered on a Tunis day with their cash state (`OrderCash`), courier and delivery time, for the console's cash page.

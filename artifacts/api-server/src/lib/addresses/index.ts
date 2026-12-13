@@ -9,7 +9,7 @@ import { decodeCursor, encodeCursor } from "../pagination";
 // found: 404, the same answer as for a missing id (ADR 0006, no existence leak).
 // Deleting is a soft delete (`deleted_at`); orders keep their own address copy.
 //
-// Personal data (recipient name and phone, address, pin): never logged or audited.
+// Personal data (optional contact name and phone, address, pin): never logged or audited.
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -26,11 +26,11 @@ export type AddressFields = {
   street?: string | null;
   pin?: AddressPin | null;
   zoneCode?: string | null;
-  recipientName?: string;
-  recipientPhone?: string;
+  // Optional contact at the user's own address (ADR 0025); null = the account holder.
+  recipientName?: string | null;
+  recipientPhone?: string | null;
 };
-export type CreateAddressFields = AddressFields &
-  Required<Pick<AddressFields, "governorate" | "landmark" | "recipientName" | "recipientPhone">>;
+export type CreateAddressFields = AddressFields & Required<Pick<AddressFields, "governorate" | "landmark">>;
 
 const invalid = (paths: string[]) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: paths });
 
@@ -71,11 +71,11 @@ const owned = (userId: string, id?: string) =>
 async function toColumns(fields: AddressFields, executor: Tx | typeof db) {
   const values: Partial<typeof addressesTable.$inferInsert> = {};
   const bad: string[] = [];
-  const optional = (key: "label" | "delegation" | "area" | "street") => {
+  const optional = (key: "label" | "delegation" | "area" | "street" | "recipientName") => {
     const value = fields[key];
     if (value !== undefined) values[key] = value === null || !value.trim() ? null : value.trim();
   };
-  const required = (key: "governorate" | "landmark" | "recipientName") => {
+  const required = (key: "governorate" | "landmark") => {
     const value = fields[key];
     if (value === undefined) return;
     if (!value.trim()) bad.push(key);
@@ -87,9 +87,11 @@ async function toColumns(fields: AddressFields, executor: Tx | typeof db) {
   optional("street");
   required("governorate");
   required("landmark");
-  required("recipientName");
+  optional("recipientName");
 
-  if (fields.recipientPhone !== undefined) {
+  if (fields.recipientPhone === null || (fields.recipientPhone !== undefined && !fields.recipientPhone.trim())) {
+    values.recipientPhoneE164 = null;
+  } else if (fields.recipientPhone !== undefined) {
     const phone = normalizeTunisianPhone(fields.recipientPhone);
     if (phone) values.recipientPhoneE164 = phone;
     else bad.push("recipientPhone");
@@ -176,8 +178,6 @@ export async function createAddress(userId: string, fields: CreateAddressFields)
         userId,
         governorate: values.governorate!,
         landmark: values.landmark!,
-        recipientName: values.recipientName!,
-        recipientPhoneE164: values.recipientPhoneE164!,
       })
       .returning({ id: addressesTable.id });
     return (await getOwned(userId, created.id, tx))!;

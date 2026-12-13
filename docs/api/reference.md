@@ -1475,8 +1475,8 @@ Request body (`application/json`, required): [SmsResendInput](#smsresendinput)
 | `street` | string \| null | yes |  |
 | `pin` | [AddressPin](#addresspin) \| null | yes |  |
 | `zoneCode` | string \| null | yes | Served zone (GET /v1/zones), or null when not served yet. |
-| `recipientName` | string | yes |  |
-| `recipientPhoneE164` | string | yes | Recipient phone in E.164 (Tunisian number). |
+| `recipientName` | string \| null | yes | Optional contact at this address (the sender's own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here. |
+| `recipientPhoneE164` | string \| null | yes | Optional contact phone at this address in E.164. Null = the account holder's phone. |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 
@@ -1748,16 +1748,17 @@ Type: map of string.
 | `street` | string \| null | no | max length `200` |
 | `pin` | [AddressPin](#addresspin) \| null | no |  |
 | `zoneCode` | string \| null | no | An active zone code from GET /v1/zones.; max length `40` |
-| `recipientName` | string | yes | min length `1`, max length `120` |
-| `recipientPhone` | string | yes | Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.; min length `8`, max length `30` |
+| `recipientName` | string \| null | no | Optional contact at this address; omit or null for the account holder (ADR 0025).; max length `120` |
+| `recipientPhone` | string \| null | no | Optional contact phone; omit or null for the account holder's phone. Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.; max length `30` |
 
 ### CreateOrderInput
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `quoteId` | string (uuid) | yes | An unexpired quote of the caller (POST /v1/quotes). |
-| `pickupAddressId` | string (uuid) | yes | One of the caller's addresses, in the quote's pickup zone. |
-| `deliveryAddressId` | string (uuid) | yes | One of the caller's addresses, in the quote's delivery zone. |
+| `pickupAddressId` | string (uuid) | yes | One of the caller's own addresses, in the quote's pickup zone. |
+| `dropoff` | [DropoffInput](#dropoffinput) | no |  |
+| `deliveryAddressId` | string (uuid) | no | Deprecated (ADR 0025): send `dropoff` instead. One of the caller's addresses with a contact, in the quote's delivery zone. Give exactly one of `dropoff` and `deliveryAddressId`. |
 | `slotId` | string | yes | A future pickup slot of the pickup zone (GET /v1/slots).; pattern `^[0-9]{1,15}$` |
 | `codMillimes` | integer | no | Cash the courier collects from the recipient for the sender (cash on delivery). 0 or absent = none.; min `0`, max `10000000` |
 | `termsVersion` | string | yes | The terms of service version (`termsVersion` of GET /v1/config, text at /terms) the customer accepted for this booking; stored on the order (#150). Another version answers 409 `terms_outdated`.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
@@ -1779,6 +1780,21 @@ Type: map of string.
 | `deliveryZoneCode` | string | no | pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
 | `slotId` | string | no | A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.; pattern `^[0-9]{1,15}$` |
+
+### DropoffInput
+
+The recipient's address, name and phone, typed for this order (ADR 0025). Copied into the order and never saved to the caller's addresses. Its zone is the quote's delivery zone (quote with `deliveryZoneCode`).
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `governorate` | string | yes | min length `1`, max length `60` |
+| `delegation` | string \| null | no | max length `100` |
+| `area` | string \| null | no | max length `100` |
+| `landmark` | string | yes | min length `1`, max length `200` |
+| `street` | string \| null | no | max length `200` |
+| `pin` | [AddressPin](#addresspin) \| null | no |  |
+| `recipientName` | string | yes | min length `1`, max length `120` |
+| `recipientPhone` | string | yes | Tunisian number in any common form; stored as E.164.; min length `8`, max length `30` |
 
 ### ErrorCode
 
@@ -2279,8 +2295,8 @@ Exactly one of `phone` or `code`.
 | `street` | string \| null | no | max length `200` |
 | `pin` | [AddressPin](#addresspin) \| null | no |  |
 | `zoneCode` | string \| null | no | max length `40` |
-| `recipientName` | string | no | min length `1`, max length `120` |
-| `recipientPhone` | string | no | min length `8`, max length `30` |
+| `recipientName` | string \| null | no | Optional contact at this address; null clears it (the account holder).; max length `120` |
+| `recipientPhone` | string \| null | no | max length `30` |
 
 ### UpdateMeInput
 

@@ -5,16 +5,18 @@ import { z } from "zod/v4";
 import { usersTable } from "./users";
 import { zonesTable } from "./zones";
 
-// Saved addresses of a user (#100, epic #9). Tunisian addresses are informal, so a
-// landmark ("near the Total station") and the recipient's phone are mandatory, and a
-// map pin is optional. `zone_id` is set server-side from the governorate/pin when the
+// Saved addresses of a user (#100, epic #9): the user's OWN addresses (ADR 0025).
+// Recipients are typed on each order and live only in the order's snapshot. Tunisian
+// addresses are informal, so a landmark ("near the Total station") is mandatory, and a
+// map pin is optional. `recipient_name` / `recipient_phone_e164` are an optional contact
+// at this address (null = the account holder); nullable since ADR 0025, dropped later. `zone_id` is set server-side from the governorate/pin when the
 // address falls in a served zone (null = not served yet).
 //
 // Rows are never hard-deleted by the app: `deleted_at` hides an address from the
 // user, while orders keep their own snapshot of the address (copied at booking), so
 // deleting an address never changes a past order.
 //
-// Personal data: recipient name and phone, the address itself and the coordinates.
+// Personal data: optional contact name and phone, the address itself and the coordinates.
 // Listed in the retention register (docs/privacy/retention.md).
 export const addressesTable = pgTable(
   "addresses",
@@ -33,8 +35,8 @@ export const addressesTable = pgTable(
     lat: doublePrecision("lat"),
     lng: doublePrecision("lng"),
     zoneId: uuid("zone_id").references(() => zonesTable.id),
-    recipientName: text("recipient_name").notNull(),
-    recipientPhoneE164: text("recipient_phone_e164").notNull(),
+    recipientName: text("recipient_name"),
+    recipientPhoneE164: text("recipient_phone_e164"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

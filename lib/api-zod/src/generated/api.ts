@@ -1151,8 +1151,8 @@ export const ListAddressesResponse = zod.object({
   "lng": zod.number().min(listAddressesResponseItemsItemPinOneLngMin).max(listAddressesResponseItemsItemPinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
   "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
-  "recipientName": zod.string(),
-  "recipientPhoneE164": zod.string().describe('Recipient phone in E.164 (Tunisian number).'),
+  "recipientName": zod.string().nullable().describe('Optional contact at this address (the sender\'s own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.'),
+  "recipientPhoneE164": zod.string().nullable().describe('Optional contact phone at this address in E.164. Null = the account holder\'s phone.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1190,10 +1190,8 @@ export const createAddressBodyPinOneLngMax = 180;
 
 export const createAddressBodyZoneCodeMax = 40;
 
-export const createAddressBodyRecipientNameMin = 1;
 export const createAddressBodyRecipientNameMax = 120;
 
-export const createAddressBodyRecipientPhoneMin = 8;
 export const createAddressBodyRecipientPhoneMax = 30;
 
 
@@ -1210,8 +1208,8 @@ export const CreateAddressBody = zod.object({
   "lng": zod.number().min(createAddressBodyPinOneLngMin).max(createAddressBodyPinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]).optional(),
   "zoneCode": zod.string().max(createAddressBodyZoneCodeMax).nullish().describe('An active zone code from GET /v1/zones.'),
-  "recipientName": zod.string().min(createAddressBodyRecipientNameMin).max(createAddressBodyRecipientNameMax),
-  "recipientPhone": zod.string().min(createAddressBodyRecipientPhoneMin).max(createAddressBodyRecipientPhoneMax).describe('Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.')
+  "recipientName": zod.string().max(createAddressBodyRecipientNameMax).nullish().describe('Optional contact at this address; omit or null for the account holder (ADR 0025).'),
+  "recipientPhone": zod.string().max(createAddressBodyRecipientPhoneMax).nullish().describe('Optional contact phone; omit or null for the account holder\'s phone. Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.')
 })
 
 export const createAddressResponsePinOneLatMin = -90;
@@ -1235,8 +1233,8 @@ export const CreateAddressResponse = zod.object({
   "lng": zod.number().min(createAddressResponsePinOneLngMin).max(createAddressResponsePinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
   "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
-  "recipientName": zod.string(),
-  "recipientPhoneE164": zod.string().describe('Recipient phone in E.164 (Tunisian number).'),
+  "recipientName": zod.string().nullable().describe('Optional contact at this address (the sender\'s own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.'),
+  "recipientPhoneE164": zod.string().nullable().describe('Optional contact phone at this address in E.164. Null = the account holder\'s phone.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1270,8 +1268,8 @@ export const GetAddressResponse = zod.object({
   "lng": zod.number().min(getAddressResponsePinOneLngMin).max(getAddressResponsePinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
   "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
-  "recipientName": zod.string(),
-  "recipientPhoneE164": zod.string().describe('Recipient phone in E.164 (Tunisian number).'),
+  "recipientName": zod.string().nullable().describe('Optional contact at this address (the sender\'s own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.'),
+  "recipientPhoneE164": zod.string().nullable().describe('Optional contact phone at this address in E.164. Null = the account holder\'s phone.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1307,10 +1305,8 @@ export const updateAddressBodyPinOneLngMax = 180;
 
 export const updateAddressBodyZoneCodeMax = 40;
 
-export const updateAddressBodyRecipientNameMin = 1;
 export const updateAddressBodyRecipientNameMax = 120;
 
-export const updateAddressBodyRecipientPhoneMin = 8;
 export const updateAddressBodyRecipientPhoneMax = 30;
 
 
@@ -1327,8 +1323,8 @@ export const UpdateAddressBody = zod.object({
   "lng": zod.number().min(updateAddressBodyPinOneLngMin).max(updateAddressBodyPinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]).optional(),
   "zoneCode": zod.string().max(updateAddressBodyZoneCodeMax).nullish(),
-  "recipientName": zod.string().min(updateAddressBodyRecipientNameMin).max(updateAddressBodyRecipientNameMax).optional(),
-  "recipientPhone": zod.string().min(updateAddressBodyRecipientPhoneMin).max(updateAddressBodyRecipientPhoneMax).optional()
+  "recipientName": zod.string().max(updateAddressBodyRecipientNameMax).nullish().describe('Optional contact at this address; null clears it (the account holder).'),
+  "recipientPhone": zod.string().max(updateAddressBodyRecipientPhoneMax).nullish()
 })
 
 export const updateAddressResponsePinOneLatMin = -90;
@@ -1352,8 +1348,8 @@ export const UpdateAddressResponse = zod.object({
   "lng": zod.number().min(updateAddressResponsePinOneLngMin).max(updateAddressResponsePinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
   "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
-  "recipientName": zod.string(),
-  "recipientPhoneE164": zod.string().describe('Recipient phone in E.164 (Tunisian number).'),
+  "recipientName": zod.string().nullable().describe('Optional contact at this address (the sender\'s own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.'),
+  "recipientPhoneE164": zod.string().nullable().describe('Optional contact phone at this address in E.164. Null = the account holder\'s phone.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1549,6 +1545,30 @@ export const CreateOrderHeader = zod.object({
   "Idempotency-Key": zod.uuid().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
 })
 
+export const createOrderBodyDropoffGovernorateMin = 1;
+export const createOrderBodyDropoffGovernorateMax = 60;
+
+export const createOrderBodyDropoffDelegationMax = 100;
+
+export const createOrderBodyDropoffAreaMax = 100;
+
+export const createOrderBodyDropoffLandmarkMin = 1;
+export const createOrderBodyDropoffLandmarkMax = 200;
+
+export const createOrderBodyDropoffStreetMax = 200;
+
+export const createOrderBodyDropoffPinOneLatMin = -90;
+export const createOrderBodyDropoffPinOneLatMax = 90;
+
+export const createOrderBodyDropoffPinOneLngMin = -180;
+export const createOrderBodyDropoffPinOneLngMax = 180;
+
+export const createOrderBodyDropoffRecipientNameMin = 1;
+export const createOrderBodyDropoffRecipientNameMax = 120;
+
+export const createOrderBodyDropoffRecipientPhoneMin = 8;
+export const createOrderBodyDropoffRecipientPhoneMax = 30;
+
 export const createOrderBodySlotIdRegExp = new RegExp('^[0-9]{1,15}$');
 export const createOrderBodyCodMillimesMin = 0;
 export const createOrderBodyCodMillimesMax = 10000000;
@@ -1558,8 +1578,21 @@ export const createOrderBodyTermsVersionRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-
 
 export const CreateOrderBody = zod.object({
   "quoteId": zod.uuid().describe('An unexpired quote of the caller (POST /v1/quotes).'),
-  "pickupAddressId": zod.uuid().describe('One of the caller\'s addresses, in the quote\'s pickup zone.'),
-  "deliveryAddressId": zod.uuid().describe('One of the caller\'s addresses, in the quote\'s delivery zone.'),
+  "pickupAddressId": zod.uuid().describe('One of the caller\'s own addresses, in the quote\'s pickup zone.'),
+  "dropoff": zod.object({
+  "governorate": zod.string().min(createOrderBodyDropoffGovernorateMin).max(createOrderBodyDropoffGovernorateMax),
+  "delegation": zod.string().max(createOrderBodyDropoffDelegationMax).nullish(),
+  "area": zod.string().max(createOrderBodyDropoffAreaMax).nullish(),
+  "landmark": zod.string().min(createOrderBodyDropoffLandmarkMin).max(createOrderBodyDropoffLandmarkMax),
+  "street": zod.string().max(createOrderBodyDropoffStreetMax).nullish(),
+  "pin": zod.union([zod.object({
+  "lat": zod.number().min(createOrderBodyDropoffPinOneLatMin).max(createOrderBodyDropoffPinOneLatMax),
+  "lng": zod.number().min(createOrderBodyDropoffPinOneLngMin).max(createOrderBodyDropoffPinOneLngMax)
+}).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]).optional(),
+  "recipientName": zod.string().min(createOrderBodyDropoffRecipientNameMin).max(createOrderBodyDropoffRecipientNameMax),
+  "recipientPhone": zod.string().min(createOrderBodyDropoffRecipientPhoneMin).max(createOrderBodyDropoffRecipientPhoneMax).describe('Tunisian number in any common form; stored as E.164.')
+}).optional().describe('The recipient\'s address, name and phone, typed for this order (ADR 0025). Copied into the order and never saved to the caller\'s addresses. Its zone is the quote\'s delivery zone (quote with `deliveryZoneCode`).'),
+  "deliveryAddressId": zod.uuid().optional().describe('Deprecated (ADR 0025): send `dropoff` instead. One of the caller\'s addresses with a contact, in the quote\'s delivery zone. Give exactly one of `dropoff` and `deliveryAddressId`.'),
   "slotId": zod.string().regex(createOrderBodySlotIdRegExp).describe('A future pickup slot of the pickup zone (GET /v1/slots).'),
   "codMillimes": zod.int().min(createOrderBodyCodMillimesMin).max(createOrderBodyCodMillimesMax).optional().describe('Cash the courier collects from the recipient for the sender (cash on delivery). 0 or absent = none.'),
   "termsVersion": zod.string().regex(createOrderBodyTermsVersionRegExp).describe('The terms of service version (`termsVersion` of GET /v1/config, text at /terms) the customer accepted for this booking; stored on the order (#150). Another version answers 409 `terms_outdated`.')

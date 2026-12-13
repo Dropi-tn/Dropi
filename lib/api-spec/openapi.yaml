@@ -3389,10 +3389,13 @@ components:
           type: [string, "null"]
           description: Served zone (GET /v1/zones), or null when not served yet.
         recipientName:
-          type: string
+          type: [string, "null"]
+          description: >-
+            Optional contact at this address (the sender's own address, ADR 0025). Null = the
+            account holder. Recipients are typed on each order, never saved here.
         recipientPhoneE164:
-          type: string
-          description: Recipient phone in E.164 (Tunisian number).
+          type: [string, "null"]
+          description: Optional contact phone at this address in E.164. Null = the account holder's phone.
         createdAt:
           type: string
           format: date-time
@@ -3413,7 +3416,7 @@ components:
     CreateAddressInput:
       type: object
       additionalProperties: false
-      required: [governorate, landmark, recipientName, recipientPhone]
+      required: [governorate, landmark]
       properties:
         label:
           type: [string, "null"]
@@ -3444,14 +3447,14 @@ components:
           maxLength: 40
           description: An active zone code from GET /v1/zones.
         recipientName:
-          type: string
-          minLength: 1
+          type: [string, "null"]
           maxLength: 120
+          description: Optional contact at this address; omit or null for the account holder (ADR 0025).
         recipientPhone:
-          type: string
-          minLength: 8
+          type: [string, "null"]
           maxLength: 30
           description: >-
+            Optional contact phone; omit or null for the account holder's phone.
             Tunisian number in any common form (`20 123 456`, `+216 20 123 456`,
             `00216 20123456`); stored and returned as E.164.
     UpdateAddressInput:
@@ -3486,12 +3489,11 @@ components:
           type: [string, "null"]
           maxLength: 40
         recipientName:
-          type: string
-          minLength: 1
+          type: [string, "null"]
           maxLength: 120
+          description: Optional contact at this address; null clears it (the account holder).
         recipientPhone:
-          type: string
-          minLength: 8
+          type: [string, "null"]
           maxLength: 30
     CreateQuoteInput:
       type: object
@@ -3523,7 +3525,7 @@ components:
     CreateOrderInput:
       type: object
       additionalProperties: false
-      required: [quoteId, pickupAddressId, deliveryAddressId, slotId, termsVersion]
+      required: [quoteId, pickupAddressId, slotId, termsVersion]
       properties:
         quoteId:
           type: string
@@ -3532,11 +3534,17 @@ components:
         pickupAddressId:
           type: string
           format: uuid
-          description: One of the caller's addresses, in the quote's pickup zone.
+          description: One of the caller's own addresses, in the quote's pickup zone.
+        dropoff:
+          $ref: "#/components/schemas/DropoffInput"
         deliveryAddressId:
           type: string
           format: uuid
-          description: One of the caller's addresses, in the quote's delivery zone.
+          deprecated: true
+          description: >-
+            Deprecated (ADR 0025): send `dropoff` instead. One of the caller's addresses with a
+            contact, in the quote's delivery zone. Give exactly one of `dropoff` and
+            `deliveryAddressId`.
         slotId:
           type: string
           pattern: "^[0-9]{1,15}$"
@@ -3553,6 +3561,45 @@ components:
             The terms of service version (`termsVersion` of GET /v1/config, text at /terms) the
             customer accepted for this booking; stored on the order (#150). Another version
             answers 409 `terms_outdated`.
+    DropoffInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        The recipient's address, name and phone, typed for this order (ADR 0025). Copied into
+        the order and never saved to the caller's addresses. Its zone is the quote's delivery
+        zone (quote with `deliveryZoneCode`).
+      required: [governorate, landmark, recipientName, recipientPhone]
+      properties:
+        governorate:
+          type: string
+          minLength: 1
+          maxLength: 60
+        delegation:
+          type: [string, "null"]
+          maxLength: 100
+        area:
+          type: [string, "null"]
+          maxLength: 100
+        landmark:
+          type: string
+          minLength: 1
+          maxLength: 200
+        street:
+          type: [string, "null"]
+          maxLength: 200
+        pin:
+          oneOf:
+            - $ref: "#/components/schemas/AddressPin"
+            - type: "null"
+        recipientName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        recipientPhone:
+          type: string
+          minLength: 8
+          maxLength: 30
+          description: Tunisian number in any common form; stored as E.164.
     RevealContactInput:
       type: object
       additionalProperties: false
