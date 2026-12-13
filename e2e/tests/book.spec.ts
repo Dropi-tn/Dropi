@@ -92,6 +92,10 @@ async function stubBooking(page: Page) {
       pickupAddressId: string;
       deliveryZoneCode: string;
     };
+    // The route has no large price at 10–20 kg: that card is unavailable (#466 out_of_area).
+    if (body.size === "large" && body.weightBracket === "w20") {
+      return route.fulfill({ status: 400, json: { error: "Not served", code: "out_of_area", details: { side: "route" } } });
+    }
     return route.fulfill({
       status: 201,
       json: {
@@ -194,6 +198,9 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await pick(weights.nth(1));
   await expect(sizes).toHaveCount(3);
   await expect(page.getByText(/10[.,]000/)).toBeVisible(); // medium, 2 to 5 kg
+  await pick(weights.nth(3));
+  await expect(sizes.nth(2)).toBeDisabled(); // large is not priced at 10–20 kg on this route
+  await expect(sizes.nth(1)).toBeEnabled();
   await pick(weights.nth(0));
   await expect(page.getByText(/9[.,]000/)).toBeVisible(); // medium, up to 2 kg
   await pick(sizes.nth(1));
