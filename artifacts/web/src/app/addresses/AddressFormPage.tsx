@@ -20,8 +20,10 @@ import { LIST_PARAMS, sendHome } from "./AddressesPage";
 import { EMPTY, fromAddress, serverErrors, toPayload, validate, type AddressFormValues, type FieldName } from "./form";
 import { GOVERNORATES } from "./governorates";
 
-// /app/addresses/new and /app/addresses/:id (#138). Landmark and recipient are
-// required, governorate is a picker, the rest is free text. No map pin yet: the
+// /app/addresses/new and /app/addresses/:id (#138). The user's OWN addresses (ADR 0025,
+// #463): landmark and governorate are required, the contact at the address is optional
+// (empty = the account holder); recipients are typed when booking. Governorate is a
+// picker, the rest is free text. No map pin yet: the
 // tile provider of ADR 0015 is still to be chosen.
 
 export function AddressFormPage({ id }: { id?: string }) {
@@ -185,7 +187,7 @@ function AddressForm({ address }: { address?: Address }) {
           </select>
         </div>
 
-        {field("recipientName", "addressRecipient")}
+        {field("recipientName", "addressRecipient", { hint: "addressRecipientHint" })}
         {field("recipientPhone", "addressRecipientPhone", { hint: "phoneHint", ltrInput: true })}
 
         {Boolean(failure) && !Object.keys(formState.errors).length && (

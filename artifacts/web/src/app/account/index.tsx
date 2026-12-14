@@ -60,6 +60,7 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
       </Link>
       <PageTitle>{t("account.title")}</PageTitle>
       <LanguageSection saved={me.data.lang ?? null} />
+      <AddressesSection />
       <ExportSection />
       <DeleteSection onClosed={onClosed} />
     </section>
@@ -67,6 +68,22 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
 }
 
 const box = "space-y-3 rounded-xl border border-line bg-white p-4";
+
+/** The user's own addresses (#463, ADR 0025): the pickup addresses, managed on /addresses. */
+function AddressesSection() {
+  const t = useT();
+  return (
+    <section className={box} aria-labelledby="account-addresses">
+      <h2 id="account-addresses" className="text-lg font-bold">
+        {t("account.addressesTitle")}
+      </h2>
+      <p className="text-sm text-muted">{t("account.addressesHint")}</p>
+      <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
+        {t("account.addressesLink")}
+      </Link>
+    </section>
+  );
+}
 
 /** The language of the app and of Dropi's SMS (stored on the account, PATCH /v1/me). */
 function LanguageSection({ saved }: { saved: Lang | null }) {

@@ -3,7 +3,8 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, setBookingFlag, test } from "./fixtures";
 import { catalogs, message, signIn } from "./session";
 
-// Booking flow (#151): addresses -> size -> slot -> price -> COD -> confirm. Sign-in
+// Booking flow (#151): addresses -> size -> slot -> price -> COD -> confirm. The pickup
+// is one of the sender's own addresses; the recipient is typed (#463, ADR 0025). Sign-in
 // and the app are real; the booking API answers are stubbed (prices and slots are
 // ops data, and other specs activate price tables in parallel). The order endpoint
 // answers slowly so a double tap lands while the first request is in flight.
@@ -47,12 +48,30 @@ async function pick(radio: Locator) {
   await expect(radio).toBeChecked();
 }
 
+const RECIPIENT = { name: "Amira Trabelsi", phone: "98 765 432", governorate: "Sousse", landmark: "En face de la pharmacie" };
+
+/** Types the recipient of this booking (#463): never one of the saved addresses. */
+async function fillRecipient(page: Page) {
+  await page.locator("#recipient-name").fill(RECIPIENT.name);
+  await page.locator("#recipient-phone").fill(RECIPIENT.phone);
+  await page.locator("#recipient-governorate").selectOption(RECIPIENT.governorate);
+  await page.locator("#recipient-landmark").fill(RECIPIENT.landmark);
+  await page.locator("#recipient-zoneCode").selectOption("e2e-sud");
+}
+
 async function stubBooking(page: Page) {
   const posted: { key: string | null; body: Record<string, unknown> }[] = [];
   await page.route("**/api/v1/config", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), booking: true, maxCodMillimes: 500000 } });
   });
+  await page.route(/\/api\/v1\/zones$/, (route) =>
+    route.fulfill({
+      json: {
+        items: ["e2e-nord", "e2e-sud"].map((code) => ({ code, name: { fr: code, ar: code, en: code } })),
+      },
+    }),
+  );
   await page.route(/\/api\/v1\/addresses(\?.*)?$/, (route) =>
     route.fulfill({ json: { items: [HOME, SHOP, FAR], nextCursor: null } }),
   );
@@ -60,7 +79,7 @@ async function stubBooking(page: Page) {
     const body = route.request().postDataJSON() as {
       size: keyof typeof PRICES;
       pickupAddressId: string;
-      deliveryAddressId: string;
+      deliveryZoneCode: string;
     };
     return route.fulfill({
       status: 201,
@@ -69,7 +88,7 @@ async function stubBooking(page: Page) {
         pickupZoneCode: "e2e-nord",
         deliveryZoneCode: "e2e-sud",
         pickupAddressId: body.pickupAddressId,
-        deliveryAddressId: body.deliveryAddressId,
+        deliveryAddressId: null,
         size: body.size,
         slotId: null,
         lines: [{ kind: "base", amountMillimes: PRICES[body.size] }],
@@ -120,18 +139,23 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await expect(page).toHaveURL(/\/app\/book$/);
   const next = page.getByRole("button", { name: t("book.next") });
 
-  // Addresses: an address without a zone can't be chosen; the same address twice is refused.
+  // Addresses: the pickup is one of my addresses (one without a zone can't be chosen);
+  // the recipient is typed, and its errors show on the first "Next".
   await expect(page.getByRole("heading", { name: t("book.from") })).toBeFocused();
   const from = page.getByRole("radiogroup", { name: t("book.from") });
-  const to = page.getByRole("radiogroup", { name: t("book.to") });
   await expect(from.getByRole("radio")).toHaveCount(3);
   await expect(from.getByRole("radio").nth(2)).toBeDisabled();
   await expect(next).toBeDisabled();
   await pick(from.getByRole("radio").nth(0));
-  await pick(to.getByRole("radio").nth(0));
-  await expect(page.getByRole("alert")).toHaveText(t("book.sameAddress"));
-  await expect(next).toBeDisabled();
-  await pick(to.getByRole("radio").nth(1));
+  await expect(page.getByText(t("book.recipient.notSaved"))).toBeVisible();
+  await next.click();
+  await expect(page.locator("#recipient-name")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#recipient-name")).toBeFocused();
+  await fillRecipient(page);
+  await page.locator("#recipient-phone").fill("1234");
+  await next.click();
+  await expect(page.locator("#recipient-phone")).toHaveAttribute("aria-invalid", "true");
+  await page.locator("#recipient-phone").fill(RECIPIENT.phone);
   await next.click();
 
   // Size: every card shows its server price.
@@ -173,10 +197,16 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   expect(posted[0].body).toMatchObject({
     quoteId: "q-medium",
     pickupAddressId: HOME.id,
-    deliveryAddressId: SHOP.id,
+    dropoff: {
+      governorate: RECIPIENT.governorate,
+      landmark: RECIPIENT.landmark,
+      recipientName: RECIPIENT.name,
+      recipientPhone: RECIPIENT.phone,
+    },
     slotId: SLOT_FREE.id,
     codMillimes: 85500,
   });
+  expect(posted[0].body).not.toHaveProperty("deliveryAddressId");
   expect(typeof posted[0].body.termsVersion).toBe("string");
 });
 
@@ -197,12 +227,7 @@ test("booking: a full slot sends back to the slots", async ({ page, lang, pageEr
       .getByRole("radio")
       .nth(0),
   );
-  await pick(
-    page
-      .getByRole("radiogroup", { name: t("book.to") })
-      .getByRole("radio")
-      .nth(1),
-  );
+  await fillRecipient(page);
   await next.click();
   await pick(page.getByRole("radio").nth(0));
   await next.click();
@@ -257,12 +282,7 @@ test("booking: an expired quote at a new price asks before booking", async ({ pa
       .getByRole("radio")
       .nth(0),
   );
-  await pick(
-    page
-      .getByRole("radiogroup", { name: t("book.to") })
-      .getByRole("radio")
-      .nth(1),
-  );
+  await fillRecipient(page);
   await next.click();
   await pick(page.getByRole("radio").nth(1));
   await next.click();

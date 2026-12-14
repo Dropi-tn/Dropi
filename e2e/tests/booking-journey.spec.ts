@@ -4,7 +4,7 @@ import { message, signIn } from "./session";
 import { E2E_ZONES, hasDatabase, seedBooking } from "./staff";
 
 // End-to-end booking journey (#155), nothing stubbed: phone sign-in (Auth emulator),
-// two addresses through the address book, a server quote from the seeded price table,
+// my own address through the address book, the recipient typed in the booking (#463), a server quote from the seeded price table,
 // a pickup slot, cash on delivery, terms, booking (POST /v1/orders on the throwaway
 // Postgres), the order in "My orders", then moving it to another slot and cancelling it
 // (#154). Needs DATABASE_URL (CI or local Docker).
@@ -48,21 +48,25 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
 
   const [north, south] = E2E_ZONES.map((z) => z.code);
   await addAddress(page, lang, { governorate: "Ariana", area: "Ennasr 2", name: "Moi E2E", phone: "20 123 456", zone: north });
-  await addAddress(page, lang, { governorate: "Sousse", area: "Sahloul", name: "Amira E2E", phone: "98 765 432", zone: south });
 
   await page.goto("/app");
   await cta.click();
   const next = page.getByRole("button", { name: t("book.next") });
 
   // Addresses.
-  await page
+  // My own address (the only one of this user); the contact name isn't shown on the card.
+  const own = page
     .getByRole("radiogroup", { name: t("book.from") })
-    .getByText("Moi E2E")
-    .click();
-  await page
-    .getByRole("radiogroup", { name: t("book.to") })
-    .getByText("Amira E2E")
-    .click();
+    .getByRole("radio")
+    .first();
+  await own.locator("xpath=ancestor::label[1]").click();
+  await expect(own).toBeChecked();
+  await page.locator("#recipient-name").fill("Amira E2E");
+  await page.locator("#recipient-phone").fill("98 765 432");
+  await page.locator("#recipient-governorate").selectOption("Sousse");
+  await page.locator("#recipient-area").fill("Sahloul");
+  await page.locator("#recipient-landmark").fill("En face de la pharmacie");
+  await page.locator("#recipient-zoneCode").selectOption(south);
   await next.click();
 
   // Size: the seeded route only prices small parcels (7.500 DT, from the server).
