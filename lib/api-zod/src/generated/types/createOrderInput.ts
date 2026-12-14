@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { OrderPayer } from './orderPayer';
 
 export interface CreateOrderInput {
   /** An unexpired quote of the caller (POST /v1/quotes). */
@@ -29,4 +30,6 @@ export interface CreateOrderInput {
      * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
      */
   termsVersion: string;
+  /** Who pays the delivery (ADR 0025, #464). Absent = `sender`, for clients that don't ask yet. The price is the same either way. */
+  payer?: OrderPayer;
 }

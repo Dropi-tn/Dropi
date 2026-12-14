@@ -16,10 +16,21 @@ import {
   RecordCashCollectionResponse,
   RecordCashRemittanceBody,
   RecordCashRemittanceResponse,
+  RecordPickupFeeResponse,
+  ReversePickupFeeBody,
+  ReversePickupFeeResponse,
 } from "@workspace/api-zod";
 import { ApiHttpError, notFound } from "../../lib/api-error";
 import { hasRole } from "../../lib/auth/principal";
-import { cashOrdersForDay, dailyCashReport, recordCashCollection, recordRemittance, type CashActor } from "../../lib/cash";
+import {
+  cashOrdersForDay,
+  dailyCashReport,
+  recordCashCollection,
+  recordPickupFee,
+  recordRemittance,
+  reversePickupFee,
+  type CashActor,
+} from "../../lib/cash";
 import { closesForDay, confirmClose, declareClose } from "../../lib/cash/closes";
 import { flags } from "../../lib/flags";
 import { principalOf, requireRole } from "../../middlewares/auth";
@@ -29,20 +40,22 @@ import { idempotent } from "../../middlewares/idempotency";
 // the daily cash report. Mounted in `userRoutes`; ops and admin only; off unless
 // the `pilot_cash` setting is on. Logic in lib/cash.
 const router: IRouter = Router();
-router.use(
-  ["/ops/orders/:id/cash-collection", "/ops/orders/:id/cash-remittance", "/ops/cash-report", "/ops/cash/orders"],
-  requireRole("ops", "admin"),
-);
-router.use(
-  ["/ops/orders/:id/cash-collection", "/ops/orders/:id/cash-remittance", "/ops/cash-report", "/ops/cash/orders"],
-  async (_req, _res, next) => {
-    if (!(await flags.get()).pilot_cash) {
-      next(new ApiHttpError(503, "unavailable", "Cash recording is not open.", { reason: "cash_disabled" }));
-      return;
-    }
-    next();
-  },
-);
+const PILOT_CASH_PATHS = [
+  "/ops/orders/:id/cash-collection",
+  "/ops/orders/:id/cash-remittance",
+  "/ops/orders/:id/pickup-fee",
+  "/ops/orders/:id/pickup-fee/reversal",
+  "/ops/cash-report",
+  "/ops/cash/orders",
+];
+router.use(PILOT_CASH_PATHS, requireRole("ops", "admin"));
+router.use(PILOT_CASH_PATHS, async (_req, _res, next) => {
+  if (!(await flags.get()).pilot_cash) {
+    next(new ApiHttpError(503, "unavailable", "Cash recording is not open.", { reason: "cash_disabled" }));
+    return;
+  }
+  next();
+});
 
 // Daily closes per courier (#180): ops and admin, only with the `courier_cash` setting on.
 router.use("/ops/cash/closes", requireRole("ops", "admin"), async (_req, _res, next) => {
@@ -70,6 +83,18 @@ router.post("/ops/orders/:id/cash-collection", idempotent(), async (req, res) =>
   const body = RecordCashCollectionBody.safeParse(req.body ?? {});
   if (!body.success) throw invalid(issuesOf(body.error));
   res.json(RecordCashCollectionResponse.parse(await recordCashCollection(id, body.data, actorOf(req), req)));
+});
+
+router.post("/ops/orders/:id/pickup-fee", idempotent(), async (req, res) => {
+  const id = orderIdOf(req);
+  res.json(RecordPickupFeeResponse.parse(await recordPickupFee(id, actorOf(req), { req })));
+});
+
+router.post("/ops/orders/:id/pickup-fee/reversal", idempotent(), async (req, res) => {
+  const id = orderIdOf(req);
+  const body = ReversePickupFeeBody.safeParse(req.body ?? {});
+  if (!body.success) throw invalid(issuesOf(body.error));
+  res.json(ReversePickupFeeResponse.parse(await reversePickupFee(id, body.data.reason, actorOf(req), req)));
 });
 
 router.post("/ops/orders/:id/cash-remittance", idempotent(), async (req, res) => {
