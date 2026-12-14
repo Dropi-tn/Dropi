@@ -124,7 +124,10 @@ describe.skipIf(!hasDb)("SMS worker (#164)", () => {
     expect((await batch(order.id, provider)).sent).toBe(0); // a second run sends nothing
     expect(sent).toHaveLength(2);
 
-    const [customer, recipient] = sent;
+    // Find each message by its number: the worker sends the claimed rows in the order
+    // UPDATE … RETURNING gives them, which Postgres doesn't guarantee.
+    const recipient = sent.find((m) => m.to === "+21620000099");
+    const customer = sent.find((m) => m !== recipient);
     expect(customer!.body).toBe(`Dropi: commande ${order.public_code} confirmée. Enlèvement le 12/12 09:00.`);
     expect(recipient!.to).toBe("+21620000099");
     // The public code embeds Date.now() (e.g. SM1797000…), which can itself contain "7000": strip it first.
