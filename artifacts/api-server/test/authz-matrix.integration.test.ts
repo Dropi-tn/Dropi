@@ -94,6 +94,7 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/courier/jobs/{id}/status": { allowed: ["courier"] },
   // Cash in the ledger and daily closes (#180).
   "POST /v1/courier/jobs/{id}/cash-collection": { allowed: ["courier"] },
+  "POST /v1/courier/jobs/{id}/pickup-fee": { allowed: ["courier"] },
   "POST /v1/courier/cash/close": { allowed: ["courier"] },
   "GET /v1/ops/cash/closes": PRICE_EDITORS,
   "POST /v1/ops/cash/closes/{courierId}/{date}/declaration": PRICE_EDITORS,
@@ -122,6 +123,8 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/support/orders/{id}/sms-resend": { allowed: ["support", "admin"] },
   "POST /v1/ops/orders/{id}/contact-reveal": STAFF,
   "POST /v1/ops/orders/{id}/cash-collection": PRICE_EDITORS,
+  "POST /v1/ops/orders/{id}/pickup-fee": PRICE_EDITORS,
+  "POST /v1/ops/orders/{id}/pickup-fee/reversal": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/cash-remittance": PRICE_EDITORS,
   "GET /v1/ops/cash-report": PRICE_EDITORS,
   "GET /v1/ops/cash/orders": PRICE_EDITORS,

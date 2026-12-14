@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AddressSnapshot } from './addressSnapshot';
+import type { OrderPayer } from './orderPayer';
 import type { OrderSlot } from './orderSlot';
 import type { OrderStatus } from './orderStatus';
 import type { ParcelSize } from './parcelSize';
@@ -21,10 +22,20 @@ export interface CourierJob {
   slot: OrderSlot | null;
   size: ParcelSize;
   /**
-     * Cash to collect from the recipient (0 = none).
-     * @minimum 0
+     * Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.
+     * @deprecated
      */
   codMillimes: number;
   /** Delivering needs the recipient's code. */
   needsDeliveryCode: boolean;
+  payer: OrderPayer;
+  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). */
+  collectAtPickupMillimes: number;
+  /** Cash to collect from the recipient at delivery, as one amount (ADR 0025). */
+  collectAtDeliveryMillimes: number;
+  /**
+     * When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).
+     * @nullable
+     */
+  pickupFeeCollectedAt: Date | null;
 }

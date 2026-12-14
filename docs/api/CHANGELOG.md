@@ -17,6 +17,17 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-13
+- **Added:** who pays the delivery (ADR 0025, #464).
+  - `POST /api/v1/orders` takes an optional `payer` (`sender` | `recipient`; absent = `sender`).
+  - `Order` returns `payer`, `amountDueMillimes` (what the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it) and `pickupFeeMillimes`.
+  - `TrackedParcel` returns `amountDueMillimes`.
+  - `CourierJob` returns `payer`, `collectAtPickupMillimes` and `collectAtDeliveryMillimes`.
+  - `OrderCash` returns `payer`, `amountDueMillimes`, `pickupFeeMillimes` and `pickupFeeCollectedAt`.
+- **Added:** `POST /api/v1/courier/jobs/{id}/pickup-fee` (courier, `courier_cash`) and `POST /api/v1/ops/orders/{id}/pickup-fee` (ops/admin, `pilot_cash`) record that the sender paid the delivery price at pickup. There is no body, since the amount is the order's price. Errors: 409 `recipient_pays`, `not_picked_up`, `cash_already_recorded`.
+- **Added:** `POST /api/v1/ops/orders/{id}/pickup-fee/reversal` (`{ reason }`, ops/admin, `pilot_cash`): the audited correction of a fee recorded at pickup by mistake. It reverses the `fee_collected` journal, and if the delivery cash is already recorded, the fee is taken from it again. 409 `no_pickup_fee`, `already_remitted`. A pickup fee is now recorded only from `picked_up` onwards (not `assigned`).
+- **Added:** `CourierJob.pickupFeeCollectedAt` and `OpsOrder.payer`. The anomaly report (`GET /api/v1/ops/anomalies`) now compares with the one amount due at delivery, and also reports a delivered or returned sender-paid order whose fee nobody paid as `cash_not_collected`. The daily cash report counts the fees paid at pickup.
+- **Deprecated:** `CourierJob.codMillimes` (the goods value only). Clients show and collect `collectAtDeliveryMillimes`. **No client may send `payer: recipient` until the courier app and the console cash page use the new fields (#465).** `payer` becomes required one release after #465.
+- **Changed:** `dueToSenderMillimes` no longer deducts the fee when the sender paid it at pickup. The courier's `cash-collection` also accepts an order whose recipient pays the fee and has no goods value.
 - **Added:** standard pickup slots (ADR 0025, #469), for ops and admins:
   - `POST /api/v1/ops/slots/generate` (`{ days }`, 1–14, required) creates the missing slots of every open pilot zone from the settings `pickup_windows`, `pickup_days` and `pickup_slot_capacity`. It is idempotent and never changes an existing slot.
   - `GET /api/v1/ops/slots?date=&zone=` lists a day's slots with `capacity`, `booked` and `closed`.
