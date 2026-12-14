@@ -34,7 +34,7 @@ One concept, one word per language. **Arabic entries marked “proposed” are d
 | send, shipment | envoyer, envoi | send, shipment | يبعث، بعث (current) | إرسال | |
 | pickup (courier collects from the sender) | enlèvement (UI: retrait) | pickup | الاستلام (current) — proposed | استلام الطرد من المُرسِل | ⚠ the same word appears in the MSA cash on delivery term below; reviewer to confirm whether pickup needs a distinct word (e.g. “يجي يهز الكولي”) |
 | delivery | livraison | delivery | توصيل (current) | توصيل | |
-| cash on delivery (COD) | contre-remboursement (paiement à la livraison) | cash on delivery | — (money text: use MSA) | الدفع عند الاستلام — proposed | money text, so MSA; one exception, the booking flow’s yes/no question is in Derja (`app.book.cod.question`, native review, #149) |
+| cash on delivery (COD) | contre-remboursement (paiement à la livraison) | cash on delivery | — (money text: use MSA) | الدفع عند الاستلام — proposed | money text, so MSA; the booking flow’s “who pays?” step is in Derja (`app.book.payer.*`, `app.book.value.*`, native review, #149) |
 | courier | coursier | courier | اللي باش يوصّلك (native review, #149) | عون التوصيل — proposed | never “livreur” in French UI |
 | sender | expéditeur | sender | اللي يبعث — proposed | المُرسِل | |
 | recipient | destinataire | recipient | اللي باش ياخذو (native review, #149) | المُرسَل إليه | before the word parcel, without the pronoun: اللي باش ياخذ الكولي; landing uses “proche” for the calculator’s recipient |

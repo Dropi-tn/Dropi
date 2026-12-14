@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createKeyRing, parseDinars, quoteStale, tunisDays } from "./logic";
+import { amountsFor, createKeyRing, parseDinars, quoteStale, tunisDays } from "./logic";
 
 describe("booking helpers (#151)", () => {
   it("reuses the idempotency key for the same body, and only for it", () => {
@@ -18,6 +18,13 @@ describe("booking helpers (#151)", () => {
     expect(parseDinars("85.250")).toBe(85_250);
     expect(parseDinars(" 1 200 ")).toBe(1_200_000);
     for (const bad of ["", "0", "0,000", "-5", "1,2345", "abc", "1e3", "12.3.4"]) expect(parseDinars(bad), bad).toBeNull();
+  });
+
+  it("gives one amount per person (ADR 0025)", () => {
+    expect(amountsFor("sender", 8000, 0)).toEqual({ sender: 8000, recipient: 0 });
+    expect(amountsFor("sender", 8000, 85_000)).toEqual({ sender: 8000, recipient: 85_000 });
+    expect(amountsFor("recipient", 8000, 0)).toEqual({ sender: 0, recipient: 8000 });
+    expect(amountsFor("recipient", 8000, 85_000)).toEqual({ sender: 0, recipient: 93_000 });
   });
 
   it("lists the next days in Tunis time", () => {

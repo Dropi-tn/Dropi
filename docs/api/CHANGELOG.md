@@ -16,6 +16,10 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-14
+- **Added:** `GET /api/v1/ops/orders` takes `payer` (`sender` | `recipient`), and `OpsOrder` returns `amountDueMillimes`, what the recipient pays at delivery as one amount (ADR 0025, #465). Show it instead of `codMillimes`. The support search returns the same shape.
+- **Changed:** the web booking sends `payer` (#465). The courier app and the console read the new amounts, so `payer: recipient` can be sent **once the courier app release with #465 is installed** (raise `client_min_version` for it before opening the booking).
+
 ## 2026-12-13
 - **Added:** who pays the delivery (ADR 0025, #464).
   - `POST /api/v1/orders` takes an optional `payer` (`sender` | `recipient`; absent = `sender`).

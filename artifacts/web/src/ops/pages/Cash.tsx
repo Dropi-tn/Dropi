@@ -103,7 +103,7 @@ export default function CashPage() {
             {items.map((line) => {
               const o = line.order;
               const state = cashState(o);
-              const differs = o.cashCollectedMillimes !== null && o.cashCollectedMillimes !== o.codMillimes;
+              const differs = o.cashCollectedMillimes !== null && o.cashCollectedMillimes !== o.amountDueMillimes;
               return (
                 <li key={o.orderId} aria-label={o.publicCode} className="space-y-3 rounded-2xl border border-line bg-white p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -122,7 +122,7 @@ export default function CashPage() {
                   <dl className="grid grid-cols-3 gap-2 text-sm">
                     <div>
                       <dt className="text-muted">{t("cash.toCollect")}</dt>
-                      <dd className="font-bold">{money(o.codMillimes)}</dd>
+                      <dd className="font-bold">{money(o.amountDueMillimes)}</dd>
                     </div>
                     <div>
                       <dt className="text-muted">{t("cash.collected")}</dt>

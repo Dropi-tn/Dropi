@@ -1414,6 +1414,12 @@ paths:
           schema:
             type: string
             pattern: "^[A-Za-z0-9_-]{1,40}$"
+        - name: payer
+          in: query
+          required: false
+          description: Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).
+          schema:
+            $ref: "#/components/schemas/OrderPayer"
         - name: date
           in: query
           required: false
@@ -4213,7 +4219,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes]
       properties:
         id:
           type: string
@@ -4254,6 +4260,9 @@ components:
           format: date-time
         payer:
           $ref: "#/components/schemas/OrderPayer"
+        amountDueMillimes:
+          type: integer
+          description: What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone.
     OpsOrderList:
       type: object
       additionalProperties: false

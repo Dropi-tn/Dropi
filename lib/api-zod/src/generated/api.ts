@@ -1072,6 +1072,7 @@ export const listOpsOrdersQueryLimitMax = 100;
 export const ListOpsOrdersQueryParams = zod.object({
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']).optional(),
   "zone": zod.coerce.string().regex(listOpsOrdersQueryZoneRegExp).optional().describe('A zone code; matches orders picked up or delivered in that zone.'),
+  "payer": zod.enum(['sender', 'recipient']).optional().describe('Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).'),
   "date": zod.coerce.string().regex(listOpsOrdersQueryDateRegExp).optional().describe('A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).'),
   "updatedSince": zod.date().optional().describe('Only orders changed at or after this time (the `asOf` of a previous list).'),
   "limit": zod.coerce.number().int().min(listOpsOrdersQueryLimitMin).max(listOpsOrdersQueryLimitMax).default(listOpsOrdersQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
@@ -1111,7 +1112,8 @@ export const ListOpsOrdersResponse = zod.object({
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
-  "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.')
+  "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
+  "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone.')
 })),
   "nextCursor": zod.string().nullable(),
   "asOf": zod.coerce.date().describe('Send as `updatedSince` on the next poll (already includes a safety overlap).')
@@ -2396,7 +2398,8 @@ export const SearchSupportOrdersResponse = zod.object({
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
-  "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.')
+  "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
+  "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone.')
 })).max(searchSupportOrdersResponseItemsMax)
 })
 

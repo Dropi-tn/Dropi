@@ -1242,6 +1242,8 @@ export interface OpsOrder {
   createdAt: string;
   updatedAt: string;
   payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone. */
+  amountDueMillimes: number;
 }
 
 export interface OpsOrderList {
@@ -1886,6 +1888,8 @@ export type ListOpsOrdersParams = {
    * @pattern ^[A-Za-z0-9_-]{1,40}$
    */
   zone?: string;
+  /** Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). */
+  payer?: OrderPayer;
   /**
    * A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
