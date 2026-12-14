@@ -1522,7 +1522,7 @@ paths:
       tags: [ops]
       summary: Change an order's status on a courier's or customer's behalf, audited (#158)
       description: >-
-        For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts
+        When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts
         and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order
         lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g.
         `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit

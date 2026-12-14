@@ -1,6 +1,6 @@
 # Runbook: pilot operations (ops-assisted)
 
-The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so ops run every step by phone and in the ops console (`/ops`) on the courier's behalf. This runbook is the daily procedure. For outages use [firebase-deployment.md §8](../firebase-deployment.md#8-manual-deployments-and-rollback); for anything touching security or personal data use [incident.md](incident.md).
+The pilot is **ops-assisted** (decision #52 item 1): ops assign every order in the ops console (`/ops`), and couriers use the **courier app** (#173, #177; ADR 0025) for their jobs, status changes, the delivery code and their cash. When a courier can't use the app, ops record the step by phone on the courier's behalf. This runbook is the daily procedure. For outages use [firebase-deployment.md §8](../firebase-deployment.md#8-manual-deployments-and-rollback); for anything touching security or personal data use [incident.md](incident.md).
 
 > **Status (2026-12-12).** The order lifecycle, cash recording (#169) and tracking are in the API. Assignment and status changes on the courier's behalf (#158) are in the API **and in the console** at `/ops/orders` (#159): the day's orders by pickup slot, filters, live updates, and an *Actions* dialog per order to assign or reassign a courier and record each step with a reason code. Shift start and end (§3) have no console action yet: they wait for the courier endpoints (#177). Do not work around a missing screen by editing the database by hand: it skips the audit trail (E2).
 >
@@ -39,10 +39,10 @@ Lifecycle: `in_transit` → `failed_attempt` → `in_transit` (retry) or `return
 
 1. **The courier calls ops from the door** before leaving. Ops reveal the recipient's phone (reason `call_recipient`) and call once more.
 2. If still no answer, refused or wrong address: record **`failed_attempt`** with the matching reason code (*Recipient absent*, *Parcel refused*, *Wrong address*, *Recipient unreachable*) and add any detail to the daily log.
-3. Call the sender the same day to agree on a second attempt (new slot) or a return.
-4. **Attempts (proposed):** at most **2 attempts**; after the second failure, the parcel is returned.
+3. Call the sender the same day to agree on another attempt (new slot) or a return.
+4. **Attempts (decided, ADR 0025):** at most **3 delivery attempts**; after the third failure, the parcel is returned. The API refuses a fourth attempt once #468 ships.
 5. Return: the courier brings the parcel back to the sender (or to the hub, if one exists) and ops record **`returned`** (reason *Returned to sender*). The sender signs or confirms by phone; note who received it.
-6. **Fee on a return (proposed, to decide):** no cash was collected, so the delivery fee cannot be deducted from it. Either the sender pays the fee on the next remittance, or Dropi waives it for the pilot. Until decided, ops note the case in the daily log and do not record any cash for the order.
+6. **Return fee (decided, ADR 0025):** the sender pays **half the delivery price**, rounded up to the next 0.5 TND (7 TND → 3.5 TND), in cash when the parcel is handed back (shops: on their statement). If the recipient was to pay the delivery, the sender pays the return fee only. A goods value (cash on delivery) is never collected on a returned parcel. The API records the fee once #468 ships; until then note it in the daily log.
 7. A parcel refused because it is damaged: photograph it, record `failed_attempt` (daily log: damaged), call the sender, and follow the sender's decision.
 
 ## 4b. In the console (`/ops/orders`, #159)
@@ -69,13 +69,18 @@ For `support` (and `admin`) staff answering a customer, sender or recipient on t
 4. **Full contact details** only when you are about to call: **Show full contact details**, pick the reason, then call by tapping the number. Every reveal is logged with your name and the reason.
 
 ## 5. Cash on delivery: collection, handover and counting
-Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; Dropi keeps the **delivery fee** from it and pays the rest to the sender.
+Rules (decision #52 item 7, ADR 0025): the sender chose who pays the delivery when booking.
+- **Sender pays:** the courier collects the delivery price from the sender **at pickup**.
+- **Recipient pays:** the recipient pays **one amount** at delivery: the goods value (if any) plus the delivery price.
+- Dropi keeps the delivery fee (from the delivery cash unless it was paid at pickup) and pays the rest to the sender.
+
+0. **At pickup (sender pays):** the courier collects the delivery price and records it in the app (`POST /api/v1/courier/jobs/{id}/pickup-fee`), or ops record it on the call (`POST /api/v1/ops/orders/{id}/pickup-fee`). Only once the parcel is picked up. A fee recorded by mistake is reversed by ops with a reason code (`POST /api/v1/ops/orders/{id}/pickup-fee/reversal`); it is audited and refused once the sender is paid.
 
 1. **At the door:** the courier collects **exactly** the amount shown when ops confirm the delivery by phone. No partial payment, no change of amount without calling ops first.
-2. **Delivery confirmation (ops marking `delivered` on a courier's behalf):** ops may record `delivered` only (a) during the pilot, while couriers have no app, (b) on a call with the courier who has the parcel, and (c) once the courier confirms the recipient read them the **delivery code** sent by SMS. The ops status action (`POST /api/v1/ops/orders/{id}/status`, #158) does **not** check the code: it is stored hashed, so ops cannot verify it. Every such change is **audited** (`order.status` with the ops user, the reason code and the time), so use the reason `courier_confirmed_code`; a delivery recorded without that confirmation is a policy breach reviewed in the weekly fraud review (§6 step 5). Once couriers use the app, delivery goes through it, which checks the code and locks the order after five wrong codes (#177, PR #396); a locked code goes to the ops lead.
+2. **Delivery confirmation (ops marking `delivered` on a courier's behalf):** ops may record `delivered` only (a) when the courier can't use the app, (b) on a call with the courier who has the parcel, and (c) once the courier confirms the recipient read them the **delivery code** sent by SMS. The ops status action (`POST /api/v1/ops/orders/{id}/status`, #158) does **not** check the code: it is stored hashed, so ops cannot verify it. Every such change is **audited** (`order.status` with the ops user, the reason code and the time), so use the reason `courier_confirmed_code`; a delivery recorded without that confirmation is a policy breach reviewed in the weekly fraud review (§6 step 5). Once couriers use the app, delivery goes through it, which checks the code and locks the order after five wrong codes (#177, PR #396); a locked code goes to the ops lead.
 3. **End-of-day handover:** each courier hands over all the cash to the ops lead, **counted together**, order by order, against the courier's list of delivered orders.
 4. **Recording:** for each order, record the amount actually handed over. In the console: **Cash** (`/ops/cash`), pick the delivery day, then **Record** on each order (API: `POST /api/v1/ops/orders/{id}/cash-collection`; setting `pilot_cash` must be on).
-5. **Differences:** if the cash does not match `codMillimes`, record what was actually handed over, note the difference in the daily log and ask the courier for an explanation. A later fix is a **correction** with a reason code (`courier_miscounted`, `recipient_paid_less`, …); it is audited with the previous amount.
+5. **Differences:** if the cash does not match the amount due at delivery (`amountDueMillimes`: goods value plus the fee when the recipient pays it), record what was actually handed over, note the difference in the daily log and ask the courier for an explanation. A later fix is a **correction** with a reason code (`courier_miscounted`, `recipient_paid_less`, …); it is audited with the previous amount.
 6. **Safekeeping:** cash is kept in the locked box at the end of the day and banked the next working day; two people count it when it leaves the box.
 7. Repeated shortfalls from the same courier go to the ops lead; the courier is paused until it is explained.
 
