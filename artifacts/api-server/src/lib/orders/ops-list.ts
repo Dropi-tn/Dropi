@@ -93,6 +93,7 @@ export const toOpsOrder = ({ order, pickupZoneCode, deliveryZoneCode, slot }: Ma
   size: order.size,
   priceMillimes: order.priceMillimes,
   codMillimes: order.codMillimes,
+  payer: order.payer,
   createdAt: order.createdAt,
   updatedAt: order.updatedAt,
 });

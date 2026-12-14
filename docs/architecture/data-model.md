@@ -140,7 +140,7 @@ Written by `consume()` in `artifacts/api-server/src/lib/rate-limit` with one `IN
 | `landmark` | text, not null | **mandatory**, 1–200 characters after trim ("near the Total station") |
 | `lat`, `lng` | double precision, nullable | optional map pin: both or neither, within ±90 / ±180 |
 | `zone_id` | uuid, nullable, FK `zones` | served zone, set by the server; null = not served yet |
-| `recipient_name` | text, nullable | optional contact at the user's own address (null = the account holder; ADR 0025, migration `0027`); 1–120 characters after trim when set |
+| `recipient_name` | text, nullable | optional contact at the user's own address (null = the account holder; ADR 0025, migration `0028`); 1–120 characters after trim when set |
 | `recipient_phone_e164` | text, nullable | the contact's phone, E.164 (`+216…`), same check as `users.phone_e164`; null = the account holder's phone |
 | `created_at`, `updated_at` | timestamptz | |
 | `deleted_at` | timestamptz, nullable | **soft delete**: hidden from the user, row kept |
@@ -195,6 +195,8 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `price_table_id` | uuid, FK `price_tables` | where the price came from |
 | `price_millimes` | integer ≥ 0 | the delivery price, copied from the quote |
 | `cod_millimes` | integer 0–10 000 000, default 0 | cash to collect from the recipient |
+| `payer` | text, default `sender` | who pays the delivery (ADR 0025, #464): `sender` (at pickup) or `recipient` (at delivery, with the goods value, as one amount); migration `0027` |
+| `fee_collected_at`, `fee_collected_by` | timestamptz / uuid FK `users`, nullable | the delivery price recorded as paid by the sender at pickup (audited `order.fee_collected`, ledger journal `fee_collected`). Null = not collected at pickup: the fee is kept from the delivery cash, as before ADR 0025 |
 | `cash_collected_millimes`, `cash_collected_at`, `cash_collected_by` | integer 0–10 000 000, timestamptz, FK `users`; all nullable | pilot cash on delivery (#169): what the courier actually collected, set by ops through `lib/cash`, every change audited; amount and time are set together (CHECK). Index on `cash_collected_at` (daily report) |
 | `cash_remitted_at`, `cash_remitted_by`, `cash_remittance_ref` | timestamptz, FK `users`, text `^[A-Za-z0-9._/-]{1,64}$`; nullable | Dropi paid the sender (collected minus the delivery fee); only after a collection; time and reference set together |
 | `terms_version` | text `YYYY-MM-DD`, nullable | the terms of service version the customer accepted when booking (#150, [docs/legal/terms.md](../legal/terms.md)); set by every booking since migration `0020`, null only for older orders |

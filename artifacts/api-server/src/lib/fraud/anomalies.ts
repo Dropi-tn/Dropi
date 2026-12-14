@@ -50,7 +50,9 @@ export async function anomalyReport(from: string, to: string, now: Date = new Da
   const lastAt = sql<Date>`max(${orderEventsTable.at})`;
   const uncollectedBefore = new Date(now.getTime() - THRESHOLDS.uncollectedAfterHours * 3_600_000);
 
-  const [repeated, couriers, shortfalls, uncollected] = await Promise.all([
+  // What the recipient pays at delivery, as one amount (ADR 0025): goods + fee when they pay it.
+  const dueAtDelivery = sql<number>`(${ordersTable.codMillimes} + case when ${ordersTable.payer} = 'recipient' then ${ordersTable.priceMillimes} else 0 end)`;
+  const [repeated, couriers, shortfalls, uncollected, pickupFees] = await Promise.all([
     // Orders whose failed attempts reach the threshold, the latest one in the period.
     db
       .select({
@@ -94,12 +96,12 @@ export async function anomalyReport(from: string, to: string, now: Date = new Da
         orderCode: ordersTable.publicCode,
         courierId: ordersTable.courierId,
         courierName: couriersTable.name,
-        missing: sql<number>`(${ordersTable.codMillimes} - ${ordersTable.cashCollectedMillimes})::int`,
+        missing: sql<number>`(${dueAtDelivery} - ${ordersTable.cashCollectedMillimes})::int`,
         at: ordersTable.cashCollectedAt,
       })
       .from(ordersTable)
       .leftJoin(couriersTable, eq(couriersTable.id, ordersTable.courierId))
-      .where(and(inPeriod(ordersTable.cashCollectedAt), sql`${ordersTable.cashCollectedMillimes} < ${ordersTable.codMillimes}`)),
+      .where(and(inPeriod(ordersTable.cashCollectedAt), sql`${ordersTable.cashCollectedMillimes} < ${dueAtDelivery}`)),
     // Delivered with cash to collect, nothing recorded a day later.
     db
       .select({
@@ -107,7 +109,7 @@ export async function anomalyReport(from: string, to: string, now: Date = new Da
         orderCode: ordersTable.publicCode,
         courierId: ordersTable.courierId,
         courierName: couriersTable.name,
-        cod: ordersTable.codMillimes,
+        cod: sql<number>`${dueAtDelivery}::int`,
         at: lastAt,
       })
       .from(orderEventsTable)
@@ -119,8 +121,37 @@ export async function anomalyReport(from: string, to: string, now: Date = new Da
           inPeriod(orderEventsTable.at),
           lt(orderEventsTable.at, uncollectedBefore),
           eq(ordersTable.status, "delivered"),
-          sql`${ordersTable.codMillimes} > 0`,
+          sql`${dueAtDelivery} > 0`,
           isNull(ordersTable.cashCollectedAt),
+        ),
+      )
+      .groupBy(ordersTable.id, couriersTable.name),
+    // Sender pays (ADR 0025), picked up a day ago and finished (delivered or returned), no
+    // fee recorded at pickup, and no delivery cash that could cover it: nobody paid. A
+    // returned parcel has no delivery cash at all, whatever its goods value.
+    db
+      .select({
+        orderId: ordersTable.id,
+        orderCode: ordersTable.publicCode,
+        courierId: ordersTable.courierId,
+        courierName: couriersTable.name,
+        fee: ordersTable.priceMillimes,
+        at: lastAt,
+      })
+      .from(orderEventsTable)
+      .innerJoin(ordersTable, eq(ordersTable.id, orderEventsTable.orderId))
+      .leftJoin(couriersTable, eq(couriersTable.id, ordersTable.courierId))
+      .where(
+        and(
+          eq(orderEventsTable.toStatus, "picked_up"),
+          inPeriod(orderEventsTable.at),
+          lt(orderEventsTable.at, uncollectedBefore),
+          eq(ordersTable.payer, "sender"),
+          sql`${ordersTable.priceMillimes} > 0`,
+          sql`(${ordersTable.status} = 'returned' or ${ordersTable.codMillimes} < ${ordersTable.priceMillimes})`,
+          isNull(ordersTable.feeCollectedAt),
+          isNull(ordersTable.cashCollectedAt),
+          sql`${ordersTable.status} in ('delivered', 'returned')`,
         ),
       )
       .groupBy(ordersTable.id, couriersTable.name),
@@ -140,6 +171,13 @@ export async function anomalyReport(from: string, to: string, now: Date = new Da
       ...r,
       count: null,
       amountMillimes: r.cod,
+      at: toDate(r.at),
+    })),
+    ...pickupFees.map((r) => ({
+      type: "cash_not_collected" as const,
+      ...r,
+      count: null,
+      amountMillimes: r.fee,
       at: toDate(r.at),
     })),
     ...couriers.map((r) => ({

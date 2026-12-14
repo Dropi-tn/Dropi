@@ -1,5 +1,5 @@
 {
-  "id": "f7ba4cad-1a7e-4423-9458-f0d352b49e93",
+  "id": "4f35f613-d81c-433f-af27-25245a2f7541",
   "prevId": "e105ee8a-0ca3-4269-af05-ef733147531e",
   "version": "7",
   "dialect": "postgresql",
@@ -1100,13 +1100,13 @@
           "name": "recipient_name",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "recipient_phone_e164": {
           "name": "recipient_phone_e164",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -1714,6 +1714,25 @@
           "notNull": true,
           "default": 0
         },
+        "payer": {
+          "name": "payer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'sender'"
+        },
+        "fee_collected_at": {
+          "name": "fee_collected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fee_collected_by": {
+          "name": "fee_collected_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "delivery_code_hash": {
           "name": "delivery_code_hash",
           "type": "text",
@@ -2028,6 +2047,15 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "orders_fee_collected_by_users_id_fk": {
+          "name": "orders_fee_collected_by_users_id_fk",
+          "tableFrom": "orders",
+          "tableTo": "users",
+          "columnsFrom": ["fee_collected_by"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "orders_cash_collected_by_users_id_fk": {
           "name": "orders_cash_collected_by_users_id_fk",
           "tableFrom": "orders",
@@ -2068,6 +2096,10 @@
         "orders_size_format": {
           "name": "orders_size_format",
           "value": "\"orders\".\"size\" ~ '^[a-z0-9_]{1,20}$'"
+        },
+        "orders_payer_format": {
+          "name": "orders_payer_format",
+          "value": "\"orders\".\"payer\" ~ '^[a-z_]{1,20}$'"
         },
         "orders_version_non_negative": {
           "name": "orders_version_non_negative",

@@ -25,4 +25,6 @@ export interface TrackedParcel {
   /** Status changes, oldest first (no actors, no reasons). */
   timeline: TrackedParcelTimelineItem[];
   updatedAt: Date;
+  /** What the recipient pays at delivery, as one amount (goods value plus the delivery price when the recipient pays it; ADR 0025). 0 = nothing to pay. Never split into parts. */
+  amountDueMillimes: number;
 }
