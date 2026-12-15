@@ -30,12 +30,14 @@ export interface Address {
      */
   zoneCode: string | null;
   /**
-     * Optional contact at this address (the sender's own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.
+     * Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order.
+     * @deprecated
      * @nullable
      */
   recipientName: string | null;
   /**
-     * Optional contact phone at this address in E.164. Null = the account holder's phone.
+     * E.164 phone of an address saved before ADR 0025; null on every address saved since.
+     * @deprecated
      * @nullable
      */
   recipientPhoneE164: string | null;
