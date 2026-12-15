@@ -16,7 +16,21 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-13
+- **Added:** who pays the delivery (ADR 0025, #464).
+  - `POST /api/v1/orders` takes an optional `payer` (`sender` | `recipient`; absent = `sender`).
+  - `Order` returns `payer`, `amountDueMillimes` (what the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it) and `pickupFeeMillimes`.
+  - `TrackedParcel` returns `amountDueMillimes`.
+  - `CourierJob` returns `payer`, `collectAtPickupMillimes` and `collectAtDeliveryMillimes`.
+  - `OrderCash` returns `payer`, `amountDueMillimes`, `pickupFeeMillimes` and `pickupFeeCollectedAt`.
+- **Added:** `POST /api/v1/courier/jobs/{id}/pickup-fee` (courier, `courier_cash`) and `POST /api/v1/ops/orders/{id}/pickup-fee` (ops/admin, `pilot_cash`) record that the sender paid the delivery price at pickup. There is no body, since the amount is the order's price. Errors: 409 `recipient_pays`, `not_picked_up`, `cash_already_recorded`.
+- **Added:** `POST /api/v1/ops/orders/{id}/pickup-fee/reversal` (`{ reason }`, ops/admin, `pilot_cash`): the audited correction of a fee recorded at pickup by mistake. It reverses the `fee_collected` journal, and if the delivery cash is already recorded, the fee is taken from it again. 409 `no_pickup_fee`, `already_remitted`. A pickup fee is now recorded only from `picked_up` onwards (not `assigned`).
+- **Added:** `CourierJob.pickupFeeCollectedAt` and `OpsOrder.payer`. The anomaly report (`GET /api/v1/ops/anomalies`) now compares with the one amount due at delivery, and also reports a delivered or returned sender-paid order whose fee nobody paid as `cash_not_collected`. The daily cash report counts the fees paid at pickup.
+- **Deprecated:** `CourierJob.codMillimes` (the goods value only). Clients show and collect `collectAtDeliveryMillimes`. **No client may send `payer: recipient` until the courier app and the console cash page use the new fields (#465).** `payer` becomes required one release after #465.
+- **Changed:** `dueToSenderMillimes` no longer deducts the fee when the sender paid it at pickup. The courier's `cash-collection` also accepts an order whose recipient pays the fee and has no goods value.
+
 ## 2026-12-12
+- **Added:** `GET /api/v1/config` answers `courierCash` (setting `courier_cash`, off by default; #451): the courier app offers its cash steps (record the cash collected, declare the day's handover) only when it is on.
 - **Added:** `GET /api/v1/ops/cash/orders?date=YYYY-MM-DD` (#449), roles `ops`/`admin`, behind `pilot_cash`: the cash-on-delivery orders delivered on a Tunis day with their cash state (`OrderCash`), courier and delivery time, for the console's cash page.
 - **Added:** cash in the ledger and daily closes (#180), behind the `courier_cash` setting (503 `cash_disabled` when off): `POST /api/v1/courier/jobs/{id}/cash-collection` (role `courier`, Idempotency-Key required; once per order, 409 `already_recorded`, `not_delivered`, `no_cod`) and `POST /api/v1/courier/cash/close` (the courier declares today's handover); `GET /api/v1/ops/cash/closes?date=`, `POST /api/v1/ops/cash/closes/{courierId}/{date}/declaration` and `/confirmation` (roles `ops`, `admin`; 409 `not_declared`, `same_person`, `counts_differ`, `already_confirmed`, `ledger_day_closed`). With the setting on, `POST /api/v1/ops/orders/{id}/cash-collection` also posts the ledger journal (a correction reverses the previous one), and `POST /api/v1/ops/orders/{id}/cash-remittance` posts the payment to the sender (so shop payouts never count it again); their requests and responses are unchanged.
 - **Added:** `POST /api/v1/orders/{id}/share` (ADR 0024, zero-cost pilot without SMS): the order's owner gets a new tracking token and a new 6-digit delivery code (`OrderShare`) to forward to the recipient. The previous code stops working, earlier links keep working. Only before delivery (409 `not_shareable`), never for a locked code (409 `delivery_code_locked`), 5 per order per day (429), `Cache-Control: no-store`, audited as `order.share`, no `Idempotency-Key` (a stored replay would keep the code in clear text).

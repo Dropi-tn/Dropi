@@ -3,7 +3,7 @@ import { loadSession, type SessionDeps } from "../session";
 import { list } from "./fixtures";
 
 const me = (roles: Me["roles"] = [{ role: "courier", shopId: null }]) => ({ id: "u1", roles }) as Me;
-const config = (courierApp = true) => ({ courierApp }) as ClientConfig;
+const config = (courierApp = true, courierCash = false) => ({ courierApp, courierCash }) as ClientConfig;
 const httpError = (status: number, code?: string) => Object.assign(new Error("x"), { status, data: code ? { code } : null });
 const cached = { list: list([]), fetchedAt: "2026-12-11T18:00:00.000Z" };
 
@@ -24,10 +24,16 @@ describe("loadSession", () => {
     const d = deps();
     expect(await loadSession(d)).toEqual({
       kind: "jobs",
-      jobs: { list: list(), fetchedAt: "2026-12-12T09:00:00.000Z" },
+      jobs: { list: list(), fetchedAt: "2026-12-12T09:00:00.000Z", courierCash: false },
       offline: false,
     });
-    expect(d.save).toHaveBeenCalledWith(list());
+    expect(d.save).toHaveBeenCalledWith(list(), false);
+  });
+
+  it("carries the cash setting with the jobs, and saves it for offline use (#451)", async () => {
+    const d = deps({ getConfig: async () => config(true, true) });
+    expect(await loadSession(d)).toMatchObject({ kind: "jobs", jobs: { courierCash: true } });
+    expect(d.save).toHaveBeenCalledWith(list(), true);
   });
 
   it("offline (no HTTP status): shows the cached list, marked offline", async () => {

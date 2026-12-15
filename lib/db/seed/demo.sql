@@ -4,7 +4,11 @@
 -- inserts a fresh copy dated relative to now. The script commits or rolls back (dry run).
 --
 -- Every demo row can be recognised, and only those rows are ever touched:
---   users        firebase_uid 'demo-…' (no Firebase account: they can't sign in)
+--   users        firebase_uid 'demo-…' (no Firebase account: they can't sign in), except the
+--                sign-in accounts 'demo-login-…' (one per role, docs/runbooks/demo-data.md),
+--                which have a Firebase account with the same uid. Those are KEPT on take-down
+--                (they may have acted, and history rows point at them); only their roles and
+--                demo rows go.
 --   orders       public_code 'DEMO-…'
 --   couriers     phone '+21600…' and a name ending in '(démo)'
 --   shops        name ending in '(démo)'
@@ -46,7 +50,9 @@ begin
   create temp table demo_couriers on commit drop as
     select id, user_id from couriers where phone_e164 like '+21600%' and name like '%(démo)';
   create temp table demo_users on commit drop as
-    select id from users where firebase_uid like 'demo-%' and firebase_uid <> 'demo-archive';
+    select id from users where firebase_uid like 'demo-%' and firebase_uid <> 'demo-archive' and firebase_uid not like 'demo-login-%';
+  create temp table demo_logins on commit drop as
+    select id from users where firebase_uid like 'demo-login-%';
   create temp table demo_zones on commit drop as select id from zones where code like 'demo-%';
   create temp table demo_shops on commit drop as select id from shops where name like '%(démo)';
 
@@ -61,7 +67,7 @@ begin
 
   delete from quotes
    where from_zone_id in (select id from demo_zones) or to_zone_id in (select id from demo_zones)
-      or user_id in (select id from demo_users)
+      or user_id in (select id from demo_users) or user_id in (select id from demo_logins)
       or slot_id in (select s.id from slots s where s.zone_id in (select id from demo_zones));
   delete from shifts where courier_id in (select id from demo_couriers);
   delete from courier_documents where courier_id in (select id from demo_couriers);
@@ -72,9 +78,10 @@ begin
   delete from user_roles
    where (role = 'courier' and user_id in (select user_id from demo_couriers where user_id is not null))
       or shop_id in (select id from demo_shops)
-      or user_id in (select id from demo_users);
+      or user_id in (select id from demo_users)
+      or user_id in (select id from demo_logins);
   delete from couriers where id in (select id from demo_couriers);
-  delete from addresses where label like '%(démo)' or user_id in (select id from demo_users);
+  delete from addresses where label like '%(démo)' or user_id in (select id from demo_users) or user_id in (select id from demo_logins);
   update addresses set zone_id = null where zone_id in (select id from demo_zones);
   delete from slots where zone_id in (select id from demo_zones);
   update zones set active = false where id in (select id from demo_zones);
@@ -91,6 +98,7 @@ do $seed$
 declare
   owner_id uuid;
   owner_courier uuid;
+  login_user uuid;
   shop_owner uuid;
   shop uuid;
   tbl uuid;
@@ -209,16 +217,24 @@ begin
   on conflict do nothing;
 
   -- People. Phones +21600…: unallocated in Tunisia.
+  -- Customer 1 and the shop owner are sign-in accounts (demo-login-…): kept between runs.
   for i in 1..6 loop
     insert into users (firebase_uid, phone_e164, lang)
-    values ('demo-customer-' || i, '+2160010000' || i, (array['fr', 'ar', 'fr', 'en', 'ar', 'fr'])[i])
+    -- The sign-in accounts have numbers no earlier seed gave out (+…100000, +…300000),
+    -- so they never collide with a demo user still on a database seeded before them.
+    values (case when i = 1 then 'demo-login-customer' else 'demo-customer-' || i end,
+            case when i = 1 then '+21600100000' else '+2160010000' || i end,
+            (array['fr', 'ar', 'fr', 'en', 'ar', 'fr'])[i])
+    on conflict (firebase_uid) do update set phone_e164 = excluded.phone_e164, deleted_at = null, updated_at = now()
     returning id into customer;
     insert into user_roles (user_id, role) values (customer, 'customer');
     customers := customers || customer;
   end loop;
 
   insert into shops (name, contact_phone_e164) values ('Boutique Yasmine (démo)', '+21600300001') returning id into shop;
-  insert into users (firebase_uid, phone_e164, lang) values ('demo-shop-owner', '+21600300002', 'fr') returning id into shop_owner;
+  insert into users (firebase_uid, phone_e164, lang) values ('demo-login-shop', '+21600300000', 'fr')
+  on conflict (firebase_uid) do update set phone_e164 = excluded.phone_e164, deleted_at = null, updated_at = now()
+  returning id into shop_owner;
   insert into user_roles (user_id, role) values (shop_owner, 'customer');
   insert into user_roles (user_id, role, shop_id) values (shop_owner, 'shop_member', shop);
 
@@ -228,9 +244,26 @@ begin
             '+2160020000' || i, (select id from zones where code = zone_codes[1 + (i - 1) % 4]))
     returning id into courier;
     couriers := couriers || courier;
+    if i = 1 then
+      -- Sami is the courier sign-in account: on shift, with today's jobs.
+      insert into users (firebase_uid, phone_e164, lang) values ('demo-login-courier', '+21600200001', 'fr')
+      on conflict (firebase_uid) do update set phone_e164 = excluded.phone_e164, deleted_at = null, updated_at = now()
+      returning id into login_user;
+      update couriers set user_id = login_user where id = courier;
+      insert into user_roles (user_id, role) values (login_user, 'courier') on conflict do nothing;
+    end if;
     if i <= 3 then
       insert into shifts (courier_id, started_at) values (courier, greatest((today + time '08:00') at time zone 'Africa/Tunis', now() - interval '3 hours'));
     end if;
+  end loop;
+
+  -- Staff sign-in accounts: the support, ops and admin consoles.
+  for i in 1..3 loop
+    insert into users (firebase_uid, phone_e164, lang)
+    values ('demo-login-' || (array['support', 'ops', 'admin'])[i], '+2160050000' || i, 'fr')
+    on conflict (firebase_uid) do update set phone_e164 = excluded.phone_e164, deleted_at = null, updated_at = now()
+    returning id into login_user;
+    insert into user_roles (user_id, role) values (login_user, (array['support', 'ops', 'admin'])[i]) on conflict do nothing;
   end loop;
 
   if owner_id is not null then

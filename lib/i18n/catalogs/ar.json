@@ -683,5 +683,20 @@
   "ops.cash.close.errors.counts_differ": "الحسابين مختلفين. عاودوا احسبوا مع بعضكم، ومبعد صرّحوا من جديد كان لزم.",
   "ops.cash.close.errors.already_confirmed": "النهار هذا مسكّر.",
   "ops.cash.close.errors.not_declared": "حتى شي ما تصرّح بيه للنهار هذا.",
-  "ops.cash.close.errors.ledger_day_closed": "سجل النهار هذا مسكّر؛ كلّم المسؤول."
+  "ops.cash.close.errors.ledger_day_closed": "سجل النهار هذا مسكّر؛ كلّم المسؤول.",
+  "courier.conflict.cashOff": "تسجيل الفلوس مسكّر. سلّم الفلوس لفريق Dropi، هوما يسجّلوها.",
+  "courier.conflict.cashRecorded": "فمّا مبلغ آخر مسجّل للكورسة هاذي. كلّم فريق Dropi باش يصلحوه.",
+  "courier.conflict.cashNotDelivered": "التسليم ما تسجّلش، إذن الفلوس زادة. صلّح التسليم الأوّل.",
+  "courier.conflict.dayClosed": "النهار تسكّر. شوف فريق Dropi.",
+  "courier.queue.what.cashCollection": "الفلوس المقبوضة لـ {code}",
+  "courier.queue.what.cashClose": "تسليم فلوس النهار",
+  "courier.cash.collectedLabel": "الفلوس المقبوضة (د.ت)",
+  "courier.cash.invalid": "مبلغ غالط (مثلاً 35 ولّا 35,500).",
+  "courier.cash.differs": "مختلف على المبلغ المطلوب ({due}): فريق Dropi باش يشوف الفرق.",
+  "courier.cash.handoverTitle": "فلوس النهار",
+  "courier.cash.handoverText": "في آخر النهار، احسب الفلوس اللي باش تسلّمها وصرّح بيها. واحد من الفريق يعاود يحسبها ويأكّد.",
+  "courier.cash.handover": "صرّح بالتسليم",
+  "courier.cash.countedLabel": "المبلغ المحسوب (د.ت)",
+  "courier.cash.declare": "صرّح",
+  "courier.cash.handoverSent": "تصرّح. فريق Dropi باش يأكّد."
 }

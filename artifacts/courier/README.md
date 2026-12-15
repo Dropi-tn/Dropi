@@ -21,6 +21,7 @@ Start or end the shift, and move a job (picked up, on the way, delivered with th
 - A refusal (wrong code with the tries left, locked code, not on shift, job changed or no longer yours) becomes a **conflict** card with the reason; the rest of the queue goes on. The courier fixes it (e.g. asks for the code again) and acts again, which is a new action with a new key; **Got it, remove** dismisses the card.
 - Signing out with unsent actions asks first: they are lost. Nothing is cleared while Firebase is still restoring the session at start-up.
 - Replays are never refused by the minimum-version check (requests with an `Idempotency-Key` are exempt, #181).
+- **Cash (#451, API #180)**, only while `courierCash` is on in `GET /v1/config` (kept with the cached jobs, so it still shows offline): confirming the delivery of a cash-on-delivery job also asks for the cash collected, prefilled with the amount due (a different amount is allowed and flagged). The collection is queued right after the delivery, so it is sent once the order is delivered. **Today's cash** → **Declare the handover** queues the day's count (never prefilled) for a second person to confirm in the console. If ops turn cash off meanwhile (503 `cash_disabled`), the action becomes a conflict instead of retrying forever.
 - Strings: no ICU `plural` in `courier.*` (Hermes has no `Intl.PluralRules`; a test guards it).
 
 **Courier guide.** _Waiting to be sent_: Dropi hasn't received it yet; keep working, it goes when the phone has a connection (or tap **Send now**). _Not accepted_: read the reason, do what it says (start your shift, ask the recipient for the code again, refresh), then dismiss it. Don't sign out while actions are waiting.
@@ -41,6 +42,24 @@ pnpm run typecheck && pnpm run test                      # Jest (jest-expo) + Re
 - `EXPO_PUBLIC_AUTH_EMULATOR`: optional `host:port` of the Auth emulator; its test numbers and codes work without SMS (`curl -s http://127.0.0.1:9099/emulator/v1/projects/demo-dropi/verificationCodes`).
 - Without a Firebase config, `node scripts/placeholder-google-services.mjs` writes a placeholder that compiles but can't sign in (what CI's debug build uses).
 - Strings live in `lib/i18n/catalogs/*.json` under `courier.*`; `scripts/compile-catalogs.mjs` compiles them into `src/i18n/messages.*.ts` (gitignored) before `start`, `android`, `typecheck` and `test`.
+
+### One command on a local emulator (GPU)
+
+`scripts/emulator.sh` runs the whole local stack and checks it (local testing; no Play Store needed):
+
+```bash
+artifacts/courier/scripts/emulator.sh               # emulator on the GPU + API :8787 + Metro :8081 + install, open, unit tests, smoke test
+artifacts/courier/scripts/emulator.sh --test-codes  # sign in through the Auth emulator instead of a real SMS
+artifacts/courier/scripts/emulator.sh link          # after the first sign-in: courier jobs and demo data for that account
+artifacts/courier/scripts/emulator.sh check         # smoke test again (API, Metro, app alive, no crash, screenshot)
+artifacts/courier/scripts/emulator.sh down          # stop what it started
+```
+
+- It reuses an emulator, API or Metro that is already running, and builds the debug APK only when it is missing (`--build` to rebuild after native changes, with a JDK 17 from `JAVA_HOME` or `~/.jdks`).
+- The database defaults to the local throwaway Postgres (`DATABASE_URL`, default `…localhost:55432/dropi_local`); the script refuses a Neon URL. It migrates it before starting the API.
+- GPU: `-gpu host -feature -Vulkan`, with `QT_QPA_PLATFORM=xcb` (the emulator crashes under Wayland otherwise). Override with `EMULATOR_GPU_FLAGS`, and the image with `AVD`.
+- Logs, PIDs, screenshots and emulator core dumps go to `~/.cache/dropi-courier-emulator`, never the repository.
+- Real SMS sign-in needs `android/app/google-services.json` and a debug keystore whose SHA is registered on the Firebase Android app; with neither, use `--test-codes`.
 
 ## Builds and signing (decision for #173)
 

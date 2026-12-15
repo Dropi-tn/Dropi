@@ -29,7 +29,8 @@ describe("nextStep", () => {
 describe("job cache serialisation", () => {
   it("round-trips the list with its fetch time", () => {
     const raw = toCache(list(), new Date("2026-12-12T09:00:00Z"));
-    expect(fromCache(raw)).toEqual({ list: list(), fetchedAt: "2026-12-12T09:00:00.000Z" });
+    expect(fromCache(raw)).toEqual({ list: list(), fetchedAt: "2026-12-12T09:00:00.000Z", courierCash: false });
+    expect(fromCache(toCache(list(), new Date("2026-12-12T09:00:00Z"), true))?.courierCash).toBe(true);
   });
   it.each([null, "", "not json", "{}", '{"fetchedAt":"x","list":{}}'])("refuses %j", (raw) => expect(fromCache(raw)).toBeNull());
 });
