@@ -1,5 +1,6 @@
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import {
+  ApiRequestError,
   createOrder,
   createQuote,
   getGetConfigQueryKey,
@@ -13,7 +14,7 @@ import {
   type Quote,
   type Slot,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
+import { formatDateTime, formatMillimes, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Hint, Input, inputClass, Label, Loading, Notice, PageTitle } from "@workspace/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Redirect, useLocation } from "wouter";
@@ -174,7 +175,8 @@ export function BookPage() {
       } else if (reason === "out_of_area") {
         go("addresses", "book.notServed");
       } else if (reason === "validation_failed") {
-        const invalid = (err as { data?: { details?: { invalid?: unknown } } } | null)?.data?.details?.invalid;
+        const invalid =
+          err instanceof ApiRequestError ? (err.data as { details?: { invalid?: unknown } } | null)?.details?.invalid : undefined;
         const fields = recipientServerErrors(invalid);
         if (Object.keys(fields).length) {
           setServerRecipientErrors(fields);
@@ -231,7 +233,7 @@ export function BookPage() {
   );
   const placeOf = (area: string | null, governorate: string) => {
     const gov = governorateMessage(governorate);
-    return [area?.trim(), gov ? t(gov) : governorate].filter(Boolean).join(", ");
+    return [area?.trim(), gov ? t(gov) : governorate].filter(Boolean).join(t("listSeparator"));
   };
   const place = (a: Address) => placeOf(a.area, a.governorate);
   const money = (m: number) => ltr(formatMillimes(m, lang));
@@ -274,6 +276,18 @@ export function BookPage() {
             values={recipient}
             errors={showRecipientErrors ? { ...recipientErrors, ...serverRecipientErrors } : {}}
             zones={zones.data?.items ?? []}
+            zonesStatus={
+              zones.isPending ? (
+                <Loading>{t("loading")}</Loading>
+              ) : zones.isError ? (
+                <div className="space-y-2">
+                  <Alert>{t(errorMessageId(apiReason(zones.error)))}</Alert>
+                  <button type="button" onClick={() => void zones.refetch()} className={buttonClass("link")}>
+                    {t("retry")}
+                  </button>
+                </div>
+              ) : null
+            }
             onChange={(field, value) => {
               setServerRecipientErrors(({ [field]: _cleared, ...rest }) => rest);
               setRecipient((r) => ({ ...r, [field]: value }));
@@ -405,15 +419,22 @@ export function BookPage() {
             <Summary label={t("book.step.addresses")} onEdit={() => go("addresses")} edit={t("book.edit")}>
               {t("orderRoute", {
                 from: from.label ?? place(from),
-                to: `${recipient.name.trim()}, ${placeOf(recipient.area, recipient.governorate)}`,
+                to: placeOf(recipient.area, recipient.governorate),
                 arrow: lang === "ar" ? "←" : "→",
               })}
+            </Summary>
+            <Summary label={t("book.recipient.summary")} onEdit={() => go("addresses")} edit={t("book.edit")}>
+              <span className="block">
+                {recipient.name.trim()} · {ltr(formatPhone(nationalDigits(recipient.phone) ?? recipient.phone.trim()))}
+              </span>
+              <span className="block text-muted">{recipient.landmark.trim()}</span>
             </Summary>
             <Summary label={t("book.step.size")} onEdit={() => go("size")} edit={t("book.edit")}>
               {t(SIZE_LABEL[size])}
             </Summary>
             <Summary label={t("book.step.slot")} onEdit={() => go("slot")} edit={t("book.edit")}>
-              {ltr(formatDateTime(new Date(slot.startsAt), lang, { dateStyle: "medium" }))},{" "}
+              {ltr(formatDateTime(new Date(slot.startsAt), lang, { dateStyle: "medium" }))}
+              {t("listSeparator")}
               <span dir="ltr">
                 {time(slot.startsAt)} – {time(slot.endsAt)}
               </span>
@@ -565,11 +586,14 @@ function RecipientFields({
   values,
   errors,
   zones,
+  zonesStatus,
   onChange,
 }: {
   values: RecipientValues;
   errors: RecipientErrors;
   zones: { code: string; name: Record<"fr" | "ar" | "en", string> }[];
+  /** Shown instead of the zone list while it loads or after it failed. */
+  zonesStatus: ReactNode;
   onChange: (field: RecipientField, value: string) => void;
 }) {
   const t = useT();
@@ -582,6 +606,13 @@ function RecipientFields({
         {t(errors[field]!)}
       </p>
     ) : null;
+  // A separate autofill section, so the browser never fills in the sender's own details.
+  const autofill: Partial<Record<RecipientField, string>> = {
+    name: "section-recipient name",
+    phone: "section-recipient tel-national",
+    street: "section-recipient address-line1",
+    governorate: "section-recipient address-level1",
+  };
   const text = (field: RecipientField, label: MessageId, opts: { hint?: MessageId; tel?: boolean; multiline?: boolean } = {}) => {
     const common = {
       id: `recipient-${field}`,
@@ -595,13 +626,13 @@ function RecipientFields({
         <Label htmlFor={`recipient-${field}`}>{t(label)}</Label>
         {opts.hint && <Hint id={`recipient-${field}-hint`}>{t(opts.hint)}</Hint>}
         {opts.multiline ? (
-          <textarea rows={2} {...common} onChange={(e) => onChange(field, e.target.value)} />
+          <textarea rows={2} autoComplete="off" {...common} onChange={(e) => onChange(field, e.target.value)} />
         ) : (
           <input
             type={opts.tel ? "tel" : "text"}
             inputMode={opts.tel ? "tel" : undefined}
             dir={opts.tel ? "ltr" : undefined}
-            autoComplete="off"
+            autoComplete={autofill[field] ?? "off"}
             {...common}
             onChange={(e) => onChange(field, e.target.value)}
           />
@@ -619,6 +650,7 @@ function RecipientFields({
         <Label htmlFor="recipient-governorate">{t("addressGovernorate")}</Label>
         <select
           id="recipient-governorate"
+          autoComplete={autofill.governorate}
           value={values.governorate}
           aria-invalid={errors.governorate ? true : undefined}
           aria-describedby={described("governorate")}
@@ -641,6 +673,7 @@ function RecipientFields({
       <div className="space-y-2">
         <Label htmlFor="recipient-zoneCode">{t("addressZone")}</Label>
         <Hint id="recipient-zoneCode-hint">{t("book.recipient.zoneHint")}</Hint>
+        {zonesStatus}
         <select
           id="recipient-zoneCode"
           value={values.zoneCode}

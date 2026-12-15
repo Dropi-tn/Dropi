@@ -20,18 +20,12 @@ test.beforeAll(() => {
   seededAt = Date.now();
 });
 
-async function addAddress(
-  page: Page,
-  lang: Lang,
-  a: { governorate: string; area: string; name: string; phone: string; zone: string },
-) {
+async function addAddress(page: Page, lang: Lang, a: { governorate: string; area: string; zone: string }) {
   const m = (id: string) => message(lang, `app.${id}`);
   await page.goto("/app/addresses/new");
   await page.locator("#governorate").selectOption(a.governorate);
   await page.locator("#area").fill(a.area);
   await page.locator("#landmark").fill("En face de la pharmacie");
-  await page.locator("#recipientName").fill(a.name);
-  await page.locator("#recipientPhone").fill(a.phone);
   await page.locator("#zoneCode").selectOption(a.zone);
   await page.getByRole("button", { name: m("addressSave") }).click();
   await expect(page).toHaveURL(/\/app\/addresses\?done=saved$/);
@@ -47,14 +41,14 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await expect(cta).toBeVisible();
 
   const [north, south] = E2E_ZONES.map((z) => z.code);
-  await addAddress(page, lang, { governorate: "Ariana", area: "Ennasr 2", name: "Moi E2E", phone: "20 123 456", zone: north });
+  await addAddress(page, lang, { governorate: "Ariana", area: "Ennasr 2", zone: north });
 
   await page.goto("/app");
   await cta.click();
   const next = page.getByRole("button", { name: t("book.next") });
 
   // Addresses.
-  // My own address (the only one of this user); the contact name isn't shown on the card.
+  // My own address (the only one of this user).
   const own = page
     .getByRole("radiogroup", { name: t("book.from") })
     .getByRole("radio")
@@ -108,6 +102,11 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
       .textContent()
   )?.match(/DRP-[A-Z0-9]+/)?.[0];
   expect(code).toBeTruthy();
+
+  // The typed recipient was not saved: my addresses still hold only my own (#463).
+  await page.goto("/app/addresses");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByText("Sahloul")).toHaveCount(0);
 
   // My orders lists it.
   await page.goto("/app/orders");

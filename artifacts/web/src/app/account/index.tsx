@@ -14,6 +14,7 @@ import { useRef, useState } from "react";
 import { Link, Redirect } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
+import { useClientConfig } from "../../shared/config";
 import { LANGS, useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
 import { PhoneVerification } from "../components/PhoneVerification";
@@ -41,6 +42,7 @@ export default function AccountRoute() {
 function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
   const t = useT();
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
+  const booking = useClientConfig()?.booking === true;
   if (me.error && sendHome(me.error)) return <Redirect to="/" replace />;
   if (me.isPending) return <Loading>{t("loading")}</Loading>;
   if (me.isError) {
@@ -60,7 +62,8 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
       </Link>
       <PageTitle>{t("account.title")}</PageTitle>
       <LanguageSection saved={me.data.lang ?? null} />
-      <AddressesSection />
+      {/* The address book is behind `booking` (#138), like the link on the home page. */}
+      {booking && <AddressesSection />}
       <ExportSection />
       <DeleteSection onClosed={onClosed} />
     </section>

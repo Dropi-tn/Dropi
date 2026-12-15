@@ -36,7 +36,7 @@ Progress bar: **Adresses · Taille · Créneau · Prix · Paiement · Confirmer*
 
 ### 1. Addresses: `addresses`
 Updated for ADR 0025 (#463): saved addresses are the sender's own; the recipient is typed for each booking.
-- **"D'où ?"** is the pickup: one of **my addresses** (label, or area and governorate), with **"+ Nouvelle adresse"** to add one, which opens the address form (#138).
+- **"D'où ?"** is the pickup: one of **my addresses** (label, or area and governorate), with **"+ Nouvelle adresse"** to add one, which opens the address form (#138). Adding one there leaves the booking for now (the recipient typed so far is lost); keeping it is follow-up #491.
 - **"Vers où ?"** is a **recipient form**, never saved to my addresses (a note says so):
   - name, phone (8 Tunisian digits), governorate, landmark and the Dropi zone are required;
   - delegation, area and street are optional;
@@ -76,7 +76,7 @@ Three cards with a pictogram, a plain-words limit and **the price for this route
 - **Open question Q1:** #149 says "COD only for shops (flag)", but the API accepts COD from any customer up to the cap, and no flag exists. **Decide in #149:** either (a) everyone (as the API is today), or (b) a client-visible flag that hides this step for non-shop customers. The prototype shows the step.
 
 ### 6. Confirm: `confirm`
-- Summary card with "Modifier" links back to each step: from → to (labels and areas), size, slot, price total, COD amount.
+- Summary card with "Modifier" links back to each step: from → to (labels and areas), **the recipient** (name, phone and landmark, so a mistyped number is seen before booking), size, slot, price total, COD amount.
 - Checkbox **"J'accepte les conditions d'utilisation"**, linking to `/terms` in a new tab. It sends `termsVersion` from `/v1/config` (#150).
 - Button **"Confirmer la réservation"**. A fresh `Idempotency-Key` is made when this screen opens and reused for every retry from it.
 - **Success screen:**

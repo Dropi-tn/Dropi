@@ -187,9 +187,6 @@ function AddressForm({ address }: { address?: Address }) {
           </select>
         </div>
 
-        {field("recipientName", "addressRecipient", { hint: "addressRecipientHint" })}
-        {field("recipientPhone", "addressRecipientPhone", { hint: "phoneHint", ltrInput: true })}
-
         {Boolean(failure) && !Object.keys(formState.errors).length && (
           <Alert>{t(reason === "address_limit_reached" ? "addressLimit" : errorMessageId(reason))}</Alert>
         )}
