@@ -1522,7 +1522,7 @@ paths:
       tags: [ops]
       summary: Change an order's status on a courier's or customer's behalf, audited (#158)
       description: >-
-        For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts
+        When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts
         and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order
         lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g.
         `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit
@@ -3523,12 +3523,14 @@ components:
           description: Served zone (GET /v1/zones), or null when not served yet.
         recipientName:
           type: [string, "null"]
+          deprecated: true
           description: >-
-            Optional contact at this address (the sender's own address, ADR 0025). Null = the
-            account holder. Recipients are typed on each order, never saved here.
+            Set only on addresses saved before ADR 0025, when an address named its recipient; null on
+            every address saved since (the API no longer writes it). Recipients are typed on each order.
         recipientPhoneE164:
           type: [string, "null"]
-          description: Optional contact phone at this address in E.164. Null = the account holder's phone.
+          deprecated: true
+          description: E.164 phone of an address saved before ADR 0025; null on every address saved since.
         createdAt:
           type: string
           format: date-time
@@ -3582,14 +3584,19 @@ components:
         recipientName:
           type: [string, "null"]
           maxLength: 120
-          description: Optional contact at this address; omit or null for the account holder (ADR 0025).
+          deprecated: true
+          description: >-
+            Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the
+            pickup contact is the account holder. Still accepted so older clients don't get a 400;
+            removed in the contract step.
         recipientPhone:
           type: [string, "null"]
           maxLength: 30
+          deprecated: true
           description: >-
-            Optional contact phone; omit or null for the account holder's phone.
-            Tunisian number in any common form (`20 123 456`, `+216 20 123 456`,
-            `00216 20123456`); stored and returned as E.164.
+            Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the
+            pickup contact is the account holder. Still accepted so older clients don't get a 400;
+            removed in the contract step.
     UpdateAddressInput:
       type: object
       additionalProperties: false
@@ -3624,10 +3631,19 @@ components:
         recipientName:
           type: [string, "null"]
           maxLength: 120
-          description: Optional contact at this address; null clears it (the account holder).
+          deprecated: true
+          description: >-
+            Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the
+            pickup contact is the account holder. Still accepted so older clients don't get a 400;
+            removed in the contract step.
         recipientPhone:
           type: [string, "null"]
           maxLength: 30
+          deprecated: true
+          description: >-
+            Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the
+            pickup contact is the account holder. Still accepted so older clients don't get a 400;
+            removed in the contract step.
     CreateQuoteInput:
       type: object
       additionalProperties: false
@@ -4763,9 +4779,11 @@ components:
         lng:
           type: [number, "null"]
         recipientName:
-          type: string
+          type: [string, "null"]
+          description: Null on addresses saved since ADR 0025 (a saved address holds no contact).
         recipientPhoneE164:
-          type: string
+          type: [string, "null"]
+          description: Null on addresses saved since ADR 0025.
         createdAt:
           type: string
           format: date-time

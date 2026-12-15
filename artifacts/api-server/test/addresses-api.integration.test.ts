@@ -61,7 +61,7 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
     await dbModule?.pool.end();
   });
 
-  it("creates an address with a normalised phone, trimmed text and a resolved zone", async () => {
+  it("creates an address with trimmed text and a resolved zone; a sent contact is ignored (ADR 0025)", async () => {
     const res = await create("alice", { zoneCode: activeZone, street: "  ", area: " Ennasr ", pin: { lat: 36.86, lng: 10.19 } });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
@@ -73,11 +73,16 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
       landmark: "Près de la station Total",
       pin: { lat: 36.86, lng: 10.19 },
       zoneCode: activeZone,
-      recipientName: "Amira",
-      recipientPhoneE164: "+21620123456",
+      recipientName: null,
+      recipientPhoneE164: null,
     });
     expect(Object.keys(res.body)).not.toContain("userId");
-    const row = await q("select user_id, zone_id, deleted_at from addresses where id = $1", [res.body.id]);
+    const row = await q(
+      "select user_id, zone_id, deleted_at, recipient_name, recipient_phone_e164 from addresses where id = $1",
+      [res.body.id],
+    );
+    // The recipient is never written to addresses (#462).
+    expect(row.rows[0]).toMatchObject({ recipient_name: null, recipient_phone_e164: null });
     expect(row.rows[0].zone_id).not.toBeNull();
     expect(row.rows[0].deleted_at).toBeNull();
   });
@@ -90,8 +95,6 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
 
   it("rejects invalid input with validation_failed and the invalid fields", async () => {
     const cases: [Record<string, unknown>, string][] = [
-      [{ recipientPhone: "+33612345678" }, "recipientPhone"],
-      [{ recipientPhone: "2012345" }, "recipientPhone"],
       [{ landmark: "   " }, "landmark"],
       [{ governorate: "" }, "governorate"],
       [{ zoneCode: inactiveZone }, "zoneCode"],
@@ -112,7 +115,7 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
     }
     const missing = await request(app).post("/api/v1/addresses").set("Authorization", as("alice")).send({});
     expect(missing.status).toBe(400);
-    // Own addresses (ADR 0025): only the place is required; the contact is optional.
+    // Own addresses (ADR 0025): only the place is required; there is no contact.
     expect([...missing.body.details.invalid].sort()).toEqual(["governorate", "landmark"]);
   });
 
@@ -161,7 +164,7 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
     expect(unprovisioned.body.details).toEqual({ reason: "not_provisioned" });
   });
 
-  it("updates only the fields sent; null clears optional fields (contact included); required fields cannot be cleared", async () => {
+  it("updates only the fields sent; null clears optional fields; required fields cannot be cleared; a contact is ignored", async () => {
     const created = (await create("alice", { zoneCode: activeZone, pin: { lat: 36.8, lng: 10.1 }, street: "Rue 1" })).body;
     const auth = as("alice");
     const res = await request(app)
@@ -177,7 +180,7 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
       street: null,
       pin: null,
       zoneCode: null,
-      recipientPhoneE164: "+21698765432",
+      recipientPhoneE164: null,
     });
     expect(new Date(res.body.updatedAt).getTime()).toBeGreaterThanOrEqual(new Date(created.updatedAt).getTime());
 
@@ -186,13 +189,14 @@ describe.skipIf(!hasDb)("/api/v1/addresses (#136)", () => {
       expect(bad.status, JSON.stringify(cleared)).toBe(400);
       expect(bad.body.code).toBe("validation_failed");
     }
-    // The optional contact can be cleared: null (or blank) means the account holder.
-    const noContact = await request(app)
+    // An address saved before ADR 0025 keeps its recipient: the API reads it but never writes it.
+    await q("update addresses set recipient_name = 'Amira', recipient_phone_e164 = '+21620123456' where id = $1", [created.id]);
+    const legacy = await request(app)
       .patch(`/api/v1/addresses/${created.id}`)
       .set("Authorization", auth)
-      .send({ recipientName: "  ", recipientPhone: null });
-    expect(noContact.status).toBe(200);
-    expect(noContact.body).toMatchObject({ recipientName: null, recipientPhoneE164: null });
+      .send({ recipientName: "Other", recipientPhone: null, label: "Bureau" });
+    expect(legacy.status).toBe(200);
+    expect(legacy.body).toMatchObject({ label: "Bureau", recipientName: "Amira", recipientPhoneE164: "+21620123456" });
   });
 
   it("deletes softly: gone from the list and the API, kept in the table", async () => {
