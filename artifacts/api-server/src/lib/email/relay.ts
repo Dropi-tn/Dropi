@@ -1,4 +1,4 @@
-import { and, asc, eq, like, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, like, lte, sql } from "drizzle-orm";
 import { db, outboxTable } from "@workspace/db";
 import type { Flags } from "../flags";
 import { logger } from "../logger";
@@ -7,16 +7,28 @@ import type { MailDocument, MailQueue } from "./mail-queue";
 // Email relay (#226, ADR 0011 §1): hands due `email` outbox rows to the Firestore
 // `mail` collection.
 //
-// Exactly one mail document per row: the document id is the outbox id and it is
-// written with create(), never set(). Rows are claimed with FOR UPDATE SKIP LOCKED
+// Exactly one mail document per row: the document id is `<outbox id>-<created_at ms>`
+// (an id that can't repeat even if the bigserial restarts after a database restore) and
+// it is written with create(), never set(). Rows are claimed with FOR UPDATE SKIP LOCKED
 // and stay locked until their outcome is committed, so two concurrent runs never
 // take the same row. A run that dies after writing to Firestore but before
 // committing leaves the row pending; the next run gets ALREADY_EXISTS and counts it
 // as handed over. `sent` means handed to the mail queue, not delivered (#228).
-// Firestore errors back off through `attempts` / `next_attempt_at`.
+// Firestore errors back off through `attempts` / `next_attempt_at`. Each Firestore call
+// has its own deadline and a run stops claiming new rows near its time budget, so a hung
+// Firestore never pins the claimed rows until the function timeout.
 // Off unless the `email` flag is on: rows then wait in the outbox. Never logs the payload.
+//
+// When it runs (ADR 0011 amendment, 2026-12-15): right after the producer's transaction
+// commits (`relayEnqueuedEmails`, for the rows it just enqueued), plus the 30-minute
+// `outboxSweep` job for retries and anything missed. No every-minute job: it would keep
+// Neon awake (ADR 0024).
 
 export const MAX_EMAIL_ATTEMPTS = 8;
+/** Deadline of one Firestore create(). */
+export const MAIL_CREATE_TIMEOUT_MS = 10_000;
+/** A run stops claiming rows after this long (well inside a 60 s function timeout). */
+const RUN_BUDGET_MS = 30_000;
 const backoffMs = (attempts: number) => Math.min(60, 2 ** attempts) * 60 * 1000;
 
 export type EmailRelayOptions = {
@@ -24,8 +36,12 @@ export type EmailRelayOptions = {
   flags: Pick<Flags, "email">;
   now?: Date;
   limit?: number;
+  /** Only these outbox rows (the ones a producer just enqueued). */
+  ids?: number[];
   /** Only rows whose dedupe key starts with this (tests and manual runs). */
   dedupeKeyPrefix?: string;
+  /** Deadline of one Firestore call (tests). */
+  createTimeoutMs?: number;
 };
 
 export type EmailRelayResult = { disabled: boolean; relayed: number; retried: number; failed: number };
@@ -37,6 +53,24 @@ function toMailDocument(payload: Record<string, unknown>): MailDocument | null {
   const doc: MailDocument = { to, template: { name: template, data: data as Record<string, unknown> } };
   if (typeof category === "string") doc.categories = [category];
   return doc;
+}
+
+/** The `mail` document id: the outbox id plus its creation time, so it can't repeat. */
+export const mailDocumentId = (id: number, createdAt: Date) => `${id}-${createdAt.getTime()}`;
+
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+class MailTimeout extends Error {
+  override name = "MailTimeout";
+  code = "deadline_exceeded";
+}
+
+function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new MailTimeout()), ms);
+  });
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
 }
 
 /** A Firestore error code or name, never its message (it may quote the document). */
@@ -52,18 +86,37 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
   const now = options.now ?? new Date();
   // Due by the database clock unless a time is given (next_attempt_at has microseconds).
   const dueBy = options.now ?? sql`now()`;
-  const scope = options.dedupeKeyPrefix ? like(outboxTable.dedupeKey, `${options.dedupeKeyPrefix}%`) : undefined;
+  if (options.ids && options.ids.length === 0) return result;
+  const prefix = options.dedupeKeyPrefix ? like(outboxTable.dedupeKey, `${escapeLike(options.dedupeKeyPrefix)}%`) : undefined;
+  const only = options.ids ? inArray(outboxTable.id, options.ids) : undefined;
+  const started = Date.now();
+  const failedIds: number[] = [];
 
   await db.transaction(async (tx) => {
     const due = await tx
-      .select({ id: outboxTable.id, payload: outboxTable.payload, attempts: outboxTable.attempts })
+      .select({
+        id: outboxTable.id,
+        payload: outboxTable.payload,
+        attempts: outboxTable.attempts,
+        createdAt: outboxTable.createdAt,
+      })
       .from(outboxTable)
-      .where(and(eq(outboxTable.kind, "email"), eq(outboxTable.status, "pending"), lte(outboxTable.nextAttemptAt, dueBy), scope))
+      .where(
+        and(
+          eq(outboxTable.kind, "email"),
+          eq(outboxTable.status, "pending"),
+          lte(outboxTable.nextAttemptAt, dueBy),
+          prefix,
+          only,
+        ),
+      )
       .orderBy(asc(outboxTable.nextAttemptAt), asc(outboxTable.id))
-      .limit(options.limit ?? 50)
+      .limit(options.limit ?? 20)
       .for("update", { skipLocked: true });
 
     for (const row of due) {
+      // Out of time: leave the remaining rows untouched for the next run.
+      if (Date.now() - started > RUN_BUDGET_MS) break;
       const attempts = row.attempts + 1;
       const doc = toMailDocument(row.payload);
       if (!doc) {
@@ -72,10 +125,14 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
           .set({ status: "failed", attempts, lastError: "invalid_payload" })
           .where(eq(outboxTable.id, row.id));
         result.failed++;
+        failedIds.push(row.id);
         continue;
       }
       try {
-        await options.queue.create(String(row.id), doc);
+        await withDeadline(
+          options.queue.create(mailDocumentId(row.id, row.createdAt), doc),
+          options.createTimeoutMs ?? MAIL_CREATE_TIMEOUT_MS,
+        );
         await tx
           .update(outboxTable)
           .set({ status: "sent", attempts, sentAt: now, lastError: null })
@@ -92,11 +149,14 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
         } else {
           await tx.update(outboxTable).set({ status: "failed", attempts, lastError }).where(eq(outboxTable.id, row.id));
           result.failed++;
+          failedIds.push(row.id);
         }
       }
     }
   });
 
   if (result.relayed + result.retried + result.failed > 0) logger.info({ ...result }, "email relay");
+  // A permanent failure is an error, so the error-log alert fires (ids only, never the payload).
+  if (failedIds.length > 0) logger.error({ outboxIds: failedIds }, "email relay: emails failed permanently");
   return result;
 }

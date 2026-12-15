@@ -21,7 +21,7 @@ describe.skipIf(!ready)("email relay -> Firestore emulator (#226)", () => {
     await dbModule?.pool.end();
   });
 
-  it("creates mail/<outboxId> once, never overwriting it", async () => {
+  it("creates mail/<outboxId>-<createdAt ms> once, never overwriting it", async () => {
     const key = `${run}:mail`;
     const enqueued = await email.enqueueEmail(dbModule.db, {
       to: "someone@example.test",
@@ -32,7 +32,11 @@ describe.skipIf(!ready)("email relay -> Firestore emulator (#226)", () => {
       category: "transactional",
     });
     expect(enqueued.enqueued).toBe(true);
-    const id = enqueued.enqueued ? String(enqueued.id) : "";
+    const { rows } = await dbModule.pool.query<{ doc: string }>(
+      "select id || '-' || floor(extract(epoch from created_at) * 1000)::bigint as doc from outbox where dedupe_key = $1",
+      [key],
+    );
+    const id = rows[0]!.doc;
     const queue = email.firestoreMailQueue();
 
     const first = await email.runEmailRelay({ queue, flags: { email: true }, dedupeKeyPrefix: key });

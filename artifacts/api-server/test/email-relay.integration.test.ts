@@ -28,11 +28,14 @@ describe.skipIf(!hasDb)("email enqueue and relay (#226)", () => {
 
   const row = async (dedupeKey: string) => {
     const { rows } = await dbModule.pool.query(
-      "select id::int, status, attempts, last_error, (sent_at is not null) sent, payload from outbox where dedupe_key = $1",
+      `select id::int, status, attempts, last_error, (sent_at is not null) sent, payload,
+              id || '-' || floor(extract(epoch from created_at) * 1000)::bigint as doc
+       from outbox where dedupe_key = $1`,
       [dedupeKey],
     );
     return rows[0] as
-      { id: number; status: string; attempts: number; last_error: string | null; sent: boolean; payload: unknown } | undefined;
+      | { id: number; status: string; attempts: number; last_error: string | null; sent: boolean; payload: unknown; doc: string }
+      | undefined;
   };
   const enqueue = (key: string, extra: Partial<Parameters<typeof email.enqueueEmail>[1]> = {}) =>
     email.enqueueEmail(dbModule.db, {
@@ -108,19 +111,21 @@ describe.skipIf(!hasDb)("email enqueue and relay (#226)", () => {
     const a = await row(`${prefix}a`);
     const b = await row(`${prefix}b`);
     expect(a).toMatchObject({ status: "sent", attempts: 1, sent: true, last_error: null });
-    expect(mem.docs.get(String(a!.id))).toEqual({
+    // The document id is `<outbox id>-<created_at ms>`: it can't repeat after a database restore.
+    expect(a!.doc).toMatch(new RegExp(`^${a!.id}-\\d{13}$`));
+    expect(mem.docs.get(a!.doc)).toEqual({
       to: "someone@example.test",
       template: { name: "waitlist_confirm_fr", data: { firstName: "Amel" } },
       categories: ["transactional"],
     });
-    expect(mem.docs.get(String(b!.id))?.template.name).toBe("waitlist_confirm_en");
+    expect(mem.docs.get(b!.doc)?.template.name).toBe("waitlist_confirm_en");
   });
 
   it("treats an existing mail document as handed over (crash before the Postgres commit)", async () => {
     const key = `${run}:exists`;
     await enqueue(key);
     const mem = memoryQueue();
-    const id = String((await row(key))!.id);
+    const id = (await row(key))!.doc;
     await mem.queue.create(id, { to: "someone@example.test", template: { name: "waitlist_confirm_fr", data: {} } });
     const result = await email.runEmailRelay({ queue: mem.queue, flags: on, dedupeKeyPrefix: key });
     expect(result.relayed).toBe(1);
@@ -145,7 +150,7 @@ describe.skipIf(!hasDb)("email enqueue and relay (#226)", () => {
   it("backs off on Firestore errors, then fails after the last attempt", async () => {
     const key = `${run}:retry`;
     await enqueue(key);
-    const id = String((await row(key))!.id);
+    const id = (await row(key))!.doc;
     const mem = memoryQueue(new Set([id]));
     // A second ahead: next_attempt_at has microseconds, a JS Date only milliseconds.
     let now = new Date(Date.now() + 1000);
@@ -170,6 +175,44 @@ describe.skipIf(!hasDb)("email enqueue and relay (#226)", () => {
     expect((await email.runEmailRelay({ queue: mem.queue, flags: on, dedupeKeyPrefix: key })).failed).toBe(1);
     expect(await row(key)).toMatchObject({ status: "failed", last_error: "invalid_payload" });
     expect(mem.creates()).toBe(0);
+  });
+
+  it("relays only the given ids right after the producer's commit, and never throws", async () => {
+    const prefix = `${run}:now:`;
+    const mine = await enqueue(`${prefix}mine`);
+    await enqueue(`${prefix}other`);
+    const mem = memoryQueue();
+    await email.relayEnqueuedEmails([mine, { enqueued: false }], { queue: mem.queue, flags: on });
+    expect((await row(`${prefix}mine`))?.status).toBe("sent");
+    expect((await row(`${prefix}other`))?.status).toBe("pending"); // left for the sweep
+    // Off: nothing is relayed. A failing queue: no throw, the row stays pending.
+    const off = await enqueue(`${prefix}off`);
+    await email.relayEnqueuedEmails([off], { queue: mem.queue, flags: { email: false } });
+    expect((await row(`${prefix}off`))?.status).toBe("pending");
+    const broken: MailQueue = {
+      create: () => Promise.reject(Object.assign(new Error("unavailable"), { code: 14 })),
+    };
+    await expect(email.relayEnqueuedEmails([off], { queue: broken, flags: on })).resolves.toBeUndefined();
+    expect(await row(`${prefix}off`)).toMatchObject({ status: "pending", attempts: 1, last_error: "firestore_14" });
+  });
+
+  it("gives up on a hung Firestore call at its deadline and backs off", async () => {
+    const key = `${run}:hung`;
+    await enqueue(key);
+    const hung: MailQueue = { create: () => new Promise(() => {}) };
+    const result = await email.runEmailRelay({ queue: hung, flags: on, dedupeKeyPrefix: key, createTimeoutMs: 50 });
+    expect(result.retried).toBe(1);
+    expect(await row(key)).toMatchObject({ status: "pending", attempts: 1, last_error: "firestore_deadline_exceeded" });
+  });
+
+  it("treats % and _ in the dedupe key prefix literally", async () => {
+    const key = `${run}:like_x`;
+    await enqueue(key);
+    const mem = memoryQueue();
+    // `_` would match any one character if it were not escaped.
+    expect((await email.runEmailRelay({ queue: mem.queue, flags: on, dedupeKeyPrefix: `${run}:like%` })).relayed).toBe(0);
+    expect((await email.runEmailRelay({ queue: mem.queue, flags: on, dedupeKeyPrefix: `${run}:lik__x` })).relayed).toBe(0);
+    expect((await email.runEmailRelay({ queue: mem.queue, flags: on, dedupeKeyPrefix: `${run}:like_x` })).relayed).toBe(1);
   });
 
   it("never gives the same row to two concurrent runs", async () => {

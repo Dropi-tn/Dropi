@@ -64,12 +64,18 @@ export const cashCloseCheck = onSchedule(
   },
 );
 
-// Email relay (#226, ADR 0011): every minute, hands due `email` outbox rows to the Firestore
-// `mail` collection read by Trigger Email. Does nothing unless the runtime flag `email` is on
-// (default off; rows wait in the outbox). Needs roles/datastore.user on the runtime account (#224).
-export const emailRelay = onSchedule(
-  { schedule: "every 1 minutes", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0, timeoutSeconds: 60 },
+// Outbox sweep (#226, ADR 0011 amendment of 2026-12-15): every 30 minutes, retries the outbox
+// rows not handed over right after their transaction (producers relay at once with
+// `relayEnqueuedEmails`). One job for every outbox kind, so the outbox stays within the
+// three free Cloud Scheduler jobs; the SMS relay (#368) joins it here. Not every minute: each
+// run reads the settings in Postgres, and Neon only suspends after ~5 idle minutes, so a
+// per-minute job would keep the compute awake all month (ADR 0024, zero-cost pilot).
+// Does nothing unless `email` is on. Needs roles/datastore.user on the runtime account (#224).
+export const outboxSweep = onSchedule(
+  { schedule: "every 30 minutes", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0, timeoutSeconds: 60 },
   async () => {
-    await runEmailRelay({ queue: firestoreMailQueue(), flags: await flags.get() });
+    const settings = await flags.get();
+    if (!settings.email) return;
+    await runEmailRelay({ queue: firestoreMailQueue(), flags: settings });
   },
 );
