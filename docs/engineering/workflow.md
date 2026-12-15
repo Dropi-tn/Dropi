@@ -18,6 +18,7 @@
 
 ## Coordination between parallel agents and developers
 - One issue → one branch → one PR. Never push to another person's branch or directly to `main`.
+- **One assignee per issue.** Only the assignee works on it; before starting, check that the issue is assigned to you (or assign it to yourself if it has nobody). To hand an issue over, reassign it rather than adding a second person. Two people on one issue led to two PRs for the same change (#474 and #475).
 - Keep PRs small and focused so they can merge quickly; long-lived branches cause conflicts.
 - Hot spots: `lib/api-spec/openapi.yaml` + generated clients, `lib/db/src/schema` + migrations, `src/routes/index.ts`, `firebase.json`, `infra/bootstrap.sh`, CI workflows. Before changing a hot spot, check open PRs touching it (`gh pr list --search "<path>"`) and coordinate in the issue.
 - After rebasing, **regenerate** generated code and migrations instead of hand-merging them; never renumber or edit a migration already on `main`.

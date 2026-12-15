@@ -22,7 +22,9 @@ vi.mock("../src/lib/auth/firebase", async (importOriginal) => {
   };
 });
 
-const unique = Date.now() % 10_000_000;
+// Random, not from the clock: `run` holds the timestamp, so clock digits in the
+// phones could also appear in the zone code and break the masking checks.
+const unique = Math.floor(Math.random() * 10_000_000);
 const phones = {
   customer: `+2162${String(unique).padStart(7, "0")}`,
   sender: `+2163${String(unique).padStart(7, "0")}`,

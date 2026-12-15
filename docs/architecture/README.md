@@ -43,6 +43,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [0015](../adr/0015-map-provider.md) | Maps: Leaflet loaded on demand with OSM-based raster tiles from a referrer-keyed provider; no geocoding |
 | [0017](../adr/0017-sms-provider-and-sender-id.md) | SMS: Twilio behind an adapter, automatic in the pilot; sender ID via Twilio's Tunisia process |
 | [0018](../adr/0018-email-provider-and-sender-domain.md) | Email: Brevo SMTP relay (SES as scale-up path); domain bought later, SPF/DKIM/DMARC waits for #199 |
+| [0025](../adr/0025-product-decisions-2026-12.md) | Product rules: individual senders first; the sender chooses who pays (one amount for the recipient); saved addresses are the sender's own; price by size × weight × route; 3 delivery attempts then return with a fee of half the price; standard pickup slots; pilot in Grand Tunis; relay points later |
 | [0023](../adr/0023-tracking-page-without-react.md) | Tracking page `/t` is a framework-free TypeScript entry of `artifacts/web` (50 KB gzip budget); API via a React-free export of the generated client |
 
 ## Pending decisions
@@ -54,6 +55,14 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Pilot zones and prices (data from the team) | #142 |
 | Stripe go-live sign-off (after the pilot). **Decided 2026-12-12: the pilot is cash on delivery only**; Stripe accounts (#204) and the Stripe build (#188, #205–#219) wait until after the pilot, so don't start them meanwhile | #220 |
 | How proof photos and courier documents are uploaded and stored (Proposed [ADR 0019](../adr/0019-file-uploads-through-the-api.md)); blocks the Storage setup | #105 |
+
+**Who Dropi is for (ADR 0025):** first, people sending a parcel to friends or family, with a guarantee that it arrives safely and quickly; business senders (shops) second. The pilot covers **Grand Tunis** (Tunis, Ariana, Ben Arous, Manouba).
+
+**Terms used in these docs:**
+- **pilot:** the first, limited launch (Grand Tunis, a few couriers, zero running cost), not a person;
+- **shop:** a business that sends parcels (an online seller), one more kind of sender; *not* a pickup point;
+- **shop member:** a user account acting for a shop (owner or employee), role `shop_member`;
+- **relay point:** a place where senders drop parcels or recipients collect them; planned for later (#470), nothing built.
 
 Zero-cost pilot (2026-12-12, [ADR 0024](../adr/0024-zero-cost-pilot.md)): no automatic SMS (senders share link and code by WhatsApp), courier app via Firebase App Distribution, Brevo free from one sender address, cash on delivery only.
 
