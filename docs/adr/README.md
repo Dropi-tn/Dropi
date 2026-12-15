@@ -37,6 +37,6 @@ Write an ADR for decisions that are expensive to reverse or that every contribut
 | [0021](0021-shop-webhooks.md) | Shop webhooks: Standard Webhooks signatures, secrets derived from a Secret Manager key, delivered by the outbox relay | Accepted |
 | [0023](0023-tracking-page-without-react.md) | The tracking page is a framework-free entry of `artifacts/web` (React alone measures 69 KB gzip against the 50 KB budget of #162) | Accepted |
 | [0024](0024-zero-cost-pilot.md) | Zero-cost pilot: senders share link and code by WhatsApp (no SMS), courier app via Firebase App Distribution, Brevo free without a domain | Accepted |
-| [0025](0025-product-decisions-2026-12.md) | Product decisions of 2026-12-13: individual senders first, sender or recipient pays (one amount), own addresses only, price by size × weight × route, 3 attempts then return with a fee of half the price, standard pickup slots, Grand Tunis, relay points later | Proposed |
+| [0025](0025-product-decisions-2026-12.md) | Product decisions of 2026-12-13: individual senders first, sender or recipient pays (one amount), own addresses only, price by size × weight × route, 3 attempts then return with a fee of half the price, standard pickup slots, Grand Tunis, relay points later | Accepted |
 
 Pending ADRs are tracked as issues: see [../architecture/README.md](../architecture/README.md#pending-decisions).
