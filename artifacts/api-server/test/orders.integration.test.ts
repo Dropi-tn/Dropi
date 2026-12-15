@@ -263,6 +263,10 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     const wrongSlot = await book("alice", await order({ slotId: slot.otherZone }));
     expect(wrongSlot.status).toBe(400);
     expect(wrongSlot.body.details).toEqual({ invalid: ["slotId"] });
+    // Only generated slots can be booked (#469): an id no slot has is refused the same way.
+    const notGenerated = await book("alice", await order({ slotId: "999999999" }));
+    expect(notGenerated.status).toBe(400);
+    expect(notGenerated.body.details).toEqual({ invalid: ["slotId"] });
   });
 
   it("refuses an expired quote", async () => {

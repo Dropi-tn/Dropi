@@ -2042,7 +2042,7 @@ export const getGenerateSlotsUrl = () => {
 }
 
 /**
- * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). Idempotent: existing slots are never changed, a repeat creates nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+ * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **closed** to new bookings (removed if no order or quote ever used it, else capacity = places booked; those bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
  * @summary Create the standard pickup slots for the coming days (#469)
  */
 export const generateSlots = async (generateSlotsInput: GenerateSlotsInput, options?: Parameters<typeof customFetch>[1]): Promise<GenerateSlotsResult> => {
@@ -2095,7 +2095,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GenerateSlotsMutationVariables = {data: BodyType<GenerateSlotsInput>}
 
     /**
- * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). Idempotent: existing slots are never changed, a repeat creates nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+ * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **closed** to new bookings (removed if no order or quote ever used it, else capacity = places booked; those bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
  * @summary Create the standard pickup slots for the coming days (#469)
  */
 export const useGenerateSlots = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>,

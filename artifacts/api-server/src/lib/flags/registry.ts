@@ -83,7 +83,13 @@ export const FLAG_REGISTRY = {
           .refine((w) => w.end > w.start, "end after start"),
       )
       .min(1)
-      .max(12),
+      .max(12)
+      // No two windows may overlap or repeat ("HH:MM" strings compare in time order).
+      .refine(
+        (ws) =>
+          [...ws].sort((a, b) => (a.start < b.start ? -1 : 1)).every((w, i, sorted) => i === 0 || sorted[i - 1].end <= w.start),
+        "windows overlap",
+      ),
     default: [
       { start: "09:00", end: "12:00" },
       { start: "12:00", end: "15:00" },

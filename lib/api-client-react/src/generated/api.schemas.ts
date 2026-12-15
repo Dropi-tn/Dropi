@@ -59,6 +59,10 @@ export interface GenerateSlotsInput {
 
 export interface GenerateSlotsResult {
   created: number;
+  /** Future slots of the pilot zones whose window is no longer standard (settings changed), taken out of booking: removed when no order or quote ever used them, otherwise closed (capacity set to the places already booked, which stay booked). */
+  closed: number;
+  /** Future unbooked slots whose start is still standard and whose end was moved to the new end. */
+  adjusted: number;
   zones: number;
   days: number;
 }

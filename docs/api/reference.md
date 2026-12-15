@@ -330,7 +330,7 @@ Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place le
 
 Create the standard pickup slots for the coming days (#469).
 
-Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). Idempotent: existing slots are never changed, a repeat creates nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **closed** to new bookings (removed if no order or quote ever used it, else capacity = places booked; those bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
 
 - Operation: `generateSlots` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -342,7 +342,7 @@ Request body (`application/json`, required): [GenerateSlotsInput](#generateslots
 
 | Status | Meaning | Body |
 |---|---|---|
-| 200 | How many slots were created | [GenerateSlotsResult](#generateslotsresult) (`application/json`) |
+| 200 | How many slots were created, closed and adjusted | [GenerateSlotsResult](#generateslotsresult) (`application/json`) |
 | 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
@@ -1955,6 +1955,8 @@ Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `created` | integer | yes |  |
+| `closed` | integer | yes | Future slots of the pilot zones whose window is no longer standard (settings changed), taken out of booking: removed when no order or quote ever used them, otherwise closed (capacity set to the places already booked, which stay booked). |
+| `adjusted` | integer | yes | Future unbooked slots whose start is still standard and whose end was moved to the new end. |
 | `zones` | integer | yes |  |
 | `days` | integer | yes |  |
 

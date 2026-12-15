@@ -31,10 +31,10 @@ const actorOf = (req: Request): SlotActor => {
 
 router.get("/ops/slots", async (req, res) => {
   const parsed = ListOpsSlotsQueryParams.safeParse(req.query);
-  if (!parsed.success || Number.isNaN(Date.parse(`${parsed.data.date}T00:00:00Z`))) {
-    throw validationFailed(parsed.success ? ["date"] : issuesOf(parsed.error));
-  }
-  res.json(ListOpsSlotsResponse.parse(await listOpsSlots(parsed.data.date, parsed.data.zone)));
+  if (!parsed.success) throw validationFailed(issuesOf(parsed.error));
+  const slots = await listOpsSlots(parsed.data.date, parsed.data.zone);
+  if (!slots) throw validationFailed(["date"]); // not a real day (2026-02-31)
+  res.json(ListOpsSlotsResponse.parse(slots));
 });
 
 router.post("/ops/slots/generate", idempotent(), async (req, res) => {

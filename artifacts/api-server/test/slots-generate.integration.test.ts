@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { standardWindows, tunisDate } from "../src/lib/slots";
+import { standardWindows } from "../src/lib/slots";
+import { tunisToday } from "../src/lib/tunis-day";
 
 // Standard pickup slots (#469, ADR 0025) on the real app and a migrated throwaway
 // Postgres. Only Firebase token verification is faked. Never production.
@@ -34,7 +35,7 @@ describe("standard windows (pure)", () => {
   it("lists Monday to Saturday windows in Tunis time, future ones only", () => {
     // Saturday 2026-12-12 at 13:00 in Tunis (12:00 UTC): only the 15:00 window is left today.
     const now = new Date("2026-12-12T12:00:00Z");
-    expect(tunisDate(now)).toBe("2026-12-12");
+    expect(tunisToday(now)).toBe("2026-12-12");
     const w = standardWindows(defaults, 3, now);
     // Saturday (1 left), Sunday (closed), Monday (3).
     expect(w.map((x) => x.startsAt.toISOString())).toEqual([
@@ -126,10 +127,11 @@ describe.skipIf(!hasDb)("/api/v1/ops/slots (#469)", () => {
     expect(again.body.created).toBe(0);
     expect(await count("a")).toBe(perZone);
     const audit = await q("select summary from audit_events where action = 'slots.generate' order by id desc limit 1");
-    expect(audit.rows[0].summary).toEqual({ days: 3, zones: 2, created: 0 });
+    expect(audit.rows[0].summary).toEqual({ days: 3, zones: 2, created: 0, closed: 0, adjusted: 0 });
+    expect(again.body).toMatchObject({ closed: 0, adjusted: 0 });
   });
 
-  it("never changes an existing slot, and follows the configured windows and capacity", async () => {
+  it("follows the configured windows and capacity", async () => {
     await q("insert into runtime_config (key, value) values ('pickup_windows', $1), ('pickup_slot_capacity', '5')", [
       JSON.stringify([{ start: "20:00", end: "21:00" }]),
     ]);
@@ -146,7 +148,7 @@ describe.skipIf(!hasDb)("/api/v1/ops/slots (#469)", () => {
   it("lists a day's slots and changes capacity to close or reopen, never below the places booked", async () => {
     await generate(3);
     const { rows } = await q<{ id: string; slot_day: string }>(
-      "select s.id::text id, to_char(s.starts_at at time zone 'Africa/Tunis', 'YYYY-MM-DD') as slot_day from slots s join zones z on z.id = s.zone_id where z.code = $1 order by s.starts_at limit 1",
+      "select s.id::text id, to_char(s.starts_at at time zone 'Africa/Tunis', 'YYYY-MM-DD') as slot_day from slots s join zones z on z.id = s.zone_id where z.code = $1 and s.capacity > s.booked order by s.starts_at limit 1",
       [zone("a")],
     );
     const { id, slot_day: day } = rows[0]!;
@@ -180,5 +182,81 @@ describe.skipIf(!hasDb)("/api/v1/ops/slots (#469)", () => {
     expect((await generate(15)).status).toBe(400);
     expect((await generate(3, "customer")).status).toBe(403);
     expect((await request(app).get("/api/v1/ops/slots?date=nope").set("Authorization", as("ops"))).status).toBe(400);
+    // A day that doesn't exist is refused, not rolled over to 3 March.
+    const bad = await request(app).get("/api/v1/ops/slots?date=2026-02-31").set("Authorization", as("ops"));
+    expect(bad.status).toBe(400);
+    expect(bad.body.details).toEqual({ invalid: ["date"] });
+  });
+
+  it("after the windows change, regenerating closes the old slots, moves unbooked ends, keeps bookings", async () => {
+    await q("delete from slots where zone_id in (select id from zones where code = any($1))", [[zone("a"), zone("b")]]);
+    await generate(3); // defaults: 09–12, 12–15, 15–18, in zones a and b
+    const tunisHour = "extract(hour from s.starts_at at time zone 'Africa/Tunis')::int";
+    const slotsOf = () =>
+      q<{ id: string; hour: number; end_hour: number; capacity: number; booked: number }>(
+        `select s.id::text id, ${tunisHour} as hour, extract(hour from s.ends_at at time zone 'Africa/Tunis')::int as end_hour, s.capacity, s.booked
+         from slots s join zones z on z.id = s.zone_id where z.code = $1 and s.starts_at > now() order by s.starts_at`,
+        [zone("a")],
+      );
+    const before = (await slotsOf()).rows;
+    const nine = before.filter((s) => s.hour === 9);
+    const noon = before.filter((s) => s.hour === 12);
+    expect(nine.length).toBeGreaterThanOrEqual(2);
+    expect(noon.length).toBeGreaterThanOrEqual(2);
+    await q("update slots set booked = 3 where id = $1", [nine[0].id]); // one 09:00 slot has bookings
+    await q("update slots set booked = 1 where id = $1", [noon[0].id]); // and one 12:00 slot
+    const day = (
+      await q<{ d: string }>("select to_char(starts_at at time zone 'Africa/Tunis', 'YYYY-MM-DD') d from slots where id = $1", [
+        nine[1].id,
+      ])
+    ).rows[0].d;
+
+    // Ops move 09–12 to 08–11 and shorten 12–15 to 12–14.
+    await q("insert into runtime_config (key, value) values ('pickup_windows', $1)", [
+      JSON.stringify([
+        { start: "08:00", end: "11:00" },
+        { start: "12:00", end: "14:00" },
+        { start: "15:00", end: "18:00" },
+      ]),
+    ]);
+    flagsModule.flags.reset();
+    const res = await generate(3);
+    expect(res.status).toBe(200);
+    const after = new Map((await slotsOf()).rows.map((s) => [s.id, s]));
+    // Old 09:00 slots: unused ones are removed; the booked one is closed and keeps its 3 places.
+    for (const s of nine.slice(1)) expect(after.has(s.id)).toBe(false);
+    expect(after.get(nine[0].id)).toMatchObject({ capacity: 3, booked: 3 });
+    // Unbooked 12:00 slots now end at 14:00; the booked one keeps 15:00 and is closed.
+    for (const s of noon.slice(1)) expect(after.get(s.id)).toMatchObject({ end_hour: 14, capacity: 20 });
+    expect(after.get(noon[0].id)).toMatchObject({ end_hour: 15, capacity: 1, booked: 1 });
+    // Zone a as above; zone b (nothing booked): every 09:00 removed, every 12:00 adjusted.
+    expect(res.body).toMatchObject({ closed: nine.length + 1 + nine.length, adjusted: noon.length - 1 + noon.length });
+    expect(res.body.created).toBeGreaterThan(0); // the 08:00 slots
+    expect([...after.values()].filter((s) => s.hour === 8).length).toBeGreaterThanOrEqual(2);
+    // Senders are no longer offered the removed 09:00 slot.
+    const offered = await request(app).get(`/api/v1/slots?zone=${zone("a")}&date=${day}`);
+    expect(offered.status).toBe(200);
+    expect(offered.body.items.map((i: { id: string }) => i.id)).not.toContain(nine[1].id);
+
+    // Going back to the old windows brings fresh, bookable 09:00 slots back.
+    await q("delete from runtime_config where key = 'pickup_windows'");
+    flagsModule.flags.reset();
+    const back = await generate(3);
+    expect(back.body.created).toBeGreaterThanOrEqual(nine.length - 1);
+    const reopened = (await slotsOf()).rows.filter((s) => s.hour === 9 && s.id !== nine[0].id);
+    expect(reopened.length).toBe(nine.length - 1);
+    expect(reopened.every((s) => s.capacity === 20)).toBe(true);
+    await q("insert into runtime_config (key, value) values ('pickup_windows', $1)", [
+      JSON.stringify([
+        { start: "08:00", end: "11:00" },
+        { start: "12:00", end: "14:00" },
+        { start: "15:00", end: "18:00" },
+      ]),
+    ]);
+    flagsModule.flags.reset();
+    await generate(3);
+
+    // Safe to repeat.
+    expect((await generate(3)).body).toMatchObject({ created: 0, closed: 0, adjusted: 0 });
   });
 });

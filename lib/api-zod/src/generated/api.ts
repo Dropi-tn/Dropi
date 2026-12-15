@@ -403,7 +403,7 @@ export const ListOpsSlotsResponse = zod.object({
 
 
 /**
- * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). Idempotent: existing slots are never changed, a repeat creates nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+ * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **closed** to new bookings (removed if no order or quote ever used it, else capacity = places booked; those bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
  * @summary Create the standard pickup slots for the coming days (#469)
  */
 export const GenerateSlotsHeader = zod.object({
@@ -421,6 +421,8 @@ export const GenerateSlotsBody = zod.object({
 
 export const GenerateSlotsResponse = zod.object({
   "created": zod.int(),
+  "closed": zod.int().describe('Future slots of the pilot zones whose window is no longer standard (settings changed), taken out of booking: removed when no order or quote ever used them, otherwise closed (capacity set to the places already booked, which stay booked).'),
+  "adjusted": zod.int().describe('Future unbooked slots whose start is still standard and whose end was moved to the new end.'),
   "zones": zod.int(),
   "days": zod.int()
 })

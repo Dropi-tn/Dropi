@@ -59,6 +59,37 @@ describe("parseRuntimeConfig", () => {
   });
 
   it.each([
+    [
+      [
+        { start: "09:00", end: "12:00" },
+        { start: "11:00", end: "14:00" },
+      ],
+    ], // overlap
+    [
+      [
+        { start: "09:00", end: "12:00" },
+        { start: "09:00", end: "12:00" },
+      ],
+    ], // repeat
+    [
+      [
+        { start: "12:00", end: "15:00" },
+        { start: "08:00", end: "13:00" },
+      ],
+    ], // overlap, out of order
+  ])("pickup_windows rejects overlapping or repeated windows %j (keeps the default)", (value) => {
+    expect(parseRuntimeConfig([{ key: "pickup_windows", value }]).flags.pickup_windows).toEqual(defaultFlags().pickup_windows);
+  });
+
+  it("pickup_windows accepts back-to-back windows in any order", () => {
+    const value = [
+      { start: "12:00", end: "15:00" },
+      { start: "09:00", end: "12:00" },
+    ];
+    expect(parseRuntimeConfig([{ key: "pickup_windows", value }]).flags.pickup_windows).toEqual(value);
+  });
+
+  it.each([
     ["+21671000000", "+21671000000"],
     ["+33612345678", null],
     ["71000000", null],
