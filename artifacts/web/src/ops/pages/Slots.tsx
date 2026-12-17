@@ -131,38 +131,41 @@ export default function SlotsPage() {
             <h2 id={`zone-${code}`} className="text-xl font-extrabold">
               {zoneName(code)}
             </h2>
-            <table className="w-full max-w-3xl text-sm">
-              <thead className="text-muted">
-                <tr>
-                  <th scope="col" className="py-2 text-start">
-                    {t("slots.colWindow")}
-                  </th>
-                  <th scope="col" className="py-2 text-end">
-                    {t("slots.colBooked")}
-                  </th>
-                  <th scope="col" className="py-2 text-start ps-4">
-                    {t("slots.colCapacity")}
-                  </th>
-                  <th scope="col" className="py-2 text-start">
-                    {t("slots.colState")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((s) => (
-                  <SlotRow
-                    key={s.id}
-                    slot={s}
-                    window={windowOf(s)}
-                    zone={zoneName(code)}
-                    onSaved={async (label) => {
-                      setStatus(t("slots.updated", { slot: label }));
-                      await refresh();
-                    }}
-                  />
-                ))}
-              </tbody>
-            </table>
+            {/* Scrolls sideways on a phone instead of squeezing the cells (or widening the page). */}
+            <div className="max-w-3xl overflow-x-auto">
+              <table className="w-full min-w-[34rem] text-sm">
+                <thead className="text-muted">
+                  <tr>
+                    <th scope="col" className="py-2 text-start">
+                      {t("slots.colWindow")}
+                    </th>
+                    <th scope="col" className="py-2 text-end">
+                      {t("slots.colBooked")}
+                    </th>
+                    <th scope="col" className="py-2 text-start ps-4">
+                      {t("slots.colCapacity")}
+                    </th>
+                    <th scope="col" className="py-2 text-start">
+                      {t("slots.colState")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((s) => (
+                    <SlotRow
+                      key={s.id}
+                      slot={s}
+                      window={windowOf(s)}
+                      zone={zoneName(code)}
+                      onSaved={async (label) => {
+                        setStatus(t("slots.updated", { slot: label }));
+                        await refresh();
+                      }}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         ))
       )}

@@ -83,6 +83,9 @@ test("slots: generate, read a day, change capacity, close a slot", async ({ page
   await expect(page.getByRole("heading", { level: 1, name: m("slots.title") })).toBeVisible();
   const table = page.getByRole("table");
   await expect(table.getByRole("row")).toHaveCount(3); // header + 2 slots
+  // On a phone the table scrolls inside its box; the page itself never gets wider.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, "page wider than the viewport").toBeLessThanOrEqual(0);
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
 

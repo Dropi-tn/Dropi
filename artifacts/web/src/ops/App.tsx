@@ -103,7 +103,10 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
         {user && (
-          <nav aria-label={t("navLabel")} className="mx-auto flex max-w-6xl gap-5 px-5 pb-2 text-sm font-bold">
+          <nav
+            aria-label={t("navLabel")}
+            className="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-1 px-5 pb-2 text-sm font-bold"
+          >
             {areas.ops && (
               <>
                 <Link href="/orders" className={(active) => (active ? "text-green underline" : "text-muted no-underline")}>
