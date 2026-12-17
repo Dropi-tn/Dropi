@@ -315,7 +315,8 @@ test("booking: adding a pickup address keeps the recipient typed so far (#491)",
   await expect(page.locator("#recipient-name")).toHaveValue(RECIPIENT.name);
   await expect(page.locator("#recipient-landmark")).toHaveValue(RECIPIENT.landmark);
   await next.click();
-  await expect(page.getByRole("heading", { name: t("book.step.size") })).toBeFocused();
+  // The size step starts with the weight (#467): focus goes to its question.
+  await expect(page.getByRole("heading", { name: t("book.weight.legend") })).toBeFocused();
 });
 
 test("booking: a full slot sends back to the slots", async ({ page, lang, pageErrors: _ }) => {
