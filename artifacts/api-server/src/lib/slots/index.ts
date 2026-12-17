@@ -12,9 +12,10 @@ import { addDays, tunisToday } from "../tunis-day";
 // repeat a no-op, and an existing standard slot (capacity changed by ops, places booked)
 // is kept as it is. After the settings change, generation also brings the future slots in
 // line: a slot whose window is no longer standard is removed when no order or quote ever
-// used it (so going back to the old settings recreates it fresh), else closed (capacity =
-// booked, so the places already booked stay); one whose start is still standard but whose
-// end moved gets the new end while nobody has booked it. Tunis is UTC+1, no daylight saving.
+// used it (so going back to the old settings recreates it fresh), else closed (`closed_at`,
+// its bookings stay; a later cancellation doesn't reopen it); one whose start is still
+// standard but whose end moved gets the new end while nobody has booked it. A closed slot is
+// reopened only by ops (`closed: false`). Tunis is UTC+1, no daylight saving.
 
 export type SlotActor = { userId: string; role: "ops" | "admin" };
 type SlotFlags = Pick<Flags, "pilot_cities" | "pickup_windows" | "pickup_days" | "pickup_slot_capacity">;
@@ -46,7 +47,7 @@ export function standardWindows(flags: SlotFlags, days: number, now: Date): { st
   return out;
 }
 
-export type GenerateResult = { created: number; closed: number; adjusted: number; zones: number; days: number };
+export type GenerateResult = { created: number; closed: number; removed: number; adjusted: number; zones: number; days: number };
 
 /**
  * Creates the missing standard slots of every open pilot zone for the next `days` days,
@@ -75,10 +76,17 @@ export async function generateSlots(
   );
   return db.transaction(async (tx) => {
     let closed = 0;
+    let removed = 0;
     let adjusted = 0;
     if (zones.length) {
       const future = await tx
-        .select({ id: slotsTable.id, startsAt: slotsTable.startsAt, endsAt: slotsTable.endsAt, booked: slotsTable.booked })
+        .select({
+          id: slotsTable.id,
+          startsAt: slotsTable.startsAt,
+          endsAt: slotsTable.endsAt,
+          booked: slotsTable.booked,
+          closedAt: slotsTable.closedAt,
+        })
         .from(slotsTable)
         .where(
           and(
@@ -103,7 +111,7 @@ export async function generateSlots(
         } else {
           // Not standard any more (or booked with the old end): no new bookings. Removed
           // when nothing ever referenced it, otherwise closed.
-          const removed = await tx
+          const deleted = await tx
             .delete(slotsTable)
             .where(
               and(
@@ -114,16 +122,15 @@ export async function generateSlots(
               ),
             )
             .returning({ id: slotsTable.id });
-          if (removed.length) {
-            closed++;
+          if (deleted.length) {
+            removed++;
             continue;
           }
-          const done = await tx
-            .update(slotsTable)
-            .set({ capacity: slotsTable.booked })
-            .where(and(eq(slotsTable.id, slot.id), gt(slotsTable.capacity, slotsTable.booked)))
-            .returning({ id: slotsTable.id });
-          closed += done.length;
+          // Closed, not shrunk: a later cancellation (booked - 1) must not reopen it.
+          if (slot.closedAt === null) {
+            await tx.update(slotsTable).set({ closedAt: now }).where(eq(slotsTable.id, slot.id));
+            closed++;
+          }
         }
       }
     }
@@ -145,12 +152,12 @@ export async function generateSlots(
           action: "slots.generate",
           entityType: "slots",
           entityId: tunisToday(now),
-          summary: { days: options.days, zones: zones.length, created, closed, adjusted },
+          summary: { days: options.days, zones: zones.length, created, closed, removed, adjusted },
         },
         options.req,
       );
     }
-    return { created, closed, adjusted, zones: zones.length, days: options.days };
+    return { created, closed, removed, adjusted, zones: zones.length, days: options.days };
   });
 }
 
@@ -161,9 +168,23 @@ const opsColumns = () => ({
   endsAt: slotsTable.endsAt,
   capacity: slotsTable.capacity,
   booked: slotsTable.booked,
+  closedAt: slotsTable.closedAt,
 });
-type OpsSlotRow = { id: number; zoneCode: string; startsAt: Date; endsAt: Date; capacity: number; booked: number };
-const toOpsSlot = (r: OpsSlotRow) => ({ ...r, id: String(r.id), closed: r.capacity <= r.booked });
+type OpsSlotRow = {
+  id: number;
+  zoneCode: string;
+  startsAt: Date;
+  endsAt: Date;
+  capacity: number;
+  booked: number;
+  closedAt: Date | null;
+};
+const toOpsSlot = (r: OpsSlotRow) => ({
+  ...r,
+  id: String(r.id),
+  closed: r.closedAt !== null,
+  full: r.booked >= r.capacity,
+});
 
 /** One Tunis day of slots for ops, every zone or one; null when `date` is not a real day. */
 export async function listOpsSlots(date: string, zone?: string) {
@@ -185,26 +206,34 @@ export async function listOpsSlots(date: string, zone?: string) {
 }
 
 /**
- * Sets a slot's capacity (ops). `capacity` equal to the places booked closes the slot to
- * new bookings; raising it reopens it. Never below the places already booked.
+ * Changes a slot (ops): its capacity (never below the places already booked) and/or
+ * whether it is closed. A closed slot takes no new booking whatever its capacity, and a
+ * cancellation doesn't reopen it; `closed: false` reopens it.
  */
-export async function updateSlotCapacity(id: string, capacity: number, actor: SlotActor, req?: Pick<Request, "id">) {
+export async function updateSlot(
+  id: string,
+  change: { capacity?: number; closed?: boolean },
+  actor: SlotActor,
+  req?: Pick<Request, "id">,
+) {
   return db.transaction(async (tx) => {
     const [slot] = await tx
-      .select({ capacity: slotsTable.capacity, booked: slotsTable.booked })
+      .select({ capacity: slotsTable.capacity, booked: slotsTable.booked, closedAt: slotsTable.closedAt })
       .from(slotsTable)
       .where(eq(slotsTable.id, Number(id)))
       .for("update");
     if (!slot) throw notFound();
+    const capacity = change.capacity ?? slot.capacity;
     if (capacity < slot.booked) {
       throw new ApiHttpError(409, "conflict", "The capacity cannot be below the places already booked.", {
         reason: "capacity_below_booked",
         booked: slot.booked,
       });
     }
+    const closedAt = change.closed === undefined ? slot.closedAt : change.closed ? (slot.closedAt ?? new Date()) : null;
     await tx
       .update(slotsTable)
-      .set({ capacity })
+      .set({ capacity, closedAt })
       .where(eq(slotsTable.id, Number(id)));
     await recordAuditEvent(
       tx,
@@ -214,7 +243,13 @@ export async function updateSlotCapacity(id: string, capacity: number, actor: Sl
         action: "slot.update",
         entityType: "slot",
         entityId: id,
-        summary: { capacityBefore: slot.capacity, capacityAfter: capacity, booked: slot.booked },
+        summary: {
+          capacityBefore: slot.capacity,
+          capacityAfter: capacity,
+          booked: slot.booked,
+          closedBefore: slot.closedAt !== null,
+          closedAfter: closedAt !== null,
+        },
       },
       req,
     );

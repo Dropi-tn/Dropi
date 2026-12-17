@@ -52,7 +52,10 @@ router.get("/slots", async (req, res) => {
       id: slotsTable.id,
       startsAt: slotsTable.startsAt,
       endsAt: slotsTable.endsAt,
-      remaining: sql<number>`${slotsTable.capacity} - ${slotsTable.booked}`.mapWith(Number),
+      remaining:
+        sql<number>`case when ${slotsTable.closedAt} is null then ${slotsTable.capacity} - ${slotsTable.booked} else 0 end`.mapWith(
+          Number,
+        ),
     })
     .from(slotsTable)
     .where(

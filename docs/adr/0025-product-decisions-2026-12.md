@@ -84,7 +84,7 @@ Dropi is first for **people sending a parcel to friends or family**, with a guar
 
 > **Amendment (2026-12-15, #469, PR #479; decided by @firas-ben-said after review by @Bouchiba43).** For the pilot, the templates are **one set of runtime settings shared by every pilot zone** (`pickup_windows`, `pickup_days`, `pickup_slot_capacity`, ADR 0012), not a per-zone template table. There are no template endpoints: ops change the settings with `set-config.yml`, then run the generator. All Grand Tunis zones share the same windows, so this is enough for the pilot. Per-zone templates come when zones need different windows (follow-up #492).
 >
-> The generator also **brings future slots in line** after a settings change. Removed windows lose their slots: a slot is deleted if no order or quote ever used it, otherwise it is closed with its bookings kept. Unbooked slots whose end moved get the new end. It runs on demand (ops) and can create up to 14 days ahead.
+> The generator also **brings future slots in line** after a settings change. Removed windows lose their slots: a slot is deleted if no order or quote ever used it, otherwise it is closed (`closed_at`, so a cancellation can't reopen it) with its bookings kept. Unbooked slots whose end moved get the new end. It runs on demand (ops) and can create up to 14 days ahead.
 
 ### 7. Pilot area: Grand Tunis
 Grand Tunis (تونس الكبرى): the governorates of Tunis, Ariana, Ben Arous and Manouba are the pilot zones (`pilot_cities`, #142).

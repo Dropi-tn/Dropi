@@ -13,6 +13,10 @@ export interface OpsSlot {
   endsAt: Date;
   capacity: number;
   booked: number;
-  /** No place left for new bookings. */
+  /** Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity. */
   closed: boolean;
+  /** @nullable */
+  closedAt: Date | null;
+  /** Every place is booked (`booked >= capacity`). */
+  full: boolean;
 }

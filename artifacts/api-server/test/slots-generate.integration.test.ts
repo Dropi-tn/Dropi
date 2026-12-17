@@ -127,8 +127,8 @@ describe.skipIf(!hasDb)("/api/v1/ops/slots (#469)", () => {
     expect(again.body.created).toBe(0);
     expect(await count("a")).toBe(perZone);
     const audit = await q("select summary from audit_events where action = 'slots.generate' order by id desc limit 1");
-    expect(audit.rows[0].summary).toEqual({ days: 3, zones: 2, created: 0, closed: 0, adjusted: 0 });
-    expect(again.body).toMatchObject({ closed: 0, adjusted: 0 });
+    expect(audit.rows[0].summary).toEqual({ days: 3, zones: 2, created: 0, closed: 0, removed: 0, adjusted: 0 });
+    expect(again.body).toMatchObject({ closed: 0, removed: 0, adjusted: 0 });
   });
 
   it("follows the configured windows and capacity", async () => {
@@ -145,10 +145,10 @@ describe.skipIf(!hasDb)("/api/v1/ops/slots (#469)", () => {
     expect(rows.every((r) => r.capacity === 5)).toBe(true);
   });
 
-  it("lists a day's slots and changes capacity to close or reopen, never below the places booked", async () => {
+  it("lists a day's slots, closes one (a cancellation doesn't reopen it), reopens it, changes capacity", async () => {
     await generate(3);
     const { rows } = await q<{ id: string; slot_day: string }>(
-      "select s.id::text id, to_char(s.starts_at at time zone 'Africa/Tunis', 'YYYY-MM-DD') as slot_day from slots s join zones z on z.id = s.zone_id where z.code = $1 and s.capacity > s.booked order by s.starts_at limit 1",
+      "select s.id::text id, to_char(s.starts_at at time zone 'Africa/Tunis', 'YYYY-MM-DD') as slot_day from slots s join zones z on z.id = s.zone_id where z.code = $1 and s.capacity > s.booked and s.closed_at is null order by s.starts_at limit 1",
       [zone("a")],
     );
     const { id, slot_day: day } = rows[0]!;
@@ -156,22 +156,41 @@ describe.skipIf(!hasDb)("/api/v1/ops/slots (#469)", () => {
       .get(`/api/v1/ops/slots?date=${day}&zone=${zone("a")}`)
       .set("Authorization", as("ops"));
     expect(list.status).toBe(200);
-    expect(list.body.items[0]).toMatchObject({ id, zoneCode: zone("a"), capacity: 20, booked: 0, closed: false });
+    expect(list.body.items[0]).toMatchObject({
+      id,
+      zoneCode: zone("a"),
+      capacity: 20,
+      booked: 0,
+      closed: false,
+      closedAt: null,
+      full: false,
+    });
 
+    const patch = (body: Record<string, unknown>, who = "ops") =>
+      request(app).patch(`/api/v1/ops/slots/${id}`).set("Authorization", as(who)).send(body);
+    const remaining = async () =>
+      (await request(app).get(`/api/v1/slots?zone=${zone("a")}&date=${day}`)).body.items.find((i: { id: string }) => i.id === id)
+        ?.remaining;
     await q("update slots set booked = 2 where id = $1", [id]);
-    const patch = (capacity: number, who = "ops") =>
-      request(app).patch(`/api/v1/ops/slots/${id}`).set("Authorization", as(who)).send({ capacity });
-    const closed = await patch(2);
-    expect(closed.body).toMatchObject({ capacity: 2, booked: 2, closed: true });
-    const below = await patch(1, "admin");
+    const closed = await patch({ closed: true });
+    expect(closed.body).toMatchObject({ capacity: 20, booked: 2, closed: true, closedAt: expect.any(String), full: false });
+    expect(await remaining()).toBe(0);
+    // A cancellation frees a place (booked - 1): the closed slot stays closed.
+    await q("update slots set booked = booked - 1 where id = $1", [id]);
+    expect(await remaining()).toBe(0);
+    const below = await patch({ capacity: 0 }, "admin");
     expect(below.status).toBe(409);
-    expect(below.body.details).toMatchObject({ reason: "capacity_below_booked", booked: 2 });
-    expect((await patch(30)).body).toMatchObject({ capacity: 30, closed: false });
+    expect(below.body.details).toMatchObject({ reason: "capacity_below_booked", booked: 1 });
+    const reopened = await patch({ closed: false, capacity: 30 });
+    expect(reopened.body).toMatchObject({ capacity: 30, booked: 1, closed: false, closedAt: null });
+    expect(await remaining()).toBe(29);
     const audit = await q("select summary from audit_events where action = 'slot.update' and entity_id = $1 order by id", [id]);
     expect(audit.rows.map((r) => r.summary)).toEqual([
-      { capacityBefore: 20, capacityAfter: 2, booked: 2 },
-      { capacityBefore: 2, capacityAfter: 30, booked: 2 },
+      { capacityBefore: 20, capacityAfter: 20, booked: 2, closedBefore: false, closedAfter: true },
+      { capacityBefore: 20, capacityAfter: 30, booked: 1, closedBefore: true, closedAfter: false },
     ]);
+    // Nothing to change: refused, nothing audited.
+    expect((await patch({})).status).toBe(400);
     expect(
       (await request(app).patch("/api/v1/ops/slots/999999999999").set("Authorization", as("ops")).send({ capacity: 1 })).status,
     ).toBe(404);
@@ -193,8 +212,9 @@ describe.skipIf(!hasDb)("/api/v1/ops/slots (#469)", () => {
     await generate(3); // defaults: 09–12, 12–15, 15–18, in zones a and b
     const tunisHour = "extract(hour from s.starts_at at time zone 'Africa/Tunis')::int";
     const slotsOf = () =>
-      q<{ id: string; hour: number; end_hour: number; capacity: number; booked: number }>(
-        `select s.id::text id, ${tunisHour} as hour, extract(hour from s.ends_at at time zone 'Africa/Tunis')::int as end_hour, s.capacity, s.booked
+      q<{ id: string; hour: number; end_hour: number; capacity: number; booked: number; closed: boolean }>(
+        `select s.id::text id, ${tunisHour} as hour, extract(hour from s.ends_at at time zone 'Africa/Tunis')::int as end_hour, s.capacity, s.booked,
+                (s.closed_at is not null) as closed
          from slots s join zones z on z.id = s.zone_id where z.code = $1 and s.starts_at > now() order by s.starts_at`,
         [zone("a")],
       );
@@ -225,12 +245,25 @@ describe.skipIf(!hasDb)("/api/v1/ops/slots (#469)", () => {
     const after = new Map((await slotsOf()).rows.map((s) => [s.id, s]));
     // Old 09:00 slots: unused ones are removed; the booked one is closed and keeps its 3 places.
     for (const s of nine.slice(1)) expect(after.has(s.id)).toBe(false);
-    expect(after.get(nine[0].id)).toMatchObject({ capacity: 3, booked: 3 });
+    expect(after.get(nine[0].id)).toMatchObject({ capacity: 20, booked: 3, closed: true });
     // Unbooked 12:00 slots now end at 14:00; the booked one keeps 15:00 and is closed.
-    for (const s of noon.slice(1)) expect(after.get(s.id)).toMatchObject({ end_hour: 14, capacity: 20 });
-    expect(after.get(noon[0].id)).toMatchObject({ end_hour: 15, capacity: 1, booked: 1 });
+    for (const s of noon.slice(1)) expect(after.get(s.id)).toMatchObject({ end_hour: 14, capacity: 20, closed: false });
+    expect(after.get(noon[0].id)).toMatchObject({ end_hour: 15, booked: 1, closed: true });
     // Zone a as above; zone b (nothing booked): every 09:00 removed, every 12:00 adjusted.
-    expect(res.body).toMatchObject({ closed: nine.length + 1 + nine.length, adjusted: noon.length - 1 + noon.length });
+    expect(res.body).toMatchObject({
+      closed: 2,
+      removed: nine.length - 1 + nine.length,
+      adjusted: noon.length - 1 + noon.length,
+    });
+    // A cancellation in the closed 09:00 slot doesn't make it bookable again (review #479).
+    await q("update slots set booked = booked - 1 where id = $1", [nine[0].id]);
+    const nineDay = (
+      await q<{ d: string }>("select to_char(starts_at at time zone 'Africa/Tunis', 'YYYY-MM-DD') d from slots where id = $1", [
+        nine[0].id,
+      ])
+    ).rows[0].d;
+    const sameDay = await request(app).get(`/api/v1/slots?zone=${zone("a")}&date=${nineDay}`);
+    expect(sameDay.body.items.find((i: { id: string }) => i.id === nine[0].id)).toMatchObject({ remaining: 0 });
     expect(res.body.created).toBeGreaterThan(0); // the 08:00 slots
     expect([...after.values()].filter((s) => s.hour === 8).length).toBeGreaterThanOrEqual(2);
     // Senders are no longer offered the removed 09:00 slot.
@@ -257,6 +290,6 @@ describe.skipIf(!hasDb)("/api/v1/ops/slots (#469)", () => {
     await generate(3);
 
     // Safe to repeat.
-    expect((await generate(3)).body).toMatchObject({ created: 0, closed: 0, adjusted: 0 });
+    expect((await generate(3)).body).toMatchObject({ created: 0, closed: 0, removed: 0, adjusted: 0 });
   });
 });
