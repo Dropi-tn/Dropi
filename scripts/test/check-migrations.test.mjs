@@ -127,7 +127,7 @@ const LABELLED_ON_MAIN = {
   ],
   // #466: the prices primary key gains weight_bracket (old key dropped, wider key added in
   // the same DO block). No data lost: every row is still unique under the wider key.
-  "0027_weight_brackets.sql": [
+  "0029_weight_brackets.sql": [
     {
       rule: "DROP",
       text: 'ALTER TABLE "prices" DROP CONSTRAINT IF EXISTS "prices_pkey";',
