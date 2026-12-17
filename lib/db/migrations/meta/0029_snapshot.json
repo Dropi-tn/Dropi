@@ -1,5 +1,5 @@
 {
-  "id": "ccd40ee4-ebd7-4db6-b4ff-74306dbb6735",
+  "id": "83f2c232-4e57-4d97-a729-1b8dc9b16029",
   "prevId": "65318a31-04d2-4d02-993d-ccdb6796f864",
   "version": "7",
   "dialect": "postgresql",
@@ -709,6 +709,10 @@
         "zones_code_format": {
           "name": "zones_code_format",
           "value": "\"zones\".\"code\" ~ '^[a-z0-9-]{1,40}$'"
+        },
+        "zones_governorates_known": {
+          "name": "zones_governorates_known",
+          "value": "\"zones\".\"governorates\" <@ ARRAY['Tunis', 'Ariana', 'Ben Arous', 'Manouba', 'Nabeul', 'Zaghouan', 'Bizerte', 'Béja', 'Jendouba', 'Le Kef', 'Siliana', 'Sousse', 'Monastir', 'Mahdia', 'Sfax', 'Kairouan', 'Kasserine', 'Sidi Bouzid', 'Gabès', 'Médenine', 'Tataouine', 'Gafsa', 'Tozeur', 'Kébili']::text[]"
         }
       },
       "isRLSEnabled": false

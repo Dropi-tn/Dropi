@@ -62,6 +62,19 @@ describe.skipIf(!hasDb)("public zones and slots (#139)", () => {
     ]);
   });
 
+  it("refuses a zone governorate that isn't one of the 24 exact names (#490)", async () => {
+    await expect(
+      dbModule.pool.query(
+        "insert into zones (code, name_fr, name_ar, name_en, active, governorates) values ($1, 'B', 'ب', 'B', false, '{Beja}')",
+        [`${run}-typo`],
+      ),
+    ).rejects.toMatchObject({ code: "23514" });
+    await dbModule.pool.query(
+      "insert into zones (code, name_fr, name_ar, name_en, active, governorates) values ($1, 'B', 'ب', 'B', false, '{Béja,Le Kef}')",
+      [`${run}-ok`],
+    );
+  });
+
   it("lists a local day's slots with remaining capacity (full ones at 0), cacheable", async () => {
     const day = catalog.addDays(catalog.tunisToday(), 1);
     const res = await request(app).get(`/api/v1/slots?zone=${run}-ariana&date=${day}`);

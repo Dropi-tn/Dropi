@@ -4,3 +4,10 @@
 -- Idempotent: IF NOT EXISTS.
 SET lock_timeout = '5s';--> statement-breakpoint
 ALTER TABLE "zones" ADD COLUMN IF NOT EXISTS "governorates" text[] DEFAULT '{}'::text[] NOT NULL;
+--> statement-breakpoint
+-- Only the 24 governorate names the apps store, spelled exactly (#490 review): a typo in
+-- the zone data is refused at load time instead of silently refusing every recipient.
+DO $$ BEGIN
+  ALTER TABLE "zones" ADD CONSTRAINT "zones_governorates_known" CHECK ("zones"."governorates" <@ ARRAY['Tunis', 'Ariana', 'Ben Arous', 'Manouba', 'Nabeul', 'Zaghouan', 'Bizerte', 'Béja', 'Jendouba', 'Le Kef', 'Siliana', 'Sousse', 'Monastir', 'Mahdia', 'Sfax', 'Kairouan', 'Kasserine', 'Sidi Bouzid', 'Gabès', 'Médenine', 'Tataouine', 'Gafsa', 'Tozeur', 'Kébili']::text[]);
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;

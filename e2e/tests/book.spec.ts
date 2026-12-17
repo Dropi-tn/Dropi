@@ -55,8 +55,9 @@ async function fillRecipient(page: Page) {
   await page.locator("#recipient-name").fill(RECIPIENT.name);
   await page.locator("#recipient-phone").fill(RECIPIENT.phone);
   await page.locator("#recipient-governorate").selectOption(RECIPIENT.governorate);
+  // The only zone covering Sousse is picked by itself (#490).
+  await expect(page.locator("#recipient-zoneCode")).toHaveValue("e2e-sud");
   await page.locator("#recipient-landmark").fill(RECIPIENT.landmark);
-  await page.locator("#recipient-zoneCode").selectOption("e2e-sud");
 }
 
 async function stubBooking(page: Page) {
@@ -164,9 +165,8 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await testInfo.attach(`axe-book-recipient-${lang}.json`, { body: JSON.stringify(recipientAxe.violations, null, 2) });
   expect(recipientAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   await fillRecipient(page);
-  // Only the zone covering the typed governorate (Sousse) is offered, and it is picked (#490).
+  // Only the zone covering the typed governorate (Sousse) is offered (#490).
   await expect(page.locator("#recipient-zoneCode option")).toHaveCount(2); // placeholder + e2e-sud
-  await expect(page.locator("#recipient-zoneCode")).toHaveValue("e2e-sud");
   await page.locator("#recipient-phone").fill("1234");
   await next.click();
   await expect(page.locator("#recipient-phone")).toHaveAttribute("aria-invalid", "true");

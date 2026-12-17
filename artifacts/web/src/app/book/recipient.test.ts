@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_RECIPIENT, recipientServerErrors, toDropoff, validateRecipient, withGovernorate, zonesFor } from "./recipient";
+import {
+  EMPTY_RECIPIENT,
+  recipientServerErrors,
+  toDropoff,
+  validateRecipient,
+  withGovernorate,
+  withoutServerError,
+  zonesFor,
+} from "./recipient";
 
 // The recipient typed in the booking flow (#463, ADR 0025).
 const filled = {
@@ -78,5 +86,12 @@ describe("zone and governorate (#490)", () => {
 
   it("maps the API's dropoff.governorate refusal to its own message", () => {
     expect(recipientServerErrors(["dropoff.governorate"])).toEqual({ governorate: "book.recipient.outsideZone" });
+  });
+
+  it("clears the zone/governorate refusal when either one changes, and only that field otherwise", () => {
+    const errors = recipientServerErrors(["dropoff.governorate", "dropoff.recipientPhone"]);
+    expect(withoutServerError(errors, "zoneCode")).toEqual({ phone: "addressPhoneInvalid" });
+    expect(withoutServerError(errors, "governorate")).toEqual({ phone: "addressPhoneInvalid" });
+    expect(withoutServerError(errors, "phone")).toEqual({ governorate: "book.recipient.outsideZone" });
   });
 });

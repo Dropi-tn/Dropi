@@ -33,6 +33,7 @@ import {
   toDropoff,
   validateRecipient,
   withGovernorate,
+  withoutServerError,
   zonesFor,
   type RecipientErrors,
   type RecipientField,
@@ -180,6 +181,8 @@ export function BookPage() {
         const invalid =
           err instanceof ApiRequestError ? (err.data as { details?: { invalid?: unknown } } | null)?.details?.invalid : undefined;
         const fields = recipientServerErrors(invalid);
+        // A zone/governorate refusal means the zone list shown may be out of date (#490).
+        if (fields.governorate) void queryClient.invalidateQueries({ queryKey: getListZonesQueryKey() });
         if (Object.keys(fields).length) {
           setServerRecipientErrors(fields);
           setShowRecipientErrors(true);
@@ -291,7 +294,7 @@ export function BookPage() {
               ) : null
             }
             onChange={(field, value) => {
-              setServerRecipientErrors(({ [field]: _cleared, ...rest }) => rest);
+              setServerRecipientErrors((errors) => withoutServerError(errors, field));
               setRecipient((r) =>
                 field === "governorate" ? withGovernorate(r, value, zones.data?.items ?? []) : { ...r, [field]: value },
               );

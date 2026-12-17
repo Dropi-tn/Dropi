@@ -91,6 +91,16 @@ export function withGovernorate(values: RecipientValues, governorate: string, zo
   return { ...values, governorate, zoneCode };
 }
 
+/**
+ * The server errors left once `field` changes. Governorate and zone are one pair: the
+ * API's `dropoff.governorate` refusal means "this zone doesn't cover this governorate",
+ * so changing either one clears it (#490 review).
+ */
+export function withoutServerError(errors: RecipientErrors, field: RecipientField): RecipientErrors {
+  const pair: RecipientField[] = field === "governorate" || field === "zoneCode" ? ["governorate", "zoneCode"] : [field];
+  return Object.fromEntries(Object.entries(errors).filter(([f]) => !pair.includes(f as RecipientField))) as RecipientErrors;
+}
+
 /** Field errors from an API 400 (`details.invalid`: paths like "dropoff.recipientPhone"). */
 export function recipientServerErrors(invalid: unknown): RecipientErrors {
   if (!Array.isArray(invalid)) return {};
