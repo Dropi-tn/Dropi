@@ -8,11 +8,15 @@
 
 | Size | Same governorate | Another governorate of Grand Tunis |
 |---|---|---|
-| small | 6.000 TND | 7.000 TND |
-| medium | 7.500 TND | 8.500 TND |
-| large | 11.000 TND | 12.000 TND |
+| small | 7.000 TND | 8.000 TND |
+| medium | 9.000 TND | 10.000 TND |
+| large | 12.000 TND | 13.000 TND |
 
-To check during the review: competitor rates for Grand Tunis, the courier cost per drop at the load cap in [pilot-ops.md](pilot-ops.md) (12 parcels per half day), and the fee for a returned COD parcel (still open in #198).
+This is the starting grid the product owner accepted in [ADR 0025 §4](../adr/0025-product-decisions-2026-12.md#4-price-size-weight-route), for parcels up to 2 kg (bracket `w2`).
+
+**Still to add once weight brackets are on `main` (#466, PR #474):** the heavier brackets, from the ADR's surcharge: +1.000 TND for `w5` (2–5 kg), +3.000 for `w10` (5–10 kg), +6.000 for `w20` (10–20 kg). That makes 192 cells, and they are added to the seed and the sheet in this PR before sign-off. A table with `w2` prices only would refuse every heavier parcel.
+
+To check during the review: competitor rates for Grand Tunis, and the courier cost per drop at the load cap in [pilot-ops.md](pilot-ops.md) (12 parcels per half day). The return fee is settled by ADR 0025 §5 (half the delivery price).
 
 ## Where the data lives
 - `lib/db/seed/pilot-pricing.sql`: the reviewed data. Change the numbers here, never in a console.
