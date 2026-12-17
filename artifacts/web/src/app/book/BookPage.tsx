@@ -1,33 +1,47 @@
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import {
+  ApiRequestError,
   createOrder,
   createQuote,
   getGetConfigQueryKey,
   getListAddressesQueryKey,
   getListSlotsQueryKey,
+  getListZonesQueryKey,
   useListAddresses,
+  useListZones,
   type Address,
   type ParcelSize,
   type Quote,
   type Slot,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
-import { Alert, buttonClass, cx, Input, Label, Loading, Notice, PageTitle } from "@workspace/ui";
+import { formatDateTime, formatMillimes, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
+import { Alert, buttonClass, cx, Hint, Input, inputClass, Label, Loading, Notice, PageTitle } from "@workspace/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
 import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
-import { governorateMessage } from "../addresses/governorates";
+import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, type MessageId } from "../messages";
 import { ORDERS_QUERY_KEY } from "../orders/OrdersPage";
 import { createKeyRing, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
+import {
+  EMPTY_RECIPIENT,
+  recipientServerErrors,
+  toDropoff,
+  validateRecipient,
+  type RecipientErrors,
+  type RecipientField,
+  type RecipientValues,
+} from "./recipient";
 
 // Booking flow (#151), following docs/ux/booking-flow.md: addresses -> size -> slot
 // -> price -> cash on delivery -> confirm. Prices, capacity and the COD cap are the
 // server's; every refusal of POST /v1/orders maps to a state here (spec "States").
+// The pickup is one of the sender's own addresses; the recipient is typed for this
+// order and never saved to the address book (#463, ADR 0025).
 
 const SIZES: ParcelSize[] = ["small", "medium", "large"];
 const SIZE_LABEL: Record<ParcelSize, MessageId> = { small: "orderSizeSmall", medium: "orderSizeMedium", large: "orderSizeLarge" };
@@ -55,7 +69,10 @@ export function BookPage() {
 
   const [step, setStep] = useState<Step>("addresses");
   const [fromId, setFromId] = useState<string | null>(null);
-  const [toId, setToId] = useState<string | null>(null);
+  const [recipient, setRecipient] = useState<RecipientValues>(EMPTY_RECIPIENT);
+  const [showRecipientErrors, setShowRecipientErrors] = useState(false);
+  const [serverRecipientErrors, setServerRecipientErrors] = useState<RecipientErrors>({});
+  const zones = useListZones({ query: { queryKey: getListZonesQueryKey() } });
   const [size, setSize] = useState<ParcelSize | null>(null);
   const [day, setDay] = useState(() => tunisDays(new Date())[0]);
   const [slot, setSlot] = useState<Slot | null>(null);
@@ -74,15 +91,17 @@ export function BookPage() {
 
   const list = addresses.data?.items ?? [];
   const from = list.find((a) => a.id === fromId) ?? null;
-  const to = list.find((a) => a.id === toId) ?? null;
+  const recipientErrors = validateRecipient(recipient);
+  const recipientReady = Object.keys(recipientErrors).length === 0;
+  const toZone = recipient.zoneCode;
 
   // One quote per size, so the size cards show their price (spec principle 3).
-  const quoteKey = (s: ParcelSize) => ["book", "quote", fromId, toId, s] as const;
+  const quoteKey = (s: ParcelSize) => ["book", "quote", fromId, toZone, s] as const;
   const quotes = useQueries({
     queries: SIZES.map((s) => ({
       queryKey: quoteKey(s),
-      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryAddressId: toId!, size: s }),
-      enabled: Boolean(from && to && step !== "addresses"),
+      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s }),
+      enabled: Boolean(from && recipientReady && step !== "addresses"),
       staleTime: Infinity,
       retry: false,
     })),
@@ -92,7 +111,7 @@ export function BookPage() {
   const requote = (s: ParcelSize) =>
     queryClient.fetchQuery({
       queryKey: quoteKey(s),
-      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryAddressId: toId!, size: s }),
+      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s }),
       staleTime: 0,
     });
 
@@ -155,6 +174,15 @@ export function BookPage() {
         go("cod", "book.cod.tooHigh");
       } else if (reason === "out_of_area") {
         go("addresses", "book.notServed");
+      } else if (reason === "validation_failed") {
+        const invalid =
+          err instanceof ApiRequestError ? (err.data as { details?: { invalid?: unknown } } | null)?.details?.invalid : undefined;
+        const fields = recipientServerErrors(invalid);
+        if (Object.keys(fields).length) {
+          setServerRecipientErrors(fields);
+          setShowRecipientErrors(true);
+          go("addresses");
+        }
       }
     },
   });
@@ -166,13 +194,13 @@ export function BookPage() {
     setStep(next);
   }
   function submit(q: Quote | undefined = quote) {
-    if (!q || !slot || !from || !to || codError || inFlight.current) return;
+    if (!q || !slot || !from || !recipientReady || codError || inFlight.current) return;
     inFlight.current = true;
     setPriceChange(null);
     book.mutate({
       quoteId: q.id,
       pickupAddressId: from.id,
-      deliveryAddressId: to.id,
+      dropoff: toDropoff(recipient),
       slotId: slot.id,
       termsVersion: config.termsVersion,
       ...(codOn && codMillimes ? { codMillimes } : {}),
@@ -193,7 +221,7 @@ export function BookPage() {
 
   const idx = STEPS.indexOf(step);
   const canNext =
-    (step === "addresses" && Boolean(from && to) && fromId !== toId) ||
+    (step === "addresses" && Boolean(from)) ||
     (step === "size" && Boolean(quote)) ||
     (step === "slot" && Boolean(slot)) ||
     (step === "price" && Boolean(quote)) ||
@@ -203,10 +231,11 @@ export function BookPage() {
       {t(id)}
     </h2>
   );
-  const place = (a: Address) => {
-    const gov = governorateMessage(a.governorate);
-    return [a.area, gov ? t(gov) : a.governorate].filter(Boolean).join(", ");
+  const placeOf = (area: string | null, governorate: string) => {
+    const gov = governorateMessage(governorate);
+    return [area?.trim(), gov ? t(gov) : governorate].filter(Boolean).join(t("listSeparator"));
   };
+  const place = (a: Address) => placeOf(a.area, a.governorate);
   const money = (m: number) => ltr(formatMillimes(m, lang));
   const time = (iso: string) => ltr(formatDateTime(new Date(iso), lang, { timeStyle: "short" }));
 
@@ -232,28 +261,38 @@ export function BookPage() {
             <Loading>{t("loading")}</Loading>
           ) : addresses.isError ? (
             <Alert>{t(errorMessageId(apiReason(addresses.error)))}</Alert>
-          ) : list.length < 2 ? (
-            <Notice>{t("book.needAddresses")}</Notice>
+          ) : list.length === 0 ? (
+            <Notice>{t("book.needAddress")}</Notice>
           ) : (
-            <>
-              <Choices
-                name="from"
-                value={fromId}
-                onChange={setFromId}
-                items={list}
-                label={place}
-                notServed={t("book.notServed")}
-              />
-              <h3 id="to-title" className="pt-2 text-xl font-bold">
-                {t("book.to")}
-              </h3>
-              <Choices name="to" value={toId} onChange={setToId} items={list} label={place} notServed={t("book.notServed")} />
-              {fromId && fromId === toId && <Alert>{t("book.sameAddress")}</Alert>}
-            </>
+            <Choices name="from" value={fromId} onChange={setFromId} items={list} label={place} notServed={t("book.notServed")} />
           )}
           <Link href="/addresses/new" className={buttonClass("link")}>
             {t("book.newAddress")}
           </Link>
+          <h3 id="to-title" className="pt-2 text-xl font-bold">
+            {t("book.to")}
+          </h3>
+          <RecipientFields
+            values={recipient}
+            errors={showRecipientErrors ? { ...recipientErrors, ...serverRecipientErrors } : {}}
+            zones={zones.data?.items ?? []}
+            zonesStatus={
+              zones.isPending ? (
+                <Loading>{t("loading")}</Loading>
+              ) : zones.isError ? (
+                <div className="space-y-2">
+                  <Alert>{t(errorMessageId(apiReason(zones.error)))}</Alert>
+                  <button type="button" onClick={() => void zones.refetch()} className={buttonClass("link")}>
+                    {t("retry")}
+                  </button>
+                </div>
+              ) : null
+            }
+            onChange={(field, value) => {
+              setServerRecipientErrors(({ [field]: _cleared, ...rest }) => rest);
+              setRecipient((r) => ({ ...r, [field]: value }));
+            }}
+          />
         </div>
       )}
 
@@ -373,18 +412,29 @@ export function BookPage() {
         </fieldset>
       )}
 
-      {step === "confirm" && from && to && size && slot && (
+      {step === "confirm" && from && recipientReady && size && slot && (
         <div className="space-y-4">
           {title("book.step.confirm")}
           <dl className="space-y-3 rounded-xl border border-line bg-white p-4">
             <Summary label={t("book.step.addresses")} onEdit={() => go("addresses")} edit={t("book.edit")}>
-              {t("orderRoute", { from: from.label ?? place(from), to: to.label ?? place(to), arrow: lang === "ar" ? "←" : "→" })}
+              {t("orderRoute", {
+                from: from.label ?? place(from),
+                to: placeOf(recipient.area, recipient.governorate),
+                arrow: lang === "ar" ? "←" : "→",
+              })}
+            </Summary>
+            <Summary label={t("book.recipient.summary")} onEdit={() => go("addresses")} edit={t("book.edit")}>
+              <span className="block">
+                {recipient.name.trim()} · {ltr(formatPhone(nationalDigits(recipient.phone) ?? recipient.phone.trim()))}
+              </span>
+              <span className="block text-muted">{recipient.landmark.trim()}</span>
             </Summary>
             <Summary label={t("book.step.size")} onEdit={() => go("size")} edit={t("book.edit")}>
               {t(SIZE_LABEL[size])}
             </Summary>
             <Summary label={t("book.step.slot")} onEdit={() => go("slot")} edit={t("book.edit")}>
-              {ltr(formatDateTime(new Date(slot.startsAt), lang, { dateStyle: "medium" }))},{" "}
+              {ltr(formatDateTime(new Date(slot.startsAt), lang, { dateStyle: "medium" }))}
+              {t("listSeparator")}
               <span dir="ltr">
                 {time(slot.startsAt)} – {time(slot.endsAt)}
               </span>
@@ -449,7 +499,18 @@ export function BookPage() {
           <button
             type="button"
             disabled={!canNext}
-            onClick={() => go(STEPS[idx + 1])}
+            onClick={() => {
+              // The recipient form shows its errors on the first try, then focuses the first one.
+              if (step === "addresses" && (!recipientReady || Object.values(serverRecipientErrors).some(Boolean))) {
+                setShowRecipientErrors(true);
+                const first = (Object.keys(EMPTY_RECIPIENT) as RecipientField[]).find(
+                  (f) => recipientErrors[f] || serverRecipientErrors[f],
+                );
+                if (first) document.getElementById(`recipient-${first}`)?.focus();
+                return;
+              }
+              go(STEPS[idx + 1]);
+            }}
             className={buttonClass("primary", "flex-1")}
           >
             {t("book.next")}
@@ -496,9 +557,7 @@ function Choices({
               checked={value === a.id}
               onChange={() => onChange(a.id)}
             />
-            <span className="font-bold">
-              {a.label ?? label(a)} · {a.recipientName}
-            </span>
+            <span className="font-bold">{a.label ?? label(a)}</span>
             <span className="text-sm text-muted">{served ? label(a) : notServed}</span>
           </label>
         );
@@ -518,6 +577,120 @@ function Summary({ label, children, onEdit, edit }: { label: string; children: R
           <span className="sr-only"> {label}</span>
         </button>
       </dd>
+    </div>
+  );
+}
+
+/** The recipient typed for this booking (#463): never saved to the sender's addresses. */
+function RecipientFields({
+  values,
+  errors,
+  zones,
+  zonesStatus,
+  onChange,
+}: {
+  values: RecipientValues;
+  errors: RecipientErrors;
+  zones: { code: string; name: Record<"fr" | "ar" | "en", string> }[];
+  /** Shown instead of the zone list while it loads or after it failed. */
+  zonesStatus: ReactNode;
+  onChange: (field: RecipientField, value: string) => void;
+}) {
+  const t = useT();
+  const { lang } = useLang();
+  const described = (field: RecipientField, hint?: boolean) =>
+    [hint && `recipient-${field}-hint`, errors[field] && `recipient-${field}-error`].filter(Boolean).join(" ") || undefined;
+  const error = (field: RecipientField) =>
+    errors[field] ? (
+      <p id={`recipient-${field}-error`} className="text-sm text-coral">
+        {t(errors[field]!)}
+      </p>
+    ) : null;
+  // A separate autofill section, so the browser never fills in the sender's own details.
+  const autofill: Partial<Record<RecipientField, string>> = {
+    name: "section-recipient name",
+    phone: "section-recipient tel-national",
+    street: "section-recipient address-line1",
+    governorate: "section-recipient address-level1",
+  };
+  const text = (field: RecipientField, label: MessageId, opts: { hint?: MessageId; tel?: boolean; multiline?: boolean } = {}) => {
+    const common = {
+      id: `recipient-${field}`,
+      value: values[field],
+      "aria-invalid": errors[field] ? true : undefined,
+      "aria-describedby": described(field, Boolean(opts.hint)),
+      className: inputClass,
+    };
+    return (
+      <div className="space-y-2">
+        <Label htmlFor={`recipient-${field}`}>{t(label)}</Label>
+        {opts.hint && <Hint id={`recipient-${field}-hint`}>{t(opts.hint)}</Hint>}
+        {opts.multiline ? (
+          <textarea rows={2} autoComplete="off" {...common} onChange={(e) => onChange(field, e.target.value)} />
+        ) : (
+          <input
+            type={opts.tel ? "tel" : "text"}
+            inputMode={opts.tel ? "tel" : undefined}
+            dir={opts.tel ? "ltr" : undefined}
+            autoComplete={autofill[field] ?? "off"}
+            {...common}
+            onChange={(e) => onChange(field, e.target.value)}
+          />
+        )}
+        {error(field)}
+      </div>
+    );
+  };
+  return (
+    <div className="space-y-4">
+      <Notice>{t("book.recipient.notSaved")}</Notice>
+      {text("name", "book.recipient.name")}
+      {text("phone", "book.recipient.phone", { hint: "phoneHint", tel: true })}
+      <div className="space-y-2">
+        <Label htmlFor="recipient-governorate">{t("addressGovernorate")}</Label>
+        <select
+          id="recipient-governorate"
+          autoComplete={autofill.governorate}
+          value={values.governorate}
+          aria-invalid={errors.governorate ? true : undefined}
+          aria-describedby={described("governorate")}
+          className={inputClass}
+          onChange={(e) => onChange("governorate", e.target.value)}
+        >
+          <option value="">{t("addressGovernoratePick")}</option>
+          {GOVERNORATES.map(([key, name]) => (
+            <option key={key} value={name}>
+              {t(`gov.${key}` as MessageId)}
+            </option>
+          ))}
+        </select>
+        {error("governorate")}
+      </div>
+      {text("delegation", "addressDelegation")}
+      {text("area", "addressArea")}
+      {text("street", "addressStreet")}
+      {text("landmark", "addressLandmark", { hint: "addressLandmarkHint", multiline: true })}
+      <div className="space-y-2">
+        <Label htmlFor="recipient-zoneCode">{t("addressZone")}</Label>
+        <Hint id="recipient-zoneCode-hint">{t("book.recipient.zoneHint")}</Hint>
+        {zonesStatus}
+        <select
+          id="recipient-zoneCode"
+          value={values.zoneCode}
+          aria-invalid={errors.zoneCode ? true : undefined}
+          aria-describedby={described("zoneCode", true)}
+          className={inputClass}
+          onChange={(e) => onChange("zoneCode", e.target.value)}
+        >
+          <option value="">{t("book.recipient.zonePick")}</option>
+          {zones.map((z) => (
+            <option key={z.code} value={z.code}>
+              {z.name[lang]}
+            </option>
+          ))}
+        </select>
+        {error("zoneCode")}
+      </div>
     </div>
   );
 }

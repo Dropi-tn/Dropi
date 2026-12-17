@@ -20,9 +20,10 @@ import { LIST_PARAMS, sendHome } from "./AddressesPage";
 import { EMPTY, fromAddress, serverErrors, toPayload, validate, type AddressFormValues, type FieldName } from "./form";
 import { GOVERNORATES } from "./governorates";
 
-// /app/addresses/new and /app/addresses/:id (#138). Landmark and recipient are
-// required, governorate is a picker, the rest is free text. No map pin yet: the
-// tile provider of ADR 0015 is still to be chosen.
+// /app/addresses/new and /app/addresses/:id (#138). The user's OWN addresses (ADR 0025,
+// #463): landmark and governorate are required, there is no contact (ADR 0025 §3);
+// recipients are typed when booking. Governorate is a picker, the rest is free text. No
+// map pin yet: the tile provider of ADR 0015 is still to be chosen.
 
 export function AddressFormPage({ id }: { id?: string }) {
   const t = useT();
@@ -184,9 +185,6 @@ function AddressForm({ address }: { address?: Address }) {
             ))}
           </select>
         </div>
-
-        {field("recipientName", "addressRecipient")}
-        {field("recipientPhone", "addressRecipientPhone", { hint: "phoneHint", ltrInput: true })}
 
         {Boolean(failure) && !Object.keys(formState.errors).length && (
           <Alert>{t(reason === "address_limit_reached" ? "addressLimit" : errorMessageId(reason))}</Alert>

@@ -73,8 +73,8 @@ describe.skipIf(!hasDb)("addresses (#100)", () => {
       code: "23514",
       constraint: "addresses_recipient_phone_e164_format",
     });
-    // Whether the recipient columns may be NULL is not pinned here: ADR 0025 §3 (#462) makes
-    // them nullable, and this file runs against the next schema in the compatibility check.
+    // Nullable since ADR 0025 §3 (#462): addresses saved since hold no recipient.
+    expect(await pgCode(insert({ ...valid(), recipient_phone_e164: null, recipient_name: null }))).toBeNull();
   });
 
   it("accepts a pin only as both coordinates within range", async () => {

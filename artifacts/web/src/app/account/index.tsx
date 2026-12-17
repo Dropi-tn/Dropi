@@ -14,6 +14,7 @@ import { useRef, useState } from "react";
 import { Link, Redirect } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
+import { useClientConfig } from "../../shared/config";
 import { LANGS, useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
 import { PhoneVerification } from "../components/PhoneVerification";
@@ -41,6 +42,7 @@ export default function AccountRoute() {
 function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
   const t = useT();
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
+  const booking = useClientConfig()?.booking === true;
   if (me.error && sendHome(me.error)) return <Redirect to="/" replace />;
   if (me.isPending) return <Loading>{t("loading")}</Loading>;
   if (me.isError) {
@@ -60,6 +62,8 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
       </Link>
       <PageTitle>{t("account.title")}</PageTitle>
       <LanguageSection saved={me.data.lang ?? null} />
+      {/* The address book is behind `booking` (#138), like the link on the home page. */}
+      {booking && <AddressesSection />}
       <ExportSection />
       <DeleteSection onClosed={onClosed} />
     </section>
@@ -67,6 +71,22 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
 }
 
 const box = "space-y-3 rounded-xl border border-line bg-white p-4";
+
+/** The user's own addresses (#463, ADR 0025): the pickup addresses, managed on /addresses. */
+function AddressesSection() {
+  const t = useT();
+  return (
+    <section className={box} aria-labelledby="account-addresses">
+      <h2 id="account-addresses" className="text-lg font-bold">
+        {t("account.addressesTitle")}
+      </h2>
+      <p className="text-sm text-muted">{t("account.addressesHint")}</p>
+      <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
+        {t("account.addressesLink")}
+      </Link>
+    </section>
+  );
+}
 
 /** The language of the app and of Dropi's SMS (stored on the account, PATCH /v1/me). */
 function LanguageSection({ saved }: { saved: Lang | null }) {
