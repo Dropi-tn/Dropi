@@ -1166,7 +1166,7 @@ export const AssignOrderCourierResponse = zod.object({
 
 
 /**
- * For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+ * When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
  * @summary Change an order's status on a courier's or customer's behalf, audited (#158)
  */
 export const SetOrderStatusAsOpsParams = zod.object({
@@ -1233,8 +1233,8 @@ export const ListAddressesResponse = zod.object({
   "lng": zod.number().min(listAddressesResponseItemsItemPinOneLngMin).max(listAddressesResponseItemsItemPinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
   "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
-  "recipientName": zod.string().nullable().describe('Optional contact at this address (the sender\'s own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.'),
-  "recipientPhoneE164": zod.string().nullable().describe('Optional contact phone at this address in E.164. Null = the account holder\'s phone.'),
+  "recipientName": zod.string().nullable().describe('Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order.'),
+  "recipientPhoneE164": zod.string().nullable().describe('E.164 phone of an address saved before ADR 0025; null on every address saved since.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1290,8 +1290,8 @@ export const CreateAddressBody = zod.object({
   "lng": zod.number().min(createAddressBodyPinOneLngMin).max(createAddressBodyPinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]).optional(),
   "zoneCode": zod.string().max(createAddressBodyZoneCodeMax).nullish().describe('An active zone code from GET /v1/zones.'),
-  "recipientName": zod.string().max(createAddressBodyRecipientNameMax).nullish().describe('Optional contact at this address; omit or null for the account holder (ADR 0025).'),
-  "recipientPhone": zod.string().max(createAddressBodyRecipientPhoneMax).nullish().describe('Optional contact phone; omit or null for the account holder\'s phone. Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.')
+  "recipientName": zod.string().max(createAddressBodyRecipientNameMax).nullish().describe('Ignored (ADR 0025): a saved address is the sender\'s own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don\'t get a 400; removed in the contract step.'),
+  "recipientPhone": zod.string().max(createAddressBodyRecipientPhoneMax).nullish().describe('Ignored (ADR 0025): a saved address is the sender\'s own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don\'t get a 400; removed in the contract step.')
 })
 
 export const createAddressResponsePinOneLatMin = -90;
@@ -1315,8 +1315,8 @@ export const CreateAddressResponse = zod.object({
   "lng": zod.number().min(createAddressResponsePinOneLngMin).max(createAddressResponsePinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
   "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
-  "recipientName": zod.string().nullable().describe('Optional contact at this address (the sender\'s own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.'),
-  "recipientPhoneE164": zod.string().nullable().describe('Optional contact phone at this address in E.164. Null = the account holder\'s phone.'),
+  "recipientName": zod.string().nullable().describe('Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order.'),
+  "recipientPhoneE164": zod.string().nullable().describe('E.164 phone of an address saved before ADR 0025; null on every address saved since.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1350,8 +1350,8 @@ export const GetAddressResponse = zod.object({
   "lng": zod.number().min(getAddressResponsePinOneLngMin).max(getAddressResponsePinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
   "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
-  "recipientName": zod.string().nullable().describe('Optional contact at this address (the sender\'s own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.'),
-  "recipientPhoneE164": zod.string().nullable().describe('Optional contact phone at this address in E.164. Null = the account holder\'s phone.'),
+  "recipientName": zod.string().nullable().describe('Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order.'),
+  "recipientPhoneE164": zod.string().nullable().describe('E.164 phone of an address saved before ADR 0025; null on every address saved since.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1405,8 +1405,8 @@ export const UpdateAddressBody = zod.object({
   "lng": zod.number().min(updateAddressBodyPinOneLngMin).max(updateAddressBodyPinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]).optional(),
   "zoneCode": zod.string().max(updateAddressBodyZoneCodeMax).nullish(),
-  "recipientName": zod.string().max(updateAddressBodyRecipientNameMax).nullish().describe('Optional contact at this address; null clears it (the account holder).'),
-  "recipientPhone": zod.string().max(updateAddressBodyRecipientPhoneMax).nullish()
+  "recipientName": zod.string().max(updateAddressBodyRecipientNameMax).nullish().describe('Ignored (ADR 0025): a saved address is the sender\'s own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don\'t get a 400; removed in the contract step.'),
+  "recipientPhone": zod.string().max(updateAddressBodyRecipientPhoneMax).nullish().describe('Ignored (ADR 0025): a saved address is the sender\'s own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don\'t get a 400; removed in the contract step.')
 })
 
 export const updateAddressResponsePinOneLatMin = -90;
@@ -1430,8 +1430,8 @@ export const UpdateAddressResponse = zod.object({
   "lng": zod.number().min(updateAddressResponsePinOneLngMin).max(updateAddressResponsePinOneLngMax)
 }).describe('Optional map pin (OpenStreetMap, ADR 0015).'),zod.null()]),
   "zoneCode": zod.string().nullable().describe('Served zone (GET /v1/zones), or null when not served yet.'),
-  "recipientName": zod.string().nullable().describe('Optional contact at this address (the sender\'s own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.'),
-  "recipientPhoneE164": zod.string().nullable().describe('Optional contact phone at this address in E.164. Null = the account holder\'s phone.'),
+  "recipientName": zod.string().nullable().describe('Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order.'),
+  "recipientPhoneE164": zod.string().nullable().describe('E.164 phone of an address saved before ADR 0025; null on every address saved since.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -2031,8 +2031,8 @@ export const ExportMyDataResponse = zod.object({
   "street": zod.string().nullable(),
   "lat": zod.number().nullable(),
   "lng": zod.number().nullable(),
-  "recipientName": zod.string(),
-  "recipientPhoneE164": zod.string(),
+  "recipientName": zod.string().nullable().describe('Null on addresses saved since ADR 0025 (a saved address holds no contact).'),
+  "recipientPhoneE164": zod.string().nullable().describe('Null on addresses saved since ADR 0025.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "deletedAt": zod.coerce.date().nullable()

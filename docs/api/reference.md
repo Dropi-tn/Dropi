@@ -817,7 +817,7 @@ Request body (`application/json`, required): [AssignCourierInput](#assigncourier
 
 Change an order's status on a courier's or customer's behalf, audited (#158).
 
-For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
 
 - Operation: `setOrderStatusAsOps` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -1546,8 +1546,8 @@ Request body (`application/json`, required): [SmsResendInput](#smsresendinput)
 | `street` | string \| null | yes |  |
 | `pin` | [AddressPin](#addresspin) \| null | yes |  |
 | `zoneCode` | string \| null | yes | Served zone (GET /v1/zones), or null when not served yet. |
-| `recipientName` | string \| null | yes | Optional contact at this address (the sender's own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here. |
-| `recipientPhoneE164` | string \| null | yes | Optional contact phone at this address in E.164. Null = the account holder's phone. |
+| `recipientName` | string \| null | yes | Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order. |
+| `recipientPhoneE164` | string \| null | yes | E.164 phone of an address saved before ADR 0025; null on every address saved since. |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 
@@ -1823,8 +1823,8 @@ Type: map of string.
 | `street` | string \| null | no | max length `200` |
 | `pin` | [AddressPin](#addresspin) \| null | no |  |
 | `zoneCode` | string \| null | no | An active zone code from GET /v1/zones.; max length `40` |
-| `recipientName` | string \| null | no | Optional contact at this address; omit or null for the account holder (ADR 0025).; max length `120` |
-| `recipientPhone` | string \| null | no | Optional contact phone; omit or null for the account holder's phone. Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.; max length `30` |
+| `recipientName` | string \| null | no | Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.; max length `120` |
+| `recipientPhone` | string \| null | no | Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.; max length `30` |
 
 ### CreateOrderInput
 
@@ -1891,8 +1891,8 @@ Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_
 | `street` | string \| null | yes |  |
 | `lat` | number \| null | yes |  |
 | `lng` | number \| null | yes |  |
-| `recipientName` | string | yes |  |
-| `recipientPhoneE164` | string | yes |  |
+| `recipientName` | string \| null | yes | Null on addresses saved since ADR 0025 (a saved address holds no contact). |
+| `recipientPhoneE164` | string \| null | yes | Null on addresses saved since ADR 0025. |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 | `deletedAt` | string (date-time) \| null (date-time) | yes |  |
@@ -2393,8 +2393,8 @@ Exactly one of `phone` or `code`.
 | `street` | string \| null | no | max length `200` |
 | `pin` | [AddressPin](#addresspin) \| null | no |  |
 | `zoneCode` | string \| null | no | max length `40` |
-| `recipientName` | string \| null | no | Optional contact at this address; null clears it (the account holder).; max length `120` |
-| `recipientPhone` | string \| null | no | max length `30` |
+| `recipientName` | string \| null | no | Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.; max length `120` |
+| `recipientPhone` | string \| null | no | Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.; max length `30` |
 
 ### UpdateMeInput
 

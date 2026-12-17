@@ -661,12 +661,14 @@ export interface Address {
      */
   zoneCode: string | null;
   /**
-     * Optional contact at this address (the sender's own address, ADR 0025). Null = the account holder. Recipients are typed on each order, never saved here.
+     * Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order.
+     * @deprecated
      * @nullable
      */
   recipientName: string | null;
   /**
-     * Optional contact phone at this address in E.164. Null = the account holder's phone.
+     * E.164 phone of an address saved before ADR 0025; null on every address saved since.
+     * @deprecated
      * @nullable
      */
   recipientPhoneE164: string | null;
@@ -719,13 +721,15 @@ export interface CreateAddressInput {
      */
   zoneCode?: string | null;
   /**
-     * Optional contact at this address; omit or null for the account holder (ADR 0025).
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 120
      * @nullable
      */
   recipientName?: string | null;
   /**
-     * Optional contact phone; omit or null for the account holder's phone. Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 30
      * @nullable
      */
@@ -770,12 +774,15 @@ export interface UpdateAddressInput {
      */
   zoneCode?: string | null;
   /**
-     * Optional contact at this address; null clears it (the account holder).
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 120
      * @nullable
      */
   recipientName?: string | null;
   /**
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 30
      * @nullable
      */
@@ -1556,8 +1563,16 @@ export interface ExportedAddress {
   lat: number | null;
   /** @nullable */
   lng: number | null;
-  recipientName: string;
-  recipientPhoneE164: string;
+  /**
+     * Null on addresses saved since ADR 0025 (a saved address holds no contact).
+     * @nullable
+     */
+  recipientName: string | null;
+  /**
+     * Null on addresses saved since ADR 0025.
+     * @nullable
+     */
+  recipientPhoneE164: string | null;
   createdAt: string;
   updatedAt: string;
   /** @nullable */

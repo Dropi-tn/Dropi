@@ -7,8 +7,6 @@ const filled = {
   label: " Maison ",
   governorate: "Ariana",
   landmark: " Près de la station Total ",
-  recipientName: "Amira",
-  recipientPhone: "20 123 456",
 };
 
 describe("address form (#138)", () => {
@@ -21,45 +19,36 @@ describe("address form (#138)", () => {
       street: null,
       landmark: "Près de la station Total",
       zoneCode: null,
-      recipientName: "Amira",
-      recipientPhone: "20 123 456",
     });
   });
 
   it("accepts a complete form", () => {
     expect(validate(filled)).toEqual({});
-    expect(validate({ ...filled, recipientPhone: "+216 20 123 456" })).toEqual({});
   });
 
-  it("requires governorate and landmark; the contact is optional (ADR 0025)", () => {
+  it("requires governorate and landmark; an own address has no contact fields (ADR 0025)", () => {
     expect(validate({ ...EMPTY, label: "x" })).toEqual({
       governorate: "fieldRequired",
       landmark: "fieldRequired",
     });
-    expect(validate({ ...filled, recipientName: "", recipientPhone: "" })).toEqual({});
-    expect(toPayload({ ...filled, recipientName: " ", recipientPhone: "" })).toMatchObject({
-      recipientName: null,
-      recipientPhone: null,
-    });
+    expect(Object.keys(toPayload(filled))).not.toContain("recipientName");
+    expect(Object.keys(toPayload(filled))).not.toContain("recipientPhone");
     expect(validate({ ...filled, landmark: "   " })).toEqual({ landmark: "fieldRequired" });
   });
 
-  it("refuses a number that is not 8 Tunisian digits, and text over the API limits", () => {
-    expect(validate({ ...filled, recipientPhone: "1234" })).toEqual({ recipientPhone: "addressPhoneInvalid" });
-    expect(validate({ ...filled, recipientPhone: "+33 6 12 34 56 78" })).toEqual({ recipientPhone: "addressPhoneInvalid" });
-    expect(validate({ ...filled, recipientPhone: "11 111 111" })).toEqual({ recipientPhone: "addressPhoneInvalid" }); // starts 2-9
+  it("refuses text over the API limits", () => {
     expect(validate({ ...filled, landmark: "x".repeat(201) })).toEqual({ landmark: "fieldTooLong" });
   });
 
   it("maps the API's invalid paths to fields", () => {
-    expect(serverErrors(["recipientPhone", "zoneCode", "pin.lat", "unknown"])).toEqual({
-      recipientPhone: "addressPhoneInvalid",
+    expect(serverErrors(["landmark", "zoneCode", "pin.lat", "unknown"])).toEqual({
+      landmark: "fieldInvalid",
       zoneCode: "fieldInvalid",
     });
     expect(serverErrors(undefined)).toEqual({});
   });
 
-  it("fills the form from an address, phone as 8 digits", () => {
+  it("fills the form from an address; an old address's contact is not shown", () => {
     const values = fromAddress({
       id: "a",
       label: null,
@@ -75,7 +64,8 @@ describe("address form (#138)", () => {
       createdAt: "2026-12-01T00:00:00Z",
       updatedAt: "2026-12-01T00:00:00Z",
     });
-    expect(values).toMatchObject({ label: "", area: "Sakiet Ezzit", zoneCode: "", recipientPhone: "98765432" });
+    expect(values).toMatchObject({ label: "", area: "Sakiet Ezzit", zoneCode: "" });
+    expect(Object.keys(values)).not.toContain("recipientPhone");
     expect(validate(values)).toEqual({});
   });
 

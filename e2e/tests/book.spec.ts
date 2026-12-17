@@ -143,6 +143,10 @@ async function stubBooking(page: Page) {
 test("booking: full journey, one order on a double tap", async ({ page, lang, pageErrors: _ }, testInfo) => {
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
   const posted = await stubBooking(page);
+  const addressWrites: string[] = [];
+  page.on("request", (r) => {
+    if (/\/api\/v1\/addresses/.test(r.url()) && r.method() !== "GET") addressWrites.push(`${r.method()} ${r.url()}`);
+  });
   await signIn(page, lang);
   await page.getByRole("link", { name: t("book.cta") }).click();
   await expect(page).toHaveURL(/\/app\/book$/);
@@ -160,6 +164,10 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await next.click();
   await expect(page.locator("#recipient-name")).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator("#recipient-name")).toBeFocused();
+  // The recipient step with its errors showing passes axe, in each language.
+  const recipientAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-book-recipient-${lang}.json`, { body: JSON.stringify(recipientAxe.violations, null, 2) });
+  expect(recipientAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   await fillRecipient(page);
   await page.locator("#recipient-phone").fill("1234");
   await next.click();
@@ -208,7 +216,10 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   expect(payerAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   await next.click();
 
-  // Confirm: the recipient's one total, never split; terms required; a double tap posts once.
+  // Confirm: the recipient's name, phone and landmark are shown before booking.
+  await expect(page.getByText(new RegExp(`${RECIPIENT.name} · \\W*\\+216 98 765 432`))).toBeVisible(); // the phone is an LTR isolate
+  await expect(page.getByText(RECIPIENT.landmark)).toBeVisible();
+  // The recipient's one total, never split; terms required; a double tap posts once.
   await expect(amount("book.pay.recipient")).toContainText(/94[.,]500/);
   await expect(page.getByText(/85[.,]500/)).toHaveCount(0);
   const confirm = page.getByRole("button", { name: t("book.confirm") });
@@ -237,6 +248,8 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
     codMillimes: 85500,
   });
   expect(posted[0].body).not.toHaveProperty("deliveryAddressId");
+  // Booking saves nothing to my addresses (#463).
+  expect(addressWrites).toEqual([]);
   expect(typeof posted[0].body.termsVersion).toBe("string");
 });
 

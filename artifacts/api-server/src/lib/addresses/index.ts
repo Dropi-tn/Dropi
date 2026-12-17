@@ -1,7 +1,6 @@
 import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { addressesTable, db, usersTable, zonesTable } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
-import { normalizeTunisianPhone } from "../auth/phone";
 import { decodeCursor, encodeCursor } from "../pagination";
 
 // Saved addresses of the signed-in user (#136, epic #9). Every query is scoped to
@@ -9,7 +8,10 @@ import { decodeCursor, encodeCursor } from "../pagination";
 // found: 404, the same answer as for a missing id (ADR 0006, no existence leak).
 // Deleting is a soft delete (`deleted_at`); orders keep their own address copy.
 //
-// Personal data (optional contact name and phone, address, pin): never logged or audited.
+// A saved address is the sender's own (ADR 0025): it holds no contact. The recipient
+// columns are only read (addresses saved before ADR 0025), never written.
+//
+// Personal data (address, pin, legacy contact): never logged or audited.
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -26,7 +28,7 @@ export type AddressFields = {
   street?: string | null;
   pin?: AddressPin | null;
   zoneCode?: string | null;
-  // Optional contact at the user's own address (ADR 0025); null = the account holder.
+  // Deprecated, accepted and ignored (ADR 0025): older clients still send them.
   recipientName?: string | null;
   recipientPhone?: string | null;
 };
@@ -71,7 +73,7 @@ const owned = (userId: string, id?: string) =>
 async function toColumns(fields: AddressFields, executor: Tx | typeof db) {
   const values: Partial<typeof addressesTable.$inferInsert> = {};
   const bad: string[] = [];
-  const optional = (key: "label" | "delegation" | "area" | "street" | "recipientName") => {
+  const optional = (key: "label" | "delegation" | "area" | "street") => {
     const value = fields[key];
     if (value !== undefined) values[key] = value === null || !value.trim() ? null : value.trim();
   };
@@ -87,15 +89,7 @@ async function toColumns(fields: AddressFields, executor: Tx | typeof db) {
   optional("street");
   required("governorate");
   required("landmark");
-  optional("recipientName");
-
-  if (fields.recipientPhone === null || (fields.recipientPhone !== undefined && !fields.recipientPhone.trim())) {
-    values.recipientPhoneE164 = null;
-  } else if (fields.recipientPhone !== undefined) {
-    const phone = normalizeTunisianPhone(fields.recipientPhone);
-    if (phone) values.recipientPhoneE164 = phone;
-    else bad.push("recipientPhone");
-  }
+  // recipientName / recipientPhone: ignored, never written (ADR 0025).
   if (fields.pin !== undefined) {
     values.lat = fields.pin?.lat ?? null;
     values.lng = fields.pin?.lng ?? null;
