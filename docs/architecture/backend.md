@@ -24,7 +24,9 @@ artifacts/api-server/
   src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
   src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)
   src/routes/v1/ops-order-actions.ts  GET /v1/ops/couriers, POST /v1/ops/orders/{id}/assignment and /status:
-                            ops/admin act on the courier's behalf (#158)
+                            ops/admin act on the courier's behalf (#158); POST /v1/ops/couriers/{courierId}/deactivation (#402)
+  src/lib/courier/offboarding.ts deactivateCourier: profile inactive, `courier` role removed, sessions revoked,
+                            audited `courier.deactivate`, in one transaction (#402)
   src/lib/orders/ops-actions.ts assignCourier (assign via applyTransition, or reassign under the version lock,
                             audited `order.reassign`), setStatusAsOps, listActiveCouriers (#158)
   src/routes/v1/ops-orders.ts  GET /v1/ops/orders: ops/admin order list, filters, masked contacts (#156)

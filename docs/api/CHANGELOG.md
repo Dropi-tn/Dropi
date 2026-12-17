@@ -16,6 +16,9 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-17
+- **Added:** `POST /api/v1/ops/couriers/{courierId}/deactivation` (ops/admin, `{ reason: left | suspected_fraud | other }`, optional `Idempotency-Key`): offboards a courier at once (#402). The profile becomes inactive, the `courier` role is removed and the account's sessions are revoked, all audited in one transaction. Answers `CourierDeactivation` (`alreadyInactive`, `roleRemoved`, `sessionsRevoked`, `openJobs`); 404 for an unknown courier. Repeating it changes nothing.
+
 ## 2026-12-13
 - **Added:** who pays the delivery (ADR 0025, #464).
   - `POST /api/v1/orders` takes an optional `payer` (`sender` | `recipient`; absent = `sender`).

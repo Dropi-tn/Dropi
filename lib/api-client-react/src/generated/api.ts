@@ -46,6 +46,7 @@ import type {
   ClientErrorReport,
   ConflictResponse,
   CourierCashCollectionInput,
+  CourierDeactivation,
   CourierJobChange,
   CourierJobList,
   CourierShift,
@@ -54,6 +55,7 @@ import type {
   CreateOrderInput,
   CreatePriceTableInput,
   CreateQuoteInput,
+  DeactivateCourierInput,
   ExportShopStatementParams,
   ForbiddenResponse,
   GetAnomalyReportParams,
@@ -3923,6 +3925,83 @@ export function useListOpsCouriers<TData = Awaited<ReturnType<typeof listOpsCour
 
 
 
+
+export const getDeactivateCourierUrl = (courierId: string,) => {
+
+
+
+
+  return `/api/v1/ops/couriers/${courierId}/deactivation`
+}
+
+/**
+ * Takes the courier off duty immediately: the profile becomes inactive (no new assignment, and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed and every session of the courier's account is revoked, so the next request with an existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops must reassign, and the cash they hold is settled through the daily close (runbook §7). Repeating the call on an inactive courier changes nothing and answers the same shape with `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles `ops`, `admin`.
+ * @summary Offboard a courier at once, ending their sessions, audited (#402)
+ */
+export const deactivateCourier = async (courierId: string,
+    deactivateCourierInput: DeactivateCourierInput, options?: Parameters<typeof customFetch>[1]): Promise<CourierDeactivation> => {
+
+  return customFetch<CourierDeactivation>(getDeactivateCourierUrl(courierId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(deactivateCourierInput)
+  }
+);}
+
+
+
+
+
+export const getDeactivateCourierMutationKey = () => ['deactivateCourier'] as const;
+
+export const getDeactivateCourierMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deactivateCourier>>, TError,DeactivateCourierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deactivateCourier>>, TError,DeactivateCourierMutationVariables, TContext> => {
+
+const mutationKey = getDeactivateCourierMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deactivateCourier>>, DeactivateCourierMutationVariables> = (props) => {
+          const {courierId,data} = props ?? {};
+
+          return  deactivateCourier(courierId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeactivateCourierMutationResult = NonNullable<Awaited<ReturnType<typeof deactivateCourier>>>
+    export type DeactivateCourierMutationBody = BodyType<DeactivateCourierInput>
+    export type DeactivateCourierMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+    export type DeactivateCourierMutationVariables = {courierId: string;data: BodyType<DeactivateCourierInput>}
+
+    /**
+ * Takes the courier off duty immediately: the profile becomes inactive (no new assignment, and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed and every session of the courier's account is revoked, so the next request with an existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops must reassign, and the cash they hold is settled through the daily close (runbook §7). Repeating the call on an inactive courier changes nothing and answers the same shape with `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles `ops`, `admin`.
+ * @summary Offboard a courier at once, ending their sessions, audited (#402)
+ */
+export const useDeactivateCourier = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deactivateCourier>>, TError,DeactivateCourierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deactivateCourier>>,
+        TError,
+        DeactivateCourierMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeactivateCourierMutationOptions(options), queryClient);
+    }
 
 export const getAssignOrderCourierUrl = (id: string,) => {
 

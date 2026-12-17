@@ -117,7 +117,11 @@ Before a courier's first shift:
 - [ ] Briefed on this runbook: delivery code, cash rules (§5), no sharing of customer data, no photos of recipients.
 - [ ] Profile activated in the console by an ops lead (two people: one checks, the other activates).
 
-Removing a courier: deactivate the profile the same day; reassign their open orders; collect any cash they hold.
+Removing a courier (#402), the same day, and at once if fraud is suspected:
+1. `POST /api/v1/ops/couriers/{courierId}/deactivation` with `{ "reason": "left" | "suspected_fraud" | "other" }` (ops or admin; no free text, it goes to the audit log). In one step the profile becomes inactive, the `courier` role is removed and the courier's sessions end: the courier app is refused on its next request, and signing in again doesn't help. Calling it twice changes nothing.
+2. The answer's `openJobs` counts the orders still assigned to them: reassign each one in the console (or take the parcel back), they aren't moved automatically.
+3. Collect any cash they hold and close their day (§5a).
+4. Their ID documents are to be deleted 90 days after offboarding (decision on #176, which implements the deletion).
 
 ## 8. Escalation
 | Situation | First | Then |

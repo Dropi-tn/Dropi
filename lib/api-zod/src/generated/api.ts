@@ -1132,6 +1132,36 @@ export const ListOpsCouriersResponse = zod.object({
 
 
 /**
+ * Takes the courier off duty immediately: the profile becomes inactive (no new assignment, and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed and every session of the courier's account is revoked, so the next request with an existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops must reassign, and the cash they hold is settled through the daily close (runbook §7). Repeating the call on an inactive courier changes nothing and answers the same shape with `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles `ops`, `admin`.
+ * @summary Offboard a courier at once, ending their sessions, audited (#402)
+ */
+export const DeactivateCourierParams = zod.object({
+  "courierId": zod.uuid()
+})
+
+export const DeactivateCourierHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const DeactivateCourierBody = zod.object({
+  "reason": zod.enum(['left', 'suspected_fraud', 'other']).describe('Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`.')
+})
+
+export const deactivateCourierResponseOpenJobsMin = 0;
+
+
+
+export const DeactivateCourierResponse = zod.object({
+  "courierId": zod.uuid(),
+  "active": zod.boolean().describe('Always `false` after this call.'),
+  "alreadyInactive": zod.boolean().describe('The courier was already inactive; nothing changed.'),
+  "roleRemoved": zod.boolean().describe('The linked account held the `courier` role, and it was removed.'),
+  "sessionsRevoked": zod.boolean().describe('The linked account\'s sessions were revoked. `false` when the profile has no linked account or nothing changed.'),
+  "openJobs": zod.int().min(deactivateCourierResponseOpenJobsMin).describe('Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.')
+})
+
+
+/**
  * A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet) moves to the other courier and keeps its status. Send the `version` you read: if the order changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
  * @summary Assign or reassign an order's courier, audited (#158)
  */
