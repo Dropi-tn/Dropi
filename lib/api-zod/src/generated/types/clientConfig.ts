@@ -16,6 +16,10 @@ export interface ClientConfig {
   shopCod: boolean;
   /** Live courier position on the tracking page. */
   liveMap: boolean;
+  /** The courier Android app is open to couriers (#173). */
+  courierApp: boolean;
+  /** Cash is in the ledger (#180): couriers record the cash they collect and declare their daily handover in the app (#451). Off = those endpoints answer 503. */
+  courierCash: boolean;
   /** Zone or city codes open for booking. */
   pilotCities: string[];
   /**

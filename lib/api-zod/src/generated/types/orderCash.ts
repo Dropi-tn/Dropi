@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { OrderPayer } from './orderPayer';
 import type { OrderStatus } from './orderStatus';
 
 export interface OrderCash {
@@ -27,4 +28,14 @@ export interface OrderCash {
   remittedAt: Date | null;
   /** @nullable */
   remittanceRef: string | null;
+  payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount (ADR 0025). */
+  amountDueMillimes: number;
+  /** What the sender pays at pickup (the delivery price when `payer` is `sender`). */
+  pickupFeeMillimes: number;
+  /**
+     * When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).
+     * @nullable
+     */
+  pickupFeeCollectedAt: Date | null;
 }

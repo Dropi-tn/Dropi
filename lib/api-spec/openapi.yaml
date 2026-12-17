@@ -39,6 +39,8 @@ tags:
     description: Public parcel tracking for recipients, by link token (#103)
   - name: courier
     description: The courier app (#177)
+  - name: support
+    description: Support tools (#185)
 paths:
   /healthz:
     get:
@@ -756,6 +758,89 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/ops/orders/{id}/pickup-fee:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: recordPickupFee
+      tags: [ops]
+      summary: Record that the sender paid the delivery price at pickup (#464)
+      description: >-
+        For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the
+        order's price, computed by the server; there is no body. Once: a repeat returns the
+        record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited
+        (`order.fee_collected`); posts the `fee_collected` ledger journal with the
+        `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/orders/{id}/pickup-fee/reversal:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: reversePickupFee
+      tags: [ops]
+      summary: Reverse a fee recorded at pickup by mistake (#464)
+      description: >-
+        Ops correction (E2): needs a `reason` code. It reverses the `fee_collected` ledger journal
+        (with `courier_cash` on) and is audited (`order.fee_reversed`). If the delivery cash is
+        already recorded, the fee is taken from it again. 409 `no_pickup_fee` or
+        `already_remitted`. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PickupFeeReversalInput"
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/ops/orders/{id}/cash-collection:
     parameters:
       - $ref: "#/components/parameters/OrderId"
@@ -1052,6 +1137,48 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/cash/orders:
+    get:
+      operationId: listCashOrders
+      tags: [ops]
+      summary: Cash-on-delivery orders delivered on a day, with their cash state (#449)
+      description: >-
+        The orders with cash on delivery delivered on one Tunis day (their latest `delivered`
+        event), with what was recorded and paid (`OrderCash`), the courier and the delivery time;
+        ordered by courier, then delivery time. For the console's cash page: what is still to
+        record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`,
+        `admin`; behind the `pilot_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day in Tunis, YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The day's orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashOrderDay"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/ops/cash-report:
     get:
       operationId: getCashReport
@@ -1088,6 +1215,173 @@ paths:
           $ref: "#/components/responses/AppVersionUnsupported"
         "503":
           description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/cash/closes:
+    get:
+      operationId: listCashCloses
+      tags: [ops]
+      summary: Couriers' cash closes for a day (#180)
+      description: >-
+        Every courier holding cash at the end of the day (from the ledger, before that day's
+        handover) or with a close for it, with the close: declared amount, whether it is
+        confirmed, the expected amount and the discrepancy (expected minus counted; positive =
+        cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day in Tunis, YYYY-MM-DD (today or earlier).
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The day's closes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashCloseDay"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/cash/closes/{courierId}/{date}/declaration:
+    parameters:
+      - name: courierId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: date
+        in: path
+        required: true
+        description: The day in Tunis, YYYY-MM-DD (today or earlier).
+        schema:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    post:
+      operationId: declareCashClose
+      tags: [ops]
+      summary: Declare a courier's handed-over cash on their behalf (#180)
+      description: >-
+        For couriers without the app (pilot): ops declare the counted cash for the courier's day.
+        Until confirmed, declaring again replaces it (409 `already_confirmed` afterwards). The
+        declarer cannot confirm. Audited (`cash.close_declared`). Roles `ops`, `admin`; behind
+        the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashCountInput"
+      responses:
+        "200":
+          description: The close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashClose"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/cash/closes/{courierId}/{date}/confirmation:
+    parameters:
+      - name: courierId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: date
+        in: path
+        required: true
+        description: The day in Tunis, YYYY-MM-DD (today or earlier).
+        schema:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    post:
+      operationId: confirmCashClose
+      tags: [ops]
+      summary: Confirm a courier's close with a second count (#180)
+      description: >-
+        Dual confirmation: a second person (never the declarer, 409 `same_person`) counts again
+        and sends the same amount (409 `counts_differ` otherwise; nothing declared: 409
+        `not_declared`). Fixes the expected amount (the courier's ledger balance up to that day)
+        and the discrepancy, and posts the `cash_handover` journal. Final: confirming again with
+        the same amount returns the same close; another amount answers 409 `already_confirmed`.
+        A discrepancy is audited as `cash.close_discrepancy` and raises the error alert. A
+        refused ledger posting answers 409 `ledger_day_closed`. Roles `ops`, `admin`; behind the
+        `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashCountInput"
+      responses:
+        "200":
+          description: The confirmed close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashClose"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
           content:
             application/json:
               schema:
@@ -1228,7 +1522,7 @@ paths:
       tags: [ops]
       summary: Change an order's status on a courier's or customer's behalf, audited (#158)
       description: >-
-        For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts
+        When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts
         and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order
         lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g.
         `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit
@@ -1722,6 +2016,54 @@ paths:
           $ref: "#/components/responses/Conflict"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/orders/{id}/share:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: shareOrder
+      tags: [orders]
+      summary: Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024)
+      description: >-
+        Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the
+        recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token
+        and a **new** 6-digit delivery code: the previous code stops working and its attempt
+        counter resets; earlier tracking links keep working. Allowed while the order is
+        `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409
+        `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is
+        reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls
+        per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep
+        the code in clear text; a retry simply issues a newer code. The response is shown once
+        and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The new tracking token and delivery code
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: "no-store"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderShare"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: More than 5 shares of this order today (`rate_limited`, with `Retry-After`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/orders/{id}/reschedule:
     parameters:
       - $ref: "#/components/parameters/OrderId"
@@ -2071,6 +2413,338 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/courier/jobs/{id}/pickup-fee:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: recordCourierPickupFee
+      tags: [courier]
+      summary: Record that the sender paid the delivery price at pickup (#464)
+      description: >-
+        The courier's own order with `payer = sender` (ADR 0025): the courier collected the
+        delivery price from the sender. The amount is the order's price, computed by the server;
+        there is no body. Once: a repeat returns the record. Any other courier's order answers
+        404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
+        `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the
+        `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`;
+        behind the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/courier/jobs/{id}/cash-collection:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: recordCourierCashCollection
+      tags: [courier]
+      summary: Record the cash the courier collected for a delivered order (#180)
+      description: >-
+        The courier's own delivered order with cash on delivery (any other order answers 404; 409
+        `not_delivered`, `no_cod`). Once: the same amount again returns the record, another
+        amount answers 409 `already_recorded` (ops correct it). Posts the `cod_collected` ledger
+        journal (the courier now holds the cash; the fee is Dropi's; the rest is owed to the
+        sender). Audited (`order.cash_collected`). Role `courier`; behind the `courier_cash`
+        setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourierCashCollectionInput"
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/courier/cash/close:
+    post:
+      operationId: declareCourierCashClose
+      tags: [courier]
+      summary: Declare the cash handed over at the end of today (#180)
+      description: >-
+        The courier declares the cash they hand over for today (Tunis). Until a second person
+        confirms it, declaring again replaces the amount; after that it answers 409
+        `already_confirmed` (the same amount returns the close). Audited
+        (`cash.close_declared`). Role `courier`; behind the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashCountInput"
+      responses:
+        "200":
+          description: The day's close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashClose"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/support/orders/search:
+    post:
+      operationId: searchSupportOrders
+      tags: [support]
+      summary: Find orders by phone number or order code, contacts masked (#185)
+      description: >-
+        Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the
+        customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number
+        travels in the body, so request logs never hold it (as for tracking tokens). At most 50
+        orders, newest first; older ones are not returned (search by code to reach them). Names
+        and phones are masked; the full details come only from the audited `contact-reveal`.
+        Every search is audited (`support.order_search`: whether by phone or code and how many
+        results, never the number). At most 60 searches per hour per staff member. Roles
+        `support`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportSearchInput"
+      responses:
+        "200":
+          description: The matching orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportOrderSearch"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: >-
+            More than 60 searches in an hour by one staff member. `code: rate_limited`, with a
+            `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/support/orders/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      operationId: listSupportOrderEvents
+      tags: [support]
+      summary: An order's status timeline, for support (#185)
+      description: Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The timeline, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEventList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/support/orders/{id}/notes:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      operationId: listOrderNotes
+      tags: [support]
+      summary: Internal notes on an order, oldest first (#185)
+      description: Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderNoteList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+    post:
+      operationId: addOrderNote
+      tags: [support]
+      summary: Add an internal note to an order (#185)
+      description: >-
+        Notes cannot be edited or deleted (write a new one to correct). Write the minimum
+        personal data. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderNoteInput"
+      responses:
+        "201":
+          description: The new note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderNote"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/support/orders/{id}/sms-resend:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: resendOrderSms
+      tags: [support]
+      summary: Send the SMS of the order's current status again, audited (#185)
+      description: >-
+        Queues the message of the current status (booked, in transit, delivered, failed attempt,
+        returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking
+        link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses.
+        Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour.
+        Send an `Idempotency-Key` so a retried request never queues a second (paid) message.
+        Sent only while the `sms` setting is on. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsResendInput"
+      responses:
+        "202":
+          description: The message is queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsResend"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          description: >-
+            More than 3 resends for this order, or 30 by this staff member, in an hour.
+            `code: rate_limited`, with a `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
 webhooks:
   orderStatusChanged:
     post:
@@ -2235,7 +2909,7 @@ components:
     ClientConfig:
       type: object
       additionalProperties: false
-      required: [booking, onlinePayment, shopCod, liveMap, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, changeCutoffMinutes, termsVersion]
+      required: [booking, onlinePayment, shopCod, liveMap, courierApp, courierCash, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, changeCutoffMinutes, termsVersion]
       properties:
         booking:
           type: boolean
@@ -2249,6 +2923,14 @@ components:
         liveMap:
           type: boolean
           description: Live courier position on the tracking page.
+        courierApp:
+          type: boolean
+          description: The courier Android app is open to couriers (#173).
+        courierCash:
+          type: boolean
+          description: >-
+            Cash is in the ledger (#180): couriers record the cash they collect and declare their
+            daily handover in the app (#451). Off = those endpoints answer 503.
         pilotCities:
           type: array
           description: Zone or city codes open for booking.
@@ -3002,6 +3684,12 @@ components:
             The terms of service version (`termsVersion` of GET /v1/config, text at /terms) the
             customer accepted for this booking; stored on the order (#150). Another version
             answers 409 `terms_outdated`.
+        payer:
+          allOf:
+            - $ref: "#/components/schemas/OrderPayer"
+          description: >-
+            Who pays the delivery (ADR 0025, #464). Absent = `sender`, for clients that don't ask
+            yet. The price is the same either way.
     RevealContactInput:
       type: object
       additionalProperties: false
@@ -3034,6 +3722,90 @@ components:
           type: string
           pattern: "^[a-z0-9_]{1,40}$"
           description: Required for a correction (a code, e.g. `courier_miscounted`).
+    PickupFeeReversalInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: Why the fee is reversed (a code, e.g. `recorded_by_mistake`).
+    CourierCashCollectionInput:
+      type: object
+      additionalProperties: false
+      required: [amountMillimes]
+      properties:
+        amountMillimes:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+          description: Cash actually collected from the recipient, in millimes.
+    CashCountInput:
+      type: object
+      additionalProperties: false
+      required: [countedMillimes]
+      properties:
+        countedMillimes:
+          type: integer
+          minimum: 0
+          maximum: 100000000
+          description: The cash counted, in millimes.
+    CashClose:
+      type: object
+      additionalProperties: false
+      required: [courierId, businessDate, declaredMillimes, declaredAt, declaredByRole, confirmed, confirmedAt, expectedMillimes, discrepancyMillimes]
+      properties:
+        courierId:
+          type: string
+          format: uuid
+        businessDate:
+          type: string
+        declaredMillimes:
+          type: integer
+        declaredAt:
+          type: string
+          format: date-time
+        declaredByRole:
+          type: string
+          enum: [courier, staff]
+        confirmed:
+          type: boolean
+        confirmedAt:
+          type: [string, "null"]
+          format: date-time
+        expectedMillimes:
+          type: [integer, "null"]
+          description: What the ledger expected the courier to hand over; set at confirmation.
+        discrepancyMillimes:
+          type: [integer, "null"]
+          description: Expected minus counted; positive = cash missing. Set at confirmation.
+    CashCloseDay:
+      type: object
+      additionalProperties: false
+      required: [date, items]
+      properties:
+        date:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [courierId, courierName, holdingMillimes, close]
+            properties:
+              courierId:
+                type: string
+                format: uuid
+              courierName:
+                type: string
+              holdingMillimes:
+                type: integer
+                description: Cash the courier holds at the end of the day, before that day's handover.
+              close:
+                oneOf:
+                  - $ref: "#/components/schemas/CashClose"
+                  - type: "null"
     CashRemittanceInput:
       type: object
       additionalProperties: false
@@ -3046,7 +3818,7 @@ components:
     OrderCash:
       type: object
       additionalProperties: false
-      required: [orderId, publicCode, status, codMillimes, feeMillimes, cashCollectedMillimes, collectedAt, dueToSenderMillimes, remittedAt, remittanceRef]
+      required: [orderId, publicCode, status, codMillimes, feeMillimes, cashCollectedMillimes, collectedAt, dueToSenderMillimes, remittedAt, remittanceRef, payer, amountDueMillimes, pickupFeeMillimes, pickupFeeCollectedAt]
       properties:
         orderId:
           type: string
@@ -3073,6 +3845,44 @@ components:
           format: date-time
         remittanceRef:
           type: [string, "null"]
+        payer:
+          $ref: "#/components/schemas/OrderPayer"
+        amountDueMillimes:
+          type: integer
+          description: What the recipient pays at delivery, as one amount (ADR 0025).
+        pickupFeeMillimes:
+          type: integer
+          description: What the sender pays at pickup (the delivery price when `payer` is `sender`).
+        pickupFeeCollectedAt:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken
+            from the cash collected at delivery (`dueToSenderMillimes`).
+    CashOrderDay:
+      type: object
+      additionalProperties: false
+      required: [date, items]
+      properties:
+        date:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [order, courierId, courierName, deliveredAt]
+            properties:
+              order:
+                $ref: "#/components/schemas/OrderCash"
+              courierId:
+                type: [string, "null"]
+                format: uuid
+              courierName:
+                type: [string, "null"]
+              deliveredAt:
+                type: string
+                format: date-time
     CashReport:
       type: object
       additionalProperties: false
@@ -3155,6 +3965,12 @@ components:
           type: string
         recipientPhoneE164:
           type: string
+    OrderPayer:
+      type: string
+      enum: [sender, recipient]
+      description: >-
+        Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays
+        at delivery together with any goods value, as one amount.
     OrderStatus:
       type: string
       enum: [booked, assigned, picked_up, in_transit, delivered, failed_attempt, returned, cancelled]
@@ -3171,7 +3987,7 @@ components:
     TrackedParcel:
       type: object
       additionalProperties: false
-      required: [publicCode, status, courierFirstName, recipientInitials, pickupZoneCode, deliveryZoneCode, slot, timeline, updatedAt]
+      required: [publicCode, status, courierFirstName, recipientInitials, pickupZoneCode, deliveryZoneCode, slot, timeline, updatedAt, amountDueMillimes]
       properties:
         publicCode:
           type: string
@@ -3207,6 +4023,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+        amountDueMillimes:
+          type: integer
+          description: >-
+            What the recipient pays at delivery, as one amount (goods value plus the delivery price
+            when the recipient pays it; ADR 0025). 0 = nothing to pay. Never split into parts.
     OrderSlot:
       type: object
       additionalProperties: false
@@ -3220,11 +4041,23 @@ components:
         endsAt:
           type: string
           format: date-time
+    OrderShare:
+      type: object
+      additionalProperties: false
+      required: [trackingToken, deliveryCode]
+      properties:
+        trackingToken:
+          type: string
+          description: Opaque token for the tracking page `/t/{trackingToken}` (the client builds the link on its own origin).
+        deliveryCode:
+          type: string
+          pattern: "^[0-9]{6}$"
+          description: The recipient gives it to the courier at the door. Shown once; Dropi keeps only its hash.
     Order:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt]
+        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes, pickupFeeMillimes]
       properties:
         id:
           type: string
@@ -3262,6 +4095,16 @@ components:
         updatedAt:
           type: string
           format: date-time
+        payer:
+          $ref: "#/components/schemas/OrderPayer"
+        amountDueMillimes:
+          type: integer
+          description: >-
+            What the recipient pays at delivery, as one amount: the goods value plus the delivery
+            price when the recipient pays it (ADR 0025). 0 = nothing to pay.
+        pickupFeeMillimes:
+          type: integer
+          description: What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).
     OrderList:
       type: object
       additionalProperties: false
@@ -3321,7 +4164,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer]
       properties:
         id:
           type: string
@@ -3360,6 +4203,8 @@ components:
         updatedAt:
           type: string
           format: date-time
+        payer:
+          $ref: "#/components/schemas/OrderPayer"
     OpsOrderList:
       type: object
       additionalProperties: false
@@ -3897,7 +4742,7 @@ components:
     CourierJob:
       type: object
       additionalProperties: false
-      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode]
+      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt]
       properties:
         id:
           type: string
@@ -3921,11 +4766,25 @@ components:
           $ref: "#/components/schemas/ParcelSize"
         codMillimes:
           type: integer
-          minimum: 0
-          description: Cash to collect from the recipient (0 = none).
+          deprecated: true
+          description: >-
+            Deprecated (ADR 0025, #464): the goods value only. Show and collect
+            `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.
         needsDeliveryCode:
           type: boolean
           description: Delivering needs the recipient's code.
+        payer:
+          $ref: "#/components/schemas/OrderPayer"
+        collectAtPickupMillimes:
+          type: integer
+          description: Cash to collect from the sender at pickup (the delivery price when the sender pays).
+        collectAtDeliveryMillimes:
+          type: integer
+          description: Cash to collect from the recipient at delivery, as one amount (ADR 0025).
+        pickupFeeCollectedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).
     CourierJobChange:
       type: object
       additionalProperties: false
@@ -3971,6 +4830,79 @@ components:
           type: string
           pattern: "^[a-z0-9_]{1,40}$"
           description: A code, required for `failed_attempt` and `returned` (e.g. `recipient_absent`).
+    SupportSearchInput:
+      type: object
+      additionalProperties: false
+      description: Exactly one of `phone` or `code`.
+      properties:
+        phone:
+          type: string
+          maxLength: 20
+        code:
+          type: string
+          pattern: "^[A-Za-z0-9-]{6,20}$"
+    SupportOrderSearch:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/OpsOrder"
+    OrderNoteInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    OrderNote:
+      type: object
+      additionalProperties: false
+      required: [id, body, authorRole, createdAt]
+      properties:
+        id:
+          type: string
+        body:
+          type: string
+        authorRole:
+          type: string
+          description: The author's staff role (`support`, `ops`, `admin`); never their identity.
+        createdAt:
+          type: string
+          format: date-time
+    OrderNoteList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderNote"
+    SmsResendInput:
+      type: object
+      additionalProperties: false
+      required: [audience]
+      properties:
+        audience:
+          type: string
+          enum: [customer, recipient]
+    SmsResend:
+      type: object
+      additionalProperties: false
+      required: [event, audience]
+      properties:
+        event:
+          type: string
+          enum: [booked, in_transit, delivered, failed_attempt, returned]
+        audience:
+          type: string
+          enum: [customer, recipient]
   parameters:
     WebhookId:
       name: webhookId

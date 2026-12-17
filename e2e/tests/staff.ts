@@ -18,7 +18,7 @@ function apiServer(args: string[], env: Record<string, string>) {
 }
 
 /** Grants `role` to the Dropi user of this Firebase uid (the user must have signed in once). */
-export function grantRole(uid: string, role: "ops" | "admin") {
+export function grantRole(uid: string, role: "ops" | "admin" | "support") {
   apiServer(["tsx", "src/cli/grant-role.ts"], { ROLE_UID: uid, ROLE_NAME: role, ROLE_ACTION: "grant", ROLE_OPERATOR: "e2e" });
 }
 
@@ -82,7 +82,7 @@ export function seedBooking() {
  * both new on every call (ops console #159). Returns the order's public code, the
  * courier's name and the pickup day. Throwaway database only.
  */
-export function seedOpsOrder(tag: string): { code: string; courier: string; day: string } {
+export function seedOpsOrder(tag: string): { code: string; courier: string; day: string; recipientPhone: string } {
   seedZones();
   const script = `
     import { randomInt } from "node:crypto";
@@ -100,18 +100,46 @@ export function seedOpsOrder(tag: string): { code: string; courier: string; day:
     )).rows[0].id;
     const table = (await q("insert into price_tables (name) values ($1) returning id", ["E2E ops " + n])).rows[0].id;
     const customer = (await q("insert into users (firebase_uid) values ($1) returning id", ["e2e-ops-" + n])).rows[0].id;
-    const snap = (name) => JSON.stringify({ governorate: "Tunis", area: "Lac 2", landmark: "Pres de la poste", recipientName: name, recipientPhoneE164: "+2162" + String(randomInt(1e6, 1e7 - 1)) });
+    const phone = () => "+2162" + String(randomInt(1e6, 1e7 - 1));
+    const recipientPhone = phone(); // the support search finds the order by it (#186)
+    // Every key a real booking stores (create-order.ts), so the contact reveal can answer.
+    const snap = (name, phoneE164 = phone()) => JSON.stringify({ governorate: "Tunis", delegation: "La Marsa", area: "Lac 2", landmark: "Pres de la poste", street: null, lat: null, lng: null, recipientName: name, recipientPhoneE164: phoneE164 });
     const code = "DRP-E2E" + n; // unique per call, even across parallel projects
     const order = (await q(
       "insert into orders (public_code, customer_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, slot_id, cod_millimes) values ($1, $2, $3, $4, $5, $6, 'small', $7, 7500, $8, 40000) returning id",
-      [code, customer, north, south, snap("Sami Ben Ali"), snap("Amira Trabelsi"), table, slot],
+      [code, customer, north, south, snap("Sami Ben Ali"), snap("Amira Trabelsi", recipientPhone), table, slot],
     )).rows[0].id;
     // The first timeline event, as a real booking writes it (#147).
     await q("insert into order_events (order_id, seq, from_status, to_status, actor_id, actor_role) values ($1, 1, null, 'booked', $2, 'customer')", [order, customer]);
     const courier = "Coursier " + tag + " " + n;
     await q("insert into couriers (name, phone_e164, zone_id) values ($1, $2, $3)", [courier, "+2169" + String(randomInt(1e6, 1e7 - 1)), north]);
-    process.stdout.write(JSON.stringify({ code, courier, day }));
+    process.stdout.write(JSON.stringify({ code, courier, day, recipientPhone }));
     await pool.end();`;
   const out = apiServer(["tsx", "--input-type=module", "-e", script], { SEED_TAG: tag });
-  return JSON.parse(out.slice(out.indexOf("{"))) as { code: string; courier: string; day: string };
+  return JSON.parse(out.slice(out.indexOf("{"))) as { code: string; courier: string; day: string; recipientPhone: string };
+}
+
+/**
+ * Marks a seeded order (seedOpsOrder) delivered now by its courier, with the timeline event
+ * a real delivery writes, and opens pilot cash recording (`pilot_cash`, and with `ledger` the
+ * ledger and daily closes, `courier_cash`) for the whole run
+ * (throwaway database). For the console's cash page (#449). The API reads settings
+ * through a 60 s cache: wait for it after the first call.
+ */
+export function deliverForCash(code: string, courier: string, opts: { ledger?: boolean } = {}): void {
+  const script = `
+    import { pool } from "@workspace/db";
+    const q = (text, values = []) => pool.query(text, values);
+    const courierId = (await q("select id from couriers where name = $1", [process.env.COURIER])).rows[0].id;
+    const order = (await q(
+      "update orders set status = 'delivered', courier_id = $2, version = version + 1, updated_at = now() where public_code = $1 returning id",
+      [process.env.CODE, courierId],
+    )).rows[0].id;
+    await q("insert into order_events (order_id, seq, from_status, to_status, actor_role) values ($1, 2, 'in_transit', 'delivered', 'ops')", [order]);
+    await q("insert into runtime_config (key, value, updated_by) values ('pilot_cash', 'true', 'e2e') on conflict (key) do update set value = 'true'");
+    // The ledger and the daily closes (#180, #451) for the rest of the run, when asked.
+    if (process.env.LEDGER === "1")
+      await q("insert into runtime_config (key, value, updated_by) values ('courier_cash', 'true', 'e2e') on conflict (key) do update set value = 'true'");
+    await pool.end();`;
+  apiServer(["tsx", "--input-type=module", "-e", script], { CODE: code, COURIER: courier, LEDGER: opts.ledger ? "1" : "0" });
 }

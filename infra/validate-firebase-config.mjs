@@ -300,6 +300,20 @@ if (!firestore || Array.isArray(firestore)) {
   else if (indexes) ok(`${firestore.indexes} valid`);
 }
 
+// --- No non-secret Firebase params (#115) --------------------------------
+// `firebase deploy` in CI is non-interactive: a defineString/defineInt/... param without a
+// value in a committed .env file stops the deploy ("have no value for ..."). Runtime
+// switches belong in the runtime_config flags (ADR 0012); secrets use defineSecret.
+{
+  const fnSource = readFileSync(path.join(root, "artifacts/api-server/src/function.ts"), "utf8").replace(/\/\/.*$/gm, "");
+  const params = [...fnSource.matchAll(/\bdefine(String|Int|Float|Boolean|List)\s*\(\s*["']([^"']+)/g)].map((m) => m[2]);
+  if (params.length > 0)
+    fail(
+      `function.ts defines non-secret params (${params.join(", ")}): CI deploys can't answer their prompt; use a runtime_config flag (ADR 0012)`,
+    );
+  else ok("function.ts uses no non-secret params (only defineSecret)");
+}
+
 // --- Storage rules: deny-all (ADR 0019, #105) ----------------------------
 // Files go through the API into private buckets; no client may use the Storage SDK.
 const storage = config.storage;
