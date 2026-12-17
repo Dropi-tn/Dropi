@@ -38,16 +38,19 @@ The constraints:
 | `shop_cod` | boolean | yes | shop cash-on-delivery flows (#189–#192) |
 | `auto_dispatch` | boolean | no | automatic courier assignment |
 | `live_map` | boolean | yes | live courier position on tracking |
+| `courier_app` | boolean | yes | the courier Android app lets couriers in (#173, added later) |
 | `email` | boolean | no | outbox email relay (ADR 0011, #226) |
 | `sms` | boolean | no | the SMS worker sends booking and delivery messages (ADR 0017, #164, added later); off = they wait in the outbox |
 | `webhooks` | boolean | no | enqueue shop webhook events on order status changes (#194, ADR 0021) |
 | `shop_payouts` | boolean | no | ops may record payouts to shops in the ledger (#192); off until the E2 sign-off (#52) |
+| `retention_apply` | boolean | no | the retention job deletes expired rows instead of only reporting them (#115, added later) |
 | `sms_daily_cap` | integer 0–100 000, default 200 | no | at most this many SMS per Tunis day (budget guard, #164) |
 | `pilot_cities` | string[] | yes | cities open for booking (zone or city codes from #99) |
 | `support_phone` | string (+216 E.164) or null | yes | support contact shown by the apps (#167, added later) |
 | `support_whatsapp` | boolean | yes | the support number also answers on WhatsApp (#167, added later) |
 | `staff_mfa_required` | boolean | no | staff roles need a sign-in with a second factor (TOTP) (#104, added later) |
 | `pilot_cash` | boolean | no | ops record cash collections and remittances and read the daily cash report (#169, added later) |
+| `courier_cash` | boolean | yes (since #451, so the courier app shows its cash steps) | recorded collections post their ledger journal, couriers record their own collections, and each courier's day is closed by two people (#180, added later); off until the E2 sign-off (#52) |
 | `max_cod_millimes` | integer 0–10 000 000, default 500 000 | yes (`maxCodMillimes`) | largest cash-on-delivery amount per order; booking above it answers 400 `cod_too_high` (#169, decision #52 item 7) |
 | `change_cutoff_minutes` | integer 0–2 880, default 120 (proposed) | yes (`changeCutoffMinutes`) | customers can cancel or reschedule until this many minutes before the pickup slot starts; later answers 409 `cutoff_passed` (#153; ADR 0009: the cutoff is configuration) |
 | `client_min_version` | object app → `x.y.z` | yes (`minVersion`) | below it, `/v1` answers 426 (#181, ADR 0014 §9; added later) |

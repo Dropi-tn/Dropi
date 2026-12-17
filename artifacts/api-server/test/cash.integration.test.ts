@@ -37,10 +37,17 @@ describe.skipIf(!hasDb)("pilot cash on delivery (#169)", () => {
     await q("insert into runtime_config (key, value) values ('pilot_cash', $1)", [JSON.stringify(on)]);
     flagsModule.flags.reset();
   };
-  const order = async (opts: { sender: Who; courier: string; status?: string; price?: number; cod?: number }) => {
+  const order = async (opts: {
+    sender: Who;
+    courier: string;
+    status?: string;
+    price?: number;
+    cod?: number;
+    payer?: "sender" | "recipient";
+  }) => {
     const { rows } = await q<{ id: string }>(
-      `insert into orders (public_code, status, customer_id, courier_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, cod_millimes)
-       values ($1, $2, $3, $4, $5, $5, $6, $6, 'small', $7, $8, $9) returning id`,
+      `insert into orders (public_code, status, customer_id, courier_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, cod_millimes, payer)
+       values ($1, $2, $3, $4, $5, $5, $6, $6, 'small', $7, $8, $9, $10) returning id`,
       [
         `${run.toUpperCase()}-${++n}`,
         opts.status ?? "delivered",
@@ -51,6 +58,7 @@ describe.skipIf(!hasDb)("pilot cash on delivery (#169)", () => {
         ids.table,
         opts.price ?? 7000,
         opts.cod ?? 50_000,
+        opts.payer ?? "sender",
       ],
     );
     return rows[0].id;
@@ -189,12 +197,147 @@ describe.skipIf(!hasDb)("pilot cash on delivery (#169)", () => {
     expect((await report("yesterday")).status).toBe(400);
   });
 
+  it("lists the COD orders delivered on a Tunis day with their cash state, for the console (#449)", async () => {
+    const delivered = async (at: Date, cod = 50_000) => {
+      const id = await order({ sender: "sender2", courier: ids.courierB, cod });
+      // A booking first (the first event has no previous status), then the delivery.
+      await q(
+        "insert into order_events (order_id, seq, from_status, to_status, actor_role, at) values ($1, 1, null, 'booked', 'customer', $2)",
+        [id, new Date(at.getTime() - 3_600_000)],
+      );
+      await q(
+        "insert into order_events (order_id, seq, from_status, to_status, actor_role, at) values ($1, 2, 'in_transit', 'delivered', 'ops', $2)",
+        [id, at],
+      );
+      return id;
+    };
+    const day = "2026-03-10";
+    const toRecord = await delivered(new Date("2026-03-10T08:00:00+01:00"));
+    const recorded = await delivered(new Date("2026-03-10T23:30:00+01:00"));
+    const nextDay = await delivered(new Date("2026-03-11T00:10:00+01:00")); // after midnight in Tunis
+    const prepaid = await delivered(new Date("2026-03-10T09:00:00+01:00"), 0);
+    expect((await collect(recorded, { amountMillimes: 50_000 })).status).toBe(200);
+
+    const list = (date: string, who: Who = "ops") =>
+      request(app).get(`/api/v1/ops/cash/orders?date=${date}`).set("Authorization", as(who));
+    const res = await list(day);
+    expect(res.status).toBe(200);
+    const mine = res.body.items.filter((i: { courierId: string }) => i.courierId === ids.courierB);
+    expect(mine.map((i: { order: { orderId: string } }) => i.order.orderId)).toEqual([toRecord, recorded]);
+    expect(mine[0]).toMatchObject({ courierName: `${run} Bilel`, order: { codMillimes: 50_000, cashCollectedMillimes: null } });
+    expect(mine[1].order).toMatchObject({ cashCollectedMillimes: 50_000, dueToSenderMillimes: 43_000 });
+    expect(JSON.stringify(res.body)).not.toContain(nextDay);
+    expect(JSON.stringify(res.body)).not.toContain(prepaid);
+
+    expect((await list("2026-02-30")).status).toBe(400);
+    expect((await list(day, "support")).status).toBe(403);
+  });
+
   it("is off unless the pilot_cash setting is on (503), and caps cash on delivery at booking", async () => {
     await setCash(false);
     const id = await order({ sender: "sender1", courier: ids.courierA });
     expect((await collect(id, { amountMillimes: 1000 })).body).toMatchObject({ details: { reason: "cash_disabled" } });
     expect((await report()).status).toBe(503);
+    expect((await request(app).get(`/api/v1/ops/cash/orders?date=${tunisToday()}`).set("Authorization", as("ops"))).status).toBe(
+      503,
+    );
     await setCash(true);
     expect((await request(app).get("/api/v1/config")).body).toMatchObject({ maxCodMillimes: 500_000 });
+  });
+
+  describe("who pays (ADR 0025, #464)", () => {
+    const pickupFee = (id: string, who: Who = "ops") =>
+      request(app).post(`/api/v1/ops/orders/${id}/pickup-fee`).set("Authorization", as(who)).send({});
+
+    it("recipient pays: one amount at delivery (goods + fee), the fee is kept from it", async () => {
+      const id = await order({ sender: "sender1", courier: ids.courierA, price: 7000, cod: 20_000, payer: "recipient" });
+      const res = await collect(id, { amountMillimes: 27_000 });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        payer: "recipient",
+        amountDueMillimes: 27_000,
+        pickupFeeMillimes: 0,
+        pickupFeeCollectedAt: null,
+        dueToSenderMillimes: 20_000,
+      });
+      expect((await pickupFee(id)).body.details).toEqual({ reason: "recipient_pays" });
+    });
+
+    it("recipient pays with no goods value: the fee is still cash to collect at delivery", async () => {
+      const id = await order({ sender: "sender1", courier: ids.courierA, price: 7000, cod: 0, payer: "recipient" });
+      const res = await collect(id, { amountMillimes: 7000 });
+      expect(res.body).toMatchObject({ amountDueMillimes: 7000, dueToSenderMillimes: 0 });
+    });
+
+    it("sender pays at pickup: recorded once, then the whole delivery cash is the sender's", async () => {
+      const id = await order({ sender: "sender2", courier: ids.courierB, status: "picked_up", price: 8000, cod: 30_000 });
+      const first = await pickupFee(id);
+      expect(first.status).toBe(200);
+      expect(first.body).toMatchObject({ payer: "sender", pickupFeeMillimes: 8000, amountDueMillimes: 30_000 });
+      expect(first.body.pickupFeeCollectedAt).toEqual(expect.any(String));
+      const again = await pickupFee(id, "admin");
+      expect(again.body.pickupFeeCollectedAt).toBe(first.body.pickupFeeCollectedAt);
+      const audit = await q("select action, summary from audit_events where entity_id = $1 and action = 'order.fee_collected'", [
+        id,
+      ]);
+      expect(audit.rows).toEqual([{ action: "order.fee_collected", summary: { amountMillimes: 8000 } }]);
+      await q("update orders set status = 'delivered' where id = $1", [id]);
+      const delivered = await collect(id, { amountMillimes: 30_000 });
+      expect(delivered.body).toMatchObject({ dueToSenderMillimes: 30_000 });
+    });
+
+    it("sender pays but the fee was not collected at pickup: it is kept from the delivery cash, as before", async () => {
+      const id = await order({ sender: "sender2", courier: ids.courierB, price: 7000, cod: 30_000 });
+      expect((await collect(id, { amountMillimes: 30_000 })).body).toMatchObject({ dueToSenderMillimes: 23_000 });
+      // Too late to record a pickup fee: it was taken from the delivery cash.
+      expect((await pickupFee(id)).body.details).toEqual({ reason: "cash_already_recorded" });
+    });
+
+    it("refuses a pickup fee before the parcel was handed over, and for staff without the cash roles", async () => {
+      const id = await order({ sender: "sender1", courier: ids.courierA, status: "booked", cod: 0 });
+      expect((await pickupFee(id)).body.details).toEqual({ reason: "not_picked_up" });
+      // Assigned can still be cancelled or unassigned: no fee before pickup.
+      const assigned = await order({ sender: "sender1", courier: ids.courierA, status: "assigned", cod: 0 });
+      expect((await pickupFee(assigned)).body.details).toEqual({ reason: "not_picked_up" });
+      expect((await pickupFee(id, "support")).status).toBe(403);
+      expect((await pickupFee(randomUUID())).status).toBe(404);
+    });
+
+    it("counts a fee paid at pickup in the daily report, even with no delivery yet", async () => {
+      const before = (await report()).body;
+      const courierBefore = before.byCourier.find((c: { courierId: string }) => c.courierId === ids.courierB);
+      const id = await order({ sender: "sender2", courier: ids.courierB, status: "picked_up", price: 6000, cod: 0 });
+      expect((await pickupFee(id)).status).toBe(200);
+      const after = (await report()).body;
+      const courierAfter = after.byCourier.find((c: { courierId: string }) => c.courierId === ids.courierB);
+      expect(courierAfter.collectedMillimes - (courierBefore?.collectedMillimes ?? 0)).toBe(6000);
+      expect(after.totals.collectedMillimes - before.totals.collectedMillimes).toBe(6000);
+      expect(after.totals.feeMillimes - before.totals.feeMillimes).toBe(6000);
+      expect(after.totals.dueMillimes).toBe(before.totals.dueMillimes); // nothing owed to the sender
+    });
+
+    it("reverses a fee recorded by mistake, with a reason, audited; never once the sender is paid", async () => {
+      const reverse = (id: string, body: object, who: Who = "ops") =>
+        request(app).post(`/api/v1/ops/orders/${id}/pickup-fee/reversal`).set("Authorization", as(who)).send(body);
+      const id = await order({ sender: "sender1", courier: ids.courierA, status: "delivered", price: 7000, cod: 30_000 });
+      expect((await reverse(id, { reason: "recorded_by_mistake" })).body.details).toEqual({ reason: "no_pickup_fee" });
+      await pickupFee(id);
+      expect((await reverse(id, {})).status).toBe(400);
+      const res = await reverse(id, { reason: "recorded_by_mistake" }, "admin");
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ pickupFeeCollectedAt: null });
+      const audit = await q("select summary from audit_events where entity_id = $1 and action = 'order.fee_reversed'", [id]);
+      expect(audit.rows).toEqual([{ summary: { amountMillimes: 7000, reason: "recorded_by_mistake" } }]);
+      // Now the fee is taken from the delivery cash again.
+      expect((await collect(id, { amountMillimes: 30_000 })).body).toMatchObject({ dueToSenderMillimes: 23_000 });
+      // Once the sender was paid, the fee can't be reversed any more.
+      const paid = await order({ sender: "sender1", courier: ids.courierA, status: "picked_up", price: 7000, cod: 30_000 });
+      await pickupFee(paid);
+      await q("update orders set status = 'delivered' where id = $1", [paid]);
+      await collect(paid, { amountMillimes: 30_000 });
+      await remit(paid, "VIR-REV-1");
+      expect((await reverse(paid, { reason: "x" })).body.details).toEqual({ reason: "already_remitted" });
+      expect((await reverse(id, { reason: "x" }, "support")).status).toBe(403);
+    });
   });
 });

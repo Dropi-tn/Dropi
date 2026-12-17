@@ -195,6 +195,8 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `price_table_id` | uuid, FK `price_tables` | where the price came from |
 | `price_millimes` | integer ≥ 0 | the delivery price, copied from the quote |
 | `cod_millimes` | integer 0–10 000 000, default 0 | cash to collect from the recipient |
+| `payer` | text, default `sender` | who pays the delivery (ADR 0025, #464): `sender` (at pickup) or `recipient` (at delivery, with the goods value, as one amount); migration `0027` |
+| `fee_collected_at`, `fee_collected_by` | timestamptz / uuid FK `users`, nullable | the delivery price recorded as paid by the sender at pickup (audited `order.fee_collected`, ledger journal `fee_collected`). Null = not collected at pickup: the fee is kept from the delivery cash, as before ADR 0025 |
 | `cash_collected_millimes`, `cash_collected_at`, `cash_collected_by` | integer 0–10 000 000, timestamptz, FK `users`; all nullable | pilot cash on delivery (#169): what the courier actually collected, set by ops through `lib/cash`, every change audited; amount and time are set together (CHECK). Index on `cash_collected_at` (daily report) |
 | `cash_remitted_at`, `cash_remitted_by`, `cash_remittance_ref` | timestamptz, FK `users`, text `^[A-Za-z0-9._/-]{1,64}$`; nullable | Dropi paid the sender (collected minus the delivery fee); only after a collection; time and reference set together |
 | `terms_version` | text `YYYY-MM-DD`, nullable | the terms of service version the customer accepted when booking (#150, [docs/legal/terms.md](../legal/terms.md)); set by every booking since migration `0020`, null only for older orders |
@@ -203,7 +205,7 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `delivery_code_locked_at` | timestamptz, nullable | set when the attempt limit is reached; ops unlocks |
 | `created_at`, `updated_at` | timestamptz | `updated_at` drives the ops polling cursor (#156) |
 
-Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, updated_at)`, `(updated_at)`, `(courier_id, status)` where a courier is set.
+Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, updated_at)`, `(updated_at)`, `(courier_id, status)` where a courier is set, and the snapshot phones `(pickup ->> 'recipientPhoneE164')`, `(dropoff ->> 'recipientPhoneE164')` for the support search (#185, migration `0025`).
 
 ### `order_events` — same file (#101)
 | Column | Type | Notes |
@@ -219,6 +221,18 @@ Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, u
 | `at` | timestamptz | |
 
 **Append-only**, as `audit_events`: `dropi_app` has INSERT and SELECT only, and triggers reject UPDATE, DELETE and TRUNCATE for every role (migration `0015_orders.sql`). An order with events therefore cannot be deleted: retention anonymises its snapshots instead (#115, #165).
+
+### `order_notes` — `lib/db/src/schema/order-notes.ts` (#185)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial PK | |
+| `order_id` | uuid, FK `orders` | |
+| `author_id` | uuid, nullable, FK `users` **on delete set null** | |
+| `author_role` | text `^[a-z_]{1,30}$` | the staff role the note was written with; shown instead of the author's identity |
+| `body` | text, 1–1 000 characters after trimming | free text by support staff: **personal data possible** (retention register) |
+| `created_at` | timestamptz | |
+
+Index `(order_id, created_at)`. The API only adds notes (no edit or delete); the retention job removes them with the order's anonymisation (#115).
 
 ### `tracking_tokens` — `lib/db/src/schema/tracking.ts` (#102, epic #16)
 | Column | Type | Notes |
@@ -308,7 +322,24 @@ Enforced by Postgres (migration 0023), for every role:
 - no journal on a closed day;
 - a correction is a **reversal**: `reversal_of` points to the original, the entries must be its exact mirror, each journal is reversed at most once, and a reversal is never reversed (post a new journal instead).
 
-Account codes in use: `payable:shop:<shopId>` (liability, what Dropi owes a shop: credited by cash collected for it net of the fee, debited by payouts, #192) and `cash:dropi` (asset, Dropi's own cash and bank, from which shops are paid). Shop statements are read from the shop's account (`src/lib/payouts`, [runbook](../runbooks/shop-payouts.md)).
+Account codes in use:
+- `cash:courier:<courierId>` (asset): cash a courier holds. Debited by each collection, credited by the daily handover (#180).
+- `cash:dropi` (asset): Dropi's own cash and bank. It receives the handovers and pays shops.
+- `revenue:delivery` (revenue): the delivery fee kept from collected cash (#180).
+- `payable:shop:<shopId>` (liability): what Dropi owes a shop. Credited by cash collected for it net of the fee (#180), debited by payouts (#192).
+- `payable:sender:<userId>` (liability): the same for an individual sender (#180). Paid per order through the pilot remittance (#169) until payouts cover individuals.
+
+Journal kinds: `cod_collected` (one per recorded collection, key `cod_collected:<orderId>:<revision>`), `reversal`, `cash_handover` (key `cash_handover:<courierId>:<date>`), `cod_remitted` (the per-order payment to the sender, #169, key `cod_remitted:<orderId>`) and `shop_payout`. Shop statements are read from the shop's account (`src/lib/payouts`, [runbook](../runbooks/shop-payouts.md)).
+
+### `courier_cash_closes` — `lib/db/src/schema/courier-cash-closes.ts` (#180, E2)
+One row per courier and Tunis day (primary key):
+- `declared_millimes`, `declared_by`, `declared_at`: the counted handover. It can be declared again until it is confirmed.
+- `expected_millimes`, `discrepancy_millimes` (expected minus counted), `confirmed_by`, `confirmed_at` and `handover_journal_id`: set together at confirmation.
+
+Postgres enforces:
+- the confirmer is never the declarer;
+- the discrepancy arithmetic;
+- a confirmed close never changes, and no row is deleted or truncated, for every role (trigger, migration 0026). The only exception is the foreign keys' `SET NULL` when a user is purged.
 
 ### Online payments — `lib/db/src/schema/payments.ts` (#110, ADR 0009)
 Stripe ids, amounts and statuses only: card data never reaches Dropi (Payment Element, PCI SAQ A). Writing to these tables (checkout #207, webhooks and reconciliation #208, retries #209, ledger postings #210) is done by those issues.

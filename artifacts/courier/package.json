@@ -1,0 +1,44 @@
+{
+  "name": "@workspace/courier",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "catalogs": "node scripts/compile-catalogs.mjs",
+    "start": "pnpm run catalogs && expo start --dev-client",
+    "android": "pnpm run catalogs && expo run:android",
+    "typecheck": "pnpm run catalogs && tsc -p tsconfig.json --noEmit",
+    "test": "pnpm run catalogs && jest"
+  },
+  "dependencies": {
+    "@lingui/core": "catalog:",
+    "@lingui/react": "catalog:",
+    "@react-native-community/netinfo": "12.0.1",
+    "@react-native-firebase/app": "27.2.0",
+    "@react-native-firebase/app-check": "27.2.0",
+    "@react-native-firebase/auth": "27.2.0",
+    "@tanstack/react-query": "catalog:",
+    "@workspace/api-client-react": "workspace:*",
+    "@workspace/i18n": "workspace:*",
+    "expo": "~58.1.2",
+    "expo-application": "~58.1.2",
+    "expo-build-properties": "~58.0.12",
+    "expo-crypto": "~58.0.9",
+    "expo-dev-client": "~58.0.22",
+    "expo-localization": "~58.0.5",
+    "expo-sqlite": "~58.0.18",
+    "expo-status-bar": "~58.0.6",
+    "react": "catalog:",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1"
+  },
+  "devDependencies": {
+    "@lingui/message-utils": "catalog:",
+    "@react-native/jest-preset": "0.88.2",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^30.0.0",
+    "@types/react": "catalog:",
+    "jest": "^30.2.0",
+    "jest-expo": "~58.0.16"
+  }
+}

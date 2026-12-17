@@ -41,4 +41,6 @@ export * from "./shops";
 export * from "./shop-api-keys";
 export * from "./webhooks";
 export * from "./ledger";
+export * from "./order-notes";
 export * from "./payments";
+export * from "./courier-cash-closes";
