@@ -2042,7 +2042,7 @@ export const getGenerateSlotsUrl = () => {
 }
 
 /**
- * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **closed** to new bookings (removed if no order or quote ever used it, else capacity = places booked; those bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+ * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **removed** if no order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
  * @summary Create the standard pickup slots for the coming days (#469)
  */
 export const generateSlots = async (generateSlotsInput: GenerateSlotsInput, options?: Parameters<typeof customFetch>[1]): Promise<GenerateSlotsResult> => {
@@ -2095,7 +2095,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GenerateSlotsMutationVariables = {data: BodyType<GenerateSlotsInput>}
 
     /**
- * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **closed** to new bookings (removed if no order or quote ever used it, else capacity = places booked; those bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+ * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **removed** if no order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
  * @summary Create the standard pickup slots for the coming days (#469)
  */
 export const useGenerateSlots = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>,
@@ -2118,8 +2118,8 @@ export const getUpdateSlotUrl = (slotId: string,) => {
 }
 
 /**
- * `capacity` equal to the places booked closes the slot to new bookings; a higher value reopens it. Never below the places booked (409 `capacity_below_booked`). Audited (`slot.update`). Roles `ops`, `admin`.
- * @summary Change a pickup slot's capacity, to close or reopen it (#469)
+ * `capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`. `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
+ * @summary Change a pickup slot's capacity, or close or reopen it (#469)
  */
 export const updateSlot = async (slotId: string,
     updateSlotInput: UpdateSlotInput, options?: Parameters<typeof customFetch>[1]): Promise<OpsSlot> => {
@@ -2172,8 +2172,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateSlotMutationVariables = {slotId: string;data: BodyType<UpdateSlotInput>}
 
     /**
- * `capacity` equal to the places booked closes the slot to new bookings; a higher value reopens it. Never below the places booked (409 `capacity_below_booked`). Audited (`slot.update`). Roles `ops`, `admin`.
- * @summary Change a pickup slot's capacity, to close or reopen it (#469)
+ * `capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`. `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
+ * @summary Change a pickup slot's capacity, or close or reopen it (#469)
  */
 export const useUpdateSlot = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSlot>>, TError,UpdateSlotMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

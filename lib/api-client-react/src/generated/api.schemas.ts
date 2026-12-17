@@ -40,8 +40,12 @@ export interface OpsSlot {
   endsAt: string;
   capacity: number;
   booked: number;
-  /** No place left for new bookings. */
+  /** Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity. */
   closed: boolean;
+  /** @nullable */
+  closedAt: string | null;
+  /** Every place is booked (`booked >= capacity`). */
+  full: boolean;
 }
 
 export interface OpsSlotList {
@@ -59,21 +63,25 @@ export interface GenerateSlotsInput {
 
 export interface GenerateSlotsResult {
   created: number;
-  /** Future slots of the pilot zones whose window is no longer standard (settings changed), taken out of booking: removed when no order or quote ever used them, otherwise closed (capacity set to the places already booked, which stay booked). */
+  /** Future slots of the pilot zones whose window is no longer standard (settings changed) and that have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept. */
   closed: number;
+  /** Future slots of windows no longer standard that no order or quote ever used, deleted. */
+  removed: number;
   /** Future unbooked slots whose start is still standard and whose end was moved to the new end. */
   adjusted: number;
   zones: number;
   days: number;
 }
 
-export interface UpdateSlotInput {
+export type UpdateSlotInput = {
   /**
      * @minimum 0
      * @maximum 10000
      */
-  capacity: number;
-}
+  capacity?: number;
+  /** true closes the slot to new bookings; false reopens it. */
+  closed?: boolean;
+} & ({ capacity: number; } | { closed: boolean; });
 
 export interface SlotList {
   items: Slot[];

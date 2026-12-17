@@ -1,4 +1,4 @@
-import { and, eq, gt, lt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { db, ordersTable, slotsTable } from "@workspace/db";
 import { ApiHttpError, notFound } from "../api-error";
 import type { Flags } from "../flags";
@@ -88,6 +88,7 @@ export async function rescheduleOwnOrder(customerId: string, input: RescheduleIn
           eq(slotsTable.zoneId, order.pickupZoneId),
           gt(slotsTable.startsAt, earliest),
           lt(slotsTable.booked, slotsTable.capacity),
+          isNull(slotsTable.closedAt), // a closed slot takes no booking (#469)
         ),
       )
       .returning({ id: slotsTable.id });

@@ -11,7 +11,7 @@ import {
 import { ApiHttpError, notFound } from "../../lib/api-error";
 import { hasRole } from "../../lib/auth/principal";
 import { flags } from "../../lib/flags";
-import { generateSlots, listOpsSlots, updateSlotCapacity, type SlotActor } from "../../lib/slots";
+import { generateSlots, listOpsSlots, updateSlot, type SlotActor } from "../../lib/slots";
 import { principalOf, requireRole } from "../../middlewares/auth";
 import { idempotent } from "../../middlewares/idempotency";
 
@@ -49,7 +49,9 @@ router.patch("/ops/slots/:slotId", async (req, res) => {
   if (!params.success) throw notFound(); // a malformed id cannot exist
   const body = UpdateSlotBody.safeParse(req.body ?? {});
   if (!body.success) throw validationFailed(issuesOf(body.error));
-  res.json(UpdateSlotResponse.parse(await updateSlotCapacity(params.data.slotId, body.data.capacity, actorOf(req), req)));
+  // Nothing to change: refuse rather than audit an empty change.
+  if (body.data.capacity === undefined && body.data.closed === undefined) throw validationFailed(["capacity", "closed"]);
+  res.json(UpdateSlotResponse.parse(await updateSlot(params.data.slotId, body.data, actorOf(req), req)));
 });
 
 export default router;

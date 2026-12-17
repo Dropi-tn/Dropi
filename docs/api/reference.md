@@ -330,7 +330,7 @@ Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place le
 
 Create the standard pickup slots for the coming days (#469).
 
-Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **closed** to new bookings (removed if no order or quote ever used it, else capacity = places booked; those bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **removed** if no order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
 
 - Operation: `generateSlots` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -349,9 +349,9 @@ Request body (`application/json`, required): [GenerateSlotsInput](#generateslots
 
 ### `PATCH /api/v1/ops/slots/{slotId}`
 
-Change a pickup slot's capacity, to close or reopen it (#469).
+Change a pickup slot's capacity, or close or reopen it (#469).
 
-`capacity` equal to the places booked closes the slot to new bookings; a higher value reopens it. Never below the places booked (409 `capacity_below_booked`). Audited (`slot.update`). Roles `ops`, `admin`.
+`capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`. `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
 
 - Operation: `updateSlot` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -1955,7 +1955,8 @@ Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `created` | integer | yes |  |
-| `closed` | integer | yes | Future slots of the pilot zones whose window is no longer standard (settings changed), taken out of booking: removed when no order or quote ever used them, otherwise closed (capacity set to the places already booked, which stay booked). |
+| `closed` | integer | yes | Future slots of the pilot zones whose window is no longer standard (settings changed) and that have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept. |
+| `removed` | integer | yes | Future slots of windows no longer standard that no order or quote ever used, deleted. |
 | `adjusted` | integer | yes | Future unbooked slots whose start is still standard and whose end was moved to the new end. |
 | `zones` | integer | yes |  |
 | `days` | integer | yes |  |
@@ -2058,7 +2059,9 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `endsAt` | string (date-time) | yes |  |
 | `capacity` | integer | yes |  |
 | `booked` | integer | yes |  |
-| `closed` | boolean | yes | No place left for new bookings. |
+| `closed` | boolean | yes | Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity. |
+| `closedAt` | string (date-time) \| null (date-time) | yes |  |
+| `full` | boolean | yes | Every place is booked (`booked >= capacity`). |
 
 ### OpsSlotList
 
@@ -2486,7 +2489,8 @@ Exactly one of `phone` or `code`.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `capacity` | integer | yes | min `0`, max `10000` |
+| `capacity` | integer | no | min `0`, max `10000` |
+| `closed` | boolean | no | true closes the slot to new bookings; false reopens it. |
 
 ### WaitlistSignupInput
 

@@ -6,10 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface UpdateSlotInput {
+export type UpdateSlotInput = {
   /**
      * @minimum 0
      * @maximum 10000
      */
-  capacity: number;
-}
+  capacity?: number;
+  /** true closes the slot to new bookings; false reopens it. */
+  closed?: boolean;
+} & ({ capacity: number; } | { closed: boolean; });

@@ -602,8 +602,8 @@ paths:
         Creates the missing standard slots (settings `pickup_windows`, `pickup_days`,
         `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for
         `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones'
-        future slots in line with the settings: a slot whose window is no longer standard is **closed** to new
-        bookings (removed if no order or quote ever used it, else capacity = places booked; those bookings stay), and an unbooked slot whose start is still
+        future slots in line with the settings: a slot whose window is no longer standard is **removed** if no
+        order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still
         standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity
         changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`).
         Roles `ops`, `admin`.
@@ -641,11 +641,11 @@ paths:
     patch:
       operationId: updateSlot
       tags: [ops]
-      summary: Change a pickup slot's capacity, to close or reopen it (#469)
+      summary: Change a pickup slot's capacity, or close or reopen it (#469)
       description: >-
-        `capacity` equal to the places booked closes the slot to new bookings; a higher value
-        reopens it. Never below the places booked (409 `capacity_below_booked`). Audited
-        (`slot.update`). Roles `ops`, `admin`.
+        `capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`.
+        `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation
+        doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
       security:
         - bearerAuth: []
       requestBody:
@@ -3014,7 +3014,7 @@ components:
     OpsSlot:
       type: object
       additionalProperties: false
-      required: [id, zoneCode, startsAt, endsAt, capacity, booked, closed]
+      required: [id, zoneCode, startsAt, endsAt, capacity, booked, closed, closedAt, full]
       properties:
         id:
           type: string
@@ -3032,7 +3032,13 @@ components:
           type: integer
         closed:
           type: boolean
-          description: No place left for new bookings.
+          description: Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity.
+        closedAt:
+          type: [string, "null"]
+          format: date-time
+        full:
+          type: boolean
+          description: Every place is booked (`booked >= capacity`).
     OpsSlotList:
       type: object
       additionalProperties: false
@@ -3055,16 +3061,18 @@ components:
     GenerateSlotsResult:
       type: object
       additionalProperties: false
-      required: [created, closed, adjusted, zones, days]
+      required: [created, closed, removed, adjusted, zones, days]
       properties:
         created:
           type: integer
         closed:
           type: integer
           description: >-
-            Future slots of the pilot zones whose window is no longer standard (settings changed), taken out
-            of booking: removed when no order or quote ever used them, otherwise closed (capacity set to the
-            places already booked, which stay booked).
+            Future slots of the pilot zones whose window is no longer standard (settings changed) and that
+            have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept.
+        removed:
+          type: integer
+          description: Future slots of windows no longer standard that no order or quote ever used, deleted.
         adjusted:
           type: integer
           description: Future unbooked slots whose start is still standard and whose end was moved to the new end.
@@ -3075,12 +3083,15 @@ components:
     UpdateSlotInput:
       type: object
       additionalProperties: false
-      required: [capacity]
+      minProperties: 1
       properties:
         capacity:
           type: integer
           minimum: 0
           maximum: 10000
+        closed:
+          type: boolean
+          description: true closes the slot to new bookings; false reopens it.
     SlotList:
       type: object
       additionalProperties: false
