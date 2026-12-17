@@ -21,10 +21,9 @@ import { EMPTY, fromAddress, serverErrors, toPayload, validate, type AddressForm
 import { GOVERNORATES } from "./governorates";
 
 // /app/addresses/new and /app/addresses/:id (#138). The user's OWN addresses (ADR 0025,
-// #463): landmark and governorate are required, the contact at the address is optional
-// (empty = the account holder); recipients are typed when booking. Governorate is a
-// picker, the rest is free text. No map pin yet: the
-// tile provider of ADR 0015 is still to be chosen.
+// #463): landmark and governorate are required, there is no contact (ADR 0025 §3);
+// recipients are typed when booking. Governorate is a picker, the rest is free text. No
+// map pin yet: the tile provider of ADR 0015 is still to be chosen.
 
 export function AddressFormPage({ id }: { id?: string }) {
   const t = useT();
