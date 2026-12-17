@@ -65,6 +65,9 @@ export async function enqueueEmail(executor: Executor, input: EnqueueEmailInput)
   });
 }
 
+/** Deadline of one Firestore create() when relaying from a request. */
+export const REQUEST_CREATE_TIMEOUT_MS = 2_500;
+
 /**
  * Hands the emails a producer just enqueued to the mail queue. Call it **after** the
  * transaction committed, with the results of `enqueueEmail()`, and await it before
@@ -81,7 +84,15 @@ export async function relayEnqueuedEmails(
   try {
     const flags = deps.flags ?? (await runtimeFlags.get());
     if (!flags.email) return;
-    await runEmailRelay({ queue: deps.queue ?? firestoreMailQueue(), flags, ids });
+    // A request has 30 s in all (the `api` function): a short deadline per create(), and the
+    // first timeout stops the run; the sweep retries what is left.
+    await runEmailRelay({
+      queue: deps.queue ?? firestoreMailQueue(),
+      flags,
+      ids,
+      createTimeoutMs: REQUEST_CREATE_TIMEOUT_MS,
+      stopOnTimeout: true,
+    });
   } catch (err) {
     logger.warn(
       { err: (err as Error)?.name ?? "unknown_error", outboxIds: ids },

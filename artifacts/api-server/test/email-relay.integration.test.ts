@@ -205,6 +205,26 @@ describe.skipIf(!hasDb)("email enqueue and relay (#226)", () => {
     expect(await row(key)).toMatchObject({ status: "pending", attempts: 1, last_error: "firestore_deadline_exceeded" });
   });
 
+  it("from a request, stops at the first hung call and leaves the rest for the sweep", async () => {
+    const prefix = `${run}:reqhang:`;
+    const rows = [await enqueue(`${prefix}a`), await enqueue(`${prefix}b`), await enqueue(`${prefix}c`)];
+    let calls = 0;
+    const hung: MailQueue = {
+      create: () => {
+        calls++;
+        return new Promise(() => {});
+      },
+    };
+    const started = Date.now();
+    await email.relayEnqueuedEmails(rows, { queue: hung, flags: on });
+    // One call only, cut at the short request deadline (2.5 s), not 3 × 10 s.
+    expect(calls).toBe(1);
+    expect(Date.now() - started).toBeLessThan(email.REQUEST_CREATE_TIMEOUT_MS + 2_000);
+    const states = await Promise.all(["a", "b", "c"].map((k) => row(`${prefix}${k}`)));
+    expect(states.map((r) => r?.attempts)).toEqual([1, 0, 0]);
+    expect(states.every((r) => r?.status === "pending")).toBe(true);
+  }, 15_000);
+
   it("treats % and _ in the dedupe key prefix literally", async () => {
     const key = `${run}:like_x`;
     await enqueue(key);

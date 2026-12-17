@@ -40,8 +40,10 @@ export type EmailRelayOptions = {
   ids?: number[];
   /** Only rows whose dedupe key starts with this (tests and manual runs). */
   dedupeKeyPrefix?: string;
-  /** Deadline of one Firestore call (tests). */
+  /** Deadline of one Firestore call (default MAIL_CREATE_TIMEOUT_MS). */
   createTimeoutMs?: number;
+  /** Stop at the first timeout and leave the remaining rows for the sweep (request path). */
+  stopOnTimeout?: boolean;
 };
 
 export type EmailRelayResult = { disabled: boolean; relayed: number; retried: number; failed: number };
@@ -140,6 +142,7 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
         result.relayed++;
       } catch (err) {
         const lastError = errorCode(err);
+        const timedOut = err instanceof MailTimeout;
         if (attempts < MAX_EMAIL_ATTEMPTS) {
           await tx
             .update(outboxTable)
@@ -151,6 +154,8 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
           result.failed++;
           failedIds.push(row.id);
         }
+        // From a request, one hung call is enough: the rest waits for the sweep.
+        if (timedOut && options.stopOnTimeout) break;
       }
     }
   });
