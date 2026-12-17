@@ -90,7 +90,8 @@ function signIn(i) {
   return signedIn.json("idToken");
 }
 
-// Signs in USERS customers, provisions them and gives each a pickup and a delivery address.
+// Signs in USERS customers, provisions them and gives each a pickup address. The recipient
+// is typed on each booking (`dropoff`, ADR 0025 / #462): saved addresses hold no contact since #473.
 export function setup() {
   const slots = http.get(`${BASE}${SLOTS}`, json()).json("items");
   if (!slots || slots.length === 0) fail("no open slot: was infra/load/seed.sql applied?");
@@ -106,8 +107,6 @@ export function setup() {
         JSON.stringify({
           governorate: "Tunis",
           landmark: "Load test",
-          recipientName: "Load",
-          recipientPhone: "20 123 456",
           zoneCode,
         }),
         json(token),
@@ -115,7 +114,7 @@ export function setup() {
       if (res.status !== 201) fail(`POST /v1/addresses ${res.status} ${res.body}`);
       return res.json("id");
     };
-    users.push({ token, pickup: address("lt-a"), delivery: address("lt-b") });
+    users.push({ token, pickup: address("lt-a") });
   }
   return { users, slotIds: slots.map((s) => s.id), termsVersion };
 }
@@ -131,6 +130,9 @@ export function track() {
   check(res, { "POST /v1/tracking 200": (r) => r.status === 200 });
 }
 
+// The recipient of every load-test booking, in zone lt-b.
+const DROPOFF = { governorate: "Tunis", landmark: "Load test", recipientName: "Load", recipientPhone: "20 123 456" };
+
 export function book(data) {
   const user = data.users[(__VU + __ITER) % data.users.length];
   const slotId = data.slotIds[(Math.random() * data.slotIds.length) | 0];
@@ -138,7 +140,7 @@ export function book(data) {
     `${BASE}/api/v1/quotes`,
     JSON.stringify({
       pickupAddressId: user.pickup,
-      deliveryAddressId: user.delivery,
+      deliveryZoneCode: "lt-b",
       size: "small",
       weightBracket: "w2",
       slotId,
@@ -153,7 +155,7 @@ export function book(data) {
     JSON.stringify({
       quoteId: quote.json("id"),
       pickupAddressId: user.pickup,
-      deliveryAddressId: user.delivery,
+      dropoff: DROPOFF,
       slotId,
       termsVersion: data.termsVersion,
     }),
