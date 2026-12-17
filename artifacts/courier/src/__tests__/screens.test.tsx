@@ -198,6 +198,55 @@ describe("JobsScreen", () => {
     expect(dismiss).toHaveBeenCalledWith("k2");
   });
 
+  it("after the 3rd failed attempt offers only the return, with the fee to collect at hand-back (#468)", async () => {
+    const exhausted = job({ status: "failed_attempt", deliveryAttempts: 3, collectAtReturnMillimes: 3500 });
+    await withLang(
+      <JobsScreen jobs={{ list: list([exhausted]), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />,
+      "en",
+    );
+    expect(screen.queryByRole("button", { name: "Try delivering again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Returned to sender" })).toBeTruthy();
+    expect(screen.getByText(/At hand-back, collect from the sender: .*3[.,]500/)).toBeTruthy();
+  });
+
+  it("still offers a retry before the last attempt, with no amount at hand-back when there is none", async () => {
+    const second = job({ status: "failed_attempt", deliveryAttempts: 2 });
+    await withLang(
+      <JobsScreen jobs={{ list: list([second]), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />,
+      "en",
+    );
+    expect(screen.getByRole("button", { name: "Try delivering again" })).toBeTruthy();
+    expect(screen.queryByText(/At hand-back/)).toBeNull();
+  });
+
+  it("explains a retry refused because the attempts are used up (#468)", async () => {
+    const refused = {
+      key: "k3",
+      seq: 1,
+      payload: {
+        kind: "status" as const,
+        orderId: "o1",
+        publicCode: "DRP-7K2Q",
+        input: { to: "in_transit" as const, version: 5 },
+      },
+      createdAt: "2026-12-12T09:05:00Z",
+      state: "conflict" as const,
+      attempts: 1,
+      nextAttemptAt: null,
+      error: { code: "conflict", reason: "attempts_exhausted", attemptsLeft: null },
+    };
+    await withLang(
+      <JobsScreen
+        jobs={{ list: list(), fetchedAt: "2026-12-12T09:00:00Z" }}
+        offline={false}
+        {...props}
+        queue={{ actions: [refused], sending: false, sendNow: jest.fn(), dismiss: jest.fn() }}
+      />,
+      "en",
+    );
+    expect(screen.getByText(/All 3 delivery attempts are used: hand the parcel back to the sender\./)).toBeTruthy();
+  });
+
   it("asks to start the shift before acting", async () => {
     const onAction = jest.fn();
     const off = { ...list(), shift: null };

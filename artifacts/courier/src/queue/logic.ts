@@ -1,4 +1,4 @@
-import type { CourierJob, CourierJobList, CourierStatusInput, OrderStatus } from "@workspace/api-client-react";
+import type { CourierJob, CourierJobList, CourierStatusInput } from "@workspace/api-client-react";
 
 // Offline action queue (#174, ADR 0014 §6): every courier action is stored first, with the
 // Idempotency-Key it keeps for life, then replayed in order. Pure logic, unit-tested; the
@@ -110,6 +110,8 @@ export function applyPending(list: CourierJobList, actions: readonly QueuedActio
       if (job) {
         job.status = input.to;
         job.version = input.version + 1;
+        // A failed attempt waiting to be sent already counts (#468): no retry offered past the last one.
+        if (input.to === "failed_attempt") job.deliveryAttempts += 1;
         job.pendingActions += 1;
       }
     }
@@ -122,9 +124,15 @@ export function expectedVersion(job: CourierJob, actions: readonly QueuedAction[
   return applyPending({ items: [job], shift: null }, actions).jobs[0]!.version;
 }
 
-/** The moves a courier can make from a status (the API checks again, #143). */
-export function courierMoves(status: OrderStatus): readonly CourierStatusInput["to"][] {
-  switch (status) {
+/**
+ * The moves a courier can make on a job (the API checks again, #143). After the last
+ * failed attempt (#468) the only move left is the return: a retry would get 409
+ * `attempts_exhausted`, like the console's movesFor().
+ */
+export function courierMoves(
+  job: Pick<CourierJob, "status" | "deliveryAttempts" | "maxDeliveryAttempts">,
+): readonly CourierStatusInput["to"][] {
+  switch (job.status) {
     case "assigned":
       return ["picked_up"];
     case "picked_up":
@@ -132,7 +140,7 @@ export function courierMoves(status: OrderStatus): readonly CourierStatusInput["
     case "in_transit":
       return ["delivered", "failed_attempt"];
     case "failed_attempt":
-      return ["in_transit", "returned"];
+      return job.deliveryAttempts < job.maxDeliveryAttempts ? ["in_transit", "returned"] : ["returned"];
     default:
       return [];
   }

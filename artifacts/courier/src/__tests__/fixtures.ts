@@ -37,6 +37,7 @@ export const job = (over: Partial<CourierJob> = {}): CourierJob => ({
   needsDeliveryCode: false,
   deliveryAttempts: 0,
   maxDeliveryAttempts: 3,
+  collectAtReturnMillimes: 0,
   ...over,
 });
 
