@@ -28,7 +28,7 @@ import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, WEIGHT_LABEL, type MessageId } from "../messages";
 import { ORDERS_QUERY_KEY } from "../orders/OrdersPage";
-import { createKeyRing, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
+import { allSizesNotServedMessage, createKeyRing, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
 import {
   EMPTY_RECIPIENT,
   recipientServerErrors,
@@ -58,7 +58,8 @@ const WEIGHTS: WeightBracket[] = ["w2", "w5", "w10", "w20"];
 type WeightChoice = WeightBracket | "over";
 const STEP_LABEL: Record<Step, MessageId> = {
   addresses: "book.step.addresses",
-  size: "book.step.size",
+  // The progress bar names the whole step; the size cards keep "What size?" (#467 review).
+  size: "book.step.weightAndSize",
   slot: "book.step.slot",
   price: "book.step.price",
   cod: "book.step.cod",
@@ -399,7 +400,7 @@ export function BookPage() {
                   <Alert>
                     {t(
                       apiReason(quotes[0].error) === "out_of_area"
-                        ? "book.notServed"
+                        ? allSizesNotServedMessage(bracket)
                         : errorMessageId(apiReason(quotes[0].error)),
                     )}
                   </Alert>

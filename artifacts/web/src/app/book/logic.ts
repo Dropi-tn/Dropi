@@ -46,3 +46,12 @@ export const dayAsDate = (day: string) => new Date(`${day}T12:00:00Z`);
 
 /** The quote can't be used any more (the server allows 30 minutes); a minute of margin. */
 export const quoteStale = (expiresAt: string, now = Date.now()) => new Date(expiresAt).getTime() - 60_000 <= now;
+
+/**
+ * The alert when every size answers `out_of_area` (#467 review). From 2 kg up, the
+ * route may be served while this weight isn't priced (an active table with `w2` cells
+ * only, or a route left out), so the alert names the weight instead of saying the
+ * route isn't served.
+ */
+export const allSizesNotServedMessage = (bracket: string) =>
+  bracket === "w2" ? ("book.notServed" as const) : ("book.weight.notServed" as const);
