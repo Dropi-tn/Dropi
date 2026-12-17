@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "./fixtures";
+import { expect, setBookingFlag, test } from "./fixtures";
 import { message, signIn, smsCode } from "./session";
 
 // Account settings (#166) on the real API (#165), Auth emulator and the throwaway
@@ -8,6 +8,7 @@ import { message, signIn, smsCode } from "./session";
 
 test("account: language saved on the account, data export downloaded", async ({ page, lang, pageErrors: _ }) => {
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await setBookingFlag(page, true); // the "My addresses" link is behind `booking`
   const phone = await signIn(page, lang);
   await page.getByRole("link", { name: t("account.title") }).click();
   await expect(page).toHaveURL(/\/app\/account$/);
@@ -26,6 +27,12 @@ test("account: language saved on the account, data export downloaded", async ({ 
   await expect(page.getByRole("status").filter({ hasText: message(other, "app.account.langSaved") })).toBeVisible();
   await page.locator(`input[name=lang][value=${lang}]`).check();
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
+
+  // My addresses (#463): the account links to the address book.
+  await page.getByRole("link", { name: t("account.addressesLink") }).click();
+  await expect(page).toHaveURL(/\/app\/addresses$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/app\/account$/);
 
   // Export: a JSON file with the account in it.
   const download = page.waitForEvent("download");
