@@ -3,6 +3,7 @@ import { couriersTable, db, ordersTable, shiftsTable, slotsTable, type Order, ty
 import { ApiHttpError, forbidden, notFound } from "../api-error";
 import { isUniqueViolation } from "../db-errors";
 import { applyTransition } from "../orders/apply-transition";
+import { amountDueMillimes, pickupFeeMillimes } from "../orders/amounts";
 import { checkDeliveryCode } from "../tracking";
 
 // The courier app's API (#177, ADR 0014): shifts, the courier's current jobs and
@@ -72,6 +73,10 @@ const toJob = ({ order, slot }: JobRow) => ({
   slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
   size: order.size,
   codMillimes: order.codMillimes,
+  payer: order.payer,
+  collectAtPickupMillimes: pickupFeeMillimes(order),
+  collectAtDeliveryMillimes: amountDueMillimes(order),
+  pickupFeeCollectedAt: order.feeCollectedAt,
   needsDeliveryCode: order.deliveryCodeHash !== null,
 });
 

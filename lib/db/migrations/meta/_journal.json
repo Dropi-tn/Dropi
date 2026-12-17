@@ -190,6 +190,13 @@
       "when": 1797075547051,
       "tag": "0026_courier_cash_closes",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797123230896,
+      "tag": "0027_order_payer",
+      "breakpoints": true
     }
   ]
 }
