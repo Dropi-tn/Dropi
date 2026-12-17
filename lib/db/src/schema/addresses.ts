@@ -8,9 +8,10 @@ import { zonesTable } from "./zones";
 // Saved addresses of a user (#100, epic #9): the user's OWN addresses (ADR 0025).
 // Recipients are typed on each order and live only in the order's snapshot. Tunisian
 // addresses are informal, so a landmark ("near the Total station") is mandatory, and a
-// map pin is optional. `recipient_name` / `recipient_phone_e164` are an optional contact
-// at this address (null = the account holder); nullable since ADR 0025, dropped later. `zone_id` is set server-side from the governorate/pin when the
-// address falls in a served zone (null = not served yet).
+// map pin is optional. `recipient_name` / `recipient_phone_e164` are no longer written
+// (ADR 0025 §3): only addresses saved before keep them; nullable since migration 0028,
+// dropped in a later contract step. `zone_id` is set server-side from the governorate/pin
+// when the address falls in a served zone (null = not served yet).
 //
 // Rows are never hard-deleted by the app: `deleted_at` hides an address from the
 // user, while orders keep their own snapshot of the address (copied at booking), so
