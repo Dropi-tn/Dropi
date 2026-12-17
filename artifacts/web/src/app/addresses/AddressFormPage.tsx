@@ -22,10 +22,10 @@ import { EMPTY, fromAddress, serverErrors, toPayload, validate, type AddressForm
 import { GOVERNORATES } from "./governorates";
 
 // /app/addresses/new and /app/addresses/:id (#138). The user's OWN addresses (ADR 0025,
-// #463): landmark and governorate are required, there is no contact; recipients are typed
-// when booking. Governorate is a picker, the rest is free text. No map pin yet: the tile
-// provider of ADR 0015 is still to be chosen. `AddressForm` is also used inline in the
-// booking flow to add a pickup address without leaving it (#491).
+// #463): landmark and governorate are required, there is no contact (ADR 0025 §3);
+// recipients are typed when booking. Governorate is a picker, the rest is free text. No
+// map pin yet: the tile provider of ADR 0015 is still to be chosen. `AddressForm` is also
+// used inline in the booking flow to add a pickup address without leaving it (#491).
 
 export function AddressFormPage({ id }: { id?: string }) {
   const t = useT();
@@ -58,13 +58,15 @@ const resolver: Resolver<AddressFormValues> = async (values) => {
 
 type AddressFormProps = {
   address?: Address;
-  /** Inline use (booking, #491): called with the saved address instead of going to the list. */
-  onSaved?: (saved: Address) => void;
-  /** Inline use: shown as a button instead of the link back to the list. */
-  onCancel?: () => void;
+  /**
+   * Inline use (booking, #491): both callbacks together, so the form is either a page (goes
+   * to the list) or fully inline (saves and cancels in place), never half of each.
+   */
+  inline?: { onSaved: (saved: Address) => void; onCancel: () => void };
 };
 
-export function AddressForm({ address, onSaved, onCancel }: AddressFormProps) {
+export function AddressForm({ address, inline }: AddressFormProps) {
+  const isInline = inline !== undefined;
   const t = useT();
   const { lang } = useLang();
   const [, navigate] = useLocation();
@@ -79,13 +81,13 @@ export function AddressForm({ address, onSaved, onCancel }: AddressFormProps) {
   // Inline, the form opens in the middle of a page: move focus to its heading.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (onSaved) heading.current?.focus();
-  }, [onSaved === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (isInline) heading.current?.focus();
+  }, [isInline]);
 
   const done = async (saved: Address) => {
     queryClient.setQueryData(getGetAddressQueryKey(saved.id), saved);
     await queryClient.invalidateQueries({ queryKey: getListAddressesQueryKey(LIST_PARAMS) });
-    if (onSaved) onSaved(saved);
+    if (inline) inline.onSaved(saved);
     else navigate("/addresses?done=saved");
   };
   const onError = (err: unknown) => {
@@ -140,7 +142,7 @@ export function AddressForm({ address, onSaved, onCancel }: AddressFormProps) {
 
   return (
     <section className="space-y-6">
-      {onSaved ? (
+      {isInline ? (
         <h3 ref={heading} tabIndex={-1} className="text-lg font-bold">
           {t("addressNewTitle")}
         </h3>
@@ -214,8 +216,8 @@ export function AddressForm({ address, onSaved, onCancel }: AddressFormProps) {
         <button type="submit" disabled={saving} className={buttonClass("primary")}>
           {t("addressSave")}
         </button>
-        {onCancel ? (
-          <button type="button" onClick={onCancel} className={buttonClass("secondary")}>
+        {inline ? (
+          <button type="button" onClick={inline.onCancel} className={buttonClass("secondary")}>
             {t("addressCancel")}
           </button>
         ) : (

@@ -230,8 +230,8 @@ test("booking: adding a pickup address keeps the recipient typed so far (#491)",
 }, testInfo) => {
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
   await stubBooking(page);
-  // The address book starts with no address served; the inline form adds one.
-  const saved: Record<string, unknown>[] = [FAR];
+  // A first-time sender: no saved address at all; the inline form adds the first one.
+  const saved: Record<string, unknown>[] = [];
   await page.route(/\/api\/v1\/addresses(\?.*)?$/, async (route) => {
     if (route.request().method() === "POST") {
       const body = route.request().postDataJSON() as { governorate: string; landmark: string; zoneCode: string | null };
@@ -244,6 +244,7 @@ test("booking: adding a pickup address keeps the recipient typed so far (#491)",
   await signIn(page, lang);
   await page.getByRole("link", { name: t("book.cta") }).click();
   await expect(page).toHaveURL(/\/app\/book$/);
+  await expect(page.getByText(t("book.needAddress"))).toBeVisible();
   await fillRecipient(page);
 
   // The form opens in place; focus moves to it.
@@ -254,7 +255,7 @@ test("booking: adding a pickup address keeps the recipient typed so far (#491)",
   await testInfo.attach(`axe-book-inline-address-${lang}.json`, { body: JSON.stringify(axe.violations, null, 2) });
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
 
-  // Cancel closes it and gives the focus back; then add one for real.
+  // Cancel closes it and gives the focus back.
   await page.getByRole("button", { name: t("addressCancel") }).click();
   await expect(add).toBeFocused();
   await add.click();
@@ -266,11 +267,19 @@ test("booking: adding a pickup address keeps the recipient typed so far (#491)",
   // Still on the booking, the new address picked, the recipient untouched.
   await expect(page).toHaveURL(/\/app\/book$/);
   const from = page.getByRole("radiogroup", { name: t("book.from") });
-  await expect(from.getByRole("radio")).toHaveCount(2);
+  await expect(from.getByRole("radio")).toHaveCount(1);
   await expect(from.getByRole("radio").first()).toBeChecked();
+  await expect(page.getByText(t("book.needAddress"))).toHaveCount(0);
+  // With a pickup picked, opening the form again holds "Next" until it is saved or cancelled.
+  const next = page.getByRole("button", { name: t("book.next") });
+  await expect(next).toBeEnabled();
+  await add.click();
+  await expect(next).toBeDisabled();
+  await page.getByRole("button", { name: t("addressCancel") }).click();
+  await expect(next).toBeEnabled();
   await expect(page.locator("#recipient-name")).toHaveValue(RECIPIENT.name);
   await expect(page.locator("#recipient-landmark")).toHaveValue(RECIPIENT.landmark);
-  await page.getByRole("button", { name: t("book.next") }).click();
+  await next.click();
   await expect(page.getByRole("heading", { name: t("book.step.size") })).toBeFocused();
 });
 

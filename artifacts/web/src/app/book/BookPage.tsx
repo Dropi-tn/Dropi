@@ -229,7 +229,8 @@ export function BookPage() {
 
   const idx = STEPS.indexOf(step);
   const canNext =
-    (step === "addresses" && Boolean(from)) ||
+    // Not while the inline address form is open: its input would be lost silently (#491 review).
+    (step === "addresses" && Boolean(from) && !addingAddress) ||
     (step === "size" && Boolean(quote)) ||
     (step === "slot" && Boolean(slot)) ||
     (step === "price" && Boolean(quote)) ||
@@ -277,12 +278,14 @@ export function BookPage() {
           {addingAddress ? (
             <div className="rounded-xl border border-line bg-white p-4">
               <AddressForm
-                onSaved={(saved) => {
-                  closeAddAddress();
-                  // Selected at once when Dropi serves its zone; otherwise its card shows why not.
-                  if (saved.zoneCode) setFromId(saved.id);
+                inline={{
+                  onSaved: (saved) => {
+                    closeAddAddress();
+                    // Selected at once when Dropi serves its zone; otherwise its card shows why not.
+                    if (saved.zoneCode) setFromId(saved.id);
+                  },
+                  onCancel: closeAddAddress,
                 }}
-                onCancel={closeAddAddress}
               />
             </div>
           ) : (
