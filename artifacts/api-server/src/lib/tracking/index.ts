@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual
 import { promisify } from "node:util";
 import { and, asc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import {
+  couriersTable,
   db,
   orderEventsTable,
   ordersTable,
@@ -14,6 +15,8 @@ import {
 import { ApiHttpError } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { logger } from "../logger";
+import { amountDueMillimes } from "../orders/amounts";
+import { maskName } from "../privacy/mask";
 
 // Recipient tracking links and delivery codes (#103, tables from #102).
 //
@@ -76,22 +79,36 @@ export async function findTrackedOrder(token: string, now = new Date()): Promise
   return rows[0]?.order ?? null;
 }
 
-/** What a recipient sees (#103): no names, phones, addresses, actors or reasons. */
+/**
+ * What a recipient sees (#103, #161): no phones, addresses, actors or reasons. Names
+ * only as the courier's first name while they carry the parcel, and the recipient's
+ * initials (to recognise their own parcel), never a full name.
+ */
 export type TrackedParcel = {
   publicCode: string;
   status: OrderStatus;
+  courierFirstName: string | null;
+  recipientInitials: string;
   pickupZoneCode: string;
   deliveryZoneCode: string;
   slot: { id: string; startsAt: string; endsAt: string } | null;
   timeline: { status: OrderStatus; at: string }[];
+  amountDueMillimes: number;
   updatedAt: string;
 };
+
+/** Statuses in which a courier is on the job: the recipient may see their first name. */
+const COURIER_SHOWN: readonly OrderStatus[] = ["assigned", "picked_up", "in_transit", "failed_attempt"];
+
+/** "Amine Ben Salah" → "Amine". */
+export const firstNameOf = (name: string): string | null => name.trim().split(/\s+/)[0] || null;
 
 /** The public view of the parcel behind a token; 404 when there is none. */
 export async function trackParcel(token: string, now = new Date()): Promise<TrackedParcel> {
   const order = await findTrackedOrder(token, now);
   if (!order) throw new ApiHttpError(404, "not_found", "Not found.");
-  const [zones, slots, events] = await Promise.all([
+  const courierShown = order.courierId !== null && COURIER_SHOWN.includes(order.status);
+  const [zones, slots, events, couriers] = await Promise.all([
     db
       .select({ id: zonesTable.id, code: zonesTable.code })
       .from(zonesTable)
@@ -107,16 +124,23 @@ export async function trackParcel(token: string, now = new Date()): Promise<Trac
       .from(orderEventsTable)
       .where(eq(orderEventsTable.orderId, order.id))
       .orderBy(asc(orderEventsTable.seq)),
+    courierShown
+      ? db.select({ name: couriersTable.name }).from(couriersTable).where(eq(couriersTable.id, order.courierId!))
+      : Promise.resolve([]),
   ]);
   const code = (id: string) => zones.find((z) => z.id === id)?.code ?? "";
   const slot = slots[0];
   return {
     publicCode: order.publicCode,
     status: order.status,
+    courierFirstName: couriers[0] ? firstNameOf(couriers[0].name) : null,
+    recipientInitials: maskName(order.dropoff.recipientName),
     pickupZoneCode: code(order.pickupZoneId),
     deliveryZoneCode: code(order.dropoffZoneId),
     slot: slot ? { id: String(slot.id), startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString() } : null,
     timeline: events.map((e) => ({ status: e.status as OrderStatus, at: e.at.toISOString() })),
+    // One amount for the recipient, never split into delivery and goods (ADR 0025).
+    amountDueMillimes: amountDueMillimes(order),
     updatedAt: order.updatedAt.toISOString(),
   };
 }

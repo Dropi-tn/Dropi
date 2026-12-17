@@ -1,8 +1,8 @@
 # Runbook: pilot operations (ops-assisted)
 
-The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so ops run every step by phone and in the ops console (`/ops`) on the courier's behalf. This runbook is the daily procedure. For outages use [firebase-deployment.md §8](../firebase-deployment.md#8-manual-deployments-and-rollback); for anything touching security or personal data use [incident.md](incident.md).
+The pilot is **ops-assisted** (decision #52 item 1): ops assign every order in the ops console (`/ops`), and couriers use the **courier app** (#173, #177; ADR 0025) for their jobs, status changes, the delivery code and their cash. When a courier can't use the app, ops record the step by phone on the courier's behalf. This runbook is the daily procedure. For outages use [firebase-deployment.md §8](../firebase-deployment.md#8-manual-deployments-and-rollback); for anything touching security or personal data use [incident.md](incident.md).
 
-> **Status (2026-12-11).** The order lifecycle, cash recording (#169) and tracking are in the API. The ops console screens for orders, assignment and status changes (#158 API, #159 UI) are **not merged yet**: the pilot cannot start before they are (go-live gate #172). Do not work around a missing screen by editing the database by hand: it skips the audit trail (E2).
+> **Status (2026-12-12).** The order lifecycle, cash recording (#169) and tracking are in the API. Assignment and status changes on the courier's behalf (#158) are in the API **and in the console** at `/ops/orders` (#159): the day's orders by pickup slot, filters, live updates, and an *Actions* dialog per order to assign or reassign a courier and record each step with a reason code. Shift start and end (§3) have no console action yet: they wait for the courier endpoints (#177). Do not work around a missing screen by editing the database by hand: it skips the audit trail (E2).
 >
 > Items marked **(proposed)** are policy choices this runbook suggests; the team confirms them in #198 before go-live.
 
@@ -16,8 +16,8 @@ The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so op
 
 | When | Who | What |
 |---|---|---|
-| Before the first pickup window | ops lead | Check `/api/healthz` and the console load. Check the couriers on shift today (§3) and their phones. Open the orders in `booked` for today's slots. |
-| Through the day, every 15 min | ops | Assign new `booked` orders (§2). Follow `assigned`, `picked_up` and `in_transit` orders by phone; update the status as the courier reports it. |
+| Before the first pickup window | ops lead | Check `/api/healthz` and the console load. Check the couriers on shift today (§3) and their phones. Open **`/ops/orders`**: it shows today's pickup day; filter *Status: Booked*. |
+| Through the day, every 15 min | ops | Keep *Live updates* on (the table refreshes every 20 s, changed rows highlighted, never reordered). Assign new `booked` orders (§2). Watch `assigned`, `picked_up` and `in_transit` orders; couriers record their own steps in the app. For a courier who can't use the app, follow their orders by phone and update the status as they report it. |
 | Each courier call | ops | Record the step **at the time it happens** (pickup, in transit, delivered, failed attempt). A late status misleads the tracking page and the SMS. |
 | End of day | ops lead + each courier | Cash handover and counting (§5), then the daily cash report (§6). |
 | End of day | ops lead | Daily log: orders delivered / failed / returned, incidents, cash differences. Hand open orders over to tomorrow. |
@@ -26,11 +26,11 @@ The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so op
 1. Assign by **zone first**: a courier works one or two neighbouring zones per window. Avoid crossing the city for one parcel.
 2. Then by **pickup window**: orders sharing a pickup address and window go to the same courier.
 3. **Load cap (proposed):** at most 12 parcels per courier per half day, and at most **1 000 TND of cash on delivery** in a courier's hands at once (cap per order: 500 TND, setting `max_cod_millimes`).
-4. Call the courier before assigning; assign only once they confirm. Reassign (`assigned` → `booked` → `assigned`) if they cannot make the window, and tell the sender if the window moves.
+4. Call the courier before assigning; assign only once they confirm. Reassign (*Actions* → *Change the courier*, reason *Courier unavailable*; the order stays `assigned`, audited as `order.reassign`) if they cannot make the window, and tell the sender if the window moves.
 5. A courier must have a **vetted, active profile** (§7) and an open shift.
 
 ## 3. Courier shifts
-- The courier calls ops when starting and ending the shift; ops open and close the shift (`shifts`, #175; the console action comes with #159).
+- The courier calls ops when starting and ending the shift; ops open and close the shift (`shifts`, #175; the console action follows the courier endpoints of #177).
 - A courier who has not checked in 30 minutes before their first window is replaced.
 
 ## 4. Failed attempts and returns
@@ -38,29 +38,76 @@ The pilot is **ops-assisted** (decision #52 item 1): couriers have no app, so op
 Lifecycle: `in_transit` → `failed_attempt` → `in_transit` (retry) or `returned` (final).
 
 1. **The courier calls ops from the door** before leaving. Ops reveal the recipient's phone (reason `call_recipient`) and call once more.
-2. If still no answer, refused or wrong address: record **`failed_attempt`** and write the reason the courier gives in the daily log.
-3. Call the sender the same day to agree on a second attempt (new slot) or a return.
-4. **Attempts (proposed):** at most **2 attempts**; after the second failure, the parcel is returned.
-5. Return: the courier brings the parcel back to the sender (or to the hub, if one exists) and ops record **`returned`**. The sender signs or confirms by phone; note who received it.
-6. **Fee on a return (proposed, to decide):** no cash was collected, so the delivery fee cannot be deducted from it. Either the sender pays the fee on the next remittance, or Dropi waives it for the pilot. Until decided, ops note the case in the daily log and do not record any cash for the order.
+2. If still no answer, refused or wrong address: record **`failed_attempt`** with the matching reason code (*Recipient absent*, *Parcel refused*, *Wrong address*, *Recipient unreachable*) and add any detail to the daily log.
+3. Call the sender the same day to agree on another attempt (new slot) or a return.
+4. **Attempts (decided, ADR 0025):** at most **3 delivery attempts**; after the third failure, the parcel is returned. The API refuses a fourth attempt once #468 ships.
+5. Return: the courier brings the parcel back to the sender (or to the hub, if one exists) and ops record **`returned`** (reason *Returned to sender*). The sender signs or confirms by phone; note who received it.
+6. **Return fee (decided, ADR 0025):** the sender pays **half the delivery price**, rounded up to the next 0.5 TND (7 TND → 3.5 TND), in cash when the parcel is handed back (shops: on their statement). If the recipient was to pay the delivery, the sender pays the return fee only. A goods value (cash on delivery) is never collected on a returned parcel. The API records the fee once #468 ships; until then note it in the daily log.
 7. A parcel refused because it is damaged: photograph it, record `failed_attempt` (daily log: damaged), call the sender, and follow the sender's decision.
 
-## 5. Cash on delivery: collection, handover and counting
-Rules (decision #52 item 7): the courier collects the cash-on-delivery amount; Dropi keeps the **delivery fee** from it and pays the rest to the sender.
+## 4b. In the console (`/ops/orders`, #159)
+Each order row has an **Actions** button (keyboard: Tab to it, Enter). The dialog offers only what the order's status allows, and every change is audited with a reason code (never free text):
 
-1. **At the door:** the courier collects **exactly** the amount shown when ops confirm the delivery by phone. No partial payment, no change of amount without calling ops first.
-2. **Delivery confirmation:** ops ask the courier for the recipient's **delivery code** (sent to the recipient by SMS) before recording `delivered`. Five wrong codes lock the order: escalate to the ops lead.
-3. **End-of-day handover:** each courier hands over all the cash to the ops lead, **counted together**, order by order, against the courier's list of delivered orders.
-4. **Recording:** for each order, record the amount actually handed over: `POST /api/v1/ops/orders/{id}/cash-collection` (setting `pilot_cash` must be on).
-5. **Differences:** if the cash does not match `codMillimes`, record what was actually handed over, note the difference in the daily log and ask the courier for an explanation. A later fix is a **correction** with a reason code (`courier_miscounted`, `recipient_paid_less`, …); it is audited with the previous amount.
+| Order is | You can | Reason codes offered |
+|---|---|---|
+| `booked` | assign a courier; cancel | assignment: *Dispatch* · cancel: *Customer request*, *Ops correction* |
+| `assigned` | change the courier; record picked up; remove the courier (back to `booked`); cancel | assignment: *Courier unavailable*, *Rebalancing rounds* · picked up: *Courier called* · remove: *Courier unavailable*, *Ops correction* |
+| `picked_up` | record in transit | *Courier called* |
+| `in_transit` | record delivered; record a failed attempt | delivered: *Courier called*, *Recipient confirmed* · failed: see §4 |
+| `failed_attempt` | back in transit (second attempt); record returned | *Courier called*, *Second attempt* · *Returned to sender* |
+| `delivered`, `returned`, `cancelled` | nothing (final) | — |
+
+- *Delivered* is recorded without the recipient's code: only after the courier confirmed the handover by phone (the dialog repeats this).
+- If someone else changed the order meanwhile, the dialog says so and the table refreshes: check the new status, then act again. Nothing was changed.
+- Contacts in the table are masked; reveal one only through the audited contact reveal (§4 step 1).
+
+## 4c. Support calls (#185, console page #186)
+For `support` (and `admin`) staff answering a customer, sender or recipient on the phone. In the console: **`/ops/support`** (a support-only account lands there; ops pages are hidden for it).
+1. **Find the order** by the caller's phone number or the order code: type it as the caller says it (`98 765 432`, `+216…`, or the code in any case) and press Enter; a code opens the order at once (`POST /api/v1/support/orders/search`). Results are masked; at most 50, newest first. Searches are limited to 60 per hour per person and each one is audited (never the number), so search only for the caller on the line.
+2. **Read the timeline** to see where the parcel is, and the **internal notes** left by colleagues. Add a note for anything promised or agreed; notes cannot be edited, so correct with a new note, and write the minimum personal data.
+3. **Lost tracking link or delivery code:** there are no notification SMS in the pilot (ADR 0024), so ask the **sender** to tap **Share with recipient** again in their order; that sends a new link and a new code by WhatsApp. (The API's SMS resend exists for later and only queues messages while the `sms` setting is on; the console does not offer it.)
+4. **Full contact details** only when you are about to call: **Show full contact details**, pick the reason, then call by tapping the number. Every reveal is logged with your name and the reason.
+
+## 5. Cash on delivery: collection, handover and counting
+Rules (decision #52 item 7, ADR 0025): the sender chose who pays the delivery when booking.
+- **Sender pays:** the courier collects the delivery price from the sender **at pickup**.
+- **Recipient pays:** the recipient pays **one amount** at delivery: the goods value (if any) plus the delivery price.
+- Dropi keeps the delivery fee (from the delivery cash unless it was paid at pickup) and pays the rest to the sender.
+
+0. **At pickup (sender pays):** the courier collects the delivery price and records it in the app once #465 adds the button (the endpoint `POST /api/v1/courier/jobs/{id}/pickup-fee` exists). Until then, and for a courier who can't use the app, ops record it on the call through the API (`POST /api/v1/ops/orders/{id}/pickup-fee`). Only once the parcel is picked up. A fee recorded by mistake is reversed by ops with a reason code (`POST /api/v1/ops/orders/{id}/pickup-fee/reversal`); it is audited and refused once the sender is paid.
+
+1. **At the door:** the courier collects **exactly** the amount the courier app shows (`collectAtDeliveryMillimes`, shown in the app with #465). Ops give the amount by phone only when the courier can't use the app. No partial payment, no change of amount without calling ops first.
+2. **Delivery confirmation (ops marking `delivered` on a courier's behalf):** ops may record `delivered` only (a) when the courier can't use the app, (b) on a call with the courier who has the parcel, and (c) once the courier confirms the recipient read them the **delivery code** the sender shared with them by WhatsApp (ADR 0024). The ops status action (`POST /api/v1/ops/orders/{id}/status`, #158) does **not** check the code: it is stored hashed, so ops cannot verify it. Every such change is **audited** (`order.status` with the ops user, the reason code and the time), so use the reason `courier_confirmed_code`; a delivery recorded without that confirmation is a policy breach reviewed in the weekly fraud review (§6 step 5). Once couriers use the app, delivery goes through it, which checks the code and locks the order after five wrong codes (#177, PR #396); a locked code goes to the ops lead.
+3. **End-of-day handover:** each courier hands over all the cash to the ops lead, **counted together**, order by order, against the courier's delivered orders **plus the pickup fees collected that day** (fees paid at pickup are in the same cash, sometimes for orders not delivered yet).
+4. **Recording:** for each order, record the amount actually handed over. In the console: **Cash** (`/ops/cash`), pick the delivery day, then **Record** on each order (API: `POST /api/v1/ops/orders/{id}/cash-collection`; setting `pilot_cash` must be on).
+5. **Differences:** if the cash does not match the amount due at delivery (`amountDueMillimes`: goods value plus the fee when the recipient pays it), record what was actually handed over, note the difference in the daily log and ask the courier for an explanation. A later fix is a **correction** with a reason code (`courier_miscounted`, `recipient_paid_less`, …); it is audited with the previous amount.
 6. **Safekeeping:** cash is kept in the locked box at the end of the day and banked the next working day; two people count it when it leaves the box.
 7. Repeated shortfalls from the same courier go to the ops lead; the courier is paused until it is explained.
 
+## 5a. Daily close per courier (#180)
+With the `courier_cash` setting on, every recorded collection also goes into the ledger, and each courier's day is closed by **two people**.
+
+1. **During the day:**
+   - A courier with the app records the cash of each delivered order when confirming the delivery: the amount due is prefilled and they change it if the recipient paid something else (`POST /api/v1/courier/jobs/{id}/cash-collection`, sent through the offline queue).
+   - Otherwise, ops record it as in §5 step 4.
+   - Corrections stay with ops (§5 step 5). In the ledger, a correction reverses the first record and posts the new one.
+2. **Declare:** at the handover, the courier counts the cash and declares it in the app (**Today's cash** → **Declare the handover**; `POST /api/v1/courier/cash/close`). Declare it once connected: the server files it under the day it is received. Without the app, the ops lead declares it for them in the console: **Cash** page, **Daily close** section, **Declare** on the courier (API: `POST /api/v1/ops/cash/closes/{courierId}/{date}/declaration`).
+3. **Confirm:** a **second person** (ops or admin, never the one who declared) counts again, without looking at the declaration, and confirms with the same amount: **Confirm** on the courier in the same section (API: `…/confirmation`).
+   - If the two counts differ, the API refuses (`counts_differ`): count again together.
+   - Confirming posts the handover in the ledger. The close is then **final**; repeating the same confirmation changes nothing.
+4. **Discrepancy:** the confirmed close shows what the ledger expected and the difference (positive = cash missing).
+   - A difference is audited (`cash.close_discrepancy`) and raises the error alert by e-mail.
+   - The missing amount stays on the courier's account until it is explained. Settle it as in §5 step 7.
+5. **Check the day:** `GET /api/v1/ops/cash/closes?date=YYYY-MM-DD` lists every courier holding cash and their close.
+   - At 21:30 the evening check fails (alert) if a courier still holds cash without a confirmed close.
+   - Close them the same evening, or the next morning with the past date.
+
 ## 6. Daily report and paying senders
-1. `GET /api/v1/ops/cash-report?date=YYYY-MM-DD` (Tunis day): totals, per courier (compare with the handover count of §5) and per sender (collected, fees, due, already paid).
+1. The **Day report** at the bottom of the console's **Cash** page (API: `GET /api/v1/ops/cash-report?date=YYYY-MM-DD`, Tunis day): totals, per courier (compare with the handover count of §5) and per sender (collected, fees, due, already paid).
 2. **The total collected must equal the cash counted in the box.** If not, stop and reconcile before paying anyone.
-3. **Paying senders (proposed):** once a week per sender, by bank transfer, for the orders collected and not yet paid. Record each paid order with the transfer reference: `POST /api/v1/ops/orders/{id}/cash-remittance`. A paid order cannot be changed any more.
+3. **Paying senders (proposed):** once a week per sender, by bank transfer, for the orders collected and not yet paid. Record each paid order with the transfer reference: **Pay sender** on the order in the console's **Cash** page (API: `POST /api/v1/ops/orders/{id}/cash-remittance`). A paid order cannot be changed any more.
 4. A **negative** amount due (the fee is more than the cash, e.g. after a partial payment) is netted against the sender's next payment.
+5. **Weekly fraud review (#108):** `GET /api/v1/ops/anomalies?from=YYYY-MM-DD&to=YYYY-MM-DD` (up to 31 Tunis days) lists cash recorded below the amount to collect, delivered cash-on-delivery orders with no cash recorded after 24 h, couriers with at least 3 failed attempts making up at least 30 % of their attempts, orders with 2 or more failed attempts, and sender-paid orders (delivered or returned) whose delivery fee nobody paid (#476). Cash is compared with the amount due at delivery (`amountDueMillimes`). These are **signals to check with the courier and the recipient, never a sanction by themselves**; note the outcome in the escalation log (§8). The thresholds are proposals for the pilot, to tune with real data.
 
 ## 7. Courier vetting checklist (decision #52 item 16)
 Before a courier's first shift:
@@ -88,7 +135,9 @@ Phone numbers of the ops lead, the team and the production operators are kept **
 On dev, with a test order for each path, recorded in #198 with the order codes:
 - [ ] delivered, with cash collected, a correction and a remittance; the daily report matches;
 - [ ] failed attempt then delivered on the second attempt;
-- [ ] failed twice then returned;
+- [ ] failed three times then returned, with the return fee;
+- [ ] sender pays: delivery price collected at pickup, nothing extra at the door;
+- [ ] recipient pays: one amount (goods value plus delivery price) collected at delivery;
 - [ ] cancelled before pickup by the customer, and by ops;
 - [ ] reassigned to another courier;
 - [ ] contact reveal (check the audit row);

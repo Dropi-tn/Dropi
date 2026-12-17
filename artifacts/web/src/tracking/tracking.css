@@ -1,0 +1,5 @@
+/* Tracking page /t (#162): Tailwind with the shared theme, generating only the classes
+   of the tracking page (not lib/ui's components), to keep the CSS small too. */
+@import "tailwindcss" source(none);
+@import "@workspace/ui/theme.css";
+@source "./";

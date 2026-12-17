@@ -1,0 +1,133 @@
+import type { Page } from "@playwright/test";
+import { expect, test, type Lang } from "./fixtures";
+import { message, signIn } from "./session";
+import { E2E_ZONES, hasDatabase, seedBooking } from "./staff";
+
+// End-to-end booking journey (#155), nothing stubbed: phone sign-in (Auth emulator),
+// two addresses through the address book, a server quote from the seeded price table,
+// a pickup slot, cash on delivery, terms, booking (POST /v1/orders on the throwaway
+// Postgres), the order in "My orders", then moving it to another slot and cancelling it
+// (#154). Needs DATABASE_URL (CI or local Docker).
+
+test.skip(!hasDatabase, "needs the emulators' throwaway Postgres (DATABASE_URL)");
+test.describe.configure({ timeout: 150_000 });
+// The API caches its settings for 60 s per instance (FLAGS_TTL_MS), and the emulator
+// may run several instances: only after that long does every one see booking open.
+const FLAGS_TTL_MS = 60_000;
+let seededAt = 0;
+test.beforeAll(() => {
+  seedBooking();
+  seededAt = Date.now();
+});
+
+async function addAddress(
+  page: Page,
+  lang: Lang,
+  a: { governorate: string; area: string; name: string; phone: string; zone: string },
+) {
+  const m = (id: string) => message(lang, `app.${id}`);
+  await page.goto("/app/addresses/new");
+  await page.locator("#governorate").selectOption(a.governorate);
+  await page.locator("#area").fill(a.area);
+  await page.locator("#landmark").fill("En face de la pharmacie");
+  await page.locator("#recipientName").fill(a.name);
+  await page.locator("#recipientPhone").fill(a.phone);
+  await page.locator("#zoneCode").selectOption(a.zone);
+  await page.getByRole("button", { name: m("addressSave") }).click();
+  await expect(page).toHaveURL(/\/app\/addresses\?done=saved$/);
+}
+
+test("booking journey: sign in, addresses, quote, slot, book, my orders, move, cancel", async ({ page, lang, pageErrors: _ }) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await signIn(page, lang);
+
+  await page.waitForTimeout(Math.max(0, seededAt + FLAGS_TTL_MS + 2_000 - Date.now()));
+  await page.reload();
+  const cta = page.getByRole("link", { name: t("book.cta") });
+  await expect(cta).toBeVisible();
+
+  const [north, south] = E2E_ZONES.map((z) => z.code);
+  await addAddress(page, lang, { governorate: "Ariana", area: "Ennasr 2", name: "Moi E2E", phone: "20 123 456", zone: north });
+  await addAddress(page, lang, { governorate: "Sousse", area: "Sahloul", name: "Amira E2E", phone: "98 765 432", zone: south });
+
+  await page.goto("/app");
+  await cta.click();
+  const next = page.getByRole("button", { name: t("book.next") });
+
+  // Addresses.
+  await page
+    .getByRole("radiogroup", { name: t("book.from") })
+    .getByText("Moi E2E")
+    .click();
+  await page
+    .getByRole("radiogroup", { name: t("book.to") })
+    .getByText("Amira E2E")
+    .click();
+  await next.click();
+
+  // Size: the seeded route only prices small parcels (7.500 DT, from the server).
+  const small = page.getByRole("radio").nth(0);
+  await expect(page.getByText(/7[.,]500/)).toBeVisible();
+  await expect(page.getByRole("radio").nth(1)).toBeDisabled();
+  await small.locator("xpath=ancestor::label[1]").click();
+  await expect(small).toBeChecked();
+  await next.click();
+
+  // Slot: tomorrow, the seeded 09:00 slot.
+  await page
+    .getByRole("group", { name: t("book.day") })
+    .getByRole("button")
+    .nth(1)
+    .click();
+  const slot = page.getByRole("radio").first();
+  await slot.locator("xpath=ancestor::label[1]").click();
+  await expect(slot).toBeChecked();
+  await next.click();
+
+  // Price, then 85.500 DT cash on delivery.
+  await expect(page.getByRole("heading", { name: t("book.step.price") })).toBeFocused();
+  await next.click();
+  await page.getByRole("button", { name: t("book.cod.yes") }).click();
+  await page.getByLabel(t("book.cod.amount")).fill("85,5");
+  await next.click();
+
+  // Confirm with the terms.
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: t("book.confirm") }).click();
+  await expect(page).toHaveURL(/\/app\/orders\/[0-9a-f-]{36}\?booked=1$/);
+  await expect(page.getByText(t("book.done.title"))).toBeVisible();
+  await expect(page.getByText(t("orderStatusBooked")).first()).toBeVisible();
+  const code = (
+    await page
+      .getByText(/DRP-[A-Z0-9]+/)
+      .first()
+      .textContent()
+  )?.match(/DRP-[A-Z0-9]+/)?.[0];
+  expect(code).toBeTruthy();
+
+  // My orders lists it.
+  await page.goto("/app/orders");
+  await page.getByRole("link", { name: new RegExp(code!) }).click();
+
+  // Move it to the day after tomorrow, then cancel it.
+  await page.getByRole("button", { name: t("orderChange.reschedule"), exact: true }).click();
+  const move = page.getByRole("dialog", { name: t("orderChange.rescheduleTitle") });
+  await expect(move.getByText(t("orderChange.slotIsCurrent"), { exact: true })).toBeVisible();
+  await move
+    .getByRole("group", { name: t("book.day") })
+    .getByRole("button")
+    .nth(2)
+    .click();
+  await move.getByRole("radio").first().locator("xpath=ancestor::label[1]").click();
+  await move.getByRole("button", { name: t("orderChange.rescheduleConfirm") }).click();
+  await expect(page.getByText(t("orderChange.rescheduled"))).toBeVisible();
+
+  await page.getByRole("button", { name: t("orderChange.cancel"), exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: t("orderChange.cancelConfirm") })
+    .click();
+  await expect(page.getByText(t("orderChange.cancelled"))).toBeVisible();
+  await page.reload(); // from the server, not from memory
+  await expect(page.getByText(t("orderStatusCancelled")).first()).toBeVisible();
+});

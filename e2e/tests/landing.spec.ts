@@ -61,11 +61,18 @@ test.describe("with JavaScript", () => {
         const id = a.getAttribute("href")!.slice(1);
         if (visible(a) && id && !visible(document.getElementById(id))) found.push(`link to hidden or missing #${id}`);
       }
-      for (const b of document.querySelectorAll("[data-open-calculator]"))
-        if (visible(b)) found.push("calculator button without a handler");
       return found;
     });
     expect(issues).toEqual([]);
+    // The calculator buttons are wired (#125): each one opens the dialog.
+    const openers = page.locator("[data-open-calculator]");
+    expect(await openers.count()).toBeGreaterThan(0);
+    for (let i = 0; i < (await openers.count()); i++) {
+      await openers.nth(i).click();
+      await expect(page.locator("#calculator-dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#calculator-dialog")).toBeHidden();
+    }
   });
 });
 
@@ -78,6 +85,12 @@ test.describe("without JavaScript", () => {
     const copy = `${await page.locator('[data-i18n="waitCopy"]').textContent()} ${await page.locator("#form-note").textContent()}`;
     expect(copy).toContain(STORED.fr);
     expect(copy).not.toMatch(FALSE_COPY);
+  });
+
+  test("the calculator stays hidden without JavaScript: no button that does nothing (#196, #125)", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#time-calculator")).toBeHidden();
+    await expect(page.locator("[data-open-calculator]").first()).toBeHidden();
   });
 });
 

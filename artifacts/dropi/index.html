@@ -31,7 +31,7 @@
     .brand-mark svg{width:20px;height:20px}
     .top-actions{display:flex;align-items:center;gap:clamp(8px,1.6vw,20px)}
     .lang-switch{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px}
-    .lang-switch button{border:0;background:transparent;color:var(--muted);padding:7px 10px;border-radius:999px;font-size:12px;font-weight:750;cursor:pointer}
+    .lang-switch button{border:0;background:transparent;color:var(--muted);padding:7px 10px;border-radius:999px;font-size:12px;font-weight:750;cursor:pointer;min-width:24px;min-height:24px}
     .lang-switch button[aria-pressed="true"]{background:var(--green);color:#f7f5ec}
     .nav-cta,.button-primary{display:inline-flex;align-items:center;justify-content:center;gap:12px;border:0;border-radius:999px;background:var(--green);color:#f8f5e9;font-size:14px;font-weight:750;text-decoration:none;padding:13px 21px;transition:background .2s ease,transform .2s ease;cursor:pointer}
     .nav-cta:hover,.button-primary:hover{background:var(--green-dark);transform:translateY(-2px)}
@@ -184,6 +184,15 @@
     .calculator-signup-message{display:none;padding:11px 13px;border-radius:9px;background:#e8f0e9;color:var(--green)}
     .calculator-signup-message.visible{display:block}
     .calculator-signup-message.error{background:#fff0eb;color:#8c392a}
+    .time-bar-track.empty .time-bar-label{color:var(--lime)}
+    .calculator-field .clamp-notice{color:#8c392a;font-weight:700;margin:6px 0 0}
+    .calculator-formula summary{cursor:pointer;font-weight:800;font-size:12px;min-height:24px}
+    .calculator-formula[open] summary{margin-bottom:8px}
+    .calculator-retry{margin-inline-start:6px;min-height:44px;border:0;background:none;padding:0 4px;color:inherit;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+    .calculator-success{display:grid;gap:12px;padding:20px;border-radius:14px;background:#e8f0e9;color:var(--green)}
+    .calculator-success h3{font-family:var(--serif);font-size:24px;line-height:1.2;margin:0}
+    .calculator-success p{margin:0;font-size:15px;line-height:1.5}
+    .calculator-success .button-primary{justify-self:start}
     .button-primary:disabled{opacity:.7;cursor:wait;transform:none}
     .proof{background:#e9e2d3;padding:90px clamp(24px,8.3vw,132px)}
     .proof-head{display:flex;align-items:end;justify-content:space-between;gap:28px}
@@ -257,7 +266,7 @@
       .brand{grid-column:1;grid-row:1;align-self:center}
       .top-actions{display:contents}
       .lang-switch{gap:1px;padding:3px}
-      .lang-switch button{padding:6px 5px;font-size:10px}
+      .lang-switch button{padding:6px 5px;font-size:10px;min-width:26px}
       .lang-switch{grid-column:2;grid-row:1;justify-self:end}
       .nav-free-calculator{grid-column:1;grid-row:2;align-self:center;justify-self:start;font-size:10px}
       .nav-login{grid-column:1;grid-row:2;align-self:center;justify-self:end;font-size:10px}
@@ -362,8 +371,8 @@
         <article class="step"><div class="step-top"><span class="step-number">03</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 7h17v12h-17zM3.5 11h17M7 15h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3.5v4m-2-2 2 2 2-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><h3 data-i18n="step3Title">Réglez et suivez comme vous voulez</h3><p data-i18n="step3Text">Payez dans l’application ou en espèces, puis suivez la livraison en direct.</p></article>
       </div>
     </section>
-    <!-- Hidden until the calculator is wired (#125): its buttons had no handler (#196). Remove `hidden` from the
-         three [data-calculator-entry] elements when #125 ships. -->
+    <!-- The three [data-calculator-entry] elements stay hidden in the markup: src/calculator.ts reveals them once
+         it has wired the dialog (#125), so visitors without JavaScript never see buttons that do nothing (#196). -->
     <section class="lead-magnet" id="time-calculator" aria-labelledby="calculator-section-title" data-calculator-entry hidden>
       <div class="lead-magnet-inner">
         <div>
@@ -415,7 +424,7 @@
   </main>
   <dialog class="calculator-dialog" id="calculator-dialog" aria-labelledby="calculator-dialog-title" data-calculator-entry hidden>
     <div class="calculator-dialog-header">
-      <div><h2 id="calculator-dialog-title" data-i18n="calculatorDialogTitle">Comment envoyez-vous vos colis aujourd’hui ?</h2><p data-i18n="calculatorDialogSubtitle">Valeurs que vous pouvez modifier</p></div>
+      <div><h2 id="calculator-dialog-title" tabindex="-1" data-i18n="calculatorDialogTitle">Comment envoyez-vous vos colis aujourd’hui ?</h2><p data-i18n="calculatorDialogSubtitle">Valeurs que vous pouvez modifier</p></div>
       <button class="calculator-dialog-close" type="button" id="close-calculator" aria-label="Fermer le calculateur" data-i18n-aria="calculatorClose">×</button>
     </div>
     <div class="calculator-dialog-body">
@@ -438,6 +447,7 @@
             <span class="number-unit" data-i18n="perYearShort">/ an</span>
             <button type="button" data-step-target="parcels-per-year" data-step="1" aria-label="Augmenter le nombre de colis" data-i18n-aria="increaseParcels">+</button>
           </div>
+          <small class="clamp-notice" id="parcels-per-year-notice" role="status" hidden></small>
         </div>
         <div class="calculator-field">
           <label for="sender-trip-minutes" data-i18n="senderTripLabel">Temps de trajet aller-retour jusqu’au point d’envoi</label>
@@ -448,6 +458,7 @@
             <span class="number-unit" data-i18n="minutesShort">min</span>
             <button type="button" data-step-target="sender-trip-minutes" data-step="1" aria-label="Augmenter le temps de trajet" data-i18n-aria="increaseMinutes">+</button>
           </div>
+          <small class="clamp-notice" id="sender-trip-minutes-notice" role="status" hidden></small>
           <small id="minutes-range" data-i18n="minutesRange">Entre 0 et 300 minutes</small>
         </div>
         <div class="calculator-field">
@@ -459,6 +470,7 @@
             <span class="number-unit" data-i18n="minutesShort">min</span>
             <button type="button" data-step-target="waiting-minutes" data-step="1" aria-label="Augmenter le temps d’attente" data-i18n-aria="increaseWaiting">+</button>
           </div>
+          <small class="clamp-notice" id="waiting-minutes-notice" role="status" hidden></small>
         </div>
         <fieldset class="calculator-field">
           <legend data-i18n="recipientMovesLabel">Votre proche doit-il se déplacer pour récupérer le colis ?</legend>
@@ -476,6 +488,7 @@
             <span class="number-unit" data-i18n="minutesShort">min</span>
             <button type="button" data-step-target="recipient-trip-minutes" data-step="1" aria-label="Augmenter le temps de trajet du proche" data-i18n-aria="increaseRecipient">+</button>
           </div>
+          <small class="clamp-notice" id="recipient-trip-minutes-notice" role="status" hidden></small>
         </div>
       </div>
       <section class="calculator-result-card" aria-labelledby="calculator-result-heading">
@@ -491,14 +504,14 @@
             <span><i></i><span data-i18n="yourTimeLegend">Vous :</span> <span id="sender-hours">6,0 h</span></span>
             <span><i class="recipient"></i><span data-i18n="recipientTimeLegend">Votre proche :</span> <span id="recipient-hours">4,0 h</span></span>
           </div>
-          <div class="time-bar-track dropi"><span class="time-bar-label" data-i18n="calculatorDropiBar">Avec Dropi : 0 déplacement</span></div>
         </div>
         <p class="calculator-dropi-copy" data-i18n="calculatorDropiCopy">Avec Dropi, un livreur vient chercher le colis chez vous et le dépose chez votre proche : aucun déplacement.</p>
-        <div class="calculator-formula">
+        <details class="calculator-formula">
+          <summary data-i18n="formulaToggle">Comment on a calculé ?</summary>
           <p><strong data-i18n="senderPerParcelLabel">Votre temps par colis</strong> = <span id="sender-formula"></span></p>
           <p><strong data-i18n="recipientPerParcelLabel">Temps du proche par colis</strong> = <span id="recipient-formula"></span></p>
           <p><strong data-i18n="annualTotalLabel">Total annuel</strong> = <span id="annual-formula"></span></p>
-        </div>
+        </details>
       </section>
       <section class="calculator-capture" aria-labelledby="calculator-capture-title">
         <h3 id="calculator-capture-title" data-i18n="calculatorWaitlistCopy">Rejoignez la liste d’attente et soyez parmi les premiers à essayer Dropi dans le Grand Tunis.</h3>
@@ -527,6 +540,11 @@
           <div class="calculator-signup-message" id="calculator-signup-message" role="status" aria-live="polite"></div>
           <button class="button-primary" id="calculator-signup-submit" type="submit"><span data-i18n="formCta">Rejoindre la liste d’attente</span></button>
         </form>
+        <div class="calculator-success" id="calculator-success" hidden>
+          <h3 id="calculator-success-title" tabindex="-1"></h3>
+          <p id="calculator-success-hours"></p>
+          <button class="button-primary" id="calculator-success-close" type="button"><span data-i18n="calculatorSuccessClose">Fermer</span></button>
+        </div>
       </section>
     </div>
   </dialog>

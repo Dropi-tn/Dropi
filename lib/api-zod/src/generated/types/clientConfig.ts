@@ -16,6 +16,10 @@ export interface ClientConfig {
   shopCod: boolean;
   /** Live courier position on the tracking page. */
   liveMap: boolean;
+  /** The courier Android app is open to couriers (#173). */
+  courierApp: boolean;
+  /** Cash is in the ledger (#180): couriers record the cash they collect and declare their daily handover in the app (#451). Off = those endpoints answer 503. */
+  courierCash: boolean;
   /** Zone or city codes open for booking. */
   pilotCities: string[];
   /**
@@ -33,6 +37,12 @@ export interface ClientConfig {
      * @maximum 10000000
      */
   maxCodMillimes: number;
+  /**
+     * Customers can cancel or reschedule an order until this many minutes before its pickup slot starts (#153; 120 by default).
+     * @minimum 0
+     * @maximum 2880
+     */
+  changeCutoffMinutes: number;
   /**
      * Current terms of service version (text at /terms). The booking flow shows the terms and sends this value as `termsVersion` in POST /v1/orders (#150).
      * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { dirOf, formatMillimes, isLang, LANGS, ltr } from "./index";
-import { compileCatalog } from "./vite-plugin";
+import { dirOf, formatDateTime, formatMillimes, isLang, LANGS, ltr } from "./index";
+import { compileCatalog, pickNamespace } from "./vite-plugin";
 
 const catalog = (lang: string) =>
   JSON.parse(readFileSync(new URL(`../catalogs/${lang}.json`, import.meta.url), "utf8")) as Record<string, string>;
@@ -23,8 +23,19 @@ describe("catalogs (#134)", () => {
     }
   });
 
-  it("ids are namespaced by surface (app., landing., t., ops.)", () => {
-    for (const id of Object.keys(fr)) expect(id).toMatch(/^(app|landing|t|ops|common)\.[A-Za-z0-9.]+$/);
+  it("ids are namespaced by surface (app., landing., t., ops.); segments may mirror API snake_case codes", () => {
+    for (const id of Object.keys(fr)) expect(id).toMatch(/^(app|landing|t|ops|common|courier)\.[A-Za-z0-9_.]+$/);
+  });
+
+  it("?lingui=t keeps one namespace only (#162)", () => {
+    expect(pickNamespace({ "t.a": "A", "app.b": "B", "tx.c": "C" }, "t")).toEqual({ "t.a": "A" });
+    expect(pickNamespace({ "t.a": "A", "app.b": "B" })).toEqual({ "t.a": "A", "app.b": "B" });
+  });
+
+  it("every language has the tracking page's messages (#162)", () => {
+    const ids = Object.keys(pickNamespace(fr, "t"));
+    expect(ids.length).toBeGreaterThan(10);
+    for (const lang of LANGS) expect(Object.keys(pickNamespace(catalog(lang), "t")).sort()).toEqual(ids.sort());
   });
 
   it("plain text survives compilation unchanged (apostrophes are not ICU escapes)", () => {
@@ -40,6 +51,15 @@ describe("formatting", () => {
       expect(text, lang).not.toMatch(/[٠-٩]/); // no Arabic-Indic digits
     }
     expect(() => formatMillimes(1.5, "fr")).toThrow();
+  });
+
+  it("writes Arabic times on the 24-hour clock, in Tunis time (#149)", () => {
+    const at = (iso: string) => formatDateTime(new Date(iso), "ar", { timeStyle: "short" });
+    expect(at("2026-12-14T07:00:00Z")).toBe("08:00");
+    expect(at("2026-12-14T13:30:00Z")).toBe("14:30");
+    expect(at("2026-12-13T23:00:00Z")).toBe("00:00"); // not "24:00"
+    expect(formatDateTime(new Date("2026-12-14T07:00:00Z"), "ar")).toMatch(/08:00$/);
+    expect(formatDateTime(new Date("2026-12-14T07:00:00Z"), "ar", { dateStyle: "medium" })).not.toContain(":");
   });
 
   it("direction and helpers", () => {

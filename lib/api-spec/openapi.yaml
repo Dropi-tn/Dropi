@@ -37,6 +37,10 @@ tags:
     description: Booked deliveries and their history (#147, #148)
   - name: tracking
     description: Public parcel tracking for recipients, by link token (#103)
+  - name: courier
+    description: The courier app (#177)
+  - name: support
+    description: Support tools (#185)
 paths:
   /healthz:
     get:
@@ -754,6 +758,89 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/ops/orders/{id}/pickup-fee:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: recordPickupFee
+      tags: [ops]
+      summary: Record that the sender paid the delivery price at pickup (#464)
+      description: >-
+        For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the
+        order's price, computed by the server; there is no body. Once: a repeat returns the
+        record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited
+        (`order.fee_collected`); posts the `fee_collected` ledger journal with the
+        `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/orders/{id}/pickup-fee/reversal:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: reversePickupFee
+      tags: [ops]
+      summary: Reverse a fee recorded at pickup by mistake (#464)
+      description: >-
+        Ops correction (E2): needs a `reason` code. It reverses the `fee_collected` ledger journal
+        (with `courier_cash` on) and is audited (`order.fee_reversed`). If the delivery cash is
+        already recorded, the fee is taken from it again. 409 `no_pickup_fee` or
+        `already_remitted`. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PickupFeeReversalInput"
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/ops/orders/{id}/cash-collection:
     parameters:
       - $ref: "#/components/parameters/OrderId"
@@ -848,6 +935,250 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/ops/shop-statement:
+    get:
+      operationId: getShopStatement
+      tags: [ops]
+      summary: A shop's cash-on-delivery statement for a period, from the ledger (#192)
+      description: >-
+        What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`):
+        the amount owed before `from`, one line per ledger journal of the period (cash collected
+        for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`.
+        Amounts are millimes; a positive line increases what is owed. The totals are the ledger
+        sums. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: true
+          description: First business day (Tunis), YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: to
+          in: query
+          required: true
+          description: Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The statement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopStatement"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/shop-statement/export:
+    get:
+      operationId: exportShopStatement
+      tags: [ops]
+      summary: The same statement as CSV (#192)
+      description: >-
+        CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement:
+        `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts
+        in dinars with 3 decimals. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: true
+          description: First business day (Tunis), YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: to
+          in: query
+          required: true
+          description: Last business day (Tunis), YYYY-MM-DD; at most 366 days after `from`.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The statement as CSV
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/shops/{shopId}/payouts:
+    post:
+      operationId: recordShopPayout
+      tags: [ops]
+      summary: Record a payout made to a shop (#192)
+      description: >-
+        Records money paid to the shop outside the app (bank transfer or cash) as a ledger journal
+        (`shop_payout`: debit `payable:shop:<shopId>`, credit `cash:dropi`) on today's business
+        day in Tunis, audited. Never more than what is owed now (409 `amount_above_balance`, with
+        `details.owedMillimes`), and not on a closed day (409 `day_closed`). Requires an
+        `Idempotency-Key`. 503 `unavailable` (`details.reason = payouts_disabled`) while the
+        `shop_payouts` setting is off. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; repeats return the stored response (ADR 0006).
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShopPayoutInput"
+      responses:
+        "201":
+          description: The recorded payout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopPayout"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: Payouts are not open (`unavailable`, `details.reason = payouts_disabled`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/anomalies:
+    get:
+      operationId: getAnomalyReport
+      tags: [ops]
+      summary: Courier and cash anomalies of a period, for fraud review (#108)
+      description: >-
+        Signals for a human to review, never automatic sanctions: an order with repeated failed
+        attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a
+        large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to
+        collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a
+        day later (`cash_not_collected`). The thresholds in force are in the answer. Business days
+        `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day (Tunis), YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: to
+          in: query
+          required: true
+          description: Last day (Tunis), YYYY-MM-DD; at most 31 days after `from`.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The anomalies, most serious kinds first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnomalyReport"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/cash/orders:
+    get:
+      operationId: listCashOrders
+      tags: [ops]
+      summary: Cash-on-delivery orders delivered on a day, with their cash state (#449)
+      description: >-
+        The orders with cash on delivery delivered on one Tunis day (their latest `delivered`
+        event), with what was recorded and paid (`OrderCash`), the courier and the delivery time;
+        ordered by courier, then delivery time. For the console's cash page: what is still to
+        record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`,
+        `admin`; behind the `pilot_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day in Tunis, YYYY-MM-DD.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The day's orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashOrderDay"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `pilot_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /v1/ops/cash-report:
     get:
       operationId: getCashReport
@@ -888,6 +1219,344 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/ops/cash/closes:
+    get:
+      operationId: listCashCloses
+      tags: [ops]
+      summary: Couriers' cash closes for a day (#180)
+      description: >-
+        Every courier holding cash at the end of the day (from the ledger, before that day's
+        handover) or with a close for it, with the close: declared amount, whether it is
+        confirmed, the expected amount and the discrepancy (expected minus counted; positive =
+        cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The day in Tunis, YYYY-MM-DD (today or earlier).
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      responses:
+        "200":
+          description: The day's closes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashCloseDay"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/cash/closes/{courierId}/{date}/declaration:
+    parameters:
+      - name: courierId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: date
+        in: path
+        required: true
+        description: The day in Tunis, YYYY-MM-DD (today or earlier).
+        schema:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    post:
+      operationId: declareCashClose
+      tags: [ops]
+      summary: Declare a courier's handed-over cash on their behalf (#180)
+      description: >-
+        For couriers without the app (pilot): ops declare the counted cash for the courier's day.
+        Until confirmed, declaring again replaces it (409 `already_confirmed` afterwards). The
+        declarer cannot confirm. Audited (`cash.close_declared`). Roles `ops`, `admin`; behind
+        the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashCountInput"
+      responses:
+        "200":
+          description: The close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashClose"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/cash/closes/{courierId}/{date}/confirmation:
+    parameters:
+      - name: courierId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: date
+        in: path
+        required: true
+        description: The day in Tunis, YYYY-MM-DD (today or earlier).
+        schema:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    post:
+      operationId: confirmCashClose
+      tags: [ops]
+      summary: Confirm a courier's close with a second count (#180)
+      description: >-
+        Dual confirmation: a second person (never the declarer, 409 `same_person`) counts again
+        and sends the same amount (409 `counts_differ` otherwise; nothing declared: 409
+        `not_declared`). Fixes the expected amount (the courier's ledger balance up to that day)
+        and the discrepancy, and posts the `cash_handover` journal. Final: confirming again with
+        the same amount returns the same close; another amount answers 409 `already_confirmed`.
+        A discrepancy is audited as `cash.close_discrepancy` and raises the error alert. A
+        refused ledger posting answers 409 `ledger_day_closed`. Roles `ops`, `admin`; behind the
+        `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashCountInput"
+      responses:
+        "200":
+          description: The confirmed close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashClose"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/orders:
+    get:
+      operationId: listOpsOrders
+      tags: [ops]
+      summary: All orders for the ops console, filtered, with masked contacts (#156)
+      description: >-
+        Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops
+        console (#159). Names and phones are masked (initials, country code and last 3 digits; no
+        street, landmark or coordinates); the full details come only from the audited
+        `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first
+        page of a refresh and send it as `updatedSince` next time: you get the orders changed since
+        then (with a safety overlap, so the same order can come back; keep the one with the
+        highest `version`). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/OrderStatus"
+        - name: zone
+          in: query
+          required: false
+          description: A zone code; matches orders picked up or delivered in that zone.
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9_-]{1,40}$"
+        - name: date
+          in: query
+          required: false
+          description: >-
+            A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a
+            slot are left out).
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: updatedSince
+          in: query
+          required: false
+          description: Only orders changed at or after this time (the `asOf` of a previous list).
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsOrderList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/couriers:
+    get:
+      operationId: listOpsCouriers
+      tags: [ops]
+      summary: Active couriers ops can assign orders to (#158)
+      description: >-
+        The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the
+        ops console. Phones are not listed (ops call couriers from their own contacts). Roles
+        `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The active couriers, by name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsCourierList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/orders/{id}/assignment:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: assignOrderCourier
+      tags: [ops]
+      summary: Assign or reassign an order's courier, audited (#158)
+      description: >-
+        A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet)
+        moves to the other courier and keeps its status. Send the `version` you read: if the order
+        changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent
+        assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other
+        status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same
+        courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignCourierInput"
+      responses:
+        "200":
+          description: The order after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsOrderChange"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/orders/{id}/status:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: setOrderStatusAsOps
+      tags: [ops]
+      summary: Change an order's status on a courier's or customer's behalf, audited (#158)
+      description: >-
+        When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts
+        and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order
+        lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g.
+        `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit
+        event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409
+        `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpsStatusInput"
+      responses:
+        "200":
+          description: The order after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsOrderChange"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/addresses:
     get:
       operationId: listAddresses
@@ -1306,6 +1975,138 @@ paths:
           $ref: "#/components/responses/NotFound"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/orders/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: cancelOrder
+      tags: [orders]
+      summary: Cancel one's own order before pickup (#153)
+      description: >-
+        Allowed while the order is `booked` or `assigned` and until `changeCutoffMinutes` (from
+        `/v1/config`) before its pickup slot starts. The slot place is released in the same
+        transaction. Send the `version` you read. 409 `conflict` with `details.reason`:
+        `cutoff_passed`, `transition_not_allowed` (picked up or final), `stale_version`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelOrderInput"
+      responses:
+        "200":
+          description: The cancelled order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/orders/{id}/share:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: shareOrder
+      tags: [orders]
+      summary: Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024)
+      description: >-
+        Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the
+        recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token
+        and a **new** 6-digit delivery code: the previous code stops working and its attempt
+        counter resets; earlier tracking links keep working. Allowed while the order is
+        `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409
+        `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is
+        reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls
+        per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep
+        the code in clear text; a retry simply issues a newer code. The response is shown once
+        and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The new tracking token and delivery code
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: "no-store"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderShare"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: More than 5 shares of this order today (`rate_limited`, with `Retry-After`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/orders/{id}/reschedule:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: rescheduleOrder
+      tags: [orders]
+      summary: Move one's own order to another pickup slot (#153)
+      description: >-
+        Allowed while the order is `booked` (not yet given to a courier) and until
+        `changeCutoffMinutes` before its current slot starts. The new slot must be in the pickup
+        zone and start after the cutoff too (400 `validation_failed`, `details.invalid = ["slotId"]`; `details.reason = slot_too_soon` when it starts within `changeCutoffMinutes`). The
+        place moves from the old slot to the new one in one transaction. 409 `conflict` with
+        `details.reason`: `cutoff_passed`, `not_reschedulable` (assigned or later), `slot_full`,
+        `stale_version`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RescheduleOrderInput"
+      responses:
+        "200":
+          description: The order with its new slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/orders/{id}/events:
     parameters:
       - $ref: "#/components/parameters/OrderId"
@@ -1338,10 +2139,23 @@ paths:
       description: >-
         Public (no sign-in; App Check still applies in production). The token travels in the
         body, not the URL, so request logs never hold it. Answers the agreed minimum: code,
-        status, zones, pickup slot and the status timeline; never names, phones or addresses.
-        An unknown, malformed or expired token (links stop working 7 days after the final
-        status) answers 404. Rate-limited per IP address.
+        status, zones, pickup slot, the status timeline, the courier's first name while a
+        courier carries the parcel and the recipient's initials (#161); never full names,
+        phones or addresses. An unknown, malformed or expired token (links stop working 7 days
+        after the final status) answers 404. Rate-limited per IP address. The answer has an
+        `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed
+        (the tracking page polls; a list of tags, `*` and weak `W/` tags are accepted). The
+        generated client (`customFetch`) throws `ApiError` for a 304 because it is not `ok`:
+        callers treat `ApiError` with `status === 304` as "keep the current data".
       security: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of the last answer.
+          schema:
+            type: string
+            maxLength: 100
       requestBody:
         required: true
         content:
@@ -1355,6 +2169,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TrackedParcel"
+        "304":
+          description: Nothing changed since the `If-None-Match` ETag (no body).
         "400":
           $ref: "#/components/responses/ValidationFailed"
         "401":
@@ -1371,6 +2187,564 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/me/deletion:
+    post:
+      operationId: deleteMe
+      tags: [me]
+      summary: Delete the signed-in user's account (#165)
+      description: >-
+        Needs `{"confirm": true}`. Signs the user out everywhere at once and closes the account: from now on every call
+        answers 401. Personal data is anonymised after a 14-day grace period (support can still
+        restore the account until then): phone number, addresses and quotes are removed and the
+        Firebase sign-in is deleted. Orders and cash records stay as the retention register
+        requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not
+        finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for
+        staff or courier accounts (`staff_account`: an admin removes those). Needs a recent
+        sign-in (#417): a token whose `auth_time` is more than 5 minutes old answers 401
+        `unauthenticated` with `details.reason = reauth_required`; re-authenticate (SMS code),
+        refresh the ID token and retry.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountDeletionInput"
+      responses:
+        "202":
+          description: The account is closed; anonymisation is scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletion"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/me/export:
+    get:
+      operationId: exportMyData
+      tags: [me]
+      summary: Download everything Dropi stores about the signed-in user (#165)
+      description: >-
+        The account, its roles, every address (deleted ones included until they are purged),
+        quotes, every order with its timeline, the payment provider customer id and courier
+        applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The export (sent as a file download)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountExport"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: >-
+            More than 5 exports in an hour. `code: rate_limited`, with a `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/courier/shift/start:
+    post:
+      operationId: startCourierShift
+      tags: [courier]
+      summary: Start the signed-in courier's shift (#177)
+      description: >-
+        Role `courier`, linked to an active courier profile (403 `courier_profile_missing`
+        otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: The new shift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierShift"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/courier/shift/end:
+    post:
+      operationId: endCourierShift
+      tags: [courier]
+      summary: End the signed-in courier's open shift (#177)
+      description: 409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The ended shift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierShift"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/courier/jobs:
+    get:
+      operationId: listCourierJobs
+      tags: [courier]
+      summary: The signed-in courier's current jobs and shift (#177)
+      description: >-
+        Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`,
+        `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details
+        (names, phones, landmarks) to do the job, so they are not masked; they disappear from
+        this list once the order is finished. Role `courier`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The current jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierJobList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/courier/jobs/{id}/status:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: setCourierJobStatus
+      tags: [courier]
+      summary: Record a pickup, departure, delivery, failed attempt or return (#177)
+      description: >-
+        Follows the order lifecycle (#143) for the courier assigned to the order (any other order
+        answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's
+        `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code`
+        with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try
+        answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one.
+        `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409
+        `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is
+        stored with its key, 4xx included, so after a 4xx the app must send the corrected
+        request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code
+        stays locked until ops issue a new one.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourierStatusInput"
+      responses:
+        "200":
+          description: >-
+            The job's new status and version, without contact details (the answer is kept with
+            the Idempotency-Key for 48 hours); refetch `GET /v1/courier/jobs` for the details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierJobChange"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          description: The delivery code is locked after 5 wrong tries (`details.reason = delivery_code_locked`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/courier/jobs/{id}/pickup-fee:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: recordCourierPickupFee
+      tags: [courier]
+      summary: Record that the sender paid the delivery price at pickup (#464)
+      description: >-
+        The courier's own order with `payer = sender` (ADR 0025): the courier collected the
+        delivery price from the sender. The amount is the order's price, computed by the server;
+        there is no body. Once: a repeat returns the record. Any other courier's order answers
+        404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
+        `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the
+        `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`;
+        behind the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/courier/jobs/{id}/cash-collection:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: recordCourierCashCollection
+      tags: [courier]
+      summary: Record the cash the courier collected for a delivered order (#180)
+      description: >-
+        The courier's own delivered order with cash on delivery (any other order answers 404; 409
+        `not_delivered`, `no_cod`). Once: the same amount again returns the record, another
+        amount answers 409 `already_recorded` (ops correct it). Posts the `cod_collected` ledger
+        journal (the courier now holds the cash; the fee is Dropi's; the rest is owed to the
+        sender). Audited (`order.cash_collected`). Role `courier`; behind the `courier_cash`
+        setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourierCashCollectionInput"
+      responses:
+        "200":
+          description: The order's cash state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCash"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/courier/cash/close:
+    post:
+      operationId: declareCourierCashClose
+      tags: [courier]
+      summary: Declare the cash handed over at the end of today (#180)
+      description: >-
+        The courier declares the cash they hand over for today (Tunis). Until a second person
+        confirms it, declaring again replaces the amount; after that it answers 409
+        `already_confirmed` (the same amount returns the close). Audited
+        (`cash.close_declared`). Role `courier`; behind the `courier_cash` setting.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Client-generated UUID; a replay returns the stored response (the app queues actions offline, #174).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashCountInput"
+      responses:
+        "200":
+          description: The day's close
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashClose"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          description: The `courier_cash` setting is off (`details.reason = cash_disabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/support/orders/search:
+    post:
+      operationId: searchSupportOrders
+      tags: [support]
+      summary: Find orders by phone number or order code, contacts masked (#185)
+      description: >-
+        Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the
+        customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number
+        travels in the body, so request logs never hold it (as for tracking tokens). At most 50
+        orders, newest first; older ones are not returned (search by code to reach them). Names
+        and phones are masked; the full details come only from the audited `contact-reveal`.
+        Every search is audited (`support.order_search`: whether by phone or code and how many
+        results, never the number). At most 60 searches per hour per staff member. Roles
+        `support`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportSearchInput"
+      responses:
+        "200":
+          description: The matching orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportOrderSearch"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: >-
+            More than 60 searches in an hour by one staff member. `code: rate_limited`, with a
+            `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/support/orders/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      operationId: listSupportOrderEvents
+      tags: [support]
+      summary: An order's status timeline, for support (#185)
+      description: Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The timeline, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEventList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/support/orders/{id}/notes:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      operationId: listOrderNotes
+      tags: [support]
+      summary: Internal notes on an order, oldest first (#185)
+      description: Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderNoteList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+    post:
+      operationId: addOrderNote
+      tags: [support]
+      summary: Add an internal note to an order (#185)
+      description: >-
+        Notes cannot be edited or deleted (write a new one to correct). Write the minimum
+        personal data. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderNoteInput"
+      responses:
+        "201":
+          description: The new note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderNote"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/support/orders/{id}/sms-resend:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      operationId: resendOrderSms
+      tags: [support]
+      summary: Send the SMS of the order's current status again, audited (#185)
+      description: >-
+        Queues the message of the current status (booked, in transit, delivered, failed attempt,
+        returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking
+        link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses.
+        Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour.
+        Send an `Idempotency-Key` so a retried request never queues a second (paid) message.
+        Sent only while the `sms` setting is on. Roles `support`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsResendInput"
+      responses:
+        "202":
+          description: The message is queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsResend"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          description: >-
+            More than 3 resends for this order, or 30 by this staff member, in an hour.
+            `code: rate_limited`, with a `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
 webhooks:
   orderStatusChanged:
     post:
@@ -1535,7 +2909,7 @@ components:
     ClientConfig:
       type: object
       additionalProperties: false
-      required: [booking, onlinePayment, shopCod, liveMap, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, termsVersion]
+      required: [booking, onlinePayment, shopCod, liveMap, courierApp, courierCash, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, changeCutoffMinutes, termsVersion]
       properties:
         booking:
           type: boolean
@@ -1549,6 +2923,14 @@ components:
         liveMap:
           type: boolean
           description: Live courier position on the tracking page.
+        courierApp:
+          type: boolean
+          description: The courier Android app is open to couriers (#173).
+        courierCash:
+          type: boolean
+          description: >-
+            Cash is in the ledger (#180): couriers record the cash they collect and declare their
+            daily handover in the app (#451). Off = those endpoints answer 503.
         pilotCities:
           type: array
           description: Zone or city codes open for booking.
@@ -1569,6 +2951,13 @@ components:
           minimum: 0
           maximum: 10000000
           description: Largest cash-on-delivery amount per order, in millimes (#169; 500 TND by default).
+        changeCutoffMinutes:
+          type: integer
+          minimum: 0
+          maximum: 2880
+          description: >-
+            Customers can cancel or reschedule an order until this many minutes before its pickup
+            slot starts (#153; 120 by default).
         termsVersion:
           type: string
           pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
@@ -2295,6 +3684,12 @@ components:
             The terms of service version (`termsVersion` of GET /v1/config, text at /terms) the
             customer accepted for this booking; stored on the order (#150). Another version
             answers 409 `terms_outdated`.
+        payer:
+          allOf:
+            - $ref: "#/components/schemas/OrderPayer"
+          description: >-
+            Who pays the delivery (ADR 0025, #464). Absent = `sender`, for clients that don't ask
+            yet. The price is the same either way.
     RevealContactInput:
       type: object
       additionalProperties: false
@@ -2327,6 +3722,90 @@ components:
           type: string
           pattern: "^[a-z0-9_]{1,40}$"
           description: Required for a correction (a code, e.g. `courier_miscounted`).
+    PickupFeeReversalInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: Why the fee is reversed (a code, e.g. `recorded_by_mistake`).
+    CourierCashCollectionInput:
+      type: object
+      additionalProperties: false
+      required: [amountMillimes]
+      properties:
+        amountMillimes:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+          description: Cash actually collected from the recipient, in millimes.
+    CashCountInput:
+      type: object
+      additionalProperties: false
+      required: [countedMillimes]
+      properties:
+        countedMillimes:
+          type: integer
+          minimum: 0
+          maximum: 100000000
+          description: The cash counted, in millimes.
+    CashClose:
+      type: object
+      additionalProperties: false
+      required: [courierId, businessDate, declaredMillimes, declaredAt, declaredByRole, confirmed, confirmedAt, expectedMillimes, discrepancyMillimes]
+      properties:
+        courierId:
+          type: string
+          format: uuid
+        businessDate:
+          type: string
+        declaredMillimes:
+          type: integer
+        declaredAt:
+          type: string
+          format: date-time
+        declaredByRole:
+          type: string
+          enum: [courier, staff]
+        confirmed:
+          type: boolean
+        confirmedAt:
+          type: [string, "null"]
+          format: date-time
+        expectedMillimes:
+          type: [integer, "null"]
+          description: What the ledger expected the courier to hand over; set at confirmation.
+        discrepancyMillimes:
+          type: [integer, "null"]
+          description: Expected minus counted; positive = cash missing. Set at confirmation.
+    CashCloseDay:
+      type: object
+      additionalProperties: false
+      required: [date, items]
+      properties:
+        date:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [courierId, courierName, holdingMillimes, close]
+            properties:
+              courierId:
+                type: string
+                format: uuid
+              courierName:
+                type: string
+              holdingMillimes:
+                type: integer
+                description: Cash the courier holds at the end of the day, before that day's handover.
+              close:
+                oneOf:
+                  - $ref: "#/components/schemas/CashClose"
+                  - type: "null"
     CashRemittanceInput:
       type: object
       additionalProperties: false
@@ -2339,7 +3818,7 @@ components:
     OrderCash:
       type: object
       additionalProperties: false
-      required: [orderId, publicCode, status, codMillimes, feeMillimes, cashCollectedMillimes, collectedAt, dueToSenderMillimes, remittedAt, remittanceRef]
+      required: [orderId, publicCode, status, codMillimes, feeMillimes, cashCollectedMillimes, collectedAt, dueToSenderMillimes, remittedAt, remittanceRef, payer, amountDueMillimes, pickupFeeMillimes, pickupFeeCollectedAt]
       properties:
         orderId:
           type: string
@@ -2366,6 +3845,44 @@ components:
           format: date-time
         remittanceRef:
           type: [string, "null"]
+        payer:
+          $ref: "#/components/schemas/OrderPayer"
+        amountDueMillimes:
+          type: integer
+          description: What the recipient pays at delivery, as one amount (ADR 0025).
+        pickupFeeMillimes:
+          type: integer
+          description: What the sender pays at pickup (the delivery price when `payer` is `sender`).
+        pickupFeeCollectedAt:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken
+            from the cash collected at delivery (`dueToSenderMillimes`).
+    CashOrderDay:
+      type: object
+      additionalProperties: false
+      required: [date, items]
+      properties:
+        date:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [order, courierId, courierName, deliveredAt]
+            properties:
+              order:
+                $ref: "#/components/schemas/OrderCash"
+              courierId:
+                type: [string, "null"]
+                format: uuid
+              courierName:
+                type: [string, "null"]
+              deliveredAt:
+                type: string
+                format: date-time
     CashReport:
       type: object
       additionalProperties: false
@@ -2448,6 +3965,12 @@ components:
           type: string
         recipientPhoneE164:
           type: string
+    OrderPayer:
+      type: string
+      enum: [sender, recipient]
+      description: >-
+        Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays
+        at delivery together with any goods value, as one amount.
     OrderStatus:
       type: string
       enum: [booked, assigned, picked_up, in_transit, delivered, failed_attempt, returned, cancelled]
@@ -2464,12 +3987,18 @@ components:
     TrackedParcel:
       type: object
       additionalProperties: false
-      required: [publicCode, status, pickupZoneCode, deliveryZoneCode, slot, timeline, updatedAt]
+      required: [publicCode, status, courierFirstName, recipientInitials, pickupZoneCode, deliveryZoneCode, slot, timeline, updatedAt, amountDueMillimes]
       properties:
         publicCode:
           type: string
         status:
           $ref: "#/components/schemas/OrderStatus"
+        courierFirstName:
+          type: [string, "null"]
+          description: The courier's first name while one is assigned and carries the parcel (#161).
+        recipientInitials:
+          type: string
+          description: The recipient's initials, e.g. `L. B. A.` (#161).
         pickupZoneCode:
           type: string
         deliveryZoneCode:
@@ -2494,6 +4023,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+        amountDueMillimes:
+          type: integer
+          description: >-
+            What the recipient pays at delivery, as one amount (goods value plus the delivery price
+            when the recipient pays it; ADR 0025). 0 = nothing to pay. Never split into parts.
     OrderSlot:
       type: object
       additionalProperties: false
@@ -2507,11 +4041,23 @@ components:
         endsAt:
           type: string
           format: date-time
+    OrderShare:
+      type: object
+      additionalProperties: false
+      required: [trackingToken, deliveryCode]
+      properties:
+        trackingToken:
+          type: string
+          description: Opaque token for the tracking page `/t/{trackingToken}` (the client builds the link on its own origin).
+        deliveryCode:
+          type: string
+          pattern: "^[0-9]{6}$"
+          description: The recipient gives it to the courier at the door. Shown once; Dropi keeps only its hash.
     Order:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt]
+        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes, pickupFeeMillimes]
       properties:
         id:
           type: string
@@ -2549,6 +4095,16 @@ components:
         updatedAt:
           type: string
           format: date-time
+        payer:
+          $ref: "#/components/schemas/OrderPayer"
+        amountDueMillimes:
+          type: integer
+          description: >-
+            What the recipient pays at delivery, as one amount: the goods value plus the delivery
+            price when the recipient pays it (ADR 0025). 0 = nothing to pay.
+        pickupFeeMillimes:
+          type: integer
+          description: What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).
     OrderList:
       type: object
       additionalProperties: false
@@ -2560,6 +4116,323 @@ components:
             $ref: "#/components/schemas/Order"
         nextCursor:
           type: [string, "null"]
+    CancelOrderInput:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The order version you read.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: Optional code, e.g. `changed_mind` (`customer_cancelled` if omitted).
+    RescheduleOrderInput:
+      type: object
+      additionalProperties: false
+      required: [version, slotId]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The order version you read.
+        slotId:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+          description: The new pickup slot, in the pickup zone (from `GET /v1/slots`).
+    MaskedAddress:
+      type: object
+      additionalProperties: false
+      description: What a staff list may show of an address snapshot (#104); no street, landmark or coordinates.
+      required: [governorate, delegation, area, recipientName, recipientPhone]
+      properties:
+        governorate:
+          type: string
+        delegation:
+          type: [string, "null"]
+        area:
+          type: [string, "null"]
+        recipientName:
+          type: string
+          description: Initials only, e.g. `L. B. A.`
+        recipientPhone:
+          type: string
+          description: Country code and the last 3 digits, e.g. `+216 •• ••• 432`.
+    OpsOrder:
+      type: object
+      additionalProperties: false
+      required:
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer]
+      properties:
+        id:
+          type: string
+          format: uuid
+        publicCode:
+          type: string
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        version:
+          type: integer
+        courierId:
+          type: [string, "null"]
+          format: uuid
+          description: The assigned courier, if any.
+        pickupZoneCode:
+          type: string
+        deliveryZoneCode:
+          type: string
+        pickup:
+          $ref: "#/components/schemas/MaskedAddress"
+        delivery:
+          $ref: "#/components/schemas/MaskedAddress"
+        slot:
+          oneOf:
+            - $ref: "#/components/schemas/OrderSlot"
+            - type: "null"
+        size:
+          $ref: "#/components/schemas/ParcelSize"
+        priceMillimes:
+          type: integer
+        codMillimes:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        payer:
+          $ref: "#/components/schemas/OrderPayer"
+    OpsOrderList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, asOf]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpsOrder"
+        nextCursor:
+          type: [string, "null"]
+        asOf:
+          type: string
+          format: date-time
+          description: Send as `updatedSince` on the next poll (already includes a safety overlap).
+    ShopStatementLine:
+      type: object
+      additionalProperties: false
+      required: [journalId, businessDate, kind, orderId, orderCode, amountMillimes]
+      properties:
+        journalId:
+          type: string
+        businessDate:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        kind:
+          type: string
+          description: Ledger journal kind, e.g. `cod_collected`, `shop_payout`, `reversal`.
+        orderId:
+          type: [string, "null"]
+          format: uuid
+        orderCode:
+          type: [string, "null"]
+        amountMillimes:
+          type: integer
+          description: Change of what is owed to the shop (positive = owed more, negative = paid).
+    ShopStatement:
+      type: object
+      additionalProperties: false
+      required: [shopId, from, to, openingMillimes, lines, creditedMillimes, paidMillimes, closingMillimes]
+      properties:
+        shopId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        to:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        openingMillimes:
+          type: integer
+          description: Owed to the shop at the start of `from`.
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopStatementLine"
+        creditedMillimes:
+          type: integer
+          description: Sum of the positive lines.
+        paidMillimes:
+          type: integer
+          description: Sum of the negative lines, as a positive number.
+        closingMillimes:
+          type: integer
+          description: Owed to the shop at the end of `to` (opening + credited - paid).
+    ShopPayoutInput:
+      type: object
+      additionalProperties: false
+      required: [amountMillimes, reference]
+      properties:
+        amountMillimes:
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+        reference:
+          type: string
+          description: Bank transfer or receipt reference (letters, digits, `-`, `_`, `/`, `.`; no personal data).
+          pattern: "^[A-Za-z0-9._/-]{1,64}$"
+    ShopPayout:
+      type: object
+      additionalProperties: false
+      required: [journalId, shopId, amountMillimes, businessDate, owedAfterMillimes]
+      properties:
+        journalId:
+          type: string
+        shopId:
+          type: string
+          format: uuid
+        amountMillimes:
+          type: integer
+        businessDate:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        owedAfterMillimes:
+          type: integer
+    AnomalyType:
+      type: string
+      enum: [cash_shortfall, cash_not_collected, courier_failure_rate, repeated_failed_attempts]
+    Anomaly:
+      type: object
+      additionalProperties: false
+      required: [type, courierId, courierName, orderId, orderCode, count, amountMillimes, at]
+      properties:
+        type:
+          $ref: "#/components/schemas/AnomalyType"
+        courierId:
+          type: [string, "null"]
+          format: uuid
+        courierName:
+          type: [string, "null"]
+        orderId:
+          type: [string, "null"]
+          format: uuid
+        orderCode:
+          type: [string, "null"]
+        count:
+          type: [integer, "null"]
+          description: Failed attempts (of the order, or of the courier in the period).
+        amountMillimes:
+          type: [integer, "null"]
+          description: Missing cash (shortfall, or the whole amount not collected).
+        at:
+          type: string
+          format: date-time
+          description: When it was last seen (the latest event or the collection).
+    AnomalyThresholds:
+      type: object
+      additionalProperties: false
+      required: [orderFailedAttempts, courierFailedAttempts, courierFailurePercent, uncollectedAfterHours]
+      properties:
+        orderFailedAttempts:
+          type: integer
+        courierFailedAttempts:
+          type: integer
+        courierFailurePercent:
+          type: integer
+        uncollectedAfterHours:
+          type: integer
+    AnomalyReport:
+      type: object
+      additionalProperties: false
+      required: [from, to, thresholds, items]
+      properties:
+        from:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        to:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        thresholds:
+          $ref: "#/components/schemas/AnomalyThresholds"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Anomaly"
+    OpsCourier:
+      type: object
+      additionalProperties: false
+      required: [id, name, zoneCode]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        zoneCode:
+          type: [string, "null"]
+          description: The courier's home zone, if any.
+    OpsCourierList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpsCourier"
+    AssignCourierInput:
+      type: object
+      additionalProperties: false
+      required: [courierId, version]
+      properties:
+        courierId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 0
+          description: The order version you read.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: Optional code, e.g. `courier_sick` for a reassignment.
+    OpsStatusInput:
+      type: object
+      additionalProperties: false
+      required: [to, version, reason]
+      properties:
+        to:
+          type: string
+          enum: [booked, picked_up, in_transit, delivered, failed_attempt, returned, cancelled]
+        version:
+          type: integer
+          minimum: 0
+          description: The order version you read.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: A code, never free text (e.g. `courier_called`, `recipient_absent`).
+    OpsOrderChange:
+      type: object
+      additionalProperties: false
+      required: [id, status, version, courierId, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        version:
+          type: integer
+        courierId:
+          type: [string, "null"]
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
     OrderEvent:
       type: object
       additionalProperties: false
@@ -2660,6 +4533,376 @@ components:
         - out_of_area
         - internal
         - unavailable
+    AccountDeletionInput:
+      type: object
+      additionalProperties: false
+      required: [confirm]
+      properties:
+        confirm:
+          type: boolean
+          enum: [true]
+          description: The user confirmed the deletion in the app.
+    AccountDeletion:
+      type: object
+      additionalProperties: false
+      required: [deletedAt, anonymiseAfter]
+      properties:
+        deletedAt:
+          type: string
+          format: date-time
+        anonymiseAfter:
+          type: string
+          format: date-time
+          description: When the personal data is anonymised (end of the grace period).
+    AccountExport:
+      type: object
+      additionalProperties: false
+      required: [exportedAt, account, addresses, quotes, orders, paymentCustomers, courierApplications]
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        account:
+          type: object
+          additionalProperties: false
+          required: [id, phoneE164, lang, roles, createdAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            phoneE164:
+              type: [string, "null"]
+            lang:
+              type: [string, "null"]
+            roles:
+              type: array
+              items:
+                type: string
+            createdAt:
+              type: string
+              format: date-time
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedAddress"
+        quotes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, size, totalMillimes, expiresAt, createdAt]
+            properties:
+              id:
+                type: string
+                format: uuid
+              size:
+                $ref: "#/components/schemas/ParcelSize"
+              totalMillimes:
+                type: integer
+              expiresAt:
+                type: string
+                format: date-time
+              createdAt:
+                type: string
+                format: date-time
+        orders:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [order, events]
+            properties:
+              order:
+                $ref: "#/components/schemas/Order"
+              events:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderEvent"
+        paymentCustomers:
+          type: array
+          description: The user's customer id at the payment provider (#110).
+          items:
+            type: object
+            additionalProperties: false
+            required: [provider, customerId, createdAt]
+            properties:
+              provider:
+                type: string
+              customerId:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+        courierApplications:
+          type: array
+          description: Courier applications, with the metadata of their documents (never the files).
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, phoneE164, zoneCode, vehicle, status, rejectionReason, reviewedAt, createdAt, updatedAt, documents]
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              phoneE164:
+                type: string
+              zoneCode:
+                type: [string, "null"]
+              vehicle:
+                type: string
+              status:
+                type: string
+              rejectionReason:
+                type: [string, "null"]
+              reviewedAt:
+                type: [string, "null"]
+                format: date-time
+              createdAt:
+                type: string
+                format: date-time
+              updatedAt:
+                type: string
+                format: date-time
+              documents:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, type, status, createdAt, reviewedAt, deletedAt]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    type:
+                      type: string
+                    status:
+                      type: string
+                    createdAt:
+                      type: string
+                      format: date-time
+                    reviewedAt:
+                      type: [string, "null"]
+                      format: date-time
+                    deletedAt:
+                      type: [string, "null"]
+                      format: date-time
+    ExportedAddress:
+      type: object
+      additionalProperties: false
+      required:
+        [id, label, governorate, delegation, area, landmark, street, lat, lng, recipientName, recipientPhoneE164, createdAt, updatedAt, deletedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: [string, "null"]
+        governorate:
+          type: string
+        delegation:
+          type: [string, "null"]
+        area:
+          type: [string, "null"]
+        landmark:
+          type: string
+        street:
+          type: [string, "null"]
+        lat:
+          type: [number, "null"]
+        lng:
+          type: [number, "null"]
+        recipientName:
+          type: string
+        recipientPhoneE164:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type: [string, "null"]
+          format: date-time
+    CourierShift:
+      type: object
+      additionalProperties: false
+      required: [id, startedAt, endedAt]
+      properties:
+        id:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: [string, "null"]
+          format: date-time
+    CourierJob:
+      type: object
+      additionalProperties: false
+      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        publicCode:
+          type: string
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        version:
+          type: integer
+          minimum: 0
+        pickup:
+          $ref: "#/components/schemas/AddressSnapshot"
+        delivery:
+          $ref: "#/components/schemas/AddressSnapshot"
+        slot:
+          oneOf:
+            - $ref: "#/components/schemas/OrderSlot"
+            - type: "null"
+        size:
+          $ref: "#/components/schemas/ParcelSize"
+        codMillimes:
+          type: integer
+          deprecated: true
+          description: >-
+            Deprecated (ADR 0025, #464): the goods value only. Show and collect
+            `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.
+        needsDeliveryCode:
+          type: boolean
+          description: Delivering needs the recipient's code.
+        payer:
+          $ref: "#/components/schemas/OrderPayer"
+        collectAtPickupMillimes:
+          type: integer
+          description: Cash to collect from the sender at pickup (the delivery price when the sender pays).
+        collectAtDeliveryMillimes:
+          type: integer
+          description: Cash to collect from the recipient at delivery, as one amount (ADR 0025).
+        pickupFeeCollectedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).
+    CourierJobChange:
+      type: object
+      additionalProperties: false
+      required: [id, status, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        version:
+          type: integer
+          minimum: 0
+    CourierJobList:
+      type: object
+      additionalProperties: false
+      required: [shift, items]
+      properties:
+        shift:
+          oneOf:
+            - $ref: "#/components/schemas/CourierShift"
+            - type: "null"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourierJob"
+    CourierStatusInput:
+      type: object
+      additionalProperties: false
+      required: [to, version]
+      properties:
+        to:
+          type: string
+          enum: [picked_up, in_transit, delivered, failed_attempt, returned]
+        version:
+          type: integer
+          minimum: 0
+        deliveryCode:
+          type: string
+          pattern: "^[0-9]{6}$"
+          description: The recipient's 6-digit code, for `delivered`.
+        reason:
+          type: string
+          pattern: "^[a-z0-9_]{1,40}$"
+          description: A code, required for `failed_attempt` and `returned` (e.g. `recipient_absent`).
+    SupportSearchInput:
+      type: object
+      additionalProperties: false
+      description: Exactly one of `phone` or `code`.
+      properties:
+        phone:
+          type: string
+          maxLength: 20
+        code:
+          type: string
+          pattern: "^[A-Za-z0-9-]{6,20}$"
+    SupportOrderSearch:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/OpsOrder"
+    OrderNoteInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    OrderNote:
+      type: object
+      additionalProperties: false
+      required: [id, body, authorRole, createdAt]
+      properties:
+        id:
+          type: string
+        body:
+          type: string
+        authorRole:
+          type: string
+          description: The author's staff role (`support`, `ops`, `admin`); never their identity.
+        createdAt:
+          type: string
+          format: date-time
+    OrderNoteList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderNote"
+    SmsResendInput:
+      type: object
+      additionalProperties: false
+      required: [audience]
+      properties:
+        audience:
+          type: string
+          enum: [customer, recipient]
+    SmsResend:
+      type: object
+      additionalProperties: false
+      required: [event, audience]
+      properties:
+        event:
+          type: string
+          enum: [booked, in_transit, delivered, failed_attempt, returned]
+        audience:
+          type: string
+          enum: [customer, recipient]
   parameters:
     WebhookId:
       name: webhookId

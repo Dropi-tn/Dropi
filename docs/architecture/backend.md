@@ -23,31 +23,67 @@ artifacts/api-server/
   src/lib/pagination.ts     encodeCursor / decodeCursor for newest-first cursor pages (ADR 0006 §6)
   src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
   src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)
+  src/routes/v1/ops-order-actions.ts  GET /v1/ops/couriers, POST /v1/ops/orders/{id}/assignment and /status:
+                            ops/admin act on the courier's behalf (#158)
+  src/lib/orders/ops-actions.ts assignCourier (assign via applyTransition, or reassign under the version lock,
+                            audited `order.reassign`), setStatusAsOps, listActiveCouriers (#158)
+  src/routes/v1/ops-orders.ts  GET /v1/ops/orders: ops/admin order list, filters, masked contacts (#156)
+  src/lib/orders/ops-list.ts listOpsOrders(): newest change first, (updated_at, id) cursor, `asOf` with a 30 s
+                            overlap for `updatedSince` polling (#156)
   src/routes/v1/ops-contact-reveal.ts  POST /v1/ops/orders/{id}/contact-reveal: audited reveal for staff (#104)
   src/lib/privacy/          mask.ts: maskPhone/maskName/maskAddress for staff screens (lists show masked data by
                             default, #104); reveal.ts: revealOrderContact(), read + audit in one transaction
-  src/routes/v1/ops-cash.ts POST /v1/ops/orders/{id}/cash-collection, /cash-remittance, GET /v1/ops/cash-report:
-                            pilot cash on delivery, ops/admin, `pilot_cash` setting (#169)
+                            account.ts: exportAccountData, requestAccountDeletion (close + revoke at once),
+                            purgeDeletedAccounts after a 14-day grace period (#165); CLI src/cli/purge-deleted-accounts.ts
+  src/routes/v1/me-data.ts  GET /v1/me/export, POST /v1/me/deletion (#165)
+  src/routes/v1/ops-cash.ts POST /v1/ops/orders/{id}/cash-collection, /cash-remittance, GET /v1/ops/cash-report,
+                            GET /v1/ops/cash/orders (#449): pilot cash on delivery, ops/admin, `pilot_cash` setting
+                            (#169); GET /v1/ops/cash/closes,
+                            POST /v1/ops/cash/closes/{courierId}/{date}/declaration|confirmation (#180, `courier_cash`)
   src/lib/cash/             recordCashCollection (corrections need a reason, frozen once remitted), recordRemittance,
-                            dailyCashReport (Tunis day, per courier and per sender; fee deducted from the cash); audited
+                            dailyCashReport (Tunis day, per courier and per sender; fee deducted from the cash); audited.
+                            With `courier_cash` (#180): recordCourierCollection; ledger.ts posts each collection as a
+                            `cod_collected` journal (a correction = reversal + new journal), remittances as
+                            `cod_remitted`; closes.ts: declareClose,
+                            confirmClose (a second person, same count; posts `cash_handover`; a discrepancy is audited
+                            and logged at ERROR), closesForDay, eveningCloseCheck (scheduled `cashCloseCheck`, 21:30)
+  src/routes/v1/ops-shop-payouts.ts GET /v1/ops/shop-statement (+ /export CSV), POST /v1/ops/shops/{shopId}/payouts:
+                            ops/admin (#192); lib/payouts: statements from `payable:shop:<id>`, payouts as ledger journals
+                            (never above what is owed, advisory lock per shop, audited), `shop_payouts` setting
+  src/routes/v1/ops-anomalies.ts GET /v1/ops/anomalies: fraud-review signals, ops/admin (#108); logic in
+                            lib/fraud/anomalies.ts (cash shortfalls, uncollected COD, courier failure rate, repeated failures)
   src/lib/ledger/           double-entry cash ledger (#107, E2): postJournal (idempotent per key, accounts created on
                             first use), reverseJournal, accountBalance(s), closeDay, tunisBusinessDate; the rules
                             themselves are enforced by Postgres (migration 0023). Posting cash, fees, payouts: #180/#192/#210
+  src/lib/payments/stripe-webhook.ts Stripe webhook events (#111, ADR 0009), for the route of #207: verifyStripeEvent()
+                            (Stripe-Signature v1 HMAC over the raw body, constant-time, 5-minute tolerance, several
+                            secrets during a rotation); ingestStripeEvent() stores the event once in payment_events
+                            (allow-listed, non-personal fields only) and runs the effect in the same transaction:
+                            replays are no-ops, an amount/currency mismatch is audited and never applied
   src/lib/sms/               SMS sender (#164, ADR 0017): smsOutbox() = one outbox row per message (dedupe
                             order:<id>:<event>:<audience>); runSmsBatch() claims due rows (SKIP LOCKED, claim committed
                             before the provider call), never resends an unknown outcome, retries refusals with backoff,
                             daily cap; templates.ts (FR/EN GSM-7, AR, no address/name); provider.ts (Twilio adapter)
-  src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103)
+  src/routes/v1/support.ts  /v1/support/*: search by phone or code (masked), timeline, internal notes, SMS resend (#185)
+  src/lib/support/          searchOrders (phone expression indexes, migration 0025), listNotes/addNote, resendSms (audited)
+  src/routes/v1/courier.ts  /v1/courier/*: the courier app's shifts, jobs and status changes, role courier (#177)
+  src/lib/courier/          courierOf (active profile), start/endShift, listJobs, setJobStatus (open shift, delivery
+                            code via lib/tracking, then applyTransition) (#177)
+  src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103);
+                            ETag / If-None-Match → 304 for the polling tracking page (#161)
   src/lib/tracking/         link tokens (128-bit, SHA-256 stored, expire 7 days after the final status), delivery
                             codes (6 digits, scrypt-salted; 5 wrong → locked, 429, audited, ERROR log) (#103).
                             The SMS sender (#164) calls issueTrackingToken()/issueDeliveryCode() right before sending
   src/routes/v1/orders.ts   POST /v1/orders: book from a quote, Idempotency-Key required (#147); GET /v1/orders,
-                            /orders/{id}, /orders/{id}/events: own orders only, 404 otherwise (#148)
+                            /orders/{id}, /orders/{id}/events: own orders only, 404 otherwise (#148);
+                            POST /orders/{id}/cancel, /orders/{id}/reschedule before the cutoff (#153)
   src/lib/orders/           create-order.ts: booking in one transaction (slot claim, snapshots, quote price, first
                             event, outbox; #147); read.ts: owner-scoped list/get/timeline (#148); view.ts: the API `Order` shape; transitions.ts: the order lifecycle map (role × from → to, #143); apply-transition.ts:
                             applyTransition() — optimistic locking on orders.version, order_events row, outbox
                             messages and (staff) audit in one transaction; 409 `transition_not_allowed` /
-                            `stale_version` / `courier_unavailable`, 404 when the customer/courier isn't theirs
+                            `stale_version` / `courier_unavailable`, 404 when the customer/courier isn't theirs;
+                            a cancel gives the slot place back (#153); customer-changes.ts: cancel and reschedule
+                            until `change_cutoff_minutes` before the slot, place moved in one transaction (#153)
   src/lib/db-errors.ts      isUniqueViolation(): Postgres unique violations behind Drizzle errors
   src/lib/api-error.ts      ApiHttpError + unauthenticated() / forbidden() / notFound() (ADR 0006 bodies)
   src/lib/auth/             firebase.ts: lazy Admin SDK verifyIdToken; principal.ts: user + roles from Postgres;

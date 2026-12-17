@@ -10,9 +10,14 @@ import {
   useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
+  QueryClient,
   QueryFunction,
   QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -20,38 +25,69 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountDeletion,
+  AccountDeletionInput,
+  AccountExport,
   Address,
   AddressList,
+  AnomalyReport,
   ApiError,
   AppVersionUnsupportedResponse,
+  AssignCourierInput,
+  CancelOrderInput,
+  CashClose,
+  CashCloseDay,
   CashCollectionInput,
+  CashCountInput,
+  CashOrderDay,
   CashRemittanceInput,
   CashReport,
   ClientConfig,
   ClientErrorReport,
   ConflictResponse,
+  CourierCashCollectionInput,
+  CourierJobChange,
+  CourierJobList,
+  CourierShift,
+  CourierStatusInput,
   CreateAddressInput,
   CreateOrderInput,
   CreatePriceTableInput,
   CreateQuoteInput,
+  ExportShopStatementParams,
   ForbiddenResponse,
+  GetAnomalyReportParams,
   GetCashReportParams,
+  GetShopStatementParams,
   HealthStatus,
   ListAddressesParams,
+  ListCashClosesParams,
+  ListCashOrdersParams,
+  ListOpsOrdersParams,
   ListOrdersParams,
   ListPriceTablesParams,
   ListSlotsParams,
   Me,
   NotFoundResponse,
+  OpsCourierList,
+  OpsOrderChange,
+  OpsOrderList,
+  OpsStatusInput,
   Order,
   OrderCash,
   OrderEventList,
   OrderList,
+  OrderNote,
+  OrderNoteInput,
+  OrderNoteList,
+  OrderShare,
+  PickupFeeReversalInput,
   PriceTable,
   PriceTableList,
   ProvisionMeInput,
   Quote,
   ReplacePricesInput,
+  RescheduleOrderInput,
   RevealContactInput,
   RevealedContact,
   ShopApiCaller,
@@ -62,7 +98,14 @@ import type {
   ShopApiNotFoundResponse,
   ShopApiRateLimitedResponse,
   ShopApiUnauthenticatedResponse,
+  ShopPayout,
+  ShopPayoutInput,
+  ShopStatement,
   SlotList,
+  SmsResend,
+  SmsResendInput,
+  SupportOrderSearch,
+  SupportSearchInput,
   TrackedParcel,
   TrackingLookupInput,
   UnauthenticatedResponse,
@@ -83,10 +126,6 @@ import type {
 
 import { customFetch } from '../custom-fetch';
 import type { ErrorType , BodyType } from '../custom-fetch';
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-      type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -162,7 +201,7 @@ export const getHealthCheckQueryKey = () => {
     }
 
 
-export const getHealthCheckQueryOptions = <TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getHealthCheckQueryOptions = <TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -177,7 +216,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type HealthCheckQueryResult = NonNullable<Awaited<ReturnType<typeof healthCheck>>>
@@ -189,13 +228,49 @@ export type HealthCheckQueryError = ErrorType<unknown>
  * @summary Health check
  */
 export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof healthCheck>>,
+          TError,
+          Awaited<ReturnType<typeof healthCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns server health status
+ * @summary Health check
+ */
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof healthCheck>>,
+          TError,
+          Awaited<ReturnType<typeof healthCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns server health status
+ * @summary Health check
+ */
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns server health status
+ * @summary Health check
+ */
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getHealthCheckQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -240,7 +315,7 @@ export const getReadinessCheckQueryKey = () => {
     }
 
 
-export const getReadinessCheckQueryOptions = <TData = Awaited<ReturnType<typeof readinessCheck>>, TError = ErrorType<ApiError>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof readinessCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getReadinessCheckQueryOptions = <TData = Awaited<ReturnType<typeof readinessCheck>>, TError = ErrorType<ApiError>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readinessCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -255,7 +330,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof readinessCheck>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof readinessCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ReadinessCheckQueryResult = NonNullable<Awaited<ReturnType<typeof readinessCheck>>>
@@ -267,13 +342,49 @@ export type ReadinessCheckQueryError = ErrorType<ApiError>
  * @summary Readiness check
  */
 export function useReadinessCheck<TData = Awaited<ReturnType<typeof readinessCheck>>, TError = ErrorType<ApiError>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof readinessCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof readinessCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readinessCheck>>,
+          TError,
+          Awaited<ReturnType<typeof readinessCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Verifies the API can reach its database (PostgreSQL). Used by post-deploy smoke tests.
+ * @summary Readiness check
+ */
+export function useReadinessCheck<TData = Awaited<ReturnType<typeof readinessCheck>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readinessCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readinessCheck>>,
+          TError,
+          Awaited<ReturnType<typeof readinessCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Verifies the API can reach its database (PostgreSQL). Used by post-deploy smoke tests.
+ * @summary Readiness check
+ */
+export function useReadinessCheck<TData = Awaited<ReturnType<typeof readinessCheck>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readinessCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Verifies the API can reach its database (PostgreSQL). Used by post-deploy smoke tests.
+ * @summary Readiness check
+ */
+export function useReadinessCheck<TData = Awaited<ReturnType<typeof readinessCheck>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readinessCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getReadinessCheckQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -347,13 +458,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /** @summary Add an email address to the Dropi waitlist */
 export const useCreateWaitlistSignup = <TError = ErrorType<ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWaitlistSignup>>, TError,CreateWaitlistSignupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createWaitlistSignup>>,
         TError,
         CreateWaitlistSignupMutationVariables,
         TContext
       > => {
-      return useMutation(getCreateWaitlistSignupMutationOptions(options));
+      return useMutation(getCreateWaitlistSignupMutationOptions(options), queryClient);
     }
 
 export const getReportClientErrorUrl = () => {
@@ -423,13 +534,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useReportClientError = <TError = ErrorType<ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportClientError>>, TError,ReportClientErrorMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof reportClientError>>,
         TError,
         ReportClientErrorMutationVariables,
         TContext
       > => {
-      return useMutation(getReportClientErrorMutationOptions(options));
+      return useMutation(getReportClientErrorMutationOptions(options), queryClient);
     }
 
 export const getDownloadSellerGuideUrl = () => {
@@ -467,7 +578,7 @@ export const getDownloadSellerGuideQueryKey = () => {
     }
 
 
-export const getDownloadSellerGuideQueryOptions = <TData = Awaited<ReturnType<typeof downloadSellerGuide>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getDownloadSellerGuideQueryOptions = <TData = Awaited<ReturnType<typeof downloadSellerGuide>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -482,7 +593,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type DownloadSellerGuideQueryResult = NonNullable<Awaited<ReturnType<typeof downloadSellerGuide>>>
@@ -495,13 +606,52 @@ export type DownloadSellerGuideQueryError = ErrorType<unknown>
  * @summary Download the anti-returns guide as a PDF
  */
 export function useDownloadSellerGuide<TData = Awaited<ReturnType<typeof downloadSellerGuide>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadSellerGuide>>,
+          TError,
+          Awaited<ReturnType<typeof downloadSellerGuide>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Deprecated (#126): the landing page no longer links to it. Each download is logged (`event: deprecated_use`, `feature: seller_guide`) to measure remaining use before the endpoint is removed in a later, announced step (E1).
+ * @deprecated
+ * @summary Download the anti-returns guide as a PDF
+ */
+export function useDownloadSellerGuide<TData = Awaited<ReturnType<typeof downloadSellerGuide>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadSellerGuide>>,
+          TError,
+          Awaited<ReturnType<typeof downloadSellerGuide>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Deprecated (#126): the landing page no longer links to it. Each download is logged (`event: deprecated_use`, `feature: seller_guide`) to measure remaining use before the endpoint is removed in a later, announced step (E1).
+ * @deprecated
+ * @summary Download the anti-returns guide as a PDF
+ */
+export function useDownloadSellerGuide<TData = Awaited<ReturnType<typeof downloadSellerGuide>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Deprecated (#126): the landing page no longer links to it. Each download is logged (`event: deprecated_use`, `feature: seller_guide`) to measure remaining use before the endpoint is removed in a later, announced step (E1).
+ * @deprecated
+ * @summary Download the anti-returns guide as a PDF
+ */
+export function useDownloadSellerGuide<TData = Awaited<ReturnType<typeof downloadSellerGuide>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadSellerGuide>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getDownloadSellerGuideQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -546,7 +696,7 @@ export const getGetShopApiCallerQueryKey = () => {
     }
 
 
-export const getGetShopApiCallerQueryOptions = <TData = Awaited<ReturnType<typeof getShopApiCaller>>, TError = ErrorType<ApiError>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetShopApiCallerQueryOptions = <TData = Awaited<ReturnType<typeof getShopApiCaller>>, TError = ErrorType<ApiError>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -561,7 +711,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetShopApiCallerQueryResult = NonNullable<Awaited<ReturnType<typeof getShopApiCaller>>>
@@ -573,13 +723,49 @@ export type GetShopApiCallerQueryError = ErrorType<ApiError>
  * @summary The shop and scopes of the calling API key (#193)
  */
 export function useGetShopApiCaller<TData = Awaited<ReturnType<typeof getShopApiCaller>>, TError = ErrorType<ApiError>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopApiCaller>>,
+          TError,
+          Awaited<ReturnType<typeof getShopApiCaller>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Proves a key works. 401 `unauthenticated` (one generic message) for a missing, malformed, unknown or revoked key, or an inactive shop. 120 requests a minute per key.
+ * @summary The shop and scopes of the calling API key (#193)
+ */
+export function useGetShopApiCaller<TData = Awaited<ReturnType<typeof getShopApiCaller>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopApiCaller>>,
+          TError,
+          Awaited<ReturnType<typeof getShopApiCaller>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Proves a key works. 401 `unauthenticated` (one generic message) for a missing, malformed, unknown or revoked key, or an inactive shop. 120 requests a minute per key.
+ * @summary The shop and scopes of the calling API key (#193)
+ */
+export function useGetShopApiCaller<TData = Awaited<ReturnType<typeof getShopApiCaller>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Proves a key works. 401 `unauthenticated` (one generic message) for a missing, malformed, unknown or revoked key, or an inactive shop. 120 requests a minute per key.
+ * @summary The shop and scopes of the calling API key (#193)
+ */
+export function useGetShopApiCaller<TData = Awaited<ReturnType<typeof getShopApiCaller>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getShopApiCaller>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetShopApiCallerQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -624,7 +810,7 @@ export const getListWebhookSubscriptionsQueryKey = () => {
     }
 
 
-export const getListWebhookSubscriptionsQueryOptions = <TData = Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListWebhookSubscriptionsQueryOptions = <TData = Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -639,7 +825,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListWebhookSubscriptionsQueryResult = NonNullable<Awaited<ReturnType<typeof listWebhookSubscriptions>>>
@@ -651,13 +837,49 @@ export type ListWebhookSubscriptionsQueryError = ErrorType<ShopApiUnauthenticate
  * @summary The shop's webhook subscriptions (#194)
  */
 export function useListWebhookSubscriptions<TData = Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWebhookSubscriptions>>,
+          TError,
+          Awaited<ReturnType<typeof listWebhookSubscriptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Needs the `webhooks:manage` scope. Deleted subscriptions are not listed.
+ * @summary The shop's webhook subscriptions (#194)
+ */
+export function useListWebhookSubscriptions<TData = Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWebhookSubscriptions>>,
+          TError,
+          Awaited<ReturnType<typeof listWebhookSubscriptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Needs the `webhooks:manage` scope. Deleted subscriptions are not listed.
+ * @summary The shop's webhook subscriptions (#194)
+ */
+export function useListWebhookSubscriptions<TData = Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Needs the `webhooks:manage` scope. Deleted subscriptions are not listed.
+ * @summary The shop's webhook subscriptions (#194)
+ */
+export function useListWebhookSubscriptions<TData = Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhookSubscriptions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListWebhookSubscriptionsQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -735,13 +957,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useCreateWebhookSubscription = <TError = ErrorType<ApiError | ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWebhookSubscription>>, TError,CreateWebhookSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createWebhookSubscription>>,
         TError,
         CreateWebhookSubscriptionMutationVariables,
         TContext
       > => {
-      return useMutation(getCreateWebhookSubscriptionMutationOptions(options));
+      return useMutation(getCreateWebhookSubscriptionMutationOptions(options), queryClient);
     }
 
 export const getDeleteWebhookSubscriptionUrl = (webhookId: string,) => {
@@ -811,13 +1033,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useDeleteWebhookSubscription = <TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWebhookSubscription>>, TError,DeleteWebhookSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteWebhookSubscription>>,
         TError,
         DeleteWebhookSubscriptionMutationVariables,
         TContext
       > => {
-      return useMutation(getDeleteWebhookSubscriptionMutationOptions(options));
+      return useMutation(getDeleteWebhookSubscriptionMutationOptions(options), queryClient);
     }
 
 export const getRotateWebhookSecretUrl = (webhookId: string,) => {
@@ -887,13 +1109,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useRotateWebhookSecret = <TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rotateWebhookSecret>>, TError,RotateWebhookSecretMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof rotateWebhookSecret>>,
         TError,
         RotateWebhookSecretMutationVariables,
         TContext
       > => {
-      return useMutation(getRotateWebhookSecretMutationOptions(options));
+      return useMutation(getRotateWebhookSecretMutationOptions(options), queryClient);
     }
 
 export const getEnableWebhookSubscriptionUrl = (webhookId: string,) => {
@@ -963,13 +1185,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useEnableWebhookSubscription = <TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enableWebhookSubscription>>, TError,EnableWebhookSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof enableWebhookSubscription>>,
         TError,
         EnableWebhookSubscriptionMutationVariables,
         TContext
       > => {
-      return useMutation(getEnableWebhookSubscriptionMutationOptions(options));
+      return useMutation(getEnableWebhookSubscriptionMutationOptions(options), queryClient);
     }
 
 export const getListWebhookDeliveriesUrl = (webhookId: string,) => {
@@ -1006,7 +1228,7 @@ export const getListWebhookDeliveriesQueryKey = (webhookId: string,) => {
     }
 
 
-export const getListWebhookDeliveriesQueryOptions = <TData = Awaited<ReturnType<typeof listWebhookDeliveries>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(webhookId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListWebhookDeliveriesQueryOptions = <TData = Awaited<ReturnType<typeof listWebhookDeliveries>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(webhookId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1021,7 +1243,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: webhookId !== null && webhookId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, enabled: webhookId !== null && webhookId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListWebhookDeliveriesQueryResult = NonNullable<Awaited<ReturnType<typeof listWebhookDeliveries>>>
@@ -1033,13 +1255,49 @@ export type ListWebhookDeliveriesQueryError = ErrorType<ShopApiUnauthenticatedRe
  * @summary Delivery attempts of the last 30 days, newest first (#194)
  */
 export function useListWebhookDeliveries<TData = Awaited<ReturnType<typeof listWebhookDeliveries>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(
- webhookId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ webhookId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWebhookDeliveries>>,
+          TError,
+          Awaited<ReturnType<typeof listWebhookDeliveries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Needs the `webhooks:manage` scope. Metadata only, no bodies. At most the latest 100.
+ * @summary Delivery attempts of the last 30 days, newest first (#194)
+ */
+export function useListWebhookDeliveries<TData = Awaited<ReturnType<typeof listWebhookDeliveries>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(
+ webhookId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWebhookDeliveries>>,
+          TError,
+          Awaited<ReturnType<typeof listWebhookDeliveries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Needs the `webhooks:manage` scope. Metadata only, no bodies. At most the latest 100.
+ * @summary Delivery attempts of the last 30 days, newest first (#194)
+ */
+export function useListWebhookDeliveries<TData = Awaited<ReturnType<typeof listWebhookDeliveries>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(
+ webhookId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Needs the `webhooks:manage` scope. Metadata only, no bodies. At most the latest 100.
+ * @summary Delivery attempts of the last 30 days, newest first (#194)
+ */
+export function useListWebhookDeliveries<TData = Awaited<ReturnType<typeof listWebhookDeliveries>>, TError = ErrorType<ShopApiUnauthenticatedResponse | ShopApiMissingScopeResponse | ShopApiNotFoundResponse | ShopApiRateLimitedResponse | WebhooksUnavailableResponse>>(
+ webhookId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhookDeliveries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListWebhookDeliveriesQueryOptions(webhookId,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1083,7 +1341,7 @@ export const getGetMeQueryKey = () => {
     }
 
 
-export const getGetMeQueryOptions = <TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetMeQueryOptions = <TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1098,7 +1356,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>
@@ -1107,13 +1365,40 @@ export type GetMeQueryError = ErrorType<UnauthenticatedResponse | ForbiddenRespo
 
 /** @summary The signed-in user, with roles from the database */
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMe>>,
+          TError,
+          Awaited<ReturnType<typeof getMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The signed-in user, with roles from the database */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMe>>,
+          TError,
+          Awaited<ReturnType<typeof getMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The signed-in user, with roles from the database */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The signed-in user, with roles from the database */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMeQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1191,13 +1476,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useProvisionMe = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ApiError | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof provisionMe>>, TError,ProvisionMeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof provisionMe>>,
         TError,
         ProvisionMeMutationVariables,
         TContext
       > => {
-      return useMutation(getProvisionMeMutationOptions(options));
+      return useMutation(getProvisionMeMutationOptions(options), queryClient);
     }
 
 export const getUpdateMeUrl = () => {
@@ -1263,13 +1548,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /** @summary Update the signed-in user's preferences */
 export const useUpdateMe = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,UpdateMeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateMe>>,
         TError,
         UpdateMeMutationVariables,
         TContext
       > => {
-      return useMutation(getUpdateMeMutationOptions(options));
+      return useMutation(getUpdateMeMutationOptions(options), queryClient);
     }
 
 export const getGetConfigUrl = () => {
@@ -1306,7 +1591,7 @@ export const getGetConfigQueryKey = () => {
     }
 
 
-export const getGetConfigQueryOptions = <TData = Awaited<ReturnType<typeof getConfig>>, TError = ErrorType<UnauthenticatedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetConfigQueryOptions = <TData = Awaited<ReturnType<typeof getConfig>>, TError = ErrorType<UnauthenticatedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1321,7 +1606,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getConfig>>>
@@ -1333,13 +1618,49 @@ export type GetConfigQueryError = ErrorType<UnauthenticatedResponse>
  * @summary Client-visible feature flags and settings
  */
 export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TError = ErrorType<UnauthenticatedResponse>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getConfig>>,
+          TError,
+          Awaited<ReturnType<typeof getConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Public (no sign-in; App Check still applies in production). Only the keys marked client-visible in the server registry (ADR 0012). Flags are UI hints: the API checks them again on every guarded route. Values are at most 60 s old.
+ * @summary Client-visible feature flags and settings
+ */
+export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TError = ErrorType<UnauthenticatedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getConfig>>,
+          TError,
+          Awaited<ReturnType<typeof getConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Public (no sign-in; App Check still applies in production). Only the keys marked client-visible in the server registry (ADR 0012). Flags are UI hints: the API checks them again on every guarded route. Values are at most 60 s old.
+ * @summary Client-visible feature flags and settings
+ */
+export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TError = ErrorType<UnauthenticatedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Public (no sign-in; App Check still applies in production). Only the keys marked client-visible in the server registry (ADR 0012). Flags are UI hints: the API checks them again on every guarded route. Values are at most 60 s old.
+ * @summary Client-visible feature flags and settings
+ */
+export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TError = ErrorType<UnauthenticatedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetConfigQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1384,7 +1705,7 @@ export const getListZonesQueryKey = () => {
     }
 
 
-export const getListZonesQueryOptions = <TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse | AppVersionUnsupportedResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListZonesQueryOptions = <TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse | AppVersionUnsupportedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1399,7 +1720,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListZonesQueryResult = NonNullable<Awaited<ReturnType<typeof listZones>>>
@@ -1411,13 +1732,49 @@ export type ListZonesQueryError = ErrorType<UnauthenticatedResponse | AppVersion
  * @summary Active delivery zones
  */
 export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse | AppVersionUnsupportedResponse>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listZones>>,
+          TError,
+          Awaited<ReturnType<typeof listZones>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Public (no sign-in; App Check still applies in production). A small reference list, not paginated, sorted for display. Cacheable for 5 minutes.
+ * @summary Active delivery zones
+ */
+export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listZones>>,
+          TError,
+          Awaited<ReturnType<typeof listZones>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Public (no sign-in; App Check still applies in production). A small reference list, not paginated, sorted for display. Cacheable for 5 minutes.
+ * @summary Active delivery zones
+ */
+export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Public (no sign-in; App Check still applies in production). A small reference list, not paginated, sorted for display. Cacheable for 5 minutes.
+ * @summary Active delivery zones
+ */
+export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorType<UnauthenticatedResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListZonesQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1469,7 +1826,7 @@ export const getListSlotsQueryKey = (params?: ListSlotsParams,) => {
     }
 
 
-export const getListSlotsQueryOptions = <TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(params: ListSlotsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListSlotsQueryOptions = <TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(params: ListSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1484,7 +1841,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListSlotsQueryResult = NonNullable<Awaited<ReturnType<typeof listSlots>>>
@@ -1496,13 +1853,49 @@ export type ListSlotsQueryError = ErrorType<ValidationFailedResponse | Unauthent
  * @summary Upcoming pickup slots of a zone on a day, with remaining capacity
  */
 export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
- params: ListSlotsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ params: ListSlotsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSlots>>,
+          TError,
+          Awaited<ReturnType<typeof listSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time) and later than now, sorted by start. Full slots are included with `remaining: 0`. Cacheable for 30 seconds; booking re-checks capacity.
+ * @summary Upcoming pickup slots of a zone on a day, with remaining capacity
+ */
+export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: ListSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSlots>>,
+          TError,
+          Awaited<ReturnType<typeof listSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time) and later than now, sorted by start. Full slots are included with `remaining: 0`. Cacheable for 30 seconds; booking re-checks capacity.
+ * @summary Upcoming pickup slots of a zone on a day, with remaining capacity
+ */
+export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: ListSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time) and later than now, sorted by start. Full slots are included with `remaining: 0`. Cacheable for 30 seconds; booking re-checks capacity.
+ * @summary Upcoming pickup slots of a zone on a day, with remaining capacity
+ */
+export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: ListSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSlots>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListSlotsQueryOptions(params,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1553,7 +1946,7 @@ export const getListPriceTablesQueryKey = (params?: ListPriceTablesParams,) => {
     }
 
 
-export const getListPriceTablesQueryOptions = <TData = Awaited<ReturnType<typeof listPriceTables>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListPriceTablesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListPriceTablesQueryOptions = <TData = Awaited<ReturnType<typeof listPriceTables>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListPriceTablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1568,7 +1961,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListPriceTablesQueryResult = NonNullable<Awaited<ReturnType<typeof listPriceTables>>>
@@ -1577,13 +1970,40 @@ export type ListPriceTablesQueryError = ErrorType<ValidationFailedResponse | Una
 
 /** @summary Price tables, newest first (#140) */
 export function useListPriceTables<TData = Awaited<ReturnType<typeof listPriceTables>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
- params?: ListPriceTablesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ params: undefined |  ListPriceTablesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPriceTables>>,
+          TError,
+          Awaited<ReturnType<typeof listPriceTables>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Price tables, newest first (#140) */
+export function useListPriceTables<TData = Awaited<ReturnType<typeof listPriceTables>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListPriceTablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPriceTables>>,
+          TError,
+          Awaited<ReturnType<typeof listPriceTables>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Price tables, newest first (#140) */
+export function useListPriceTables<TData = Awaited<ReturnType<typeof listPriceTables>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListPriceTablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Price tables, newest first (#140) */
+export function useListPriceTables<TData = Awaited<ReturnType<typeof listPriceTables>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListPriceTablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceTables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListPriceTablesQueryOptions(params,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1661,13 +2081,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useCreatePriceTable = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPriceTable>>, TError,CreatePriceTableMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createPriceTable>>,
         TError,
         CreatePriceTableMutationVariables,
         TContext
       > => {
-      return useMutation(getCreatePriceTableMutationOptions(options));
+      return useMutation(getCreatePriceTableMutationOptions(options), queryClient);
     }
 
 export const getGetPriceTableUrl = (id: string,) => {
@@ -1703,7 +2123,7 @@ export const getGetPriceTableQueryKey = (id: string,) => {
     }
 
 
-export const getGetPriceTableQueryOptions = <TData = Awaited<ReturnType<typeof getPriceTable>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetPriceTableQueryOptions = <TData = Awaited<ReturnType<typeof getPriceTable>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1718,7 +2138,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetPriceTableQueryResult = NonNullable<Awaited<ReturnType<typeof getPriceTable>>>
@@ -1727,13 +2147,40 @@ export type GetPriceTableQueryError = ErrorType<UnauthenticatedResponse | Forbid
 
 /** @summary A price table with all its cells (#140) */
 export function useGetPriceTable<TData = Awaited<ReturnType<typeof getPriceTable>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
- id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPriceTable>>,
+          TError,
+          Awaited<ReturnType<typeof getPriceTable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A price table with all its cells (#140) */
+export function useGetPriceTable<TData = Awaited<ReturnType<typeof getPriceTable>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPriceTable>>,
+          TError,
+          Awaited<ReturnType<typeof getPriceTable>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A price table with all its cells (#140) */
+export function useGetPriceTable<TData = Awaited<ReturnType<typeof getPriceTable>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary A price table with all its cells (#140) */
+export function useGetPriceTable<TData = Awaited<ReturnType<typeof getPriceTable>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPriceTable>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPriceTableQueryOptions(id,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1812,13 +2259,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useReplacePriceTablePrices = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replacePriceTablePrices>>, TError,ReplacePriceTablePricesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof replacePriceTablePrices>>,
         TError,
         ReplacePriceTablePricesMutationVariables,
         TContext
       > => {
-      return useMutation(getReplacePriceTablePricesMutationOptions(options));
+      return useMutation(getReplacePriceTablePricesMutationOptions(options), queryClient);
     }
 
 export const getActivatePriceTableUrl = (id: string,) => {
@@ -1888,13 +2335,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useActivatePriceTable = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activatePriceTable>>, TError,ActivatePriceTableMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof activatePriceTable>>,
         TError,
         ActivatePriceTableMutationVariables,
         TContext
       > => {
-      return useMutation(getActivatePriceTableMutationOptions(options));
+      return useMutation(getActivatePriceTableMutationOptions(options), queryClient);
     }
 
 export const getRevealOrderContactUrl = (id: string,) => {
@@ -1965,13 +2412,166 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useRevealOrderContact = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revealOrderContact>>, TError,RevealOrderContactMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof revealOrderContact>>,
         TError,
         RevealOrderContactMutationVariables,
         TContext
       > => {
-      return useMutation(getRevealOrderContactMutationOptions(options));
+      return useMutation(getRevealOrderContactMutationOptions(options), queryClient);
+    }
+
+export const getRecordPickupFeeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/orders/${id}/pickup-fee`
+}
+
+/**
+ * For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Record that the sender paid the delivery price at pickup (#464)
+ */
+export const recordPickupFee = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
+
+  return customFetch<OrderCash>(getRecordPickupFeeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRecordPickupFeeMutationKey = () => ['recordPickupFee'] as const;
+
+export const getRecordPickupFeeMutationOptions = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordPickupFee>>, TError,RecordPickupFeeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordPickupFee>>, TError,RecordPickupFeeMutationVariables, TContext> => {
+
+const mutationKey = getRecordPickupFeeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordPickupFee>>, RecordPickupFeeMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  recordPickupFee(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordPickupFeeMutationResult = NonNullable<Awaited<ReturnType<typeof recordPickupFee>>>
+
+    export type RecordPickupFeeMutationError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError>
+    export type RecordPickupFeeMutationVariables = {id: string}
+
+    /**
+ * For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Record that the sender paid the delivery price at pickup (#464)
+ */
+export const useRecordPickupFee = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordPickupFee>>, TError,RecordPickupFeeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordPickupFee>>,
+        TError,
+        RecordPickupFeeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordPickupFeeMutationOptions(options), queryClient);
+    }
+
+export const getReversePickupFeeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/orders/${id}/pickup-fee/reversal`
+}
+
+/**
+ * Ops correction (E2): needs a `reason` code. It reverses the `fee_collected` ledger journal (with `courier_cash` on) and is audited (`order.fee_reversed`). If the delivery cash is already recorded, the fee is taken from it again. 409 `no_pickup_fee` or `already_remitted`. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Reverse a fee recorded at pickup by mistake (#464)
+ */
+export const reversePickupFee = async (id: string,
+    pickupFeeReversalInput: PickupFeeReversalInput, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
+
+  return customFetch<OrderCash>(getReversePickupFeeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pickupFeeReversalInput)
+  }
+);}
+
+
+
+
+
+export const getReversePickupFeeMutationKey = () => ['reversePickupFee'] as const;
+
+export const getReversePickupFeeMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reversePickupFee>>, TError,ReversePickupFeeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reversePickupFee>>, TError,ReversePickupFeeMutationVariables, TContext> => {
+
+const mutationKey = getReversePickupFeeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reversePickupFee>>, ReversePickupFeeMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  reversePickupFee(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReversePickupFeeMutationResult = NonNullable<Awaited<ReturnType<typeof reversePickupFee>>>
+    export type ReversePickupFeeMutationBody = BodyType<PickupFeeReversalInput>
+    export type ReversePickupFeeMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError>
+    export type ReversePickupFeeMutationVariables = {id: string;data: BodyType<PickupFeeReversalInput>}
+
+    /**
+ * Ops correction (E2): needs a `reason` code. It reverses the `fee_collected` ledger journal (with `courier_cash` on) and is audited (`order.fee_reversed`). If the delivery cash is already recorded, the fee is taken from it again. 409 `no_pickup_fee` or `already_remitted`. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Reverse a fee recorded at pickup by mistake (#464)
+ */
+export const useReversePickupFee = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reversePickupFee>>, TError,ReversePickupFeeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reversePickupFee>>,
+        TError,
+        ReversePickupFeeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReversePickupFeeMutationOptions(options), queryClient);
     }
 
 export const getRecordCashCollectionUrl = (id: string,) => {
@@ -2042,13 +2642,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useRecordCashCollection = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCashCollection>>, TError,RecordCashCollectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof recordCashCollection>>,
         TError,
         RecordCashCollectionMutationVariables,
         TContext
       > => {
-      return useMutation(getRecordCashCollectionMutationOptions(options));
+      return useMutation(getRecordCashCollectionMutationOptions(options), queryClient);
     }
 
 export const getRecordCashRemittanceUrl = (id: string,) => {
@@ -2119,14 +2719,575 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useRecordCashRemittance = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCashRemittance>>, TError,RecordCashRemittanceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof recordCashRemittance>>,
         TError,
         RecordCashRemittanceMutationVariables,
         TContext
       > => {
-      return useMutation(getRecordCashRemittanceMutationOptions(options));
+      return useMutation(getRecordCashRemittanceMutationOptions(options), queryClient);
     }
+
+export const getGetShopStatementUrl = (params: GetShopStatementParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/shop-statement?${stringifiedParams}` : `/api/v1/ops/shop-statement`
+}
+
+/**
+ * What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
+ * @summary A shop's cash-on-delivery statement for a period, from the ledger (#192)
+ */
+export const getShopStatement = async (params: GetShopStatementParams, options?: Parameters<typeof customFetch>[1]): Promise<ShopStatement> => {
+
+  return customFetch<ShopStatement>(getGetShopStatementUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopStatementQueryKey = (params?: GetShopStatementParams,) => {
+    return [
+    `/api/v1/ops/shop-statement`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetShopStatementQueryOptions = <TData = Awaited<ReturnType<typeof getShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(params: GetShopStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getShopStatement>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopStatementQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopStatement>>> = ({ signal }) => getShopStatement(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopStatement>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetShopStatementQueryResult = NonNullable<Awaited<ReturnType<typeof getShopStatement>>>
+export type GetShopStatementQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
+ * @summary A shop's cash-on-delivery statement for a period, from the ledger (#192)
+ */
+export function useGetShopStatement<TData = Awaited<ReturnType<typeof getShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: GetShopStatementParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getShopStatement>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopStatement>>,
+          TError,
+          Awaited<ReturnType<typeof getShopStatement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
+ * @summary A shop's cash-on-delivery statement for a period, from the ledger (#192)
+ */
+export function useGetShopStatement<TData = Awaited<ReturnType<typeof getShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: GetShopStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getShopStatement>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShopStatement>>,
+          TError,
+          Awaited<ReturnType<typeof getShopStatement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
+ * @summary A shop's cash-on-delivery statement for a period, from the ledger (#192)
+ */
+export function useGetShopStatement<TData = Awaited<ReturnType<typeof getShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: GetShopStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getShopStatement>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
+ * @summary A shop's cash-on-delivery statement for a period, from the ledger (#192)
+ */
+export function useGetShopStatement<TData = Awaited<ReturnType<typeof getShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: GetShopStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getShopStatement>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetShopStatementQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getExportShopStatementUrl = (params: ExportShopStatementParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/shop-statement/export?${stringifiedParams}` : `/api/v1/ops/shop-statement/export`
+}
+
+/**
+ * CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement: `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts in dinars with 3 decimals. Roles `ops`, `admin`.
+ * @summary The same statement as CSV (#192)
+ */
+export const exportShopStatement = async (params: ExportShopStatementParams, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+  return customFetch<string>(getExportShopStatementUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportShopStatementQueryKey = (params?: ExportShopStatementParams,) => {
+    return [
+    `/api/v1/ops/shop-statement/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportShopStatementQueryOptions = <TData = Awaited<ReturnType<typeof exportShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(params: ExportShopStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportShopStatement>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportShopStatementQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportShopStatement>>> = ({ signal }) => exportShopStatement(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportShopStatement>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportShopStatementQueryResult = NonNullable<Awaited<ReturnType<typeof exportShopStatement>>>
+export type ExportShopStatementQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement: `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts in dinars with 3 decimals. Roles `ops`, `admin`.
+ * @summary The same statement as CSV (#192)
+ */
+export function useExportShopStatement<TData = Awaited<ReturnType<typeof exportShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: ExportShopStatementParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportShopStatement>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportShopStatement>>,
+          TError,
+          Awaited<ReturnType<typeof exportShopStatement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement: `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts in dinars with 3 decimals. Roles `ops`, `admin`.
+ * @summary The same statement as CSV (#192)
+ */
+export function useExportShopStatement<TData = Awaited<ReturnType<typeof exportShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: ExportShopStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportShopStatement>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportShopStatement>>,
+          TError,
+          Awaited<ReturnType<typeof exportShopStatement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement: `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts in dinars with 3 decimals. Roles `ops`, `admin`.
+ * @summary The same statement as CSV (#192)
+ */
+export function useExportShopStatement<TData = Awaited<ReturnType<typeof exportShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: ExportShopStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportShopStatement>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CSV (UTF-8, comma-separated, header row) of GET /v1/ops/shop-statement: `business_date,kind,order_code,amount_tnd,owed_tnd`, an opening and a closing row, amounts in dinars with 3 decimals. Roles `ops`, `admin`.
+ * @summary The same statement as CSV (#192)
+ */
+export function useExportShopStatement<TData = Awaited<ReturnType<typeof exportShopStatement>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ params: ExportShopStatementParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportShopStatement>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportShopStatementQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRecordShopPayoutUrl = (shopId: string,) => {
+
+
+
+
+  return `/api/v1/ops/shops/${shopId}/payouts`
+}
+
+/**
+ * Records money paid to the shop outside the app (bank transfer or cash) as a ledger journal (`shop_payout`: debit `payable:shop:<shopId>`, credit `cash:dropi`) on today's business day in Tunis, audited. Never more than what is owed now (409 `amount_above_balance`, with `details.owedMillimes`), and not on a closed day (409 `day_closed`). Requires an `Idempotency-Key`. 503 `unavailable` (`details.reason = payouts_disabled`) while the `shop_payouts` setting is off. Roles `ops`, `admin`.
+ * @summary Record a payout made to a shop (#192)
+ */
+export const recordShopPayout = async (shopId: string,
+    shopPayoutInput: ShopPayoutInput, options?: Parameters<typeof customFetch>[1]): Promise<ShopPayout> => {
+
+  return customFetch<ShopPayout>(getRecordShopPayoutUrl(shopId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shopPayoutInput)
+  }
+);}
+
+
+
+
+
+export const getRecordShopPayoutMutationKey = () => ['recordShopPayout'] as const;
+
+export const getRecordShopPayoutMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordShopPayout>>, TError,RecordShopPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordShopPayout>>, TError,RecordShopPayoutMutationVariables, TContext> => {
+
+const mutationKey = getRecordShopPayoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordShopPayout>>, RecordShopPayoutMutationVariables> = (props) => {
+          const {shopId,data} = props ?? {};
+
+          return  recordShopPayout(shopId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordShopPayoutMutationResult = NonNullable<Awaited<ReturnType<typeof recordShopPayout>>>
+    export type RecordShopPayoutMutationBody = BodyType<ShopPayoutInput>
+    export type RecordShopPayoutMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type RecordShopPayoutMutationVariables = {shopId: string;data: BodyType<ShopPayoutInput>}
+
+    /**
+ * Records money paid to the shop outside the app (bank transfer or cash) as a ledger journal (`shop_payout`: debit `payable:shop:<shopId>`, credit `cash:dropi`) on today's business day in Tunis, audited. Never more than what is owed now (409 `amount_above_balance`, with `details.owedMillimes`), and not on a closed day (409 `day_closed`). Requires an `Idempotency-Key`. 503 `unavailable` (`details.reason = payouts_disabled`) while the `shop_payouts` setting is off. Roles `ops`, `admin`.
+ * @summary Record a payout made to a shop (#192)
+ */
+export const useRecordShopPayout = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordShopPayout>>, TError,RecordShopPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordShopPayout>>,
+        TError,
+        RecordShopPayoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordShopPayoutMutationOptions(options), queryClient);
+    }
+
+export const getGetAnomalyReportUrl = (params: GetAnomalyReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/anomalies?${stringifiedParams}` : `/api/v1/ops/anomalies`
+}
+
+/**
+ * Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+ * @summary Courier and cash anomalies of a period, for fraud review (#108)
+ */
+export const getAnomalyReport = async (params: GetAnomalyReportParams, options?: Parameters<typeof customFetch>[1]): Promise<AnomalyReport> => {
+
+  return customFetch<AnomalyReport>(getGetAnomalyReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAnomalyReportQueryKey = (params?: GetAnomalyReportParams,) => {
+    return [
+    `/api/v1/ops/anomalies`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnomalyReportQueryOptions = <TData = Awaited<ReturnType<typeof getAnomalyReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params: GetAnomalyReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnomalyReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnomalyReport>>> = ({ signal }) => getAnomalyReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnomalyReportQueryResult = NonNullable<Awaited<ReturnType<typeof getAnomalyReport>>>
+export type GetAnomalyReportQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+ * @summary Courier and cash anomalies of a period, for fraud review (#108)
+ */
+export function useGetAnomalyReport<TData = Awaited<ReturnType<typeof getAnomalyReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params: GetAnomalyReportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnomalyReport>>,
+          TError,
+          Awaited<ReturnType<typeof getAnomalyReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+ * @summary Courier and cash anomalies of a period, for fraud review (#108)
+ */
+export function useGetAnomalyReport<TData = Awaited<ReturnType<typeof getAnomalyReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params: GetAnomalyReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnomalyReport>>,
+          TError,
+          Awaited<ReturnType<typeof getAnomalyReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+ * @summary Courier and cash anomalies of a period, for fraud review (#108)
+ */
+export function useGetAnomalyReport<TData = Awaited<ReturnType<typeof getAnomalyReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params: GetAnomalyReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signals for a human to review, never automatic sanctions: an order with repeated failed attempts (`repeated_failed_attempts`), a courier whose failed attempts are both many and a large share of their deliveries (`courier_failure_rate`), cash recorded below the amount to collect (`cash_shortfall`), and a delivered cash-on-delivery order with no cash recorded a day later (`cash_not_collected`). The thresholds in force are in the answer. Business days `from`..`to` in Tunis, at most 31. Roles `ops`, `admin`.
+ * @summary Courier and cash anomalies of a period, for fraud review (#108)
+ */
+export function useGetAnomalyReport<TData = Awaited<ReturnType<typeof getAnomalyReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params: GetAnomalyReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnomalyReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnomalyReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListCashOrdersUrl = (params: ListCashOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/cash/orders?${stringifiedParams}` : `/api/v1/ops/cash/orders`
+}
+
+/**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export const listCashOrders = async (params: ListCashOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<CashOrderDay> => {
+
+  return customFetch<CashOrderDay>(getListCashOrdersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCashOrdersQueryKey = (params?: ListCashOrdersParams,) => {
+    return [
+    `/api/v1/ops/cash/orders`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCashOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listCashOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(params: ListCashOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCashOrdersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCashOrders>>> = ({ signal }) => listCashOrders(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCashOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listCashOrders>>>
+export type ListCashOrdersQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>
+
+
+/**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export function useListCashOrders<TData = Awaited<ReturnType<typeof listCashOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashOrdersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCashOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listCashOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export function useListCashOrders<TData = Awaited<ReturnType<typeof listCashOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCashOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listCashOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export function useListCashOrders<TData = Awaited<ReturnType<typeof listCashOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * @summary Cash-on-delivery orders delivered on a day, with their cash state (#449)
+ */
+export function useListCashOrders<TData = Awaited<ReturnType<typeof listCashOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCashOrdersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetCashReportUrl = (params: GetCashReportParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -2169,7 +3330,7 @@ export const getGetCashReportQueryKey = (params?: GetCashReportParams,) => {
     }
 
 
-export const getGetCashReportQueryOptions = <TData = Awaited<ReturnType<typeof getCashReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(params: GetCashReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetCashReportQueryOptions = <TData = Awaited<ReturnType<typeof getCashReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(params: GetCashReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2184,7 +3345,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetCashReportQueryResult = NonNullable<Awaited<ReturnType<typeof getCashReport>>>
@@ -2196,13 +3357,49 @@ export type GetCashReportQueryError = ErrorType<ValidationFailedResponse | Unaut
  * @summary Daily cash report per courier and per sender (#169)
  */
 export function useGetCashReport<TData = Awaited<ReturnType<typeof getCashReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
- params: GetCashReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ params: GetCashReportParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCashReport>>,
+          TError,
+          Awaited<ReturnType<typeof getCashReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Collections recorded on one day in Tunis time, grouped per courier and per sender, with the delivery fees kept, the amounts due to senders and what was already remitted. The totals are the sums of the recorded collections. Roles `ops`, `admin`.
+ * @summary Daily cash report per courier and per sender (#169)
+ */
+export function useGetCashReport<TData = Awaited<ReturnType<typeof getCashReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: GetCashReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCashReport>>,
+          TError,
+          Awaited<ReturnType<typeof getCashReport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Collections recorded on one day in Tunis time, grouped per courier and per sender, with the delivery fees kept, the amounts due to senders and what was already remitted. The totals are the sums of the recorded collections. Roles `ops`, `admin`.
+ * @summary Daily cash report per courier and per sender (#169)
+ */
+export function useGetCashReport<TData = Awaited<ReturnType<typeof getCashReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: GetCashReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Collections recorded on one day in Tunis time, grouped per courier and per sender, with the delivery fees kept, the amounts due to senders and what was already remitted. The totals are the sums of the recorded collections. Roles `ops`, `admin`.
+ * @summary Daily cash report per courier and per sender (#169)
+ */
+export function useGetCashReport<TData = Awaited<ReturnType<typeof getCashReport>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: GetCashReportParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCashReport>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetCashReportQueryOptions(params,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -2212,6 +3409,674 @@ export function useGetCashReport<TData = Awaited<ReturnType<typeof getCashReport
 
 
 
+
+export const getListCashClosesUrl = (params: ListCashClosesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/cash/closes?${stringifiedParams}` : `/api/v1/ops/cash/closes`
+}
+
+/**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export const listCashCloses = async (params: ListCashClosesParams, options?: Parameters<typeof customFetch>[1]): Promise<CashCloseDay> => {
+
+  return customFetch<CashCloseDay>(getListCashClosesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCashClosesQueryKey = (params?: ListCashClosesParams,) => {
+    return [
+    `/api/v1/ops/cash/closes`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCashClosesQueryOptions = <TData = Awaited<ReturnType<typeof listCashCloses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>>(params: ListCashClosesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCashClosesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCashCloses>>> = ({ signal }) => listCashCloses(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCashClosesQueryResult = NonNullable<Awaited<ReturnType<typeof listCashCloses>>>
+export type ListCashClosesQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+
+
+/**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export function useListCashCloses<TData = Awaited<ReturnType<typeof listCashCloses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashClosesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCashCloses>>,
+          TError,
+          Awaited<ReturnType<typeof listCashCloses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export function useListCashCloses<TData = Awaited<ReturnType<typeof listCashCloses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashClosesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCashCloses>>,
+          TError,
+          Awaited<ReturnType<typeof listCashCloses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export function useListCashCloses<TData = Awaited<ReturnType<typeof listCashCloses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashClosesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Couriers' cash closes for a day (#180)
+ */
+export function useListCashCloses<TData = Awaited<ReturnType<typeof listCashCloses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>>(
+ params: ListCashClosesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCashCloses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCashClosesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeclareCashCloseUrl = (courierId: string,
+    date: string,) => {
+
+
+
+
+  return `/api/v1/ops/cash/closes/${courierId}/${date}/declaration`
+}
+
+/**
+ * For couriers without the app (pilot): ops declare the counted cash for the courier's day. Until confirmed, declaring again replaces it (409 `already_confirmed` afterwards). The declarer cannot confirm. Audited (`cash.close_declared`). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Declare a courier's handed-over cash on their behalf (#180)
+ */
+export const declareCashClose = async (courierId: string,
+    date: string,
+    cashCountInput: CashCountInput, options?: Parameters<typeof customFetch>[1]): Promise<CashClose> => {
+
+  return customFetch<CashClose>(getDeclareCashCloseUrl(courierId,date),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cashCountInput)
+  }
+);}
+
+
+
+
+
+export const getDeclareCashCloseMutationKey = () => ['declareCashClose'] as const;
+
+export const getDeclareCashCloseMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declareCashClose>>, TError,DeclareCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof declareCashClose>>, TError,DeclareCashCloseMutationVariables, TContext> => {
+
+const mutationKey = getDeclareCashCloseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof declareCashClose>>, DeclareCashCloseMutationVariables> = (props) => {
+          const {courierId,date,data} = props ?? {};
+
+          return  declareCashClose(courierId,date,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeclareCashCloseMutationResult = NonNullable<Awaited<ReturnType<typeof declareCashClose>>>
+    export type DeclareCashCloseMutationBody = BodyType<CashCountInput>
+    export type DeclareCashCloseMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type DeclareCashCloseMutationVariables = {courierId: string;date: string;data: BodyType<CashCountInput>}
+
+    /**
+ * For couriers without the app (pilot): ops declare the counted cash for the courier's day. Until confirmed, declaring again replaces it (409 `already_confirmed` afterwards). The declarer cannot confirm. Audited (`cash.close_declared`). Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Declare a courier's handed-over cash on their behalf (#180)
+ */
+export const useDeclareCashClose = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declareCashClose>>, TError,DeclareCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof declareCashClose>>,
+        TError,
+        DeclareCashCloseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeclareCashCloseMutationOptions(options), queryClient);
+    }
+
+export const getConfirmCashCloseUrl = (courierId: string,
+    date: string,) => {
+
+
+
+
+  return `/api/v1/ops/cash/closes/${courierId}/${date}/confirmation`
+}
+
+/**
+ * Dual confirmation: a second person (never the declarer, 409 `same_person`) counts again and sends the same amount (409 `counts_differ` otherwise; nothing declared: 409 `not_declared`). Fixes the expected amount (the courier's ledger balance up to that day) and the discrepancy, and posts the `cash_handover` journal. Final: confirming again with the same amount returns the same close; another amount answers 409 `already_confirmed`. A discrepancy is audited as `cash.close_discrepancy` and raises the error alert. A refused ledger posting answers 409 `ledger_day_closed`. Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Confirm a courier's close with a second count (#180)
+ */
+export const confirmCashClose = async (courierId: string,
+    date: string,
+    cashCountInput: CashCountInput, options?: Parameters<typeof customFetch>[1]): Promise<CashClose> => {
+
+  return customFetch<CashClose>(getConfirmCashCloseUrl(courierId,date),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cashCountInput)
+  }
+);}
+
+
+
+
+
+export const getConfirmCashCloseMutationKey = () => ['confirmCashClose'] as const;
+
+export const getConfirmCashCloseMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCashClose>>, TError,ConfirmCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmCashClose>>, TError,ConfirmCashCloseMutationVariables, TContext> => {
+
+const mutationKey = getConfirmCashCloseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmCashClose>>, ConfirmCashCloseMutationVariables> = (props) => {
+          const {courierId,date,data} = props ?? {};
+
+          return  confirmCashClose(courierId,date,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmCashCloseMutationResult = NonNullable<Awaited<ReturnType<typeof confirmCashClose>>>
+    export type ConfirmCashCloseMutationBody = BodyType<CashCountInput>
+    export type ConfirmCashCloseMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type ConfirmCashCloseMutationVariables = {courierId: string;date: string;data: BodyType<CashCountInput>}
+
+    /**
+ * Dual confirmation: a second person (never the declarer, 409 `same_person`) counts again and sends the same amount (409 `counts_differ` otherwise; nothing declared: 409 `not_declared`). Fixes the expected amount (the courier's ledger balance up to that day) and the discrepancy, and posts the `cash_handover` journal. Final: confirming again with the same amount returns the same close; another amount answers 409 `already_confirmed`. A discrepancy is audited as `cash.close_discrepancy` and raises the error alert. A refused ledger posting answers 409 `ledger_day_closed`. Roles `ops`, `admin`; behind the `courier_cash` setting.
+ * @summary Confirm a courier's close with a second count (#180)
+ */
+export const useConfirmCashClose = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmCashClose>>, TError,ConfirmCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmCashClose>>,
+        TError,
+        ConfirmCashCloseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmCashCloseMutationOptions(options), queryClient);
+    }
+
+export const getListOpsOrdersUrl = (params?: ListOpsOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/orders?${stringifiedParams}` : `/api/v1/ops/orders`
+}
+
+/**
+ * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
+ * @summary All orders for the ops console, filtered, with masked contacts (#156)
+ */
+export const listOpsOrders = async (params?: ListOpsOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<OpsOrderList> => {
+
+  return customFetch<OpsOrderList>(getListOpsOrdersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOpsOrdersQueryKey = (params?: ListOpsOrdersParams,) => {
+    return [
+    `/api/v1/ops/orders`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOpsOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listOpsOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListOpsOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpsOrdersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpsOrders>>> = ({ signal }) => listOpsOrders(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOpsOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listOpsOrders>>>
+export type ListOpsOrdersQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
+ * @summary All orders for the ops console, filtered, with masked contacts (#156)
+ */
+export function useListOpsOrders<TData = Awaited<ReturnType<typeof listOpsOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params: undefined |  ListOpsOrdersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpsOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listOpsOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
+ * @summary All orders for the ops console, filtered, with masked contacts (#156)
+ */
+export function useListOpsOrders<TData = Awaited<ReturnType<typeof listOpsOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOpsOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpsOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listOpsOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
+ * @summary All orders for the ops console, filtered, with masked contacts (#156)
+ */
+export function useListOpsOrders<TData = Awaited<ReturnType<typeof listOpsOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOpsOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every customer's orders, most recently changed first (`updatedAt`, then `id`), for the ops console (#159). Names and phones are masked (initials, country code and last 3 digits; no street, landmark or coordinates); the full details come only from the audited `contact-reveal`. Filters combine with AND. For cheap polling, keep the `asOf` of the first page of a refresh and send it as `updatedSince` next time: you get the orders changed since then (with a safety overlap, so the same order can come back; keep the one with the highest `version`). Roles `ops`, `admin`.
+ * @summary All orders for the ops console, filtered, with masked contacts (#156)
+ */
+export function useListOpsOrders<TData = Awaited<ReturnType<typeof listOpsOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOpsOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOpsOrdersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListOpsCouriersUrl = () => {
+
+
+
+
+  return `/api/v1/ops/couriers`
+}
+
+/**
+ * The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the ops console. Phones are not listed (ops call couriers from their own contacts). Roles `ops`, `admin`.
+ * @summary Active couriers ops can assign orders to (#158)
+ */
+export const listOpsCouriers = async ( options?: Parameters<typeof customFetch>[1]): Promise<OpsCourierList> => {
+
+  return customFetch<OpsCourierList>(getListOpsCouriersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOpsCouriersQueryKey = () => {
+    return [
+    `/api/v1/ops/couriers`
+    ] as const;
+    }
+
+
+export const getListOpsCouriersQueryOptions = <TData = Awaited<ReturnType<typeof listOpsCouriers>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCouriers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpsCouriersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpsCouriers>>> = ({ signal }) => listOpsCouriers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpsCouriers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOpsCouriersQueryResult = NonNullable<Awaited<ReturnType<typeof listOpsCouriers>>>
+export type ListOpsCouriersQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the ops console. Phones are not listed (ops call couriers from their own contacts). Roles `ops`, `admin`.
+ * @summary Active couriers ops can assign orders to (#158)
+ */
+export function useListOpsCouriers<TData = Awaited<ReturnType<typeof listOpsCouriers>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCouriers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpsCouriers>>,
+          TError,
+          Awaited<ReturnType<typeof listOpsCouriers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the ops console. Phones are not listed (ops call couriers from their own contacts). Roles `ops`, `admin`.
+ * @summary Active couriers ops can assign orders to (#158)
+ */
+export function useListOpsCouriers<TData = Awaited<ReturnType<typeof listOpsCouriers>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCouriers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpsCouriers>>,
+          TError,
+          Awaited<ReturnType<typeof listOpsCouriers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the ops console. Phones are not listed (ops call couriers from their own contacts). Roles `ops`, `admin`.
+ * @summary Active couriers ops can assign orders to (#158)
+ */
+export function useListOpsCouriers<TData = Awaited<ReturnType<typeof listOpsCouriers>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCouriers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The active couriers of the ops-assisted pilot (#157), by name, for the assign action of the ops console. Phones are not listed (ops call couriers from their own contacts). Roles `ops`, `admin`.
+ * @summary Active couriers ops can assign orders to (#158)
+ */
+export function useListOpsCouriers<TData = Awaited<ReturnType<typeof listOpsCouriers>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCouriers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOpsCouriersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAssignOrderCourierUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/orders/${id}/assignment`
+}
+
+/**
+ * A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet) moves to the other courier and keeps its status. Send the `version` you read: if the order changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
+ * @summary Assign or reassign an order's courier, audited (#158)
+ */
+export const assignOrderCourier = async (id: string,
+    assignCourierInput: AssignCourierInput, options?: Parameters<typeof customFetch>[1]): Promise<OpsOrderChange> => {
+
+  return customFetch<OpsOrderChange>(getAssignOrderCourierUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(assignCourierInput)
+  }
+);}
+
+
+
+
+
+export const getAssignOrderCourierMutationKey = () => ['assignOrderCourier'] as const;
+
+export const getAssignOrderCourierMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignOrderCourier>>, TError,AssignOrderCourierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignOrderCourier>>, TError,AssignOrderCourierMutationVariables, TContext> => {
+
+const mutationKey = getAssignOrderCourierMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignOrderCourier>>, AssignOrderCourierMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  assignOrderCourier(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignOrderCourierMutationResult = NonNullable<Awaited<ReturnType<typeof assignOrderCourier>>>
+    export type AssignOrderCourierMutationBody = BodyType<AssignCourierInput>
+    export type AssignOrderCourierMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type AssignOrderCourierMutationVariables = {id: string;data: BodyType<AssignCourierInput>}
+
+    /**
+ * A `booked` order becomes `assigned` to the courier. An `assigned` order (not picked up yet) moves to the other courier and keeps its status. Send the `version` you read: if the order changed since, 409 `conflict` with `details.reason = stale_version`, so of two concurrent assignments exactly one wins. Other 409 reasons: `transition_not_allowed` (any other status), `courier_unavailable` (unknown or inactive courier), `already_assigned` (same courier). Audited (`order.status` or `order.reassign`). Roles `ops`, `admin`.
+ * @summary Assign or reassign an order's courier, audited (#158)
+ */
+export const useAssignOrderCourier = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignOrderCourier>>, TError,AssignOrderCourierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof assignOrderCourier>>,
+        TError,
+        AssignOrderCourierMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAssignOrderCourierMutationOptions(options), queryClient);
+    }
+
+export const getSetOrderStatusAsOpsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/orders/${id}/status`
+}
+
+/**
+ * When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+ * @summary Change an order's status on a courier's or customer's behalf, audited (#158)
+ */
+export const setOrderStatusAsOps = async (id: string,
+    opsStatusInput: OpsStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<OpsOrderChange> => {
+
+  return customFetch<OpsOrderChange>(getSetOrderStatusAsOpsUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(opsStatusInput)
+  }
+);}
+
+
+
+
+
+export const getSetOrderStatusAsOpsMutationKey = () => ['setOrderStatusAsOps'] as const;
+
+export const getSetOrderStatusAsOpsMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setOrderStatusAsOps>>, TError,SetOrderStatusAsOpsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setOrderStatusAsOps>>, TError,SetOrderStatusAsOpsMutationVariables, TContext> => {
+
+const mutationKey = getSetOrderStatusAsOpsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setOrderStatusAsOps>>, SetOrderStatusAsOpsMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setOrderStatusAsOps(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetOrderStatusAsOpsMutationResult = NonNullable<Awaited<ReturnType<typeof setOrderStatusAsOps>>>
+    export type SetOrderStatusAsOpsMutationBody = BodyType<OpsStatusInput>
+    export type SetOrderStatusAsOpsMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type SetOrderStatusAsOpsMutationVariables = {id: string;data: BodyType<OpsStatusInput>}
+
+    /**
+ * When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+ * @summary Change an order's status on a courier's or customer's behalf, audited (#158)
+ */
+export const useSetOrderStatusAsOps = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setOrderStatusAsOps>>, TError,SetOrderStatusAsOpsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setOrderStatusAsOps>>,
+        TError,
+        SetOrderStatusAsOpsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetOrderStatusAsOpsMutationOptions(options), queryClient);
+    }
 
 export const getListAddressesUrl = (params?: ListAddressesParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -2253,7 +4118,7 @@ export const getListAddressesQueryKey = (params?: ListAddressesParams,) => {
     }
 
 
-export const getListAddressesQueryOptions = <TData = Awaited<ReturnType<typeof listAddresses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListAddressesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListAddressesQueryOptions = <TData = Awaited<ReturnType<typeof listAddresses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListAddressesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2268,7 +4133,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListAddressesQueryResult = NonNullable<Awaited<ReturnType<typeof listAddresses>>>
@@ -2277,13 +4142,40 @@ export type ListAddressesQueryError = ErrorType<ValidationFailedResponse | Unaut
 
 /** @summary The signed-in user's addresses, newest first (#136) */
 export function useListAddresses<TData = Awaited<ReturnType<typeof listAddresses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
- params?: ListAddressesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ params: undefined |  ListAddressesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAddresses>>,
+          TError,
+          Awaited<ReturnType<typeof listAddresses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The signed-in user's addresses, newest first (#136) */
+export function useListAddresses<TData = Awaited<ReturnType<typeof listAddresses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListAddressesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAddresses>>,
+          TError,
+          Awaited<ReturnType<typeof listAddresses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The signed-in user's addresses, newest first (#136) */
+export function useListAddresses<TData = Awaited<ReturnType<typeof listAddresses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListAddressesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The signed-in user's addresses, newest first (#136) */
+export function useListAddresses<TData = Awaited<ReturnType<typeof listAddresses>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListAddressesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAddresses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListAddressesQueryOptions(params,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -2361,13 +4253,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useCreateAddress = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAddress>>, TError,CreateAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createAddress>>,
         TError,
         CreateAddressMutationVariables,
         TContext
       > => {
-      return useMutation(getCreateAddressMutationOptions(options));
+      return useMutation(getCreateAddressMutationOptions(options), queryClient);
     }
 
 export const getGetAddressUrl = (id: string,) => {
@@ -2403,7 +4295,7 @@ export const getGetAddressQueryKey = (id: string,) => {
     }
 
 
-export const getGetAddressQueryOptions = <TData = Awaited<ReturnType<typeof getAddress>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetAddressQueryOptions = <TData = Awaited<ReturnType<typeof getAddress>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2418,7 +4310,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetAddressQueryResult = NonNullable<Awaited<ReturnType<typeof getAddress>>>
@@ -2427,13 +4319,40 @@ export type GetAddressQueryError = ErrorType<UnauthenticatedResponse | Forbidden
 
 /** @summary One of the signed-in user's addresses (#136) */
 export function useGetAddress<TData = Awaited<ReturnType<typeof getAddress>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
- id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAddress>>,
+          TError,
+          Awaited<ReturnType<typeof getAddress>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary One of the signed-in user's addresses (#136) */
+export function useGetAddress<TData = Awaited<ReturnType<typeof getAddress>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAddress>>,
+          TError,
+          Awaited<ReturnType<typeof getAddress>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary One of the signed-in user's addresses (#136) */
+export function useGetAddress<TData = Awaited<ReturnType<typeof getAddress>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary One of the signed-in user's addresses (#136) */
+export function useGetAddress<TData = Awaited<ReturnType<typeof getAddress>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAddress>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAddressQueryOptions(id,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -2512,13 +4431,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useUpdateAddress = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAddress>>, TError,UpdateAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateAddress>>,
         TError,
         UpdateAddressMutationVariables,
         TContext
       > => {
-      return useMutation(getUpdateAddressMutationOptions(options));
+      return useMutation(getUpdateAddressMutationOptions(options), queryClient);
     }
 
 export const getDeleteAddressUrl = (id: string,) => {
@@ -2588,13 +4507,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useDeleteAddress = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAddress>>, TError,DeleteAddressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteAddress>>,
         TError,
         DeleteAddressMutationVariables,
         TContext
       > => {
-      return useMutation(getDeleteAddressMutationOptions(options));
+      return useMutation(getDeleteAddressMutationOptions(options), queryClient);
     }
 
 export const getListShopApiKeysUrl = (shopId: string,) => {
@@ -2631,7 +4550,7 @@ export const getListShopApiKeysQueryKey = (shopId: string,) => {
     }
 
 
-export const getListShopApiKeysQueryOptions = <TData = Awaited<ReturnType<typeof listShopApiKeys>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(shopId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListShopApiKeysQueryOptions = <TData = Awaited<ReturnType<typeof listShopApiKeys>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(shopId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2646,7 +4565,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: shopId !== null && shopId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, enabled: shopId !== null && shopId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListShopApiKeysQueryResult = NonNullable<Awaited<ReturnType<typeof listShopApiKeys>>>
@@ -2658,13 +4577,49 @@ export type ListShopApiKeysQueryError = ErrorType<UnauthenticatedResponse | Forb
  * @summary List a shop's API keys, newest first (#193)
  */
 export function useListShopApiKeys<TData = Awaited<ReturnType<typeof listShopApiKeys>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
- shopId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ shopId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listShopApiKeys>>,
+          TError,
+          Awaited<ReturnType<typeof listShopApiKeys>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For members of the shop (`shop_member` of that shop) and admins; anyone else gets 404. Includes revoked keys. The key itself is never returned, only its `prefix`.
+ * @summary List a shop's API keys, newest first (#193)
+ */
+export function useListShopApiKeys<TData = Awaited<ReturnType<typeof listShopApiKeys>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ shopId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listShopApiKeys>>,
+          TError,
+          Awaited<ReturnType<typeof listShopApiKeys>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For members of the shop (`shop_member` of that shop) and admins; anyone else gets 404. Includes revoked keys. The key itself is never returned, only its `prefix`.
+ * @summary List a shop's API keys, newest first (#193)
+ */
+export function useListShopApiKeys<TData = Awaited<ReturnType<typeof listShopApiKeys>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ shopId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For members of the shop (`shop_member` of that shop) and admins; anyone else gets 404. Includes revoked keys. The key itself is never returned, only its `prefix`.
+ * @summary List a shop's API keys, newest first (#193)
+ */
+export function useListShopApiKeys<TData = Awaited<ReturnType<typeof listShopApiKeys>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ shopId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShopApiKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListShopApiKeysQueryOptions(shopId,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -2743,13 +4698,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useCreateShopApiKey = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopApiKey>>, TError,CreateShopApiKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createShopApiKey>>,
         TError,
         CreateShopApiKeyMutationVariables,
         TContext
       > => {
-      return useMutation(getCreateShopApiKeyMutationOptions(options));
+      return useMutation(getCreateShopApiKeyMutationOptions(options), queryClient);
     }
 
 export const getRevokeShopApiKeyUrl = (shopId: string,
@@ -2821,13 +4776,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useRevokeShopApiKey = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeShopApiKey>>, TError,RevokeShopApiKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof revokeShopApiKey>>,
         TError,
         RevokeShopApiKeyMutationVariables,
         TContext
       > => {
-      return useMutation(getRevokeShopApiKeyMutationOptions(options));
+      return useMutation(getRevokeShopApiKeyMutationOptions(options), queryClient);
     }
 
 export const getCreateQuoteUrl = () => {
@@ -2897,13 +4852,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useCreateQuote = <TError = ErrorType<ApiError | UnauthenticatedResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createQuote>>, TError,CreateQuoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createQuote>>,
         TError,
         CreateQuoteMutationVariables,
         TContext
       > => {
-      return useMutation(getCreateQuoteMutationOptions(options));
+      return useMutation(getCreateQuoteMutationOptions(options), queryClient);
     }
 
 export const getListOrdersUrl = (params?: ListOrdersParams,) => {
@@ -2946,7 +4901,7 @@ export const getListOrdersQueryKey = (params?: ListOrdersParams,) => {
     }
 
 
-export const getListOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2961,7 +4916,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listOrders>>>
@@ -2970,13 +4925,40 @@ export type ListOrdersQueryError = ErrorType<ValidationFailedResponse | Unauthen
 
 /** @summary The signed-in user's orders, newest first (#148) */
 export function useListOrders<TData = Awaited<ReturnType<typeof listOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
- params?: ListOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ params: undefined |  ListOrdersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The signed-in user's orders, newest first (#148) */
+export function useListOrders<TData = Awaited<ReturnType<typeof listOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The signed-in user's orders, newest first (#148) */
+export function useListOrders<TData = Awaited<ReturnType<typeof listOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The signed-in user's orders, newest first (#148) */
+export function useListOrders<TData = Awaited<ReturnType<typeof listOrders>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListOrdersQueryOptions(params,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -3054,13 +5036,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useCreateOrder = <TError = ErrorType<ApiError | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrder>>, TError,CreateOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createOrder>>,
         TError,
         CreateOrderMutationVariables,
         TContext
       > => {
-      return useMutation(getCreateOrderMutationOptions(options));
+      return useMutation(getCreateOrderMutationOptions(options), queryClient);
     }
 
 export const getGetOrderUrl = (id: string,) => {
@@ -3097,7 +5079,7 @@ export const getGetOrderQueryKey = (id: string,) => {
     }
 
 
-export const getGetOrderQueryOptions = <TData = Awaited<ReturnType<typeof getOrder>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetOrderQueryOptions = <TData = Awaited<ReturnType<typeof getOrder>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -3112,7 +5094,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetOrderQueryResult = NonNullable<Awaited<ReturnType<typeof getOrder>>>
@@ -3124,13 +5106,49 @@ export type GetOrderQueryError = ErrorType<UnauthenticatedResponse | ForbiddenRe
  * @summary One of the signed-in user's orders (#148)
  */
 export function useGetOrder<TData = Awaited<ReturnType<typeof getOrder>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
- id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOrder>>,
+          TError,
+          Awaited<ReturnType<typeof getOrder>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Another user's order answers 404, like a missing one.
+ * @summary One of the signed-in user's orders (#148)
+ */
+export function useGetOrder<TData = Awaited<ReturnType<typeof getOrder>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOrder>>,
+          TError,
+          Awaited<ReturnType<typeof getOrder>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Another user's order answers 404, like a missing one.
+ * @summary One of the signed-in user's orders (#148)
+ */
+export function useGetOrder<TData = Awaited<ReturnType<typeof getOrder>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Another user's order answers 404, like a missing one.
+ * @summary One of the signed-in user's orders (#148)
+ */
+export function useGetOrder<TData = Awaited<ReturnType<typeof getOrder>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrder>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetOrderQueryOptions(id,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -3140,6 +5158,236 @@ export function useGetOrder<TData = Awaited<ReturnType<typeof getOrder>>, TError
 
 
 
+
+export const getCancelOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}/cancel`
+}
+
+/**
+ * Allowed while the order is `booked` or `assigned` and until `changeCutoffMinutes` (from `/v1/config`) before its pickup slot starts. The slot place is released in the same transaction. Send the `version` you read. 409 `conflict` with `details.reason`: `cutoff_passed`, `transition_not_allowed` (picked up or final), `stale_version`.
+ * @summary Cancel one's own order before pickup (#153)
+ */
+export const cancelOrder = async (id: string,
+    cancelOrderInput: CancelOrderInput, options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
+
+  return customFetch<Order>(getCancelOrderUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cancelOrderInput)
+  }
+);}
+
+
+
+
+
+export const getCancelOrderMutationKey = () => ['cancelOrder'] as const;
+
+export const getCancelOrderMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelOrder>>, TError,CancelOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelOrder>>, TError,CancelOrderMutationVariables, TContext> => {
+
+const mutationKey = getCancelOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelOrder>>, CancelOrderMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  cancelOrder(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelOrderMutationResult = NonNullable<Awaited<ReturnType<typeof cancelOrder>>>
+    export type CancelOrderMutationBody = BodyType<CancelOrderInput>
+    export type CancelOrderMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type CancelOrderMutationVariables = {id: string;data: BodyType<CancelOrderInput>}
+
+    /**
+ * Allowed while the order is `booked` or `assigned` and until `changeCutoffMinutes` (from `/v1/config`) before its pickup slot starts. The slot place is released in the same transaction. Send the `version` you read. 409 `conflict` with `details.reason`: `cutoff_passed`, `transition_not_allowed` (picked up or final), `stale_version`.
+ * @summary Cancel one's own order before pickup (#153)
+ */
+export const useCancelOrder = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelOrder>>, TError,CancelOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelOrder>>,
+        TError,
+        CancelOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelOrderMutationOptions(options), queryClient);
+    }
+
+export const getShareOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}/share`
+}
+
+/**
+ * Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token and a **new** 6-digit delivery code: the previous code stops working and its attempt counter resets; earlier tracking links keep working. Allowed while the order is `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409 `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep the code in clear text; a retry simply issues a newer code. The response is shown once and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+ * @summary Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024)
+ */
+export const shareOrder = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderShare> => {
+
+  return customFetch<OrderShare>(getShareOrderUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getShareOrderMutationKey = () => ['shareOrder'] as const;
+
+export const getShareOrderMutationOptions = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareOrder>>, TError,ShareOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof shareOrder>>, TError,ShareOrderMutationVariables, TContext> => {
+
+const mutationKey = getShareOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shareOrder>>, ShareOrderMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  shareOrder(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShareOrderMutationResult = NonNullable<Awaited<ReturnType<typeof shareOrder>>>
+
+    export type ShareOrderMutationError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type ShareOrderMutationVariables = {id: string}
+
+    /**
+ * Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token and a **new** 6-digit delivery code: the previous code stops working and its attempt counter resets; earlier tracking links keep working. Allowed while the order is `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409 `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep the code in clear text; a retry simply issues a newer code. The response is shown once and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+ * @summary Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024)
+ */
+export const useShareOrder = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareOrder>>, TError,ShareOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof shareOrder>>,
+        TError,
+        ShareOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getShareOrderMutationOptions(options), queryClient);
+    }
+
+export const getRescheduleOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/orders/${id}/reschedule`
+}
+
+/**
+ * Allowed while the order is `booked` (not yet given to a courier) and until `changeCutoffMinutes` before its current slot starts. The new slot must be in the pickup zone and start after the cutoff too (400 `validation_failed`, `details.invalid = ["slotId"]`; `details.reason = slot_too_soon` when it starts within `changeCutoffMinutes`). The place moves from the old slot to the new one in one transaction. 409 `conflict` with `details.reason`: `cutoff_passed`, `not_reschedulable` (assigned or later), `slot_full`, `stale_version`.
+ * @summary Move one's own order to another pickup slot (#153)
+ */
+export const rescheduleOrder = async (id: string,
+    rescheduleOrderInput: RescheduleOrderInput, options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
+
+  return customFetch<Order>(getRescheduleOrderUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rescheduleOrderInput)
+  }
+);}
+
+
+
+
+
+export const getRescheduleOrderMutationKey = () => ['rescheduleOrder'] as const;
+
+export const getRescheduleOrderMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rescheduleOrder>>, TError,RescheduleOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rescheduleOrder>>, TError,RescheduleOrderMutationVariables, TContext> => {
+
+const mutationKey = getRescheduleOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rescheduleOrder>>, RescheduleOrderMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rescheduleOrder(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RescheduleOrderMutationResult = NonNullable<Awaited<ReturnType<typeof rescheduleOrder>>>
+    export type RescheduleOrderMutationBody = BodyType<RescheduleOrderInput>
+    export type RescheduleOrderMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type RescheduleOrderMutationVariables = {id: string;data: BodyType<RescheduleOrderInput>}
+
+    /**
+ * Allowed while the order is `booked` (not yet given to a courier) and until `changeCutoffMinutes` before its current slot starts. The new slot must be in the pickup zone and start after the cutoff too (400 `validation_failed`, `details.invalid = ["slotId"]`; `details.reason = slot_too_soon` when it starts within `changeCutoffMinutes`). The place moves from the old slot to the new one in one transaction. 409 `conflict` with `details.reason`: `cutoff_passed`, `not_reschedulable` (assigned or later), `slot_full`, `stale_version`.
+ * @summary Move one's own order to another pickup slot (#153)
+ */
+export const useRescheduleOrder = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rescheduleOrder>>, TError,RescheduleOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rescheduleOrder>>,
+        TError,
+        RescheduleOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRescheduleOrderMutationOptions(options), queryClient);
+    }
 
 export const getListOrderEventsUrl = (id: string,) => {
 
@@ -3174,7 +5422,7 @@ export const getListOrderEventsQueryKey = (id: string,) => {
     }
 
 
-export const getListOrderEventsQueryOptions = <TData = Awaited<ReturnType<typeof listOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListOrderEventsQueryOptions = <TData = Awaited<ReturnType<typeof listOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -3189,7 +5437,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListOrderEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listOrderEvents>>>
@@ -3198,13 +5446,40 @@ export type ListOrderEventsQueryError = ErrorType<UnauthenticatedResponse | Forb
 
 /** @summary The status history of one of the signed-in user's orders, oldest first (#148) */
 export function useListOrderEvents<TData = Awaited<ReturnType<typeof listOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
- id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOrderEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listOrderEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The status history of one of the signed-in user's orders, oldest first (#148) */
+export function useListOrderEvents<TData = Awaited<ReturnType<typeof listOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOrderEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listOrderEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The status history of one of the signed-in user's orders, oldest first (#148) */
+export function useListOrderEvents<TData = Awaited<ReturnType<typeof listOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary The status history of one of the signed-in user's orders, oldest first (#148) */
+export function useListOrderEvents<TData = Awaited<ReturnType<typeof listOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrderEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListOrderEventsQueryOptions(id,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -3224,7 +5499,7 @@ export const getTrackParcelUrl = () => {
 }
 
 /**
- * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot and the status timeline; never names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address.
+ * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot, the status timeline, the courier's first name while a courier carries the parcel and the recipient's initials (#161); never full names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address. The answer has an `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed (the tracking page polls; a list of tags, `*` and weak `W/` tags are accepted). The generated client (`customFetch`) throws `ApiError` for a 304 because it is not `ok`: callers treat `ApiError` with `status === 304` as "keep the current data".
  * @summary Follow a parcel with the token from the recipient's SMS link
  */
 export const trackParcel = async (trackingLookupInput: TrackingLookupInput, options?: Parameters<typeof customFetch>[1]): Promise<TrackedParcel> => {
@@ -3244,7 +5519,7 @@ export const trackParcel = async (trackingLookupInput: TrackingLookupInput, opti
 
 export const getTrackParcelMutationKey = () => ['trackParcel'] as const;
 
-export const getTrackParcelMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
+export const getTrackParcelMutationOptions = <TError = ErrorType<void | ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackParcel>>, TError,TrackParcelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof trackParcel>>, TError,TrackParcelMutationVariables, TContext> => {
 
@@ -3273,21 +5548,1241 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TrackParcelMutationResult = NonNullable<Awaited<ReturnType<typeof trackParcel>>>
     export type TrackParcelMutationBody = BodyType<TrackingLookupInput>
-    export type TrackParcelMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>
+    export type TrackParcelMutationError = ErrorType<void | ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>
     export type TrackParcelMutationVariables = {data: BodyType<TrackingLookupInput>}
 
     /**
- * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot and the status timeline; never names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address.
+ * Public (no sign-in; App Check still applies in production). The token travels in the body, not the URL, so request logs never hold it. Answers the agreed minimum: code, status, zones, pickup slot, the status timeline, the courier's first name while a courier carries the parcel and the recipient's initials (#161); never full names, phones or addresses. An unknown, malformed or expired token (links stop working 7 days after the final status) answers 404. Rate-limited per IP address. The answer has an `ETag`; send it back in `If-None-Match` to get 304 without a body while nothing changed (the tracking page polls; a list of tags, `*` and weak `W/` tags are accepted). The generated client (`customFetch`) throws `ApiError` for a 304 because it is not `ok`: callers treat `ApiError` with `status === 304` as "keep the current data".
  * @summary Follow a parcel with the token from the recipient's SMS link
  */
-export const useTrackParcel = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
+export const useTrackParcel = <TError = ErrorType<void | ValidationFailedResponse | UnauthenticatedResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackParcel>>, TError,TrackParcelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof trackParcel>>,
         TError,
         TrackParcelMutationVariables,
         TContext
       > => {
-      return useMutation(getTrackParcelMutationOptions(options));
+      return useMutation(getTrackParcelMutationOptions(options), queryClient);
+    }
+
+export const getDeleteMeUrl = () => {
+
+
+
+
+  return `/api/v1/me/deletion`
+}
+
+/**
+ * Needs `{"confirm": true}`. Signs the user out everywhere at once and closes the account: from now on every call answers 401. Personal data is anonymised after a 14-day grace period (support can still restore the account until then): phone number, addresses and quotes are removed and the Firebase sign-in is deleted. Orders and cash records stay as the retention register requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for staff or courier accounts (`staff_account`: an admin removes those). Needs a recent sign-in (#417): a token whose `auth_time` is more than 5 minutes old answers 401 `unauthenticated` with `details.reason = reauth_required`; re-authenticate (SMS code), refresh the ID token and retry.
+ * @summary Delete the signed-in user's account (#165)
+ */
+export const deleteMe = async (accountDeletionInput: AccountDeletionInput, options?: Parameters<typeof customFetch>[1]): Promise<AccountDeletion> => {
+
+  return customFetch<AccountDeletion>(getDeleteMeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(accountDeletionInput)
+  }
+);}
+
+
+
+
+
+export const getDeleteMeMutationKey = () => ['deleteMe'] as const;
+
+export const getDeleteMeMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMe>>, TError,DeleteMeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteMe>>, TError,DeleteMeMutationVariables, TContext> => {
+
+const mutationKey = getDeleteMeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteMe>>, DeleteMeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteMe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteMeMutationResult = NonNullable<Awaited<ReturnType<typeof deleteMe>>>
+    export type DeleteMeMutationBody = BodyType<AccountDeletionInput>
+    export type DeleteMeMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type DeleteMeMutationVariables = {data: BodyType<AccountDeletionInput>}
+
+    /**
+ * Needs `{"confirm": true}`. Signs the user out everywhere at once and closes the account: from now on every call answers 401. Personal data is anonymised after a 14-day grace period (support can still restore the account until then): phone number, addresses and quotes are removed and the Firebase sign-in is deleted. Orders and cash records stay as the retention register requires (anonymised after 12 months). Refused with 409 `conflict` while an order is not finished (`details.reason = orders_in_progress`: cancel it or wait for delivery) and for staff or courier accounts (`staff_account`: an admin removes those). Needs a recent sign-in (#417): a token whose `auth_time` is more than 5 minutes old answers 401 `unauthenticated` with `details.reason = reauth_required`; re-authenticate (SMS code), refresh the ID token and retry.
+ * @summary Delete the signed-in user's account (#165)
+ */
+export const useDeleteMe = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMe>>, TError,DeleteMeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteMe>>,
+        TError,
+        DeleteMeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteMeMutationOptions(options), queryClient);
+    }
+
+export const getExportMyDataUrl = () => {
+
+
+
+
+  return `/api/v1/me/export`
+}
+
+/**
+ * The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
+ * @summary Download everything Dropi stores about the signed-in user (#165)
+ */
+export const exportMyData = async ( options?: Parameters<typeof customFetch>[1]): Promise<AccountExport> => {
+
+  return customFetch<AccountExport>(getExportMyDataUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportMyDataQueryKey = () => {
+    return [
+    `/api/v1/me/export`
+    ] as const;
+    }
+
+
+export const getExportMyDataQueryOptions = <TData = Awaited<ReturnType<typeof exportMyData>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMyData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportMyDataQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportMyData>>> = ({ signal }) => exportMyData({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportMyData>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportMyDataQueryResult = NonNullable<Awaited<ReturnType<typeof exportMyData>>>
+export type ExportMyDataQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>
+
+
+/**
+ * The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
+ * @summary Download everything Dropi stores about the signed-in user (#165)
+ */
+export function useExportMyData<TData = Awaited<ReturnType<typeof exportMyData>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMyData>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportMyData>>,
+          TError,
+          Awaited<ReturnType<typeof exportMyData>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
+ * @summary Download everything Dropi stores about the signed-in user (#165)
+ */
+export function useExportMyData<TData = Awaited<ReturnType<typeof exportMyData>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMyData>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportMyData>>,
+          TError,
+          Awaited<ReturnType<typeof exportMyData>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
+ * @summary Download everything Dropi stores about the signed-in user (#165)
+ */
+export function useExportMyData<TData = Awaited<ReturnType<typeof exportMyData>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMyData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
+ * @summary Download everything Dropi stores about the signed-in user (#165)
+ */
+export function useExportMyData<TData = Awaited<ReturnType<typeof exportMyData>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportMyData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportMyDataQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getStartCourierShiftUrl = () => {
+
+
+
+
+  return `/api/v1/courier/shift/start`
+}
+
+/**
+ * Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
+ * @summary Start the signed-in courier's shift (#177)
+ */
+export const startCourierShift = async ( options?: Parameters<typeof customFetch>[1]): Promise<CourierShift> => {
+
+  return customFetch<CourierShift>(getStartCourierShiftUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartCourierShiftMutationKey = () => ['startCourierShift'] as const;
+
+export const getStartCourierShiftMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startCourierShift>>, TError,void, TContext> => {
+
+const mutationKey = getStartCourierShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startCourierShift>>, void> = () => {
+
+
+          return  startCourierShift(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartCourierShiftMutationResult = NonNullable<Awaited<ReturnType<typeof startCourierShift>>>
+
+    export type StartCourierShiftMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>
+
+
+    /**
+ * Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
+ * @summary Start the signed-in courier's shift (#177)
+ */
+export const useStartCourierShift = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startCourierShift>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getStartCourierShiftMutationOptions(options), queryClient);
+    }
+
+export const getEndCourierShiftUrl = () => {
+
+
+
+
+  return `/api/v1/courier/shift/end`
+}
+
+/**
+ * 409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
+ * @summary End the signed-in courier's open shift (#177)
+ */
+export const endCourierShift = async ( options?: Parameters<typeof customFetch>[1]): Promise<CourierShift> => {
+
+  return customFetch<CourierShift>(getEndCourierShiftUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEndCourierShiftMutationKey = () => ['endCourierShift'] as const;
+
+export const getEndCourierShiftMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endCourierShift>>, TError,void, TContext> => {
+
+const mutationKey = getEndCourierShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endCourierShift>>, void> = () => {
+
+
+          return  endCourierShift(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndCourierShiftMutationResult = NonNullable<Awaited<ReturnType<typeof endCourierShift>>>
+
+    export type EndCourierShiftMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>
+
+
+    /**
+ * 409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
+ * @summary End the signed-in courier's open shift (#177)
+ */
+export const useEndCourierShift = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endCourierShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endCourierShift>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getEndCourierShiftMutationOptions(options), queryClient);
+    }
+
+export const getListCourierJobsUrl = () => {
+
+
+
+
+  return `/api/v1/courier/jobs`
+}
+
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export const listCourierJobs = async ( options?: Parameters<typeof customFetch>[1]): Promise<CourierJobList> => {
+
+  return customFetch<CourierJobList>(getListCourierJobsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCourierJobsQueryKey = () => {
+    return [
+    `/api/v1/courier/jobs`
+    ] as const;
+    }
+
+
+export const getListCourierJobsQueryOptions = <TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCourierJobsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCourierJobs>>> = ({ signal }) => listCourierJobs({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCourierJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listCourierJobs>>>
+export type ListCourierJobsQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCourierJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listCourierJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCourierJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listCourierJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+ * @summary The signed-in courier's current jobs and shift (#177)
+ */
+export function useListCourierJobs<TData = Awaited<ReturnType<typeof listCourierJobs>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCourierJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCourierJobsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetCourierJobStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/courier/jobs/${id}/status`
+}
+
+/**
+ * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
+ * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
+ */
+export const setCourierJobStatus = async (id: string,
+    courierStatusInput: CourierStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<CourierJobChange> => {
+
+  return customFetch<CourierJobChange>(getSetCourierJobStatusUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(courierStatusInput)
+  }
+);}
+
+
+
+
+
+export const getSetCourierJobStatusMutationKey = () => ['setCourierJobStatus'] as const;
+
+export const getSetCourierJobStatusMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCourierJobStatus>>, TError,SetCourierJobStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setCourierJobStatus>>, TError,SetCourierJobStatusMutationVariables, TContext> => {
+
+const mutationKey = getSetCourierJobStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setCourierJobStatus>>, SetCourierJobStatusMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setCourierJobStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetCourierJobStatusMutationResult = NonNullable<Awaited<ReturnType<typeof setCourierJobStatus>>>
+    export type SetCourierJobStatusMutationBody = BodyType<CourierStatusInput>
+    export type SetCourierJobStatusMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type SetCourierJobStatusMutationVariables = {id: string;data: BodyType<CourierStatusInput>}
+
+    /**
+ * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
+ * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
+ */
+export const useSetCourierJobStatus = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCourierJobStatus>>, TError,SetCourierJobStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setCourierJobStatus>>,
+        TError,
+        SetCourierJobStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetCourierJobStatusMutationOptions(options), queryClient);
+    }
+
+export const getRecordCourierPickupFeeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/courier/jobs/${id}/pickup-fee`
+}
+
+/**
+ * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Record that the sender paid the delivery price at pickup (#464)
+ */
+export const recordCourierPickupFee = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
+
+  return customFetch<OrderCash>(getRecordCourierPickupFeeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRecordCourierPickupFeeMutationKey = () => ['recordCourierPickupFee'] as const;
+
+export const getRecordCourierPickupFeeMutationOptions = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCourierPickupFee>>, TError,RecordCourierPickupFeeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordCourierPickupFee>>, TError,RecordCourierPickupFeeMutationVariables, TContext> => {
+
+const mutationKey = getRecordCourierPickupFeeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordCourierPickupFee>>, RecordCourierPickupFeeMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  recordCourierPickupFee(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordCourierPickupFeeMutationResult = NonNullable<Awaited<ReturnType<typeof recordCourierPickupFee>>>
+
+    export type RecordCourierPickupFeeMutationError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type RecordCourierPickupFeeMutationVariables = {id: string}
+
+    /**
+ * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Record that the sender paid the delivery price at pickup (#464)
+ */
+export const useRecordCourierPickupFee = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCourierPickupFee>>, TError,RecordCourierPickupFeeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordCourierPickupFee>>,
+        TError,
+        RecordCourierPickupFeeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordCourierPickupFeeMutationOptions(options), queryClient);
+    }
+
+export const getRecordCourierCashCollectionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/courier/jobs/${id}/cash-collection`
+}
+
+/**
+ * The courier's own delivered order with cash on delivery (any other order answers 404; 409 `not_delivered`, `no_cod`). Once: the same amount again returns the record, another amount answers 409 `already_recorded` (ops correct it). Posts the `cod_collected` ledger journal (the courier now holds the cash; the fee is Dropi's; the rest is owed to the sender). Audited (`order.cash_collected`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Record the cash the courier collected for a delivered order (#180)
+ */
+export const recordCourierCashCollection = async (id: string,
+    courierCashCollectionInput: CourierCashCollectionInput, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
+
+  return customFetch<OrderCash>(getRecordCourierCashCollectionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(courierCashCollectionInput)
+  }
+);}
+
+
+
+
+
+export const getRecordCourierCashCollectionMutationKey = () => ['recordCourierCashCollection'] as const;
+
+export const getRecordCourierCashCollectionMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCourierCashCollection>>, TError,RecordCourierCashCollectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordCourierCashCollection>>, TError,RecordCourierCashCollectionMutationVariables, TContext> => {
+
+const mutationKey = getRecordCourierCashCollectionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordCourierCashCollection>>, RecordCourierCashCollectionMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  recordCourierCashCollection(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordCourierCashCollectionMutationResult = NonNullable<Awaited<ReturnType<typeof recordCourierCashCollection>>>
+    export type RecordCourierCashCollectionMutationBody = BodyType<CourierCashCollectionInput>
+    export type RecordCourierCashCollectionMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type RecordCourierCashCollectionMutationVariables = {id: string;data: BodyType<CourierCashCollectionInput>}
+
+    /**
+ * The courier's own delivered order with cash on delivery (any other order answers 404; 409 `not_delivered`, `no_cod`). Once: the same amount again returns the record, another amount answers 409 `already_recorded` (ops correct it). Posts the `cod_collected` ledger journal (the courier now holds the cash; the fee is Dropi's; the rest is owed to the sender). Audited (`order.cash_collected`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Record the cash the courier collected for a delivered order (#180)
+ */
+export const useRecordCourierCashCollection = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCourierCashCollection>>, TError,RecordCourierCashCollectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordCourierCashCollection>>,
+        TError,
+        RecordCourierCashCollectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordCourierCashCollectionMutationOptions(options), queryClient);
+    }
+
+export const getDeclareCourierCashCloseUrl = () => {
+
+
+
+
+  return `/api/v1/courier/cash/close`
+}
+
+/**
+ * The courier declares the cash they hand over for today (Tunis). Until a second person confirms it, declaring again replaces the amount; after that it answers 409 `already_confirmed` (the same amount returns the close). Audited (`cash.close_declared`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Declare the cash handed over at the end of today (#180)
+ */
+export const declareCourierCashClose = async (cashCountInput: CashCountInput, options?: Parameters<typeof customFetch>[1]): Promise<CashClose> => {
+
+  return customFetch<CashClose>(getDeclareCourierCashCloseUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cashCountInput)
+  }
+);}
+
+
+
+
+
+export const getDeclareCourierCashCloseMutationKey = () => ['declareCourierCashClose'] as const;
+
+export const getDeclareCourierCashCloseMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declareCourierCashClose>>, TError,DeclareCourierCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof declareCourierCashClose>>, TError,DeclareCourierCashCloseMutationVariables, TContext> => {
+
+const mutationKey = getDeclareCourierCashCloseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof declareCourierCashClose>>, DeclareCourierCashCloseMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  declareCourierCashClose(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeclareCourierCashCloseMutationResult = NonNullable<Awaited<ReturnType<typeof declareCourierCashClose>>>
+    export type DeclareCourierCashCloseMutationBody = BodyType<CashCountInput>
+    export type DeclareCourierCashCloseMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type DeclareCourierCashCloseMutationVariables = {data: BodyType<CashCountInput>}
+
+    /**
+ * The courier declares the cash they hand over for today (Tunis). Until a second person confirms it, declaring again replaces the amount; after that it answers 409 `already_confirmed` (the same amount returns the close). Audited (`cash.close_declared`). Role `courier`; behind the `courier_cash` setting.
+ * @summary Declare the cash handed over at the end of today (#180)
+ */
+export const useDeclareCourierCashClose = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declareCourierCashClose>>, TError,DeclareCourierCashCloseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof declareCourierCashClose>>,
+        TError,
+        DeclareCourierCashCloseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeclareCourierCashCloseMutationOptions(options), queryClient);
+    }
+
+export const getSearchSupportOrdersUrl = () => {
+
+
+
+
+  return `/api/v1/support/orders/search`
+}
+
+/**
+ * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number travels in the body, so request logs never hold it (as for tracking tokens). At most 50 orders, newest first; older ones are not returned (search by code to reach them). Names and phones are masked; the full details come only from the audited `contact-reveal`. Every search is audited (`support.order_search`: whether by phone or code and how many results, never the number). At most 60 searches per hour per staff member. Roles `support`, `admin`.
+ * @summary Find orders by phone number or order code, contacts masked (#185)
+ */
+export const searchSupportOrders = async (supportSearchInput: SupportSearchInput, options?: Parameters<typeof customFetch>[1]): Promise<SupportOrderSearch> => {
+
+  return customFetch<SupportOrderSearch>(getSearchSupportOrdersUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(supportSearchInput)
+  }
+);}
+
+
+
+
+
+export const getSearchSupportOrdersMutationKey = () => ['searchSupportOrders'] as const;
+
+export const getSearchSupportOrdersMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError,SearchSupportOrdersMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError,SearchSupportOrdersMutationVariables, TContext> => {
+
+const mutationKey = getSearchSupportOrdersMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchSupportOrders>>, SearchSupportOrdersMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  searchSupportOrders(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SearchSupportOrdersMutationResult = NonNullable<Awaited<ReturnType<typeof searchSupportOrders>>>
+    export type SearchSupportOrdersMutationBody = BodyType<SupportSearchInput>
+    export type SearchSupportOrdersMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>
+    export type SearchSupportOrdersMutationVariables = {data: BodyType<SupportSearchInput>}
+
+    /**
+ * Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number travels in the body, so request logs never hold it (as for tracking tokens). At most 50 orders, newest first; older ones are not returned (search by code to reach them). Names and phones are masked; the full details come only from the audited `contact-reveal`. Every search is audited (`support.order_search`: whether by phone or code and how many results, never the number). At most 60 searches per hour per staff member. Roles `support`, `admin`.
+ * @summary Find orders by phone number or order code, contacts masked (#185)
+ */
+export const useSearchSupportOrders = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchSupportOrders>>, TError,SearchSupportOrdersMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof searchSupportOrders>>,
+        TError,
+        SearchSupportOrdersMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSearchSupportOrdersMutationOptions(options), queryClient);
+    }
+
+export const getListSupportOrderEventsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/support/orders/${id}/events`
+}
+
+/**
+ * Roles `support`, `admin`.
+ * @summary An order's status timeline, for support (#185)
+ */
+export const listSupportOrderEvents = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderEventList> => {
+
+  return customFetch<OrderEventList>(getListSupportOrderEventsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSupportOrderEventsQueryKey = (id: string,) => {
+    return [
+    `/api/v1/support/orders/${id}/events`
+    ] as const;
+    }
+
+
+export const getListSupportOrderEventsQueryOptions = <TData = Awaited<ReturnType<typeof listSupportOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportOrderEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSupportOrderEventsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSupportOrderEvents>>> = ({ signal }) => listSupportOrderEvents(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSupportOrderEvents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSupportOrderEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listSupportOrderEvents>>>
+export type ListSupportOrderEventsQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Roles `support`, `admin`.
+ * @summary An order's status timeline, for support (#185)
+ */
+export function useListSupportOrderEvents<TData = Awaited<ReturnType<typeof listSupportOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportOrderEvents>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportOrderEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportOrderEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Roles `support`, `admin`.
+ * @summary An order's status timeline, for support (#185)
+ */
+export function useListSupportOrderEvents<TData = Awaited<ReturnType<typeof listSupportOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportOrderEvents>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportOrderEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportOrderEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Roles `support`, `admin`.
+ * @summary An order's status timeline, for support (#185)
+ */
+export function useListSupportOrderEvents<TData = Awaited<ReturnType<typeof listSupportOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportOrderEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Roles `support`, `admin`.
+ * @summary An order's status timeline, for support (#185)
+ */
+export function useListSupportOrderEvents<TData = Awaited<ReturnType<typeof listSupportOrderEvents>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportOrderEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSupportOrderEventsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListOrderNotesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/support/orders/${id}/notes`
+}
+
+/**
+ * Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+ * @summary Internal notes on an order, oldest first (#185)
+ */
+export const listOrderNotes = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderNoteList> => {
+
+  return customFetch<OrderNoteList>(getListOrderNotesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOrderNotesQueryKey = (id: string,) => {
+    return [
+    `/api/v1/support/orders/${id}/notes`
+    ] as const;
+    }
+
+
+export const getListOrderNotesQueryOptions = <TData = Awaited<ReturnType<typeof listOrderNotes>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrderNotes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOrderNotesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOrderNotes>>> = ({ signal }) => listOrderNotes(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrderNotes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOrderNotesQueryResult = NonNullable<Awaited<ReturnType<typeof listOrderNotes>>>
+export type ListOrderNotesQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+ * @summary Internal notes on an order, oldest first (#185)
+ */
+export function useListOrderNotes<TData = Awaited<ReturnType<typeof listOrderNotes>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrderNotes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOrderNotes>>,
+          TError,
+          Awaited<ReturnType<typeof listOrderNotes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+ * @summary Internal notes on an order, oldest first (#185)
+ */
+export function useListOrderNotes<TData = Awaited<ReturnType<typeof listOrderNotes>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrderNotes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOrderNotes>>,
+          TError,
+          Awaited<ReturnType<typeof listOrderNotes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+ * @summary Internal notes on an order, oldest first (#185)
+ */
+export function useListOrderNotes<TData = Awaited<ReturnType<typeof listOrderNotes>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrderNotes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+ * @summary Internal notes on an order, oldest first (#185)
+ */
+export function useListOrderNotes<TData = Awaited<ReturnType<typeof listOrderNotes>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOrderNotes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOrderNotesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddOrderNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/support/orders/${id}/notes`
+}
+
+/**
+ * Notes cannot be edited or deleted (write a new one to correct). Write the minimum personal data. Roles `support`, `admin`.
+ * @summary Add an internal note to an order (#185)
+ */
+export const addOrderNote = async (id: string,
+    orderNoteInput: OrderNoteInput, options?: Parameters<typeof customFetch>[1]): Promise<OrderNote> => {
+
+  return customFetch<OrderNote>(getAddOrderNoteUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(orderNoteInput)
+  }
+);}
+
+
+
+
+
+export const getAddOrderNoteMutationKey = () => ['addOrderNote'] as const;
+
+export const getAddOrderNoteMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addOrderNote>>, TError,AddOrderNoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addOrderNote>>, TError,AddOrderNoteMutationVariables, TContext> => {
+
+const mutationKey = getAddOrderNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addOrderNote>>, AddOrderNoteMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addOrderNote(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddOrderNoteMutationResult = NonNullable<Awaited<ReturnType<typeof addOrderNote>>>
+    export type AddOrderNoteMutationBody = BodyType<OrderNoteInput>
+    export type AddOrderNoteMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+    export type AddOrderNoteMutationVariables = {id: string;data: BodyType<OrderNoteInput>}
+
+    /**
+ * Notes cannot be edited or deleted (write a new one to correct). Write the minimum personal data. Roles `support`, `admin`.
+ * @summary Add an internal note to an order (#185)
+ */
+export const useAddOrderNote = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addOrderNote>>, TError,AddOrderNoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addOrderNote>>,
+        TError,
+        AddOrderNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddOrderNoteMutationOptions(options), queryClient);
+    }
+
+export const getResendOrderSmsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/support/orders/${id}/sms-resend`
+}
+
+/**
+ * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour. Send an `Idempotency-Key` so a retried request never queues a second (paid) message. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+ * @summary Send the SMS of the order's current status again, audited (#185)
+ */
+export const resendOrderSms = async (id: string,
+    smsResendInput: SmsResendInput, options?: Parameters<typeof customFetch>[1]): Promise<SmsResend> => {
+
+  return customFetch<SmsResend>(getResendOrderSmsUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(smsResendInput)
+  }
+);}
+
+
+
+
+
+export const getResendOrderSmsMutationKey = () => ['resendOrderSms'] as const;
+
+export const getResendOrderSmsMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendOrderSms>>, TError,ResendOrderSmsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendOrderSms>>, TError,ResendOrderSmsMutationVariables, TContext> => {
+
+const mutationKey = getResendOrderSmsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendOrderSms>>, ResendOrderSmsMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resendOrderSms(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendOrderSmsMutationResult = NonNullable<Awaited<ReturnType<typeof resendOrderSms>>>
+    export type ResendOrderSmsMutationBody = BodyType<SmsResendInput>
+    export type ResendOrderSmsMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>
+    export type ResendOrderSmsMutationVariables = {id: string;data: BodyType<SmsResendInput>}
+
+    /**
+ * Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour. Send an `Idempotency-Key` so a retried request never queues a second (paid) message. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+ * @summary Send the SMS of the order's current status again, audited (#185)
+ */
+export const useResendOrderSms = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendOrderSms>>, TError,ResendOrderSmsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resendOrderSms>>,
+        TError,
+        ResendOrderSmsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendOrderSmsMutationOptions(options), queryClient);
     }
 

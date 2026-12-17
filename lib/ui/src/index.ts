@@ -3,6 +3,7 @@ export {
   Alert,
   Button,
   buttonClass,
+  Dialog,
   Divider,
   Hint,
   Input,

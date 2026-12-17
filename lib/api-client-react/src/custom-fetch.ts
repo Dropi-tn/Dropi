@@ -1,5 +1,7 @@
 export type CustomFetchOptions = RequestInit & {
   responseType?: "json" | "text" | "blob" | "auto";
+  /** Called with every response (also non-2xx) before its body is read, e.g. to keep its `ETag` (#162). */
+  onResponse?: (response: Response) => void;
 };
 
 export type ErrorType<T = unknown> = ApiError<T>;
@@ -18,6 +20,7 @@ const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 let _baseUrl: string | null = null;
 let _authTokenGetter: AuthTokenGetter | null = null;
 let _appCheckTokenGetter: AuthTokenGetter | null = null;
+let _clientHeader: string | null = null;
 
 /**
  * Set a base URL that is prepended to every relative request URL
@@ -49,6 +52,15 @@ export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
  */
 export function setAppCheckTokenGetter(getter: AuthTokenGetter | null): void {
   _appCheckTokenGetter = getter;
+}
+
+/**
+ * Native apps identify themselves with `X-Dropi-Client: <app>/<version>[+<build>]`, e.g.
+ * `courier/1.4.2+57`, for the minimum-version gate (#181, ADR 0014 §9). Web apps don't
+ * set it. Pass `null` to clear it.
+ */
+export function setClientHeader(value: string | null): void {
+  _clientHeader = value;
 }
 
 function isRequest(input: RequestInfo | URL): input is Request {
@@ -312,7 +324,7 @@ async function parseSuccessBody(
 
 export async function customFetch<T = unknown>(input: RequestInfo | URL, options: CustomFetchOptions = {}): Promise<T> {
   input = applyBaseUrl(input);
-  const { responseType = "auto", headers: headersInit, ...init } = options;
+  const { responseType = "auto", headers: headersInit, onResponse, ...init } = options;
 
   const method = resolveMethod(input, init.method);
 
@@ -339,6 +351,10 @@ export async function customFetch<T = unknown>(input: RequestInfo | URL, options
     }
   }
 
+  if (_clientHeader && !headers.has("x-dropi-client")) {
+    headers.set("x-dropi-client", _clientHeader);
+  }
+
   if (_appCheckTokenGetter && !headers.has("x-firebase-appcheck")) {
     const token = await _appCheckTokenGetter();
     if (token) {
@@ -349,6 +365,7 @@ export async function customFetch<T = unknown>(input: RequestInfo | URL, options
   const requestInfo = { method, url: resolveUrl(input) };
 
   const response = await fetch(input, { ...init, method, headers });
+  onResponse?.(response);
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

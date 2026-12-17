@@ -6,13 +6,20 @@ import { clientVersionGate } from "../../middlewares/client-version";
 import addressesRouter from "./addresses";
 import catalogRouter from "./catalog";
 import configRouter from "./config";
+import courierRouter from "./courier";
 import meRouter from "./me";
+import meDataRouter from "./me-data";
+import opsAnomaliesRouter from "./ops-anomalies";
 import opsCashRouter from "./ops-cash";
+import opsShopPayoutsRouter from "./ops-shop-payouts";
 import opsContactRevealRouter from "./ops-contact-reveal";
+import opsOrderActionsRouter from "./ops-order-actions";
+import opsOrdersRouter from "./ops-orders";
 import opsPriceTablesRouter from "./ops-price-tables";
 import ordersRouter from "./orders";
 import quotesRouter from "./quotes";
 import shopApiKeysRouter from "./shop-api-keys";
+import supportRouter from "./support";
 import trackingRouter from "./tracking";
 
 // /api/v1 (ADR 0006). Private by default (ADR 0007, #96): every route is mounted
@@ -42,16 +49,28 @@ export const V1_ROUTES: V1Routes = {
   // /me: POST provisions the user, so it must run before requireUser (#129).
   signedInRoutes: [meRouter],
   // Own addresses (#136), quotes (#146) and orders (#147), ownership in every query.
-  // Ops: price tables (#140), audited contact reveal (#104), pilot cash (#169); roles checked inside with requireRole().
+  // Ops: price tables (#140), orders list (#156), assign and status actions (#158), audited contact reveal (#104),
+  // pilot cash (#169), shop statements and payouts (#192), anomaly report (#108); roles checked inside with
+  // requireRole().
   // Shop API keys (#193): shop members of that shop and admins.
+  // Own data export and account deletion (#165).
   userRoutes: [
+    meDataRouter,
     addressesRouter,
     quotesRouter,
     ordersRouter,
     opsPriceTablesRouter,
+    opsOrderActionsRouter,
+    opsOrdersRouter,
     opsContactRevealRouter,
     opsCashRouter,
+    opsShopPayoutsRouter,
+    opsAnomaliesRouter,
     shopApiKeysRouter,
+    // Support tools (#185): support and admin.
+    supportRouter,
+    // The courier app (#177): role `courier` with an active courier profile.
+    courierRouter,
   ],
 };
 

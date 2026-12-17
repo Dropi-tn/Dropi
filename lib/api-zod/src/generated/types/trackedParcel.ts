@@ -12,10 +12,19 @@ import type { TrackedParcelTimelineItem } from './trackedParcelTimelineItem';
 export interface TrackedParcel {
   publicCode: string;
   status: OrderStatus;
+  /**
+     * The courier's first name while one is assigned and carries the parcel (#161).
+     * @nullable
+     */
+  courierFirstName: string | null;
+  /** The recipient's initials, e.g. `L. B. A.` (#161). */
+  recipientInitials: string;
   pickupZoneCode: string;
   deliveryZoneCode: string;
   slot: OrderSlot | null;
   /** Status changes, oldest first (no actors, no reasons). */
   timeline: TrackedParcelTimelineItem[];
   updatedAt: Date;
+  /** What the recipient pays at delivery, as one amount (goods value plus the delivery price when the recipient pays it; ADR 0025). 0 = nothing to pay. Never split into parts. */
+  amountDueMillimes: number;
 }

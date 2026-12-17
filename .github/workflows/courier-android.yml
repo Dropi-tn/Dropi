@@ -1,0 +1,151 @@
+name: Courier app (Android)
+
+# Builds the Expo courier app (#173, ADR 0014 §3) with Gradle on the runner (no EAS account:
+# cost decision recorded in artifacts/courier/README.md). The app's typecheck and Jest tests
+# run in CI's main job (`pnpm run typecheck` / `pnpm run test`).
+# - debug APK: every PR or push that touches the app, its libraries or the lockfile. It
+#   uses a placeholder google-services.json, so it needs no secrets.
+# - release AAB + APK: manual, from main, in the `courier-release` Environment, signed with
+#   the upload key from its secrets. Pilot (ADR 0024): the Owner uploads the APK to Firebase
+#   App Distribution (free); the AAB is for Play later.
+
+on:
+  pull_request:
+    paths:
+      - artifacts/courier/**
+      - lib/i18n/**
+      - lib/api-client-react/**
+      - pnpm-lock.yaml
+      - .github/workflows/courier-android.yml
+  push:
+    branches: [main]
+    paths:
+      - artifacts/courier/**
+      - lib/i18n/**
+      - lib/api-client-react/**
+      - pnpm-lock.yaml
+      - .github/workflows/courier-android.yml
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Build the signed release (AAB for Play internal testing, and APK)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# PR builds replace each other; a manual release is never cancelled by a push to main.
+concurrency:
+  group: courier-android-${{ github.event_name == 'workflow_dispatch' && 'release' || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  debug:
+    name: Debug APK
+    if: github.event_name != 'workflow_dispatch' || !inputs.release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: artifacts/courier/package.json
+
+      - name: Generate the Android project (placeholder Firebase config)
+        working-directory: artifacts/courier
+        run: |
+          node scripts/placeholder-google-services.mjs
+          pnpm run catalogs
+          CI=1 pnpm exec expo prebuild --platform android --no-install
+
+      - name: Build debug APK
+        working-directory: artifacts/courier/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: courier-debug-apk
+          path: artifacts/courier/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+
+  release:
+    name: Signed release (AAB + APK)
+    if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: courier-release
+    env:
+      EXPO_PUBLIC_API_BASE_URL: ${{ vars.COURIER_API_BASE_URL }}
+      # Pilot builds are installed from Firebase App Distribution, not Play (ADR 0024):
+      # App Check uses this registered debug token. Empty = Play Integrity.
+      EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN: ${{ secrets.COURIER_APP_CHECK_DEBUG_TOKEN }}
+      DROPI_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Install Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Write Firebase config and upload key (outside the checkout)
+        env:
+          GOOGLE_SERVICES: ${{ vars.COURIER_GOOGLE_SERVICES_JSON }}
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.COURIER_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$EXPO_PUBLIC_API_BASE_URL" || { echo "::error::Environment variable COURIER_API_BASE_URL is not set"; exit 1; }
+          test -n "$GOOGLE_SERVICES" || { echo "::error::Environment variable COURIER_GOOGLE_SERVICES_JSON is not set"; exit 1; }
+          test -n "$UPLOAD_KEYSTORE_BASE64" || { echo "::error::Secret COURIER_UPLOAD_KEYSTORE_BASE64 is not set"; exit 1; }
+          printf '%s' "$GOOGLE_SERVICES" > "$RUNNER_TEMP/google-services.json"
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          chmod 600 "$RUNNER_TEMP/upload.keystore"
+          echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+
+      - name: Generate the Android project
+        working-directory: artifacts/courier
+        run: |
+          pnpm run catalogs
+          CI=1 pnpm exec expo prebuild --platform android --no-install
+
+      - name: Build signed AAB and APK
+        working-directory: artifacts/courier/android
+        env:
+          DROPI_UPLOAD_STORE_PASSWORD: ${{ secrets.COURIER_UPLOAD_STORE_PASSWORD }}
+          DROPI_UPLOAD_KEY_ALIAS: ${{ secrets.COURIER_UPLOAD_KEY_ALIAS }}
+          DROPI_UPLOAD_KEY_PASSWORD: ${{ secrets.COURIER_UPLOAD_KEY_PASSWORD }}
+        run: DROPI_UPLOAD_STORE_FILE="$RUNNER_TEMP/upload.keystore" ./gradlew bundleRelease assembleRelease --no-daemon
+
+      - name: Remove the upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore"
+
+      # The repository is public, so workflow artifacts are downloadable by anyone: keep the
+      # signed build one day, long enough to upload it to App Distribution (ADR 0024).
+      - name: Upload release AAB and APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: courier-release-${{ github.run_number }}
+          path: |
+            artifacts/courier/android/app/build/outputs/bundle/release/app-release.aab
+            artifacts/courier/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 1

@@ -70,6 +70,8 @@ const MATRIX: Record<string, Rule> = {
   "GET /v1/me": ANY_USER,
   "POST /v1/me": ANY_USER,
   "PATCH /v1/me": ANY_USER,
+  "POST /v1/me/deletion": ANY_USER,
+  "GET /v1/me/export": ANY_USER,
   // Shop API keys (#193): shop members of that shop (not a matrix caller; see
   // shop-api-keys.integration.test.ts) and admins.
   "GET /v1/shops/{shopId}/api-keys": { allowed: ["admin"] },
@@ -85,16 +87,48 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/orders": ANY_USER,
   "GET /v1/orders/{id}": ANY_USER,
   "GET /v1/orders/{id}/events": ANY_USER,
+  // Courier app (#177): the courier caller has a courier profile (beforeAll).
+  "POST /v1/courier/shift/start": { allowed: ["courier"] },
+  "POST /v1/courier/shift/end": { allowed: ["courier"] },
+  "GET /v1/courier/jobs": { allowed: ["courier"] },
+  "POST /v1/courier/jobs/{id}/status": { allowed: ["courier"] },
+  // Cash in the ledger and daily closes (#180).
+  "POST /v1/courier/jobs/{id}/cash-collection": { allowed: ["courier"] },
+  "POST /v1/courier/jobs/{id}/pickup-fee": { allowed: ["courier"] },
+  "POST /v1/courier/cash/close": { allowed: ["courier"] },
+  "GET /v1/ops/cash/closes": PRICE_EDITORS,
+  "POST /v1/ops/cash/closes/{courierId}/{date}/declaration": PRICE_EDITORS,
+  "POST /v1/ops/cash/closes/{courierId}/{date}/confirmation": PRICE_EDITORS,
+  "POST /v1/orders/{id}/cancel": ANY_USER,
+  "POST /v1/orders/{id}/reschedule": ANY_USER,
+  "POST /v1/orders/{id}/share": ANY_USER, // owner only: another user's order is 404 (ADR 0024)
   // Staff.
   "GET /v1/ops/price-tables": PRICE_EDITORS,
   "POST /v1/ops/price-tables": PRICE_EDITORS,
   "GET /v1/ops/price-tables/{id}": PRICE_EDITORS,
   "PUT /v1/ops/price-tables/{id}/prices": PRICE_EDITORS,
   "POST /v1/ops/price-tables/{id}/activate": PRICE_EDITORS,
+  "GET /v1/ops/couriers": PRICE_EDITORS,
+  "POST /v1/ops/orders/{id}/assignment": PRICE_EDITORS,
+  "POST /v1/ops/orders/{id}/status": PRICE_EDITORS,
+  "GET /v1/ops/orders": PRICE_EDITORS,
+  // Support tools (#185).
+  "POST /v1/support/orders/search": { allowed: ["support", "admin"] },
+  "GET /v1/support/orders/{id}/events": { allowed: ["support", "admin"] },
+  "GET /v1/support/orders/{id}/notes": { allowed: ["support", "admin"] },
+  "POST /v1/support/orders/{id}/notes": { allowed: ["support", "admin"] },
+  "POST /v1/support/orders/{id}/sms-resend": { allowed: ["support", "admin"] },
   "POST /v1/ops/orders/{id}/contact-reveal": STAFF,
   "POST /v1/ops/orders/{id}/cash-collection": PRICE_EDITORS,
+  "POST /v1/ops/orders/{id}/pickup-fee": PRICE_EDITORS,
+  "POST /v1/ops/orders/{id}/pickup-fee/reversal": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/cash-remittance": PRICE_EDITORS,
   "GET /v1/ops/cash-report": PRICE_EDITORS,
+  "GET /v1/ops/cash/orders": PRICE_EDITORS,
+  "GET /v1/ops/shop-statement": PRICE_EDITORS,
+  "GET /v1/ops/shop-statement/export": PRICE_EDITORS,
+  "POST /v1/ops/shops/{shopId}/payouts": PRICE_EDITORS,
+  "GET /v1/ops/anomalies": PRICE_EDITORS,
 };
 
 type Operation = { method: string; path: string; key: string };
@@ -125,6 +159,12 @@ describe.skipIf(!hasDb)("authorization matrix (#171)", () => {
       if (caller !== "customer") {
         await dbModule.pool.query("insert into user_roles (user_id, role) values ($1, $2)", [rows[0].id, caller]);
       }
+      if (caller === "courier") {
+        await dbModule.pool.query("insert into couriers (name, phone_e164, user_id) values ('Matrix', $1, $2)", [
+          `+2165${String(Date.now()).slice(-7)}`,
+          rows[0].id,
+        ]);
+      }
     }
   });
 
@@ -132,6 +172,7 @@ describe.skipIf(!hasDb)("authorization matrix (#171)", () => {
     const users = "select id from users where firebase_uid like $1";
     await dbModule.pool.query(`delete from user_roles where user_id in (${users})`, [`${run}-%`]);
     await dbModule.pool.query(`delete from idempotency_keys where user_id in (${users})`, [`${run}-%`]);
+    await dbModule.pool.query(`update couriers set active = false where user_id in (${users})`, [`${run}-%`]);
     await dbModule?.pool.end();
   });
 

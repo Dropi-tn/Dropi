@@ -25,7 +25,7 @@ function walk(dir, out = []) {
 
 // Markdown files governed by this check: root instruction files, .claude/, docs/.
 const files = [
-  ...["CLAUDE.md", "AGENTS.md", "replit.md"].map((f) => path.join(root, f)).filter(existsSync),
+  ...["README.md", "CONTRIBUTING.md", "CLAUDE.md", "AGENTS.md", "replit.md"].map((f) => path.join(root, f)).filter(existsSync),
   ...walk(path.join(root, ".claude")),
   ...walk(path.join(root, "docs")),
 ];

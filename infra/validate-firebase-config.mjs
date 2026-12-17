@@ -63,6 +63,7 @@ if (!hosting || Array.isArray(hosting)) {
   }
   if (rewriteIndex(hosting, "**") !== (hosting.rewrites ?? []).length - 1) fail("the catch-all ** rewrite must be the last one");
   checkOpsHeaders(hosting);
+  checkTrackingHeaders(hosting);
   checkCorp(hosting);
 }
 
@@ -98,6 +99,25 @@ function checkOpsHeaders(hostingConfig) {
   }
   if (problems.length > 0) fail(`/ops{,/**} must send ${problems.join(", ")} (ADR 0013)`);
   else ok("/ops is no-store, noindex and has a CSP (ADR 0013)");
+}
+
+// --- Tracking page (/t, #162, ADR 0023) -------------------------------------
+// The URL holds the recipient's token: never cached, never indexed, never sent as a Referer.
+function checkTrackingHeaders(hostingConfig) {
+  if (rewriteIndex(hostingConfig, "/t{,/**}") === -1) return; // no tracking page deployed
+  const headers = new Map(
+    (hostingConfig.headers ?? [])
+      .filter((h) => h.source === "/t{,/**}")
+      .flatMap((h) => h.headers ?? [])
+      .map((h) => [h.key.toLowerCase(), h.value]),
+  );
+  const problems = [];
+  if (headers.get("cache-control") !== "no-store") problems.push("Cache-Control: no-store");
+  if (!/\bnoindex\b/.test(headers.get("x-robots-tag") ?? "")) problems.push("X-Robots-Tag: noindex");
+  if (headers.get("referrer-policy") !== "no-referrer") problems.push("Referrer-Policy: no-referrer");
+  if (!headers.has("content-security-policy")) problems.push("an enforcing Content-Security-Policy");
+  if (problems.length > 0) fail(`/t{,/**} must send ${problems.join(", ")} (#162)`);
+  else ok("/t is no-store, noindex, no-referrer and has a CSP (#162)");
 }
 
 // --- Content-Security-Policy (#79) ---------------------------------------
@@ -278,6 +298,20 @@ if (!firestore || Array.isArray(firestore)) {
   const indexes = readJson(firestore.indexes ?? "firestore.indexes.json");
   if (indexes && !Array.isArray(indexes.indexes)) fail("firestore indexes file must contain an `indexes` array");
   else if (indexes) ok(`${firestore.indexes} valid`);
+}
+
+// --- No non-secret Firebase params (#115) --------------------------------
+// `firebase deploy` in CI is non-interactive: a defineString/defineInt/... param without a
+// value in a committed .env file stops the deploy ("have no value for ..."). Runtime
+// switches belong in the runtime_config flags (ADR 0012); secrets use defineSecret.
+{
+  const fnSource = readFileSync(path.join(root, "artifacts/api-server/src/function.ts"), "utf8").replace(/\/\/.*$/gm, "");
+  const params = [...fnSource.matchAll(/\bdefine(String|Int|Float|Boolean|List)\s*\(\s*["']([^"']+)/g)].map((m) => m[2]);
+  if (params.length > 0)
+    fail(
+      `function.ts defines non-secret params (${params.join(", ")}): CI deploys can't answer their prompt; use a runtime_config flag (ADR 0012)`,
+    );
+  else ok("function.ts uses no non-secret params (only defineSecret)");
 }
 
 // --- No environment-specific values committed ----------------------------

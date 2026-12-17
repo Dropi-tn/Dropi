@@ -16,6 +16,8 @@ const AddressRoutes = lazy(() => import("./addresses"));
 const OrderRoutes = lazy(() => import("./orders"));
 // Booking flow (#151).
 const BookRoutes = lazy(() => import("./book"));
+// Account settings (#166).
+const AccountRoute = lazy(() => import("./account"));
 
 // Customer app, served at /app/* (Hosting rewrite /app/** -> /app/index.html).
 export function App() {
@@ -39,6 +41,11 @@ export function App() {
                 <Route path="/book">
                   <Lazy>
                     <BookRoutes />
+                  </Lazy>
+                </Route>
+                <Route path="/account">
+                  <Lazy>
+                    <AccountRoute />
                   </Lazy>
                 </Route>
                 <Route path="/orders">

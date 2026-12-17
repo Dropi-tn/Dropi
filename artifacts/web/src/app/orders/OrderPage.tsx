@@ -16,7 +16,9 @@ import { sendHome } from "../addresses/AddressesPage";
 import { governorateMessage } from "../addresses/governorates";
 import { errorMessageId } from "../messages";
 import { formatPhone } from "../phone";
-import { useRouteLabel } from "./OrdersPage";
+import { OrderActions } from "./OrderActions";
+import { ShareWithRecipient } from "./ShareWithRecipient";
+import { useRouteLabel, useSlotRange } from "./OrdersPage";
 import { isFinal, POLL_MS, statusMessage } from "./status";
 import { StatusChip } from "./StatusChip";
 
@@ -90,10 +92,11 @@ function OrderDetail({
 }) {
   const t = useT();
   const { lang } = useLang();
-  const when = (iso: string, options?: Intl.DateTimeFormatOptions) => ltr(formatDateTime(new Date(iso), lang, options));
+  const when = (iso: string) => ltr(formatDateTime(new Date(iso), lang));
+  const slotRange = useSlotRange();
   return (
     <section className="space-y-6">
-      <BookedNotice />
+      {order.status !== "cancelled" && <BookedNotice />}
       {back}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>
@@ -107,15 +110,7 @@ function OrderDetail({
       {!isFinal(order.status) && <p className="text-sm text-muted">{t("ordersRefreshing")}</p>}
 
       <dl className="space-y-3 rounded-xl border border-line bg-white p-4">
-        {order.slot && (
-          <Row label={t("orderSlot")}>
-            {t("orderSlotRange", {
-              date: when(order.slot.startsAt, { dateStyle: "full" }),
-              start: when(order.slot.startsAt, { timeStyle: "short" }),
-              end: when(order.slot.endsAt, { timeStyle: "short" }),
-            })}
-          </Row>
-        )}
+        {order.slot && <Row label={t("orderSlot")}>{slotRange(order.slot)}</Row>}
         <Row label={t("orderSize")}>
           {t(order.size === "small" ? "orderSizeSmall" : order.size === "medium" ? "orderSizeMedium" : "orderSizeLarge")}
         </Row>
@@ -130,6 +125,10 @@ function OrderDetail({
           <Place address={order.delivery} />
         </Row>
       </dl>
+
+      <ShareWithRecipient order={order} />
+
+      <OrderActions order={order} />
 
       <section aria-labelledby="timeline" className="space-y-3">
         <h2 id="timeline" className="text-lg font-bold">

@@ -6,15 +6,18 @@ import { Link, Redirect, Route, Router, Switch } from "wouter";
 import { apiReason, createQueryClient } from "../shared/api";
 import { AuthProvider, useAuth } from "../shared/auth";
 import { LANGS, LangProvider, useLang, useOpsT } from "../shared/i18n";
-import { canOpenOpsConsole } from "../shared/roles";
+import { canOpenOpsConsole, consoleAreas } from "../shared/roles";
 import { StaffMfa } from "./StaffMfa";
 
 // Ops console, served at /ops/* (Hosting rewrite /ops/** -> /ops/index.html, ADR 0013).
 // Same origin as the customer app, so the Firebase session is shared: staff sign in
 // at /app, then come here. The roles shown here only decide what to render; every
 // /v1/ops endpoint checks the role in Postgres again (ADR 0007).
+const OrdersPage = lazy(() => import("./pages/Orders"));
 const PriceTablesPage = lazy(() => import("./pages/PriceTables"));
 const PriceTableEditorPage = lazy(() => import("./pages/PriceTableEditor"));
+const SupportPage = lazy(() => import("./pages/Support"));
+const CashPage = lazy(() => import("./pages/Cash"));
 
 export function OpsApp() {
   const [queryClient] = useState(createQueryClient);
@@ -28,10 +31,13 @@ export function OpsApp() {
                 <Suspense fallback={<OpsLoading />}>
                   <Switch>
                     <Route path="/">
-                      <Redirect to="/price-tables" replace />
+                      <Home />
                     </Route>
+                    <Route path="/orders" component={OrdersPage} />
                     <Route path="/price-tables" component={PriceTablesPage} />
                     <Route path="/price-tables/:id" component={PriceTableEditorPage} />
+                    <Route path="/support" component={SupportPage} />
+                    <Route path="/cash" component={CashPage} />
                     <Route component={NotFound} />
                   </Switch>
                 </Suspense>
@@ -50,6 +56,8 @@ function Shell({ children }: { children: ReactNode }) {
   const t = useOpsT();
   const { lang, setLang } = useLang();
   const { user, signOut } = useAuth();
+  const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), enabled: Boolean(user) } });
+  const areas = me.data ? consoleAreas(me.data) : { ops: false, support: false };
   return (
     <>
       <a href="#main" className="absolute -top-16 start-3 z-50 bg-lime px-4 py-3 focus:top-3">
@@ -94,9 +102,24 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
         {user && (
           <nav aria-label={t("navLabel")} className="mx-auto flex max-w-6xl gap-5 px-5 pb-2 text-sm font-bold">
-            <Link href="/price-tables" className={(active) => (active ? "text-green underline" : "text-muted no-underline")}>
-              {t("navPriceTables")}
-            </Link>
+            {areas.ops && (
+              <>
+                <Link href="/orders" className={(active) => (active ? "text-green underline" : "text-muted no-underline")}>
+                  {t("navOrders")}
+                </Link>
+                <Link href="/price-tables" className={(active) => (active ? "text-green underline" : "text-muted no-underline")}>
+                  {t("navPriceTables")}
+                </Link>
+                <Link href="/cash" className={(active) => (active ? "text-green underline" : "text-muted no-underline")}>
+                  {t("navCash")}
+                </Link>
+              </>
+            )}
+            {areas.support && (
+              <Link href="/support" className={(active) => (active ? "text-green underline" : "text-muted no-underline")}>
+                {t("navSupport")}
+              </Link>
+            )}
             <a href="/app/" className="text-muted no-underline">
               {t("backToApp")}
             </a>
@@ -168,6 +191,13 @@ function OpsLoading() {
   return <Loading>{t("loading")}</Loading>;
 }
 
+/** The start page for the roles held: orders for ops and admin, support for support only. */
+function Home() {
+  const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
+  if (!me.data) return <OpsLoading />;
+  return <Redirect to={consoleAreas(me.data).ops ? "/orders" : "/support"} replace />;
+}
+
 function NotFound() {
-  return <Redirect to="/price-tables" replace />;
+  return <Home />;
 }

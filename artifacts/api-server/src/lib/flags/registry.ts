@@ -18,11 +18,17 @@ export const FLAG_REGISTRY = {
   shop_cod: { schema: z.boolean(), default: false, clientVisible: true, apiName: "shopCod" },
   auto_dispatch: { schema: z.boolean(), default: false, clientVisible: false, apiName: "autoDispatch" },
   live_map: { schema: z.boolean(), default: false, clientVisible: true, apiName: "liveMap" },
+  // The courier Android app lets couriers past its sign-in (#173, ADR 0014).
+  courier_app: { schema: z.boolean(), default: false, clientVisible: true, apiName: "courierApp" },
   email: { schema: z.boolean(), default: false, clientVisible: false, apiName: "email" },
   // Booking and delivery SMS (#164, ADR 0017): off = messages wait in the outbox.
   sms: { schema: z.boolean(), default: false, clientVisible: false, apiName: "sms" },
   // Shop webhooks (#194, ADR 0021): order events are enqueued for shop subscriptions only when on.
   webhooks: { schema: z.boolean(), default: false, clientVisible: false, apiName: "webhooks" },
+  // Shop payouts (#192): ops may record payouts to shops in the ledger. Off until the E2 sign-off (#52).
+  shop_payouts: { schema: z.boolean(), default: false, clientVisible: false, apiName: "shopPayouts" },
+  // The retention job deletes expired rows instead of only counting them (#115).
+  retention_apply: { schema: z.boolean(), default: false, clientVisible: false, apiName: "retentionApply" },
   // Budget guard: at most this many SMS per Tunis day; the rest wait for the next day.
   sms_daily_cap: { schema: z.number().int().min(0).max(100_000), default: 200, clientVisible: false, apiName: "smsDailyCap" },
   // Zone or city codes open for booking (#99); deduplicated, lowercase.
@@ -54,12 +60,25 @@ export const FLAG_REGISTRY = {
   // Pilot cash on delivery (#169): ops record collections and remittances, and see the
   // daily cash report. Off = those endpoints answer 503.
   pilot_cash: { schema: z.boolean(), default: false, clientVisible: false, apiName: "pilotCash" },
+  // Cash in the ledger (#180, E2): every recorded collection posts its journal, couriers
+  // record their own collections, and each courier's day is closed by two people. Off =
+  // the courier cash and close endpoints answer 503; collections are not posted. Client-visible
+  // so the courier app only offers its cash steps when they can be sent (#451).
+  courier_cash: { schema: z.boolean(), default: false, clientVisible: true, apiName: "courierCash" },
   // Largest cash-on-delivery amount per order, in millimes (decision #52 item 7: 500 TND).
   max_cod_millimes: {
     schema: z.number().int().min(0).max(10_000_000),
     default: 500_000,
     clientVisible: true,
     apiName: "maxCodMillimes",
+  },
+  // Customers can cancel or reschedule an order until this many minutes before its
+  // pickup slot starts (#153; ADR 0009: the cutoff is configuration). Proposed: 2 hours.
+  change_cutoff_minutes: {
+    schema: z.number().int().min(0).max(2880),
+    default: 120,
+    clientVisible: true,
+    apiName: "changeCutoffMinutes",
   },
   // Native app versions per app (#181, ADR 0014 §9), e.g. {"courier": "1.4.0"}. Below
   // `client_min_version` the API answers 426 (src/middlewares/client-version.ts);

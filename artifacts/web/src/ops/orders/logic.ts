@@ -1,0 +1,105 @@
+import type { OpsOrder, OrderStatus } from "@workspace/api-client-react";
+
+// Pure helpers of the ops orders console (#159), unit-tested in logic.test.ts.
+
+/**
+ * Status changes ops may record (POST /v1/ops/orders/{id}/status, #158), from the
+ * order lifecycle (#143, `lib/orders/transitions.ts` in the API): a display copy, the
+ * API decides. Assigning a courier is a separate action (`/assignment`).
+ */
+export const OPS_MOVES: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
+  booked: ["cancelled"],
+  assigned: ["picked_up", "booked", "cancelled"],
+  picked_up: ["in_transit"],
+  in_transit: ["delivered", "failed_attempt"],
+  failed_attempt: ["in_transit", "returned"],
+  delivered: [],
+  returned: [],
+  cancelled: [],
+};
+
+/** A courier can be (re)assigned before pickup. */
+export const canAssign = (status: OrderStatus) => status === "booked" || status === "assigned";
+
+/**
+ * Reason codes offered for each move (the API takes `^[a-z0-9_]{1,40}$`, never free
+ * text, and stores it on the timeline and in the audit log). The first is the default.
+ */
+export const MOVE_REASONS: Readonly<Partial<Record<OrderStatus, readonly string[]>>> = {
+  picked_up: ["courier_called"],
+  in_transit: ["courier_called", "second_attempt"],
+  delivered: ["courier_called", "recipient_confirmed"],
+  failed_attempt: ["recipient_absent", "recipient_refused", "wrong_address", "recipient_unreachable"],
+  returned: ["returned_to_sender"],
+  booked: ["courier_unavailable", "ops_correction"],
+  cancelled: ["customer_request", "ops_correction"],
+};
+
+export const ASSIGN_REASONS = ["dispatch", "courier_unavailable", "rebalance"] as const;
+
+/**
+ * Applies a refresh to the rows on screen **without reordering them** (the issue: no
+ * auto-reorder while someone is reading): known orders are updated in place, keeping
+ * the highest `version` (the API overlaps refreshes), and new ones go to the end.
+ * Returns the rows and the ids that changed, to highlight them.
+ */
+export function mergeOrders(current: readonly OpsOrder[], incoming: readonly OpsOrder[]) {
+  const latest = new Map<string, OpsOrder>();
+  for (const o of incoming) {
+    const seen = latest.get(o.id);
+    if (!seen || o.version > seen.version) latest.set(o.id, o);
+  }
+  const changed = new Set<string>();
+  const rows = current.map((o) => {
+    const next = latest.get(o.id);
+    latest.delete(o.id);
+    if (next && next.version > o.version) {
+      changed.add(o.id);
+      return next;
+    }
+    return o;
+  });
+  for (const o of latest.values()) {
+    changed.add(o.id);
+    rows.push(o);
+  }
+  return { rows, changed };
+}
+
+export type SortKey = "slot" | "status" | "code" | "updated";
+export type SortDir = "ascending" | "descending";
+
+const STATUS_ORDER: readonly OrderStatus[] = [
+  "booked",
+  "assigned",
+  "picked_up",
+  "in_transit",
+  "failed_attempt",
+  "delivered",
+  "returned",
+  "cancelled",
+];
+
+/** Sorted copy; ties keep their current order (Array.prototype.sort is stable). */
+export function sortOrders(rows: readonly OpsOrder[], key: SortKey, dir: SortDir): OpsOrder[] {
+  const value = (o: OpsOrder): string | number =>
+    key === "slot"
+      ? o.slot
+        ? Date.parse(o.slot.startsAt)
+        : Number.MAX_SAFE_INTEGER // no slot: last
+      : key === "status"
+        ? STATUS_ORDER.indexOf(o.status)
+        : key === "code"
+          ? o.publicCode
+          : Date.parse(o.updatedAt);
+  const sign = dir === "ascending" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    return x < y ? -sign : x > y ? sign : 0;
+  });
+}
+
+/** Today in Tunis, YYYY-MM-DD: the default day filter. */
+export const tunisToday = (now = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);

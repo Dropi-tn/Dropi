@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, setBookingFlag, test } from "./fixtures";
 import { catalogs, message, signIn } from "./session";
 
 // Booking flow (#151): addresses -> size -> slot -> price -> COD -> confirm. Sign-in
@@ -281,6 +281,7 @@ test("booking: an expired quote at a new price asks before booking", async ({ pa
 });
 
 test("booking: hidden while the booking flag is off", async ({ page, lang, pageErrors: _ }) => {
+  await setBookingFlag(page, false);
   await signIn(page, lang);
   await expect(page.getByRole("link", { name: catalogs[lang]["app.book.cta"] })).toHaveCount(0);
   await page.goto("/app/book");

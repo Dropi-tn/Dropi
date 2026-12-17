@@ -1,11 +1,12 @@
-// Landing page behaviour (#124): language switch, waitlist form and the (removed,
-// guarded) seller-guide dialog. Moved out of the inline <script> of index.html with
+// Landing page behaviour (#124): language switch, waitlist form, the time calculator
+// (#125, src/calculator.ts) and the (removed, guarded) seller-guide dialog. Moved out of the inline <script> of index.html with
 // the same behaviour, so the page needs no script hash in the CSP. Vite bundles it
 // as a module (deferred: it runs once the document is parsed). No framework.
 // Optional elements are looked up with guards: removing markup must never break the
 // waitlist form (frontend rule 5).
 import "./error-reporter"; // first: catches errors in the rest of the page (#197)
 import copy from "./copy";
+import { initCalculator, type Calculator } from "./calculator";
 
 type Lang = "fr" | "ar" | "en";
 
@@ -16,6 +17,7 @@ const currentLang = (): Lang => (isLang(root.lang) ? root.lang : "fr");
 const text = (lang: Lang, key: string) => copy[lang][key] ?? "";
 
 const message = byId("form-message");
+let calculator: Calculator | null = null; // set once wired, below
 const guideDialog = byId<HTMLDialogElement>("seller-guide-dialog");
 const guideFormMessage = byId("guide-form-message");
 const guideSubmit = byId<HTMLButtonElement>("guide-submit");
@@ -61,6 +63,7 @@ function setLanguage(language: string | undefined) {
         : "Dropi — Envoyez, sans bouger";
   clearMessage(message);
   clearMessage(guideFormMessage);
+  calculator?.render();
 }
 
 document.querySelectorAll<HTMLElement>("[data-lang]").forEach((button) => {
@@ -207,4 +210,11 @@ if (guideForm && guideFirstName && guideEmail && guideFormMessage) {
       guideFormMessage.classList.remove("visible", "error");
     });
   }
+}
+
+// Time calculator (#125). Its errors must never break the waitlist form above.
+try {
+  calculator = initCalculator(currentLang, (key) => text(currentLang(), key));
+} catch (error) {
+  console.error(error);
 }

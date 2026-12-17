@@ -139,3 +139,46 @@ test("my orders: list, timeline, polling only while visible", async ({ page, lan
   await page.goto("/app/orders/cccccccc-cccc-4ccc-8ccc-cccccccccccc");
   await expect(page.getByRole("alert")).toHaveText(m("orderNotFound"));
 });
+
+test("tell the recipient: link and code by WhatsApp, none for a finished order (ADR 0024)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await stubOrders(page);
+  let shares = 0;
+  await page.route(/\/api\/v1\/orders\/[^/?]+\/share$/, (route) => {
+    shares++;
+    return route.fulfill({
+      headers: { "cache-control": "no-store" },
+      json: { trackingToken: "tok_e2e-123", deliveryCode: shares === 1 ? "482915" : "730164" },
+    });
+  });
+  await signIn(page, lang);
+
+  await page.goto(`/app/orders/${MOVING.id}`);
+  const panel = page.getByRole("region", { name: m("share.title") });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: m("share.create") }).click();
+  await expect(panel.getByTestId("share-message")).toContainText("482915");
+  await expect(panel.getByTestId("share-message")).toContainText("/t/tok_e2e-123");
+  const href = await panel.getByRole("link", { name: m("share.whatsapp") }).getAttribute("href");
+  const wa = new URL(href!);
+  expect(wa.origin + wa.pathname).toBe("https://wa.me/21620123456");
+  expect(wa.searchParams.get("text")).toContain("482915");
+
+  const results = await new AxeBuilder({ page }).include("#share-title").withTags(["wcag2a", "wcag2aa"]).analyze();
+  await testInfo.attach(`axe-share-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
+  expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  // A new message replaces the code.
+  await panel.getByRole("button", { name: m("share.again") }).click();
+  await expect(panel.getByTestId("share-message")).toContainText("730164");
+  expect(shares).toBe(2);
+
+  // Nothing to share once delivered.
+  await page.goto(`/app/orders/${DONE.id}`);
+  await expect(page.getByText("DRP-3XW8PL")).toBeVisible();
+  await expect(page.getByRole("region", { name: m("share.title") })).toHaveCount(0);
+});
