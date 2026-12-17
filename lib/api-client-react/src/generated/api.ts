@@ -4195,7 +4195,7 @@ export const getCreateAddressUrl = () => {
 }
 
 /**
- * One of the caller's own addresses (ADR 0025): the contact (`recipientName`, `recipientPhone`) is optional and defaults to the account holder; recipients are typed on each order. A contact phone is normalised to E.164 and must be a Tunisian number. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
+ * One of the caller's own addresses (ADR 0025 §3): it holds no contact. `recipientName` and `recipientPhone` are deprecated and ignored (accepted so older clients don't get a 400, never stored); the pickup contact is the account holder, and recipients are typed on each order. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
  * @summary Save a new address (#136)
  */
 export const createAddress = async (createAddressInput: CreateAddressInput, options?: Parameters<typeof customFetch>[1]): Promise<Address> => {
@@ -4248,7 +4248,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateAddressMutationVariables = {data: BodyType<CreateAddressInput>}
 
     /**
- * One of the caller's own addresses (ADR 0025): the contact (`recipientName`, `recipientPhone`) is optional and defaults to the account holder; recipients are typed on each order. A contact phone is normalised to E.164 and must be a Tunisian number. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
+ * One of the caller's own addresses (ADR 0025 §3): it holds no contact. `recipientName` and `recipientPhone` are deprecated and ignored (accepted so older clients don't get a 400, never stored); the pickup contact is the account holder, and recipients are typed on each order. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
  * @summary Save a new address (#136)
  */
 export const useCreateAddress = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
