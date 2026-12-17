@@ -1,4 +1,5 @@
 import type { Order } from "@workspace/db";
+import { returnFeeMillimes } from "./transitions";
 
 // Who pays what, and when (ADR 0025, #464). Pure functions of the order row, so every
 // view (customer, tracking, courier, ops, cash) shows the same amounts.
@@ -23,3 +24,23 @@ export const amountDueMillimes = (o: Amounts): number => o.codMillimes + (o.paye
  */
 export const feeFromDeliveryCashMillimes = (o: Pick<Order, "priceMillimes" | "feeCollectedAt">): number =>
   o.feeCollectedAt ? 0 : o.priceMillimes;
+
+/**
+ * What the courier collects from the sender when handing a returned parcel back (#468
+ * review): the return fee, from an individual sender only (a shop pays it on its
+ * statement). The ledger debits the courier's cash for it (`returnFeeEntries`), so the
+ * courier must know the amount before the hand-back, not after `returned` is recorded:
+ * - `failed_attempt`: the fee recording `returned` would set now (`percent` of the
+ *   price, rounded up to 0.5 TND), computed, not stored;
+ * - `returned`: the fee that was set;
+ * - any other status: 0.
+ */
+export const collectAtReturnMillimes = (
+  o: Pick<Order, "status" | "shopId" | "priceMillimes" | "returnFeeMillimes">,
+  percent: number,
+): number => {
+  if (o.shopId) return 0;
+  if (o.status === "returned") return o.returnFeeMillimes ?? 0;
+  if (o.status === "failed_attempt") return returnFeeMillimes(o.priceMillimes, percent);
+  return 0;
+};

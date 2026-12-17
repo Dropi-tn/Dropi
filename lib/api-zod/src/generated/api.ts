@@ -1084,6 +1084,8 @@ export const listOpsOrdersResponseItemsItemMaxDeliveryAttemptsMin = 1;
 
 export const listOpsOrdersResponseItemsItemReturnFeeMillimesMin = 0;
 
+export const listOpsOrdersResponseItemsItemCollectAtReturnMillimesMin = 0;
+
 
 
 export const ListOpsOrdersResponse = zod.object({
@@ -1120,6 +1122,7 @@ export const ListOpsOrdersResponse = zod.object({
   "deliveryAttempts": zod.int().min(listOpsOrdersResponseItemsItemDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
   "maxDeliveryAttempts": zod.int().min(listOpsOrdersResponseItemsItemMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
   "returnFeeMillimes": zod.int().min(listOpsOrdersResponseItemsItemReturnFeeMillimesMin).nullable().describe('Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.'),
+  "collectAtReturnMillimes": zod.int().min(listOpsOrdersResponseItemsItemCollectAtReturnMillimesMin).describe('Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.')
@@ -2248,6 +2251,8 @@ export const listCourierJobsResponseItemsItemDeliveryAttemptsMin = 0;
 
 export const listCourierJobsResponseItemsItemMaxDeliveryAttemptsMin = 1;
 
+export const listCourierJobsResponseItemsItemCollectAtReturnMillimesMin = 0;
+
 
 
 export const ListCourierJobsResponse = zod.object({
@@ -2296,7 +2301,8 @@ export const ListCourierJobsResponse = zod.object({
   "collectAtDeliveryMillimes": zod.int().describe('Cash to collect from the recipient at delivery, as one amount (ADR 0025).'),
   "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).'),
   "deliveryAttempts": zod.int().min(listCourierJobsResponseItemsItemDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
-  "maxDeliveryAttempts": zod.int().min(listCourierJobsResponseItemsItemMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision')
+  "maxDeliveryAttempts": zod.int().min(listCourierJobsResponseItemsItemMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
+  "collectAtReturnMillimes": zod.int().min(listCourierJobsResponseItemsItemCollectAtReturnMillimesMin).describe('Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.')
 }))
 })
 
@@ -2456,6 +2462,8 @@ export const searchSupportOrdersResponseItemsItemMaxDeliveryAttemptsMin = 1;
 
 export const searchSupportOrdersResponseItemsItemReturnFeeMillimesMin = 0;
 
+export const searchSupportOrdersResponseItemsItemCollectAtReturnMillimesMin = 0;
+
 export const searchSupportOrdersResponseItemsMax = 50;
 
 
@@ -2494,6 +2502,7 @@ export const SearchSupportOrdersResponse = zod.object({
   "deliveryAttempts": zod.int().min(searchSupportOrdersResponseItemsItemDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
   "maxDeliveryAttempts": zod.int().min(searchSupportOrdersResponseItemsItemMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
   "returnFeeMillimes": zod.int().min(searchSupportOrdersResponseItemsItemReturnFeeMillimesMin).nullable().describe('Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.'),
+  "collectAtReturnMillimes": zod.int().min(searchSupportOrdersResponseItemsItemCollectAtReturnMillimesMin).describe('Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.')

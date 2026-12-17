@@ -1288,6 +1288,11 @@ export interface OpsOrder {
      * @nullable
      */
   returnFeeMillimes: number | null;
+  /**
+     * Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.
+     * @minimum 0
+     */
+  collectAtReturnMillimes: number;
   createdAt: string;
   updatedAt: string;
   payer: OrderPayer;
@@ -1675,6 +1680,11 @@ export interface CourierJob {
      * @minimum 1
      */
   maxDeliveryAttempts: number;
+  /**
+     * Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.
+     * @minimum 0
+     */
+  collectAtReturnMillimes: number;
 }
 
 export interface CourierJobChange {

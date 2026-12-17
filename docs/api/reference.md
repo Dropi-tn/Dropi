@@ -1779,6 +1779,7 @@ Type: map of string.
 | `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`). |
 | `deliveryAttempts` | integer | yes | Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".; min `0` |
 | `maxDeliveryAttempts` | integer | yes | Attempts allowed before the parcel goes back to the sender (3, decision; min `1` |
+| `collectAtReturnMillimes` | integer | yes | Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.; min `0` |
 
 ### CourierJobChange
 
@@ -1967,6 +1968,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `deliveryAttempts` | integer | yes | Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".; min `0` |
 | `maxDeliveryAttempts` | integer | yes | Attempts allowed before the parcel goes back to the sender (3, decision; min `1` |
 | `returnFeeMillimes` | integer \| null | yes | Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.; min `0` |
+| `collectAtReturnMillimes` | integer | yes | Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.; min `0` |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |

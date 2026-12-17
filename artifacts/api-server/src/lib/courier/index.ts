@@ -3,7 +3,8 @@ import { couriersTable, db, ordersTable, shiftsTable, slotsTable, type Order, ty
 import { ApiHttpError, forbidden, notFound } from "../api-error";
 import { isUniqueViolation } from "../db-errors";
 import { applyTransition } from "../orders/apply-transition";
-import { amountDueMillimes, pickupFeeMillimes } from "../orders/amounts";
+import { flags } from "../flags";
+import { amountDueMillimes, collectAtReturnMillimes, pickupFeeMillimes } from "../orders/amounts";
 import { MAX_DELIVERY_ATTEMPTS } from "../orders/transitions";
 import { checkDeliveryCode } from "../tracking";
 
@@ -64,24 +65,27 @@ export async function endShift(courierId: string) {
 }
 
 type JobRow = { order: Order; slot: { id: number; startsAt: Date; endsAt: Date } | null };
-const toJob = ({ order, slot }: JobRow) => ({
-  id: order.id,
-  publicCode: order.publicCode,
-  status: order.status,
-  version: order.version,
-  pickup: order.pickup,
-  delivery: order.dropoff,
-  slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
-  size: order.size,
-  codMillimes: order.codMillimes,
-  payer: order.payer,
-  collectAtPickupMillimes: pickupFeeMillimes(order),
-  collectAtDeliveryMillimes: amountDueMillimes(order),
-  pickupFeeCollectedAt: order.feeCollectedAt,
-  needsDeliveryCode: order.deliveryCodeHash !== null,
-  deliveryAttempts: order.deliveryAttempts,
-  maxDeliveryAttempts: MAX_DELIVERY_ATTEMPTS,
-});
+const toJob =
+  (returnFeePercent: number) =>
+  ({ order, slot }: JobRow) => ({
+    id: order.id,
+    publicCode: order.publicCode,
+    status: order.status,
+    version: order.version,
+    pickup: order.pickup,
+    delivery: order.dropoff,
+    slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
+    size: order.size,
+    codMillimes: order.codMillimes,
+    payer: order.payer,
+    collectAtPickupMillimes: pickupFeeMillimes(order),
+    collectAtDeliveryMillimes: amountDueMillimes(order),
+    pickupFeeCollectedAt: order.feeCollectedAt,
+    needsDeliveryCode: order.deliveryCodeHash !== null,
+    deliveryAttempts: order.deliveryAttempts,
+    maxDeliveryAttempts: MAX_DELIVERY_ATTEMPTS,
+    collectAtReturnMillimes: collectAtReturnMillimes(order, returnFeePercent),
+  });
 
 const selectJobs = () =>
   db
@@ -90,13 +94,14 @@ const selectJobs = () =>
     .leftJoin(slotsTable, eq(slotsTable.id, ordersTable.slotId));
 
 export async function listJobs(courierId: string) {
-  const [shift, rows] = await Promise.all([
+  const [shift, rows, current] = await Promise.all([
     openShift(courierId),
     selectJobs()
       .where(and(eq(ordersTable.courierId, courierId), inArray(ordersTable.status, ACTIVE_JOB_STATUSES)))
       .orderBy(sql`${slotsTable.startsAt} asc nulls last`, asc(ordersTable.createdAt)),
+    flags.get(),
   ]);
-  return { shift: shift ? toShift(shift) : null, items: rows.map(toJob) };
+  return { shift: shift ? toShift(shift) : null, items: rows.map(toJob(current.return_fee_percent)) };
 }
 
 export type CourierStatusChange = {

@@ -36,6 +36,7 @@ describe.skipIf(!hasDb)("delivery attempts and return fee (#468)", () => {
   let svc: typeof import("../src/lib/orders/apply-transition");
   let ledger: typeof import("../src/lib/ledger");
   let tracking: typeof import("../src/lib/tracking");
+  let cash: typeof import("../src/lib/cash");
   let app: import("express").Express;
   const ids = { customer: "", ops: "", courierUser: "", courier: "", zone: "", table: "", shop: "" };
   let n = 0;
@@ -52,10 +53,13 @@ describe.skipIf(!hasDb)("delivery attempts and return fee (#468)", () => {
   };
 
   /** An order on its way to the recipient, carried by our courier. */
-  async function inTransit(priceMillimes: number, opts: { shop?: boolean } = {}) {
+  async function inTransit(
+    priceMillimes: number,
+    opts: { shop?: boolean; payer?: "sender" | "recipient"; codMillimes?: number } = {},
+  ) {
     const { rows } = await q<{ id: string }>(
-      `insert into orders (public_code, customer_id, shop_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, status, courier_id)
-       values ($1, $2, $3, $4, $4, $5, $5, 'small', $6, $7, 'in_transit', $8) returning id`,
+      `insert into orders (public_code, customer_id, shop_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, status, courier_id, payer, cod_millimes)
+       values ($1, $2, $3, $4, $4, $5, $5, 'small', $6, $7, 'in_transit', $8, $9, $10) returning id`,
       [
         `${run}-${++n}`,
         ids.customer,
@@ -65,6 +69,8 @@ describe.skipIf(!hasDb)("delivery attempts and return fee (#468)", () => {
         ids.table,
         priceMillimes,
         ids.courier,
+        opts.payer ?? "sender",
+        opts.codMillimes ?? 0,
       ],
     );
     await q("insert into order_events (order_id, seq, to_status, actor_role) values ($1, 1, 'in_transit', 'courier')", [
@@ -101,6 +107,26 @@ describe.skipIf(!hasDb)("delivery attempts and return fee (#468)", () => {
         [orderId],
       )
     ).rows.map((r) => ({ code: r.code, amount: Number(r.amount_millimes) }));
+  /** Every journal of an order: kind, whether it was reversed, and the sum of its entries. */
+  const journalsOf = async (orderId: string) =>
+    (
+      await q<{ kind: string; reversed: boolean; total: string }>(
+        `select j.kind,
+                exists (select 1 from ledger_journals r where r.reversal_of = j.id) as reversed,
+                (select coalesce(sum(e.amount_millimes), 0) from ledger_entries e where e.journal_id = j.id) as total
+         from ledger_journals j where j.order_id = $1 order by j.created_at, j.kind`,
+        [orderId],
+      )
+    ).rows.map((r) => ({ kind: r.kind, reversed: r.reversed, total: Number(r.total) }));
+  const courierCash = () => ledger.accountBalance(dbModule.db, `cash:courier:${ids.courier}`);
+  /** Three failed attempts, then the return. */
+  async function exhaustAndReturn(order: { id: string; version: number }) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await step(order, "failed_attempt");
+      if (attempt < 3) await step(order, "in_transit");
+    }
+    return step(order, "returned");
+  }
 
   beforeAll(async () => {
     dbModule = await import("@workspace/db");
@@ -108,6 +134,7 @@ describe.skipIf(!hasDb)("delivery attempts and return fee (#468)", () => {
     svc = await import("../src/lib/orders/apply-transition");
     ledger = await import("../src/lib/ledger");
     tracking = await import("../src/lib/tracking");
+    cash = await import("../src/lib/cash");
     app = (await import("../src/app")).default;
     const user = async (s: string, role?: string) => {
       const id = (await q<{ id: string }>("insert into users (firebase_uid) values ($1) returning id", [`${run}-${s}`])).rows[0]
@@ -257,5 +284,70 @@ describe.skipIf(!hasDb)("delivery attempts and return fee (#468)", () => {
     expect(
       (await request(app).get(`/api/v1/orders/${randomUUID()}`).set("Authorization", `Bearer tok-${run}-customer`)).status,
     ).toBe(404);
+  });
+
+  describe("who pays the delivery (#464): ledger entries balance for both payers", () => {
+    it("payer = recipient, returned after 3 attempts: only the return fee is posted, the courier holds the fee only", async () => {
+      const before = await courierCash();
+      const order = await inTransit(9000, { payer: "recipient", codMillimes: 25_000 });
+      const returned = await exhaustAndReturn(order);
+      expect(returned).toMatchObject({ status: "returned", payer: "recipient", deliveryAttempts: 3, returnFeeMillimes: 4500 });
+      // No delivery revenue and no goods value for a parcel that was never delivered.
+      expect(await journalsOf(order.id)).toEqual([{ kind: "return_fee", reversed: false, total: 0 }]);
+      expect(await journalOf(order.id)).toEqual([
+        { code: `cash:courier:${ids.courier}`, amount: 4500 },
+        { code: "revenue:return", amount: -4500 },
+      ]);
+      expect(await courierCash()).toBe(before + 4500);
+    });
+
+    it("payer = sender, fee paid at pickup, then returned: the fee stays (no refund) and the return fee comes on top", async () => {
+      const before = await courierCash();
+      const order = await inTransit(7000, { payer: "sender" });
+      await cash.recordPickupFee(order.id, { userId: ids.courierUser, role: "courier" }, { courierId: ids.courier });
+      order.version = (await q<{ version: number }>("select version from orders where id = $1", [order.id])).rows[0].version;
+      const afterPickup = await journalsOf(order.id);
+      expect(afterPickup).toEqual([{ kind: "fee_collected", reversed: false, total: 0 }]);
+
+      await exhaustAndReturn(order);
+      // The fee_collected journal is untouched (not reversed), return_fee is posted on top; both balance.
+      expect(await journalsOf(order.id)).toEqual([
+        { kind: "fee_collected", reversed: false, total: 0 },
+        { kind: "return_fee", reversed: false, total: 0 },
+      ]);
+      // The same courier picked up and handed back: price + fee.
+      expect(await courierCash()).toBe(before + 7000 + 3500);
+    });
+  });
+
+  describe("the amount to collect at hand-back (#468 review)", () => {
+    it("the courier's job and the console show it while in failed_attempt, for an individual sender only", async () => {
+      const individual = await inTransit(7000);
+      await step(individual, "failed_attempt");
+      const shopOrder = await inTransit(7000, { shop: true });
+      await step(shopOrder, "failed_attempt");
+      const delivering = await inTransit(7000);
+
+      const jobs = await request(app).get("/api/v1/courier/jobs").set("Authorization", `Bearer tok-${run}-courier`);
+      expect(jobs.status).toBe(200);
+      const job = (id: string) => jobs.body.items.find((j: { id: string }) => j.id === id);
+      expect(job(individual.id)).toMatchObject({ deliveryAttempts: 1, collectAtReturnMillimes: 3500 });
+      expect(job(shopOrder.id)).toMatchObject({ collectAtReturnMillimes: 0 }); // on the shop's statement
+      expect(job(delivering.id)).toMatchObject({ collectAtReturnMillimes: 0 });
+
+      const ops = await request(app)
+        .get("/api/v1/ops/orders?status=failed_attempt&limit=100")
+        .set("Authorization", `Bearer tok-${run}-ops`);
+      expect(ops.status).toBe(200);
+      expect(ops.body.items.find((o: { id: string }) => o.id === individual.id)).toMatchObject({ collectAtReturnMillimes: 3500 });
+
+      // It follows the setting, and once returned it is the fee that was set.
+      await setConfig({ return_fee_percent: 40 });
+      const again = await request(app).get("/api/v1/courier/jobs").set("Authorization", `Bearer tok-${run}-courier`);
+      expect(again.body.items.find((j: { id: string }) => j.id === individual.id)).toMatchObject({
+        collectAtReturnMillimes: 3000,
+      });
+      expect((await step(individual, "returned")).returnFeeMillimes).toBe(3000);
+    });
   });
 });

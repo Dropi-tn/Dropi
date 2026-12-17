@@ -4255,7 +4255,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, deliveryAttempts, maxDeliveryAttempts, returnFeeMillimes, createdAt, updatedAt, payer]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, deliveryAttempts, maxDeliveryAttempts, returnFeeMillimes, collectAtReturnMillimes, createdAt, updatedAt, payer]
       properties:
         id:
           type: string
@@ -4302,6 +4302,14 @@ components:
           description: >-
             Return fee the sender pays (#468), set once when the order is returned: half the
             delivery price by default, rounded up to the next 500 millimes. Null otherwise.
+        collectAtReturnMillimes:
+          type: integer
+          minimum: 0
+          description: >-
+            Cash to collect from the sender when the parcel is handed back (#468): the return
+            fee, for an individual sender only (a shop pays it on its statement). While the
+            order is in `failed_attempt`, the fee recording `returned` would set now; once
+            returned, the fee that was set; 0 otherwise.
         createdAt:
           type: string
           format: date-time
@@ -4849,7 +4857,7 @@ components:
     CourierJob:
       type: object
       additionalProperties: false
-      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, deliveryAttempts, maxDeliveryAttempts, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt]
+      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, deliveryAttempts, maxDeliveryAttempts, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt, collectAtReturnMillimes]
       properties:
         id:
           type: string
@@ -4900,6 +4908,14 @@ components:
           type: integer
           minimum: 1
           description: Attempts allowed before the parcel goes back to the sender (3, decision #461).
+        collectAtReturnMillimes:
+          type: integer
+          minimum: 0
+          description: >-
+            Cash to collect from the sender when the parcel is handed back (#468): the return
+            fee, for an individual sender only (a shop pays it on its statement). While the
+            order is in `failed_attempt`, the fee recording `returned` would set now; once
+            returned, the fee that was set; 0 otherwise.
     CourierJobChange:
       type: object
       additionalProperties: false
