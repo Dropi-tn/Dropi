@@ -1,6 +1,6 @@
 # ADR 0025: Product decisions of 2026-12-13: individual senders first, who pays, own addresses, size × weight × route price, three attempts and a return fee, standard pickup slots, Grand Tunis
 
-Status: Proposed. The product decisions were taken by the product owner (@firas-ben-said) on 2026-12-13; the technical consequences below are for review.
+Status: Accepted (2026-12-13: product decisions by the product owner @firas-ben-said; technical consequences approved by @Bouchiba43 in #472).
 Date: 2026-12-13
 Issue: #461
 Amends: ADR 0022 §3 (Proposed in #401; shop pickup address as proposed there) (shop pickup address), the [pilot operations runbook](../runbooks/pilot-ops.md) (attempts, return fee, courier app), #9 / #138 (recipient details in the address book). Keeps [ADR 0024](0024-zero-cost-pilot.md) (cash only, no SMS) as it is.

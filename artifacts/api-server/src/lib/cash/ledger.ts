@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db, ledgerJournalsTable, type Order } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
 import { LedgerError, postJournal, reverseJournal, tunisBusinessDate, type EntryInput } from "../ledger";
+import { feeFromDeliveryCashMillimes } from "../orders/amounts";
 import { shopPayableAccount } from "../payouts";
 
 // Cash on delivery in the ledger (#180, E2), behind the `courier_cash` setting. Every
@@ -18,20 +19,21 @@ export const courierCashAccount = (courierId: string) => `cash:courier:${courier
 export const senderPayableAccount = (order: Pick<Order, "shopId" | "customerId">) =>
   order.shopId ? shopPayableAccount(order.shopId) : `payable:sender:${order.customerId}`;
 
+type LedgerOrder = Pick<Order, "id" | "courierId" | "shopId" | "customerId" | "priceMillimes" | "feeCollectedAt">;
+
 /**
  * The entries of a collection (debits positive): the holder's cash goes up by the amount,
- * the fee is revenue, the rest is owed to the sender (a debit when the amount is below the
- * fee: the sender then owes Dropi). Zero lines are left out; no lines = nothing to post.
+ * the fee is revenue unless the sender paid it at pickup (ADR 0025), the rest is owed to
+ * the sender (a debit when the amount is below the fee: the sender then owes Dropi).
+ * Zero lines are left out; no lines = nothing to post.
  */
-export function codEntries(
-  order: Pick<Order, "courierId" | "shopId" | "customerId" | "priceMillimes">,
-  amountMillimes: number,
-): EntryInput[] {
+export function codEntries(order: Omit<LedgerOrder, "id">, amountMillimes: number): EntryInput[] {
   const holder = order.courierId ? courierCashAccount(order.courierId) : DROPI_CASH;
-  const rest = amountMillimes - order.priceMillimes;
+  const fee = feeFromDeliveryCashMillimes(order);
+  const rest = amountMillimes - fee;
   const lines: EntryInput[] = [
     { account: holder, kind: "asset", amountMillimes },
-    { account: DELIVERY_REVENUE_ACCOUNT, kind: "revenue", amountMillimes: -order.priceMillimes },
+    { account: DELIVERY_REVENUE_ACCOUNT, kind: "revenue", amountMillimes: -fee },
     { account: senderPayableAccount(order), kind: "liability", amountMillimes: -rest },
   ];
   return lines.filter((l) => l.amountMillimes !== 0);
@@ -82,7 +84,7 @@ export function ledgerConflict(err: unknown): never {
  */
 export async function postCodCollection(
   tx: Tx,
-  order: Pick<Order, "id" | "courierId" | "shopId" | "customerId" | "priceMillimes">,
+  order: LedgerOrder,
   amountMillimes: number,
   createdBy: string | null,
   now = new Date(),
@@ -121,4 +123,70 @@ export async function postCodCollection(
   } catch (err) {
     ledgerConflict(err);
   }
+}
+
+/**
+ * Posts the delivery price the sender paid at pickup (ADR 0025, #464) in the caller's
+ * transaction: the holder's cash goes up, Dropi earned the fee. Once per order.
+ */
+export async function postFeeCollection(
+  tx: Tx,
+  order: Pick<Order, "id" | "courierId" | "priceMillimes">,
+  createdBy: string | null,
+  now = new Date(),
+): Promise<void> {
+  if (order.priceMillimes === 0) return;
+  const holder = order.courierId ? courierCashAccount(order.courierId) : DROPI_CASH;
+  // A fee recorded again after a reversal is a new journal.
+  const [{ revisions }] = await tx
+    .select({ revisions: sql<number>`count(*)::int` })
+    .from(ledgerJournalsTable)
+    .where(and(eq(ledgerJournalsTable.orderId, order.id), eq(ledgerJournalsTable.kind, "fee_collected")));
+  try {
+    await postJournal(tx, {
+      idemKey: `fee_collected:${order.id}:${revisions + 1}`,
+      businessDate: tunisBusinessDate(now),
+      kind: "fee_collected",
+      orderId: order.id,
+      createdBy,
+      entries: [
+        { account: holder, kind: "asset", amountMillimes: order.priceMillimes },
+        { account: DELIVERY_REVENUE_ACCOUNT, kind: "revenue", amountMillimes: -order.priceMillimes },
+      ],
+    });
+  } catch (err) {
+    ledgerConflict(err);
+  }
+}
+
+/**
+ * Reverses the fee-at-pickup journal of an order (ops correction, #464) in the caller's
+ * transaction; then, if the delivery cash is already recorded, re-posts it so the fee is
+ * taken from it again. Nothing is edited: reversals only.
+ */
+export async function postFeeReversal(
+  tx: Tx,
+  order: LedgerOrder & { cashCollectedMillimes: number | null },
+  createdBy: string | null,
+  now = new Date(),
+): Promise<void> {
+  const businessDate = tunisBusinessDate(now);
+  const open = await tx
+    .select({ id: ledgerJournalsTable.id })
+    .from(ledgerJournalsTable)
+    .where(
+      and(
+        eq(ledgerJournalsTable.orderId, order.id),
+        eq(ledgerJournalsTable.kind, "fee_collected"),
+        sql`not exists (select 1 from ${ledgerJournalsTable} r where r.reversal_of = ${ledgerJournalsTable.id})`,
+      ),
+    );
+  try {
+    for (const j of open) {
+      await reverseJournal(tx, { journalId: j.id, idemKey: `fee_reversal:${order.id}:${j.id}`, businessDate, createdBy });
+    }
+  } catch (err) {
+    ledgerConflict(err);
+  }
+  if (order.cashCollectedMillimes !== null) await postCodCollection(tx, order, order.cashCollectedMillimes, createdBy, now);
 }

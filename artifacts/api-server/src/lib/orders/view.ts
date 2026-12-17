@@ -1,4 +1,5 @@
 import type { Order } from "@workspace/db";
+import { amountDueMillimes, pickupFeeMillimes } from "./amounts";
 
 // The API shape of an order (`Order` in openapi.yaml), shared by booking (#147) and
 // the order reads (#148). Ids are strings; the slot id stays exact as a string.
@@ -23,6 +24,9 @@ export function toOrderView(order: Order, extra: Extra) {
     size: order.size,
     priceMillimes: order.priceMillimes,
     codMillimes: order.codMillimes,
+    payer: order.payer,
+    amountDueMillimes: amountDueMillimes(order),
+    pickupFeeMillimes: pickupFeeMillimes(order),
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
   };
