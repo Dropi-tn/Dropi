@@ -67,16 +67,17 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
       ])
     ).rows[0].id;
     await q("insert into user_roles (user_id, role) values ($1, $2)", [user, role]);
-    const address = async (recipient: string, deleted: boolean) =>
+    const address = async (recipient: string | null, deleted: boolean) =>
       (
         await q<{ id: string }>(
           `insert into addresses (user_id, governorate, landmark, street, zone_id, recipient_name, recipient_phone_e164, deleted_at)
            values ($1, 'Ariana', 'Pharmacie', 'Rue 7', $2, $3, $4, $5) returning id`,
-          [user, ids.zone, recipient, phone(), deleted ? new Date() : null],
+          [user, ids.zone, recipient, recipient === null ? null : phone(), deleted ? new Date() : null],
         )
       ).rows[0].id;
     const live = await address(`${name} Home`, false);
-    const gone = await address(`${name} Old`, true);
+    // Saved since ADR 0025: an own address with no contact (#462).
+    const gone = await address(null, true);
     const quote = (
       await q<{ id: string }>(
         `insert into quotes (user_id, price_table_id, from_zone_id, to_zone_id, pickup_address_id, delivery_address_id, size, delivery_fee_millimes, total_millimes, expires_at)
@@ -159,7 +160,11 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
     expect(body.account).toMatchObject({ id: me.user, lang: "fr", roles: ["customer"] });
     expect(body.account.phoneE164).toMatch(/^\+2162/);
     expect(body.addresses.map((a: { id: string }) => a.id).sort()).toEqual([me.live, me.gone].sort());
-    expect(body.addresses.find((a: { id: string }) => a.id === me.gone).deletedAt).not.toBeNull();
+    expect(body.addresses.find((a: { id: string }) => a.id === me.gone)).toMatchObject({
+      deletedAt: expect.any(String),
+      recipientName: null,
+      recipientPhoneE164: null,
+    });
     expect(body.quotes.map((x: { id: string }) => x.id)).toEqual([me.quote]);
     expect(body.orders).toHaveLength(1);
     expect(body.orders[0].order).toMatchObject({ id: me.order, pickup: { recipientName: "Amel Sender" } });

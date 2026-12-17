@@ -338,6 +338,74 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     });
   });
 
+  describe("typed recipient (ADR 0025, #462)", () => {
+    const dropoff = {
+      governorate: "Ariana",
+      delegation: " Raoued ",
+      landmark: "Derrière la pharmacie",
+      street: "",
+      recipientName: " Sami Trabelsi ",
+      recipientPhone: "98 765 432",
+    };
+    const addressCount = async (who: Who) =>
+      (await q<{ n: number }>("select count(*)::int n from addresses where user_id = $1", [userId[who]])).rows[0].n;
+
+    it("books with a typed recipient, copies it into the order and saves no address", async () => {
+      const before = await addressCount("alice");
+      const res = await book("alice", await order({ deliveryAddressId: undefined, dropoff }));
+      expect(res.status).toBe(201);
+      expect(res.body.deliveryZoneCode).toBe(zone("b"));
+      const { rows } = await q<{ dropoff: Record<string, unknown> }>("select dropoff from orders where id = $1", [res.body.id]);
+      expect(rows[0].dropoff).toEqual({
+        governorate: "Ariana",
+        delegation: "Raoued",
+        area: null,
+        landmark: "Derrière la pharmacie",
+        street: null,
+        lat: null,
+        lng: null,
+        recipientName: "Sami Trabelsi",
+        recipientPhoneE164: "+21698765432",
+      });
+      expect(await addressCount("alice")).toBe(before);
+    });
+
+    it("needs exactly one of dropoff and deliveryAddressId, and a valid recipient", async () => {
+      for (const body of [
+        await order({ deliveryAddressId: undefined }),
+        await order({ dropoff }),
+        await order({ deliveryAddressId: undefined, dropoff: { ...dropoff, recipientPhone: "+33612345678" } }),
+        await order({ deliveryAddressId: undefined, dropoff: { ...dropoff, landmark: "   " } }),
+      ]) {
+        const res = await book("alice", body);
+        expect(res.status, JSON.stringify(res.body)).toBe(400);
+        expect(res.body.code).toBe("validation_failed");
+      }
+    });
+
+    it("uses the account holder's phone for a pickup address without a contact", async () => {
+      await q("update users set phone_e164 = $2 where id = $1", [userId.alice, `+2162${String(Date.now()).slice(-7)}`]);
+      const own = (
+        await q<{ id: string }>(
+          "insert into addresses (user_id, label, governorate, landmark, zone_id) values ($1, 'Maison', 'Tunis', 'Près du parc', $2) returning id",
+          [userId.alice, zoneId.a],
+        )
+      ).rows[0].id;
+      const res = await book("alice", await order({ pickupAddressId: own, deliveryAddressId: undefined, dropoff }));
+      expect(res.status).toBe(201);
+      const { rows } = await q<{ pickup: Record<string, unknown>; phone: string }>(
+        "select o.pickup, u.phone_e164 phone from orders o join users u on u.id = o.customer_id where o.id = $1",
+        [res.body.id],
+      );
+      expect(rows[0].pickup).toMatchObject({ recipientName: "Maison", recipientPhoneE164: rows[0].phone });
+      // A contact-less address can't be the recipient (deprecated deliveryAddressId).
+      const legacy = await book("alice", await order({ deliveryAddressId: own }));
+      expect(legacy.status).toBe(400);
+      expect(legacy.body.details.invalid).toEqual(["deliveryAddressId"]);
+      await q("update users set phone_e164 = null where id = $1", [userId.alice]);
+    });
+  });
+
   it("stores who pays; the recipient's amount is one total (ADR 0025, #464)", async () => {
     const recipient = await book("alice", { ...(await order()), codMillimes: 20_000, payer: "recipient" });
     expect(recipient.status).toBe(201);

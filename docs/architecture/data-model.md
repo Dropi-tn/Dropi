@@ -116,7 +116,7 @@ Reference data, no personal data. The tables ship empty; the reviewed pilot zone
 | `zones` (`zones.ts`) | `id` uuid PK, `code`, `name_fr`, `name_ar`, `name_en`, `active`, `sort_order`, `created_at` | `code` unique, `^[a-z0-9-]{1,40}$` (the same codes as the `pilot_cities` setting) |
 | `price_tables` (`price-tables.ts`) | `id` uuid PK, `name`, `status`, `activated_at`, `created_at`, `created_by` | `status` ∈ `draft`, `active`, `archived`; partial unique index `price_tables_one_active`, so **at most one active table**. Activation (`POST /v1/ops/price-tables/{id}/activate`, #140) archives the old one and activates the new one in one transaction, serialized by an advisory lock; only drafts are editable |
 | `prices` (`prices.ts`) | PK (`price_table_id` FK cascade, `from_zone_id` FK, `to_zone_id` FK, `size`), `amount_millimes` integer | `amount_millimes >= 0`; `size` from `PARCEL_SIZES` (`small`, `medium`, `large`) checked in TypeScript, and only its format in SQL, so a new size needs no contract migration |
-| `slots` (`slots.ts`) | `id` bigserial PK, `zone_id` FK, `starts_at`, `ends_at`, `capacity`, `booked`, `closed_at` (nullable, migration `0028_slot_closed_at`, #469), `created_at` | `ends_at > starts_at`; unique (`zone_id`, `starts_at`); `0 <= booked <= capacity`, so **overbooking is impossible**. Book with `UPDATE slots SET booked = booked + 1 WHERE id = $1 AND booked < capacity AND closed_at IS NULL` (0 rows = full or closed). `closed_at` set = closed by ops or by the generator: no new booking, even after a cancellation frees a place |
+| `slots` (`slots.ts`) | `id` bigserial PK, `zone_id` FK, `starts_at`, `ends_at`, `capacity`, `booked`, `closed_at` (nullable, migration `0029_slot_closed_at`, #469), `created_at` | `ends_at > starts_at`; unique (`zone_id`, `starts_at`); `0 <= booked <= capacity`, so **overbooking is impossible**. Book with `UPDATE slots SET booked = booked + 1 WHERE id = $1 AND booked < capacity AND closed_at IS NULL` (0 rows = full or closed). `closed_at` set = closed by ops or by the generator: no new booking, even after a cancellation frees a place |
 
 Orders (#101) store a snapshot of their price, so archiving or editing a price table never changes an existing order.
 
@@ -140,8 +140,8 @@ Written by `consume()` in `artifacts/api-server/src/lib/rate-limit` with one `IN
 | `landmark` | text, not null | **mandatory**, 1–200 characters after trim ("near the Total station") |
 | `lat`, `lng` | double precision, nullable | optional map pin: both or neither, within ±90 / ±180 |
 | `zone_id` | uuid, nullable, FK `zones` | served zone, set by the server; null = not served yet |
-| `recipient_name` | text, not null | 1–120 characters after trim |
-| `recipient_phone_e164` | text, not null | E.164 (`+216…`), same check as `users.phone_e164` |
+| `recipient_name` | text, nullable | **no longer written** (ADR 0025 §3, migration `0028` made it nullable): set only on addresses saved before, when an address named its recipient; dropped in a later contract step |
+| `recipient_phone_e164` | text, nullable | E.164 (`+216…`), same check as `users.phone_e164`; **no longer written**, like `recipient_name` |
 | `created_at`, `updated_at` | timestamptz | |
 | `deleted_at` | timestamptz, nullable | **soft delete**: hidden from the user, row kept |
 
@@ -188,7 +188,7 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `external_ref` | text, nullable | the shop's own order id, `^[A-Za-z0-9._:/#-]{1,64}$`; only with a shop; **unique per shop** (`orders_shop_external_ref_unique`, #189) |
 | `courier_id` | uuid, nullable, FK `couriers` | assigned courier (#158) |
 | `pickup_zone_id`, `dropoff_zone_id` | uuid, FK `zones` | for ops filters and pricing |
-| `pickup`, `dropoff` | jsonb objects | `AddressSnapshot`: the address and recipient **copied** at booking |
+| `pickup`, `dropoff` | jsonb objects | `AddressSnapshot` **copied** at booking: `pickup` from the sender's own saved address (contact: the account holder's phone; an address saved before ADR 0025 keeps its old contact), `dropoff` from the recipient typed for this order (ADR 0025, #462) |
 | `slot_id` | bigint, nullable, FK `slots` | booked pickup slot |
 | `size` | text | `ParcelSize` |
 | `quote_id` | uuid, nullable, FK `quotes` **on delete set null** | the accepted quote; **unique** when set (a quote books one order); the quote purge never blocks |

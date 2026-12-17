@@ -62,6 +62,7 @@ export * from './createOrderInput';
 export * from './createPriceTableInput';
 export * from './createQuoteInput';
 export * from './cursorParameter';
+export * from './dropoffInput';
 export * from './errorCode';
 export * from './exportedAddress';
 export * from './exportShopStatementParams';
