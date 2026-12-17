@@ -10,7 +10,17 @@ import { grantRole, hasDatabase } from "./staff";
 // never changes the slots that the booking specs use in parallel.
 test.skip(!hasDatabase, "needs DATABASE_URL (throwaway Postgres) to grant the ops role");
 
-type Slot = { id: string; zoneCode: string; startsAt: string; endsAt: string; capacity: number; booked: number; closed: boolean };
+type Slot = {
+  id: string;
+  zoneCode: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  booked: number;
+  closed: boolean;
+  closedAt: string | null;
+  full: boolean;
+};
 
 async function stubSlots(page: Page) {
   const slots: Slot[] = [
@@ -22,6 +32,8 @@ async function stubSlots(page: Page) {
       capacity: 20,
       booked: 3,
       closed: false,
+      closedAt: null,
+      full: false,
     },
     {
       id: "102",
@@ -31,6 +43,8 @@ async function stubSlots(page: Page) {
       capacity: 20,
       booked: 0,
       closed: false,
+      closedAt: null,
+      full: false,
     },
   ];
   const calls = {
@@ -43,14 +57,14 @@ async function stubSlots(page: Page) {
   );
   await page.route(/\/api\/v1\/ops\/slots\/generate$/, (route) => {
     calls.generate.push({ key: route.request().headers()["idempotency-key"] ?? null, body: route.request().postDataJSON() });
-    return route.fulfill({ json: { created: 42, closed: 2, adjusted: 1, zones: 2, days: 14 } });
+    return route.fulfill({ json: { created: 42, closed: 2, removed: 3, adjusted: 1, zones: 2, days: 14 } });
   });
   await page.route(/\/api\/v1\/ops\/slots\/\d+$/, (route) => {
     const id = route.request().url().split("/").pop()!;
-    const body = route.request().postDataJSON() as { capacity: number };
+    const body = route.request().postDataJSON() as { capacity?: number; closed?: boolean };
     calls.patches.push({ id, body });
     const slot = slots.find((s) => s.id === id)!;
-    if (body.capacity < slot.booked) {
+    if (body.capacity !== undefined && body.capacity < slot.booked) {
       return route.fulfill({
         status: 409,
         json: {
@@ -61,7 +75,10 @@ async function stubSlots(page: Page) {
         },
       });
     }
-    Object.assign(slot, { capacity: body.capacity, closed: body.capacity <= slot.booked });
+    if (body.capacity !== undefined) slot.capacity = body.capacity;
+    if (body.closed !== undefined)
+      Object.assign(slot, { closed: body.closed, closedAt: body.closed ? "2030-01-01T00:00:00Z" : null });
+    slot.full = slot.booked >= slot.capacity;
     return route.fulfill({ json: slot });
   });
   await page.route(/\/api\/v1\/ops\/slots\?/, (route) => {
@@ -91,9 +108,10 @@ test("slots: generate, read a day, change capacity, close a slot", async ({ page
 
   // Generate: one request for 14 days, with an Idempotency-Key; the counts are announced.
   await page.getByRole("button", { name: m("slots.generate", { days: 14 }) }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: m("slots.generated", { created: 42, closed: 2, adjusted: 1 }) }),
-  ).toBeVisible();
+  // The counts are announced (plural forms compiled by the app: check the numbers).
+  const announced = page.getByRole("status").filter({ hasText: /42/ });
+  await expect(announced).toBeVisible();
+  for (const n of ["2", "3"]) await expect(announced).toContainText(n); // "1" is spelled out in Arabic
   expect(calls.generate).toHaveLength(1);
   expect(calls.generate[0]).toMatchObject({ body: { days: 14 }, key: expect.stringMatching(/^[0-9a-f-]{36}$/) });
 
@@ -102,17 +120,24 @@ test("slots: generate, read a day, change capacity, close a slot", async ({ page
   const capacity = first.getByRole("spinbutton");
   await capacity.fill("2");
   await expect(capacity).toHaveAttribute("aria-invalid", "true");
-  await expect(first.getByText(m("slots.belowBooked", { booked: 3 }))).toBeVisible();
+  await expect(page.locator("#capacity-101-error")).toContainText("3");
+  await expect(capacity).toHaveAttribute("aria-describedby", "capacity-101-error");
   await expect(first.getByRole("button", { name: new RegExp(m("save")) })).toBeDisabled();
-  await capacity.fill("25");
+  // Not a whole number: its own message. Above the old 500 cap is fine (the API allows 10 000).
+  await capacity.fill("2.5");
+  await expect(page.locator("#capacity-101-error")).toHaveText(m("slots.capacityInvalid", { max: 10000 }));
+  await capacity.fill("600");
   await first.getByRole("button", { name: new RegExp(m("save")) }).click();
-  await expect.poll(() => calls.patches.at(-1)).toEqual({ id: "101", body: { capacity: 25 } });
+  await expect.poll(() => calls.patches.at(-1)).toEqual({ id: "101", body: { capacity: 600 } });
 
-  // Close the second slot: capacity set to its places booked (0).
+  // Close the second slot, then reopen it (#492, ADR 0025 §6).
   const second = table.getByRole("row").nth(2);
   await second.getByRole("button", { name: new RegExp(m("slots.close")) }).click();
-  await expect.poll(() => calls.patches.at(-1)).toEqual({ id: "102", body: { capacity: 0 } });
+  await expect.poll(() => calls.patches.at(-1)).toEqual({ id: "102", body: { closed: true } });
   await expect(second).toContainText(m("slots.closedState"));
+  await second.getByRole("button", { name: new RegExp(m("slots.reopen")) }).click();
+  await expect.poll(() => calls.patches.at(-1)).toEqual({ id: "102", body: { closed: false } });
+  await expect(second).toContainText(m("slots.open"));
 
   // Day and zone are in the URL and the request.
   await page.getByLabel(m("slots.zone")).selectOption("e2e-nord");

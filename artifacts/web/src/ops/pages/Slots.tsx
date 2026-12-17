@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  ApiRequestError,
   generateSlots,
   getListOpsSlotsQueryKey,
   getListZonesQueryKey,
@@ -8,6 +9,7 @@ import {
   useListZones,
   type GenerateSlotsResult,
   type OpsSlot,
+  type UpdateSlotInput,
 } from "@workspace/api-client-react";
 import { formatDateTime, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
@@ -24,6 +26,8 @@ import { tunisToday } from "../orders/logic";
 
 /** How many days the Generate button creates (the runbook's two weeks). */
 export const GENERATE_DAYS = 14;
+/** The API's bound on a slot's capacity (`UpdateSlotInput.capacity`, `pickup_slot_capacity`). */
+export const MAX_CAPACITY = 10_000;
 
 export default function SlotsPage() {
   const t = useOpsT();
@@ -43,7 +47,7 @@ export default function SlotsPage() {
     // A new key per press: the generator is idempotent, and a press after a settings change must run again.
     mutationFn: () => generateSlots({ days: GENERATE_DAYS }, { headers: { "Idempotency-Key": crypto.randomUUID() } }),
     onSuccess: async (r: GenerateSlotsResult) => {
-      setStatus(t("slots.generated", { created: r.created, closed: r.closed, adjusted: r.adjusted }));
+      setStatus(t("slots.generated", { created: r.created, closed: r.closed, removed: r.removed, adjusted: r.adjusted }));
       await refresh();
     },
   });
@@ -153,7 +157,8 @@ export default function SlotsPage() {
                 <tbody>
                   {list.map((s) => (
                     <SlotRow
-                      key={s.id}
+                      // Remounts (fresh input) when the server's capacity or state changes, e.g. after Generate.
+                      key={`${s.id}:${s.capacity}:${s.closedAt ?? ""}`}
                       slot={s}
                       window={windowOf(s)}
                       zone={zoneName(code)}
@@ -161,6 +166,7 @@ export default function SlotsPage() {
                         setStatus(t("slots.updated", { slot: label }));
                         await refresh();
                       }}
+                      onStale={() => void refresh()}
                     />
                   ))}
                 </tbody>
@@ -178,26 +184,43 @@ function SlotRow({
   window,
   zone,
   onSaved,
+  onStale,
 }: {
   slot: OpsSlot;
   window: string;
   zone: string;
   onSaved: (label: string) => Promise<void>;
+  /** The slot changed on the server (a booking came in): reload the day. */
+  onStale: () => void;
 }) {
   const t = useOpsT();
   const [capacity, setCapacity] = useState(String(slot.capacity));
   const label = `${window} (${zone})`;
   const save = useMutation({
-    mutationFn: (value: number) => updateSlot(slot.id, { capacity: value }),
-    onSuccess: async (saved) => {
-      setCapacity(String(saved.capacity));
-      await onSaved(label);
+    mutationFn: (change: UpdateSlotInput) => updateSlot(slot.id, change),
+    onSuccess: () => onSaved(label),
+    onError: (err) => {
+      if (apiReason(err) === "capacity_below_booked") onStale();
     },
   });
   const value = Number(capacity);
-  const valid = capacity.trim() !== "" && Number.isInteger(value) && value >= slot.booked && value <= 500;
-  const below = apiReason(save.error) === "capacity_below_booked";
+  const wholeInRange = capacity.trim() !== "" && Number.isInteger(value) && value >= 0 && value <= MAX_CAPACITY;
+  const belowBooked = wholeInRange && value < slot.booked;
+  // The server's count when it refused (a booking may have come in since the page loaded).
+  const serverBooked =
+    apiReason(save.error) === "capacity_below_booked" && save.error instanceof ApiRequestError
+      ? Number((save.error.data as { details?: { booked?: unknown } } | null)?.details?.booked ?? slot.booked)
+      : null;
+  const inputError = !wholeInRange
+    ? t("slots.capacityInvalid", { max: MAX_CAPACITY })
+    : belowBooked
+      ? t("slots.belowBooked", { booked: slot.booked })
+      : serverBooked !== null
+        ? t("slots.belowBooked", { booked: serverBooked })
+        : null;
+  const otherError = save.isError && serverBooked === null ? errorText(t, save.error) : null;
   const inputId = `capacity-${slot.id}`;
+  const errorId = `${inputId}-error`;
   return (
     <tr className="border-t border-line align-top">
       <th scope="row" className="py-2 text-start font-bold">
@@ -214,52 +237,52 @@ function SlotRow({
             type="number"
             inputMode="numeric"
             min={slot.booked}
-            max={500}
+            max={MAX_CAPACITY}
             value={capacity}
-            aria-invalid={!valid || below ? true : undefined}
-            aria-describedby={!valid || below ? `${inputId}-error` : undefined}
-            onChange={(e) => setCapacity(e.target.value)}
-            className="w-20 rounded-lg border border-line bg-white px-2 py-1"
+            aria-invalid={inputError ? true : undefined}
+            aria-describedby={inputError || otherError ? errorId : undefined}
+            onChange={(e) => {
+              save.reset();
+              setCapacity(e.target.value);
+            }}
+            className="w-24 rounded-lg border border-line bg-white px-2 py-1"
             dir="ltr"
           />
           <button
             type="button"
-            disabled={!valid || save.isPending || value === slot.capacity}
-            onClick={() => save.mutate(value)}
+            disabled={Boolean(inputError) || save.isPending || value === slot.capacity}
+            onClick={() => save.mutate({ capacity: value })}
             className={buttonClass("secondary", "w-auto px-3 py-1 text-sm")}
           >
             {t("save")}
             <span className="sr-only"> {label}</span>
           </button>
         </div>
-        {(!valid || below) && (
-          <p id={`${inputId}-error`} className="text-xs text-coral">
-            {t("slots.belowBooked", { booked: slot.booked })}
+        {(inputError || otherError) && (
+          <p id={errorId} className="text-xs text-coral">
+            {inputError ?? otherError}
           </p>
         )}
-        {save.isError && !below && <p className="text-xs text-coral">{errorText(t, save.error)}</p>}
       </td>
       <td className="py-2">
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={cx(
               "rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap",
-              slot.closed ? "bg-coral-tint text-coral" : "bg-lime text-ink",
+              slot.closed ? "bg-coral-tint text-coral" : slot.full ? "bg-paper-deep text-ink" : "bg-lime text-ink",
             )}
           >
-            {t(slot.closed ? "slots.closedState" : "slots.open")}
+            {t(slot.closed ? "slots.closedState" : slot.full ? "slots.fullState" : "slots.open")}
           </span>
-          {!slot.closed && (
-            <button
-              type="button"
-              disabled={save.isPending}
-              onClick={() => save.mutate(slot.booked)}
-              aria-label={t("slots.closeLabel", { slot: label })}
-              className={buttonClass("link", "text-sm text-coral")}
-            >
-              {t("slots.close")}
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={save.isPending}
+            onClick={() => save.mutate({ closed: !slot.closed })}
+            aria-label={t(slot.closed ? "slots.reopenLabel" : "slots.closeLabel", { slot: label })}
+            className={buttonClass("link", cx("text-sm", !slot.closed && "text-coral"))}
+          >
+            {t(slot.closed ? "slots.reopen" : "slots.close")}
+          </button>
         </div>
       </td>
     </tr>
