@@ -558,7 +558,7 @@
   "t.refresh": "حدّث",
   "t.retry": "عاود جرّب",
   "t.slot": "الاستلام:",
-  "t.slotRange": "{date}، ⁦{start} – {end}⁩",
+  "t.slotRange": "{date}، \u2066{start} – {end}\u2069",
   "t.status.assigned": "تعيّن اللي باش يوصّلو",
   "t.status.booked": "محجوز",
   "t.status.cancelled": "تبطّل",
