@@ -59,7 +59,7 @@ describe.skipIf(!hasDb)("addresses (#100)", () => {
     expect(row).toMatchObject({ lat: 36.86, lng: 10.19, zone_id: zoneId, deleted_at: null });
   });
 
-  it("requires a landmark, a recipient and a valid E.164 phone", async () => {
+  it("requires a landmark; a recipient name and phone, when set, are valid", async () => {
     expect(await pgCode(insert({ ...valid(), landmark: null }))).toMatchObject({ code: "23502" });
     expect(await pgCode(insert({ ...valid(), landmark: "   " }))).toMatchObject({
       code: "23514",
@@ -73,7 +73,8 @@ describe.skipIf(!hasDb)("addresses (#100)", () => {
       code: "23514",
       constraint: "addresses_recipient_phone_e164_format",
     });
-    expect(await pgCode(insert({ ...valid(), recipient_phone_e164: null }))).toMatchObject({ code: "23502" });
+    // Whether the recipient columns may be NULL is not pinned here: ADR 0025 §3 (#462) makes
+    // them nullable, and this file runs against the next schema in the compatibility check.
   });
 
   it("accepts a pin only as both coordinates within range", async () => {
