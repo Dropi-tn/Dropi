@@ -10,6 +10,7 @@ import {
   type Address,
 } from "@workspace/api-client-react";
 import type { ApiRequestError } from "@workspace/api-client-react";
+import { useEffect, useRef } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
@@ -21,10 +22,10 @@ import { EMPTY, fromAddress, serverErrors, toPayload, validate, type AddressForm
 import { GOVERNORATES } from "./governorates";
 
 // /app/addresses/new and /app/addresses/:id (#138). The user's OWN addresses (ADR 0025,
-// #463): landmark and governorate are required, the contact at the address is optional
-// (empty = the account holder); recipients are typed when booking. Governorate is a
-// picker, the rest is free text. No map pin yet: the
-// tile provider of ADR 0015 is still to be chosen.
+// #463): landmark and governorate are required, there is no contact; recipients are typed
+// when booking. Governorate is a picker, the rest is free text. No map pin yet: the tile
+// provider of ADR 0015 is still to be chosen. `AddressForm` is also used inline in the
+// booking flow to add a pickup address without leaving it (#491).
 
 export function AddressFormPage({ id }: { id?: string }) {
   const t = useT();
@@ -55,7 +56,15 @@ const resolver: Resolver<AddressFormValues> = async (values) => {
   };
 };
 
-function AddressForm({ address }: { address?: Address }) {
+type AddressFormProps = {
+  address?: Address;
+  /** Inline use (booking, #491): called with the saved address instead of going to the list. */
+  onSaved?: (saved: Address) => void;
+  /** Inline use: shown as a button instead of the link back to the list. */
+  onCancel?: () => void;
+};
+
+export function AddressForm({ address, onSaved, onCancel }: AddressFormProps) {
   const t = useT();
   const { lang } = useLang();
   const [, navigate] = useLocation();
@@ -67,11 +76,17 @@ function AddressForm({ address }: { address?: Address }) {
     shouldFocusError: true,
   });
   const { register, handleSubmit, setValue, setError, formState } = form;
+  // Inline, the form opens in the middle of a page: move focus to its heading.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (onSaved) heading.current?.focus();
+  }, [onSaved === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const done = async (saved: Address) => {
     queryClient.setQueryData(getGetAddressQueryKey(saved.id), saved);
     await queryClient.invalidateQueries({ queryKey: getListAddressesQueryKey(LIST_PARAMS) });
-    navigate("/addresses?done=saved");
+    if (onSaved) onSaved(saved);
+    else navigate("/addresses?done=saved");
   };
   const onError = (err: unknown) => {
     const invalid = (err as ApiRequestError | null)?.data as { details?: { invalid?: unknown } } | null;
@@ -125,7 +140,13 @@ function AddressForm({ address }: { address?: Address }) {
 
   return (
     <section className="space-y-6">
-      <PageTitle>{t(address ? "addressEditTitle" : "addressNewTitle")}</PageTitle>
+      {onSaved ? (
+        <h3 ref={heading} tabIndex={-1} className="text-lg font-bold">
+          {t("addressNewTitle")}
+        </h3>
+      ) : (
+        <PageTitle>{t(address ? "addressEditTitle" : "addressNewTitle")}</PageTitle>
+      )}
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="space-y-5">
         <div className="space-y-2">
           {field("label", "addressLabel", { hint: "addressLabelHint" })}
@@ -193,9 +214,15 @@ function AddressForm({ address }: { address?: Address }) {
         <button type="submit" disabled={saving} className={buttonClass("primary")}>
           {t("addressSave")}
         </button>
-        <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
-          {t("addressCancel")}
-        </Link>
+        {onCancel ? (
+          <button type="button" onClick={onCancel} className={buttonClass("secondary")}>
+            {t("addressCancel")}
+          </button>
+        ) : (
+          <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
+            {t("addressCancel")}
+          </Link>
+        )}
       </form>
     </section>
   );

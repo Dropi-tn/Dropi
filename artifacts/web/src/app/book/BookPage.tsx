@@ -21,6 +21,7 @@ import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
+import { AddressForm } from "../addresses/AddressFormPage";
 import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
 import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
@@ -69,6 +70,13 @@ export function BookPage() {
 
   const [step, setStep] = useState<Step>("addresses");
   const [fromId, setFromId] = useState<string | null>(null);
+  // Adding a pickup address inline keeps the booking (recipient and all) as it is (#491).
+  const [addingAddress, setAddingAddress] = useState(false);
+  const addAddressButton = useRef<HTMLButtonElement>(null);
+  const closeAddAddress = () => {
+    setAddingAddress(false);
+    requestAnimationFrame(() => addAddressButton.current?.focus());
+  };
   const [recipient, setRecipient] = useState<RecipientValues>(EMPTY_RECIPIENT);
   const [showRecipientErrors, setShowRecipientErrors] = useState(false);
   const [serverRecipientErrors, setServerRecipientErrors] = useState<RecipientErrors>({});
@@ -266,9 +274,22 @@ export function BookPage() {
           ) : (
             <Choices name="from" value={fromId} onChange={setFromId} items={list} label={place} notServed={t("book.notServed")} />
           )}
-          <Link href="/addresses/new" className={buttonClass("link")}>
-            {t("book.newAddress")}
-          </Link>
+          {addingAddress ? (
+            <div className="rounded-xl border border-line bg-white p-4">
+              <AddressForm
+                onSaved={(saved) => {
+                  closeAddAddress();
+                  // Selected at once when Dropi serves its zone; otherwise its card shows why not.
+                  if (saved.zoneCode) setFromId(saved.id);
+                }}
+                onCancel={closeAddAddress}
+              />
+            </div>
+          ) : (
+            <button ref={addAddressButton} type="button" onClick={() => setAddingAddress(true)} className={buttonClass("link")}>
+              {t("book.newAddress")}
+            </button>
+          )}
           <h3 id="to-title" className="pt-2 text-xl font-bold">
             {t("book.to")}
           </h3>

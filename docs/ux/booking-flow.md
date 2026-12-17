@@ -36,7 +36,7 @@ Progress bar: **Adresses · Taille · Créneau · Prix · Paiement · Confirmer*
 
 ### 1. Addresses: `addresses`
 Updated for ADR 0025 (#463): saved addresses are the sender's own; the recipient is typed for each booking.
-- **"D'où ?"** is the pickup: one of **my addresses** (label, or area and governorate), with **"+ Nouvelle adresse"** to add one, which opens the address form (#138). Adding one there leaves the booking for now (the recipient typed so far is lost); keeping it is follow-up #491.
+- **"D'où ?"** is the pickup: one of **my addresses** (label, or area and governorate), with **"+ Nouvelle adresse"** to add one: the address form (#138) opens **in place** (#491), so the recipient and everything else typed so far stay. Focus moves to the form; *Annuler* closes it and gives focus back. The saved address is picked as the pickup when Dropi serves its zone.
 - **"Vers où ?"** is a **recipient form**, never saved to my addresses (a note says so):
   - name, phone (8 Tunisian digits), governorate, landmark and the Dropi zone are required;
   - delegation, area and street are optional;
