@@ -32,7 +32,8 @@ Shop orders go through the same code as customer bookings: an internal quote per
 - `orders.shop_id` is the shop. Every member of the shop sees the shop's orders (#191); the customer-only checks stay as they are for personal orders.
 
 ### 3. Pickup and slot: one per import
-- The request names **one pickup address**, from the importing member's address book (#138), and **one pickup slot** of that address's zone. Shops don't get an address column.
+- A shop has **one pickup address**, stored on the shop: expand-only columns `shops.pickup_*` (governorate, delegation, area, street, landmark, optional pin) and `shops.pickup_zone_id`. A `shop_member` of that shop, or an admin, reads and sets it with `GET`/`PUT /v1/shops/{shopId}/pickup-address`; every change is audited.
+- Every import uses that address. The request names **one pickup slot** in that address's zone. An import while the shop has no pickup address fails with `pickup_address_missing`. Shops don't get an address column in the file.
 - Each row claims a place in that slot. A row that finds the slot full fails with `slot_full`; the rows before it stay booked (a partial import).
 
 ### 4. Delivery side from the file, with the zone named
@@ -48,13 +49,13 @@ Each row gives the recipient's address and an explicit `delivery_zone` code (fro
 - The file is parsed in memory and **never stored**; rows are never logged. Errors name a row number, a column and a code (`required`, `invalid`, `out_of_area`, `slot_full`, `cod_too_high`, `cod_disabled`), never the cell's content.
 
 ### 7. Synchronous, with a dry run
-- **Portal:** `POST /v1/shops/{shopId}/order-imports` (`shop_member` of that shop, or admin). It needs an `Idempotency-Key`. The body is JSON: `{ csv, pickupAddressId, slotId, termsVersion, dryRun }`.
+- **Portal:** `POST /v1/shops/{shopId}/order-imports` (`shop_member` of that shop, or admin). It needs an `Idempotency-Key`. The body is JSON: `{ csv, slotId, termsVersion, dryRun }` (the pickup address is the shop's, §3).
   - With `dryRun: true`, every row is validated and priced and nothing is booked.
   - Otherwise each valid row is booked in its own transaction.
 - **The answer** has one entry per row: `ok` (with `orderId` and `priceMillimes`), `duplicate` (the `external_ref` already exists for this shop: the existing `orderId`, and nothing created) or `error` (with codes), plus totals.
 - **Re-importing the same file creates nothing new.**
 - **No background job:** 500 rows of small transactions fit in the function's request time. A job (and storing the file) would only be needed above that size, and would get its own ADR.
-- **Shop API:** `POST /shop-api/v1/orders` (scope `orders:write`) books one order with the same row fields as JSON plus `pickupAddressId` and `slotId`. It needs an `Idempotency-Key`; a repeated `external_ref` answers 409 `duplicate` with the existing order id. `GET /shop-api/v1/orders/{id}` and `GET …/orders?externalRef=` use scope `orders:read`.
+- **Shop API:** `POST /shop-api/v1/orders` (scope `orders:write`) books one order with the same row fields as JSON plus `slotId`, from the shop's pickup address (§3). It needs an `Idempotency-Key`; a repeated `external_ref` answers 409 `duplicate` with the existing order id. `GET /shop-api/v1/orders/{id}` and `GET …/orders?externalRef=` use scope `orders:read`.
 
 ### 8. Behind the existing switches
 Everything answers 503 `booking_disabled` while `booking` is off, like the booking flow. No new setting.
@@ -62,17 +63,18 @@ Everything answers 503 `booking_disabled` while `booking` is off, like the booki
 ## Alternatives considered
 - **Asynchronous job with the file in Cloud Storage:** it handles any size, but it adds storage of personal data, a job table and polling, for files a pilot shop won't have. It is postponed until shops need more than 500 rows.
 - **Prices sent in the file:** rejected; the server always computes prices (security rules).
-- **A pickup address on the shop:** a schema change and a second kind of address, when members already have an address book.
+- **The importing member's address book (#138):** rejected. A shop's warehouse isn't a member's personal address, every member would have to save it separately, and ADR 0025 §3 keeps a customer's saved addresses to their own addresses.
 - **One transaction for the whole file:** one bad row would block the others; #190 asks for partial imports.
 
 ## Consequences
 - Shops book exactly like customers: the same prices, capacity, snapshots, terms and events (`booked`). SMS and webhooks follow automatically.
 - One slot per import: a shop sending to several pickup windows imports several times.
+- One schema change: expand-only `shops.pickup_*` columns. A shop with several warehouses needs a second shop, or a later ADR.
 - 500 rows per request is a limit to document in the shop guide.
 - The importing member's id is on every order: if they leave the shop, the orders stay theirs as customer and the shop's as `shop_id`; the shop's view (#191) reads by `shop_id`.
 
 ## Affected components
-`lib/api-spec/openapi.yaml` (two order-import paths and the shop API order paths), `artifacts/api-server/src/lib/shop-orders` (new), `src/routes/v1`, `src/routes/shop-api`, the authorization matrix, `docs/architecture/api-design.md`, #191 (portal screens).
+`lib/api-spec/openapi.yaml` (two order-import paths, the shop pickup-address path and the shop API order paths), `lib/db` (`shops.pickup_*` columns), `artifacts/api-server/src/lib/shop-orders` (new), `src/routes/v1`, `src/routes/shop-api`, the authorization matrix, `docs/architecture/api-design.md`, #191 (portal screens).
 
 ## References
-#190, #189, #146, #147, #150, #138, #191, ADR 0006, ADR 0007, ADR 0020.
+#190, #189, #146, #147, #150, #138, #191, #461, ADR 0006, ADR 0007, ADR 0020, ADR 0025 (amends §3: the shop's own pickup address).
