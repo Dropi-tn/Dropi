@@ -18,6 +18,7 @@ const PriceTablesPage = lazy(() => import("./pages/PriceTables"));
 const PriceTableEditorPage = lazy(() => import("./pages/PriceTableEditor"));
 const SupportPage = lazy(() => import("./pages/Support"));
 const CashPage = lazy(() => import("./pages/Cash"));
+const SlotsPage = lazy(() => import("./pages/Slots"));
 
 export function OpsApp() {
   const [queryClient] = useState(createQueryClient);
@@ -38,6 +39,7 @@ export function OpsApp() {
                     <Route path="/price-tables/:id" component={PriceTableEditorPage} />
                     <Route path="/support" component={SupportPage} />
                     <Route path="/cash" component={CashPage} />
+                    <Route path="/slots" component={SlotsPage} />
                     <Route component={NotFound} />
                   </Switch>
                 </Suspense>
@@ -112,6 +114,9 @@ function Shell({ children }: { children: ReactNode }) {
                 </Link>
                 <Link href="/cash" className={(active) => (active ? "text-green underline" : "text-muted no-underline")}>
                   {t("navCash")}
+                </Link>
+                <Link href="/slots" className={(active) => (active ? "text-green underline" : "text-muted no-underline")}>
+                  {t("navSlots")}
                 </Link>
               </>
             )}
