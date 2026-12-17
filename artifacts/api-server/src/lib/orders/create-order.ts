@@ -155,7 +155,14 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
 
   // The delivery zone is the saved address's, or (typed recipient) the quote's.
   const [deliveryZone] = legacyDelivery
-    ? [{ id: legacyDelivery.address.zoneId, code: legacyDelivery.zoneCode, active: legacyDelivery.zoneActive, governorates: [] }]
+    ? [
+        {
+          id: legacyDelivery.address.zoneId,
+          code: legacyDelivery.zoneCode,
+          active: legacyDelivery.zoneActive,
+          governorates: [] as string[],
+        },
+      ]
     : await db
         .select({ id: zonesTable.id, code: zonesTable.code, active: zonesTable.active, governorates: zonesTable.governorates })
         .from(zonesTable)
