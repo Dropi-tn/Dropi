@@ -340,6 +340,7 @@ export const GetConfigResponse = zod.object({
 export const ListZonesResponse = zod.object({
   "items": zod.array(zod.object({
   "code": zod.string().describe('Stable zone code (also used by the `pilotCities` setting).'),
+  "governorates": zod.array(zod.string()).describe('The governorates the zone covers, by the French name addresses store ("Ariana"). A recipient typed on an order must be in one of them (#490); booking clients offer only the zones that cover the typed governorate. Empty = not checked yet.'),
   "name": zod.object({
   "fr": zod.string(),
   "ar": zod.string(),

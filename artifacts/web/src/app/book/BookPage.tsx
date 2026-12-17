@@ -32,6 +32,8 @@ import {
   recipientServerErrors,
   toDropoff,
   validateRecipient,
+  withGovernorate,
+  zonesFor,
   type RecipientErrors,
   type RecipientField,
   type RecipientValues,
@@ -290,7 +292,9 @@ export function BookPage() {
             }
             onChange={(field, value) => {
               setServerRecipientErrors(({ [field]: _cleared, ...rest }) => rest);
-              setRecipient((r) => ({ ...r, [field]: value }));
+              setRecipient((r) =>
+                field === "governorate" ? withGovernorate(r, value, zones.data?.items ?? []) : { ...r, [field]: value },
+              );
             }}
           />
         </div>
@@ -591,7 +595,7 @@ function RecipientFields({
 }: {
   values: RecipientValues;
   errors: RecipientErrors;
-  zones: { code: string; name: Record<"fr" | "ar" | "en", string> }[];
+  zones: { code: string; name: Record<"fr" | "ar" | "en", string>; governorates: string[] }[];
   /** Shown instead of the zone list while it loads or after it failed. */
   zonesStatus: ReactNode;
   onChange: (field: RecipientField, value: string) => void;
@@ -683,7 +687,7 @@ function RecipientFields({
           onChange={(e) => onChange("zoneCode", e.target.value)}
         >
           <option value="">{t("book.recipient.zonePick")}</option>
-          {zones.map((z) => (
+          {zonesFor(zones, values.governorate).map((z) => (
             <option key={z.code} value={z.code}>
               {z.name[lang]}
             </option>

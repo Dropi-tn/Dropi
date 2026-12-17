@@ -68,7 +68,11 @@ async function stubBooking(page: Page) {
   await page.route(/\/api\/v1\/zones$/, (route) =>
     route.fulfill({
       json: {
-        items: ["e2e-nord", "e2e-sud"].map((code) => ({ code, name: { fr: code, ar: code, en: code } })),
+        // Each zone lists the governorates it covers (#490): the recipient's zone follows the governorate.
+        items: [
+          ["e2e-nord", ["Tunis"]],
+          ["e2e-sud", ["Sousse"]],
+        ].map(([code, governorates]) => ({ code, name: { fr: code, ar: code, en: code }, governorates })),
       },
     }),
   );
@@ -160,6 +164,9 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await testInfo.attach(`axe-book-recipient-${lang}.json`, { body: JSON.stringify(recipientAxe.violations, null, 2) });
   expect(recipientAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   await fillRecipient(page);
+  // Only the zone covering the typed governorate (Sousse) is offered, and it is picked (#490).
+  await expect(page.locator("#recipient-zoneCode option")).toHaveCount(2); // placeholder + e2e-sud
+  await expect(page.locator("#recipient-zoneCode")).toHaveValue("e2e-sud");
   await page.locator("#recipient-phone").fill("1234");
   await next.click();
   await expect(page.locator("#recipient-phone")).toHaveAttribute("aria-invalid", "true");
