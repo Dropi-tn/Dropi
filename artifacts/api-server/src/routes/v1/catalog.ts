@@ -33,12 +33,22 @@ export function addDays(day: string, days: number): string | null {
 
 router.get("/zones", async (_req, res) => {
   const rows = await db
-    .select({ code: zonesTable.code, fr: zonesTable.nameFr, ar: zonesTable.nameAr, en: zonesTable.nameEn })
+    .select({
+      code: zonesTable.code,
+      fr: zonesTable.nameFr,
+      ar: zonesTable.nameAr,
+      en: zonesTable.nameEn,
+      governorates: zonesTable.governorates,
+    })
     .from(zonesTable)
     .where(eq(zonesTable.active, true))
     .orderBy(asc(zonesTable.sortOrder), asc(zonesTable.code));
   res.set("Cache-Control", ZONES_CACHE);
-  res.json(ListZonesResponse.parse({ items: rows.map(({ code, fr, ar, en }) => ({ code, name: { fr, ar, en } })) }));
+  res.json(
+    ListZonesResponse.parse({
+      items: rows.map(({ code, fr, ar, en, governorates }) => ({ code, name: { fr, ar, en }, governorates })),
+    }),
+  );
 });
 
 router.get("/slots", async (req, res) => {

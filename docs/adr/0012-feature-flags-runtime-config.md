@@ -39,7 +39,7 @@ The constraints:
 | `auto_dispatch` | boolean | no | automatic courier assignment |
 | `live_map` | boolean | yes | live courier position on tracking |
 | `courier_app` | boolean | yes | the courier Android app lets couriers in (#173, added later) |
-| `email` | boolean | no | outbox email relay (ADR 0011, #226) |
+| `email` | boolean | no | outbox email relay (ADR 0011, #226). **Turn on only after Trigger Email is installed (#225)**: without the extension nothing writes `delivery.expireAt`, so the 7-day TTL of `mail` documents in the retention register is not enforced |
 | `sms` | boolean | no | the SMS worker sends booking and delivery messages (ADR 0017, #164, added later); off = they wait in the outbox |
 | `webhooks` | boolean | no | enqueue shop webhook events on order status changes (#194, ADR 0021) |
 | `shop_payouts` | boolean | no | ops may record payouts to shops in the ledger (#192); off until the E2 sign-off (#52) |

@@ -51,13 +51,14 @@ Pickup and recipient are on **one screen** (#463), under the heading "Adresses".
 |---|---|---|
 | Name | yes | |
 | Phone | yes | Tunisian, 8 digits, any usual spacing, optional +216; left-to-right |
-| Governorate | yes | the 24 governorates. Target: only Tunis, Ariana, Ben Arous and Manouba (ADR 0025 §7). Today the zone list limits it |
-| Dropi zone | yes | the active zones from `GET /v1/zones`; it decides the price (the quote uses `deliveryZoneCode`). There is no geocoding (ADR 0015) |
+| Governorate | yes | the 24 governorates. Target: only Tunis, Ariana, Ben Arous and Manouba (ADR 0025 §7). Today all 24 are listed, and the governorate narrows the zones (next row) |
+| Dropi zone | yes | the active zones from `GET /v1/zones` that cover the governorate, plus any zone with no governorate list (#490). Changing the governorate clears a zone that doesn't cover it, and picks the zone when exactly one covers it. It decides the price (the quote uses `deliveryZoneCode`). There is no geocoding (ADR 0015) |
 | Delegation, area, street and number | no | three fields; the prototype shows one |
 | Landmark | yes | |
 | Map pin | no | later, once the map provider of ADR 0015 is chosen |
 
 - **Errors:** they show on the first "Continuer", and the first one gets the focus. API errors on `dropoff.*` bring the sender back here with the field marked.
+- **Zone mismatch:** the API refuses a zone that doesn't cover the governorate, as an error on `dropoff.governorate`, shown on the governorate field as "Cette adresse n’est pas dans la zone choisie" (`app.book.recipient.outsideZone`).
 - **Out of area:** `400 out_of_area` on the quote is the safety net.
 
 ### 2. Size: `size`
@@ -155,6 +156,7 @@ The keys of `lib/i18n/catalogs`:
 | `app.book.notServed` | Zone pas encore desservie | Not served yet | المنطقة هذي مازلنا ما نوصلولهاش | main |
 | `app.book.to` | Vers où ? | Where to? | لوين؟ | main |
 | `app.book.recipient.notSaved` | Le destinataire n’est pas enregistré dans vos adresses : il sert seulement pour cet envoi. | The recipient isn’t saved to your addresses: it’s used for this delivery only. | اللي باش ياخذو ما يتسجّلش في العناوين متاعك: يستعمل كان للبعثة هذي. | main |
+| `app.book.recipient.outsideZone` | Cette adresse n’est pas dans la zone choisie. Choisissez la zone de cette adresse. | This address isn’t in the chosen zone. Choose the zone of this address. | عنوان اللي باش ياخذو موش في المنطقة اللي اخترتها. اختار المنطقة متاع العنوان هذا. | main |
 | `app.book.recipient.name` | Nom du destinataire | Recipient’s name | اسم اللي باش ياخذو | main |
 | `app.book.recipient.phone` | Téléphone du destinataire | Recipient’s phone | نومرو اللي باش ياخذو | main |
 | `app.book.recipient.zoneHint` | La zone Dropi la plus proche de l’adresse du destinataire. Le prix en dépend. | The Dropi zone closest to the recipient’s address. The price depends on it. | منطقة Dropi الأقرب لعنوان اللي باش ياخذو. السوم يتبدّل حسبها. | main |
