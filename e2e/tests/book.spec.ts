@@ -69,7 +69,8 @@ async function stubBooking(page: Page, opts: { name?: string | null } = {}) {
       const body = route.request().postDataJSON() as { name?: string | null };
       if (body.name !== undefined) name = body.name;
     }
-    if (method !== "GET" && method !== "PATCH") return route.continue();
+    // POST too: the sign-in puts its answer in the cache as the account (finish-sign-in.ts).
+    if (method !== "GET" && method !== "PATCH" && method !== "POST") return route.continue();
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), name } });
   });

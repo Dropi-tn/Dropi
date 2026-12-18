@@ -65,7 +65,7 @@ test("account: closing needs the account's own SMS code, then a confirmation", a
   // Another number is refused.
   const other = `2${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`; // unique: projects run in parallel
   await page.locator("#phone").fill(other);
-  await page.locator("form button[type=submit]").click();
+  await page.locator("form:not(:has([autocomplete=name])) button[type=submit]").click();
   await expect(page.locator("#code")).toBeVisible();
   await page.locator("#code").fill(await smsCode(`+216${other}`));
   await expect(page.getByText(t("reauthOtherNumber"))).toBeVisible();
@@ -73,7 +73,7 @@ test("account: closing needs the account's own SMS code, then a confirmation", a
   // The account's own number: the confirmation opens, "keep" is focused and keeps it.
   await page.getByRole("button", { name: t("changeNumber") }).click();
   await page.locator("#phone").fill(phone.replace("+216", ""));
-  await page.locator("form button[type=submit]").click();
+  await page.locator("form:not(:has([autocomplete=name])) button[type=submit]").click();
   await expect(page.locator("#code")).toBeVisible();
   await page.locator("#code").fill(await smsCode(phone));
   const dialog = page.getByRole("dialog", { name: t("account.confirmTitle") });
@@ -85,7 +85,7 @@ test("account: closing needs the account's own SMS code, then a confirmation", a
   // Again, and this time confirm.
   await page.getByRole("button", { name: t("account.deleteButton") }).click();
   await page.locator("#phone").fill(phone.replace("+216", ""));
-  await page.locator("form button[type=submit]").click();
+  await page.locator("form:not(:has([autocomplete=name])) button[type=submit]").click();
   await expect(page.locator("#code")).toBeVisible();
   await page.locator("#code").fill(await smsCode(phone));
   await dialog.getByRole("button", { name: t("account.confirmYes") }).click();
@@ -112,7 +112,7 @@ test("account: a stale sign-in asks for the SMS code again (#417)", async ({ pag
   });
   const confirmWithCode = async () => {
     await page.locator("#phone").fill(phone.replace("+216", ""));
-    await page.locator("form button[type=submit]").click();
+    await page.locator("form:not(:has([autocomplete=name])) button[type=submit]").click();
     await expect(page.locator("#code")).toBeVisible();
     await page.locator("#code").fill(await smsCode(phone));
   };
