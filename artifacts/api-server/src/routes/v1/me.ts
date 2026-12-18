@@ -22,6 +22,7 @@ const toMe = async (req: Request, p: Principal) => ({
   id: p.userId,
   phoneE164: p.phoneE164,
   lang: p.lang,
+  name: p.name,
   roles: p.roles,
   createdAt: p.createdAt,
   staffMfa: staffMfaState(p, req.auth!.token, (await flags.get()).staff_mfa_required),
@@ -123,9 +124,21 @@ router.get("/me", requireUser, async (req, res) => {
 router.patch("/me", requireUser, async (req, res) => {
   const parsed = UpdateMeBody.safeParse(bodyOf(req));
   if (!parsed.success) throw validationFailed();
+  const { lang, name: rawName } = parsed.data;
+  // The name (#496): trimmed; blank or over 120 characters is refused; null clears it.
+  const name = rawName === undefined || rawName === null ? rawName : rawName.trim();
+  if (lang === undefined && name === undefined) throw validationFailed();
+  if (typeof name === "string" && (name.length < 1 || name.length > 120)) throw validationFailed();
   const principal = principalOf(req);
-  await db.update(usersTable).set({ lang: parsed.data.lang, updatedAt: new Date() }).where(eq(usersTable.id, principal.userId));
-  res.json(UpdateMeResponse.parse(await toMe(req, { ...principal, lang: parsed.data.lang })));
+  await db
+    .update(usersTable)
+    .set({ ...(lang === undefined ? {} : { lang }), ...(name === undefined ? {} : { name }), updatedAt: new Date() })
+    .where(eq(usersTable.id, principal.userId));
+  res.json(
+    UpdateMeResponse.parse(
+      await toMe(req, { ...principal, ...(lang === undefined ? {} : { lang }), ...(name === undefined ? {} : { name }) }),
+    ),
+  );
 });
 
 export default router;

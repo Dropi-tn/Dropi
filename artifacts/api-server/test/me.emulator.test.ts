@@ -90,6 +90,22 @@ describe.skipIf(!enabled)("/api/v1/me", () => {
     expect((await request(app).patch("/api/v1/me").set(bearer(s)).send({})).status).toBe(400);
   });
 
+  it("stores the name given once, trimmed; refuses a blank or too long one; null clears it (#496)", async () => {
+    const s = await signIn();
+    expect((await request(app).post("/api/v1/me").set(bearer(s))).body.name).toBeNull();
+    const named = await request(app).patch("/api/v1/me").set(bearer(s)).send({ name: "  Amel Ben Salah " });
+    expect(named.status).toBe(200);
+    expect(named.body).toMatchObject({ name: "Amel Ben Salah" });
+    expect((await request(app).get("/api/v1/me").set(bearer(s))).body.name).toBe("Amel Ben Salah");
+    // The language is kept when only the name changes, and the other way round.
+    await request(app).patch("/api/v1/me").set(bearer(s)).send({ lang: "ar" });
+    expect((await request(app).get("/api/v1/me").set(bearer(s))).body).toMatchObject({ lang: "ar", name: "Amel Ben Salah" });
+    for (const name of ["   ", "x".repeat(121)]) {
+      expect((await request(app).patch("/api/v1/me").set(bearer(s)).send({ name })).status).toBe(400);
+    }
+    expect((await request(app).patch("/api/v1/me").set(bearer(s)).send({ name: null })).body.name).toBeNull();
+  });
+
   it("rejects an invalid POST body", async () => {
     const s = await signIn();
     const res = await request(app).post("/api/v1/me").set(bearer(s)).send({ lang: "xx" });

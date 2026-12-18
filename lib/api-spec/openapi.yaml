@@ -3005,6 +3005,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Lang"
             - type: "null"
+        name:
+          type: [string, "null"]
+          description: >-
+            The account holder's name, given once (#496). Copied into each new order's pickup so the
+            courier knows whom to ask for. Null until given.
         roles:
           type: array
           items:
@@ -3021,7 +3026,7 @@ components:
             session signed in with a second factor (TOTP); `required` when staff routes
             answer 403 `mfa_required` until the user enrols an authenticator app and
             signs in again with it.
-      required: [id, phoneE164, lang, roles, createdAt, staffMfa]
+      required: [id, phoneE164, lang, name, roles, createdAt, staffMfa]
     ProvisionMeInput:
       type: object
       properties:
@@ -3029,10 +3034,15 @@ components:
           $ref: "#/components/schemas/Lang"
     UpdateMeInput:
       type: object
+      minProperties: 1
+      description: Give at least one of `lang` and `name`.
       properties:
         lang:
           $ref: "#/components/schemas/Lang"
-      required: [lang]
+        name:
+          type: [string, "null"]
+          maxLength: 200
+          description: The account holder's name (#496); trimmed, 1–120 characters; null clears it.
     HealthStatus:
       type: object
       properties:
@@ -4630,7 +4640,7 @@ components:
         account:
           type: object
           additionalProperties: false
-          required: [id, phoneE164, lang, roles, createdAt]
+          required: [id, phoneE164, lang, name, roles, createdAt]
           properties:
             id:
               type: string
@@ -4638,6 +4648,8 @@ components:
             phoneE164:
               type: [string, "null"]
             lang:
+              type: [string, "null"]
+            name:
               type: [string, "null"]
             roles:
               type: array

@@ -16,6 +16,16 @@ test("account: language saved on the account, data export downloaded", async ({ 
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
 
+  // The name, given once (#496): saved on the account and shown again after a reload.
+  const nameField = page.getByLabel(t("account.nameLabel"));
+  await nameField.fill("Amel Ben Salah");
+  const named = page.waitForResponse((r) => r.url().endsWith("/api/v1/me") && r.request().method() === "PATCH");
+  await page.getByRole("button", { name: t("account.nameSave") }).click();
+  expect(((await (await named).json()) as { name: string }).name).toBe("Amel Ben Salah");
+  await expect(page.getByText(t("account.nameSaved"))).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel(t("account.nameLabel"))).toHaveValue("Amel Ben Salah");
+
   // Another language: the app switches and the choice is stored on the account.
   const other = lang === "en" ? "fr" : "en";
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/v1/me") && r.request().method() === "PATCH");

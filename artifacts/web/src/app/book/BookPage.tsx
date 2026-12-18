@@ -4,9 +4,11 @@ import {
   createOrder,
   createQuote,
   getGetConfigQueryKey,
+  getGetMeQueryKey,
   getListAddressesQueryKey,
   getListSlotsQueryKey,
   getListZonesQueryKey,
+  useGetMe,
   useListAddresses,
   useListZones,
   type Address,
@@ -21,6 +23,7 @@ import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
+import { NameSection } from "../account/NameSection";
 import { AddressForm } from "../addresses/AddressFormPage";
 import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
 import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
@@ -67,6 +70,9 @@ export function BookPage() {
   const queryClient = useQueryClient();
   const config = useClientConfigQuery().data!; // BookingGate waits for it
   const addresses = useListAddresses(LIST_PARAMS, { query: { queryKey: getListAddressesQueryKey(LIST_PARAMS) } });
+  // The courier asks for the sender by name (#496): asked once, here, if the account has none.
+  const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
+  const needsName = me.data !== undefined && !me.data.name;
 
   const [step, setStep] = useState<Step>("addresses");
   const [fromId, setFromId] = useState<string | null>(null);
@@ -230,7 +236,7 @@ export function BookPage() {
   const idx = STEPS.indexOf(step);
   const canNext =
     // Not while the inline address form is open: its input would be lost silently (#491 review).
-    (step === "addresses" && Boolean(from) && !addingAddress) ||
+    (step === "addresses" && Boolean(from) && !addingAddress && !needsName) ||
     (step === "size" && Boolean(quote)) ||
     (step === "slot" && Boolean(slot)) ||
     (step === "price" && Boolean(quote)) ||
@@ -265,6 +271,12 @@ export function BookPage() {
 
       {step === "addresses" && (
         <div className="space-y-4">
+          {needsName && (
+            <div className="space-y-2">
+              <Notice>{t("book.needName")}</Notice>
+              <NameSection saved={null} compact />
+            </div>
+          )}
           <div id="from-title">{title("book.from")}</div>
           {addresses.isPending ? (
             <Loading>{t("loading")}</Loading>

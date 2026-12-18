@@ -18,6 +18,7 @@ import { useClientConfig } from "../../shared/config";
 import { LANGS, useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
 import { PhoneVerification } from "../components/PhoneVerification";
+import { NameSection } from "./NameSection";
 import { errorMessageId, type MessageId } from "../messages";
 
 // Account settings (#166) at /app/account, on the API of #165: the language Dropi
@@ -61,6 +62,7 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
         {t("account.back")}
       </Link>
       <PageTitle>{t("account.title")}</PageTitle>
+      <NameSection saved={me.data.name ?? null} />
       <LanguageSection saved={me.data.lang ?? null} />
       {/* The address book is behind `booking` (#138), like the link on the home page. */}
       {booking && <AddressesSection />}

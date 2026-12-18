@@ -7,6 +7,15 @@
  */
 import type { Lang } from './lang';
 
+/**
+ * Give at least one of `lang` and `name`.
+ */
 export interface UpdateMeInput {
-  lang: Lang;
+  lang?: Lang;
+  /**
+     * The account holder's name (#496); trimmed, 1–120 characters; null clears it.
+     * @maxLength 200
+     * @nullable
+     */
+  name?: string | null;
 }
