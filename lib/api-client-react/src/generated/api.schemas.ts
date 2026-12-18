@@ -660,9 +660,18 @@ export interface Address {
      * @nullable
      */
   zoneCode: string | null;
-  recipientName: string;
-  /** Recipient phone in E.164 (Tunisian number). */
-  recipientPhoneE164: string;
+  /**
+     * Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order.
+     * @deprecated
+     * @nullable
+     */
+  recipientName: string | null;
+  /**
+     * E.164 phone of an address saved before ADR 0025; null on every address saved since.
+     * @deprecated
+     * @nullable
+     */
+  recipientPhoneE164: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -712,16 +721,19 @@ export interface CreateAddressInput {
      */
   zoneCode?: string | null;
   /**
-     * @minLength 1
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 120
+     * @nullable
      */
-  recipientName: string;
+  recipientName?: string | null;
   /**
-     * Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.
-     * @minLength 8
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 30
+     * @nullable
      */
-  recipientPhone: string;
+  recipientPhone?: string | null;
 }
 
 export interface UpdateAddressInput {
@@ -762,15 +774,19 @@ export interface UpdateAddressInput {
      */
   zoneCode?: string | null;
   /**
-     * @minLength 1
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 120
+     * @nullable
      */
-  recipientName?: string;
+  recipientName?: string | null;
   /**
-     * @minLength 8
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 30
+     * @nullable
      */
-  recipientPhone?: string;
+  recipientPhone?: string | null;
 }
 
 export interface CreateQuoteInput {
@@ -791,6 +807,49 @@ export interface CreateQuoteInput {
 }
 
 /**
+ * The recipient's address, name and phone, typed for this order (ADR 0025). Copied into the order and never saved to the caller's addresses. Its zone is the quote's delivery zone (quote with `deliveryZoneCode`).
+ */
+export interface DropoffInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  governorate: string;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  delegation?: string | null;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  area?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  landmark: string;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  street?: string | null;
+  pin?: AddressPin | null;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  recipientName: string;
+  /**
+     * Tunisian number in any common form; stored as E.164.
+     * @minLength 8
+     * @maxLength 30
+     */
+  recipientPhone: string;
+}
+
+/**
  * Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.
  */
 export type OrderPayer = typeof OrderPayer[keyof typeof OrderPayer];
@@ -804,10 +863,14 @@ export const OrderPayer = {
 export interface CreateOrderInput {
   /** An unexpired quote of the caller (POST /v1/quotes). */
   quoteId: string;
-  /** One of the caller's addresses, in the quote's pickup zone. */
+  /** One of the caller's own addresses, in the quote's pickup zone. */
   pickupAddressId: string;
-  /** One of the caller's addresses, in the quote's delivery zone. */
-  deliveryAddressId: string;
+  dropoff?: DropoffInput;
+  /**
+     * Deprecated (ADR 0025): send `dropoff` instead. One of the caller's addresses with a contact, in the quote's delivery zone. Give exactly one of `dropoff` and `deliveryAddressId`.
+     * @deprecated
+     */
+  deliveryAddressId?: string;
   /**
      * A future pickup slot of the pickup zone (GET /v1/slots).
      * @pattern ^[0-9]{1,15}$
@@ -1498,8 +1561,16 @@ export interface ExportedAddress {
   lat: number | null;
   /** @nullable */
   lng: number | null;
-  recipientName: string;
-  recipientPhoneE164: string;
+  /**
+     * Null on addresses saved since ADR 0025 (a saved address holds no contact).
+     * @nullable
+     */
+  recipientName: string | null;
+  /**
+     * Null on addresses saved since ADR 0025.
+     * @nullable
+     */
+  recipientPhoneE164: string | null;
   createdAt: string;
   updatedAt: string;
   /** @nullable */
