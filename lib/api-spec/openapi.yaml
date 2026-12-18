@@ -2864,11 +2864,19 @@ components:
     Zone:
       type: object
       additionalProperties: false
-      required: [code, name]
+      required: [code, name, governorates]
       properties:
         code:
           type: string
           description: Stable zone code (also used by the `pilotCities` setting).
+        governorates:
+          type: array
+          items:
+            type: string
+          description: >-
+            The governorates the zone covers, by the French name addresses store ("Ariana").
+            A recipient typed on an order must be in one of them (#490); booking clients offer
+            only the zones that cover the typed governorate. Empty = not checked yet.
         name:
           type: object
           additionalProperties: false

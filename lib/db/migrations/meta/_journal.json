@@ -208,8 +208,15 @@
     {
       "idx": 29,
       "version": "7",
-      "when": 1797576631983,
-      "tag": "0029_order_legacy_fee_rule",
+      "when": 1797508166807,
+      "tag": "0029_zone_governorates",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797611758588,
+      "tag": "0030_order_legacy_fee_rule",
       "breakpoints": true
     }
   ]

@@ -18,7 +18,11 @@ Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, *
 
 ## 2026-12-18
 - **Added:** `GET /api/v1/ops/orders` takes `payer` (`sender` | `recipient`), and `OpsOrder` returns `amountDueMillimes`, what the recipient pays at delivery as one amount (ADR 0025, #465). Show it instead of `codMillimes`. The support search returns the same shape.
-- **Changed:** orders booked before the payer choice (every order that existed when migration 0029 ran) keep the pre-ADR-0025 rule (#465). `CourierJob.collectAtPickupMillimes` and `pickupFeeMillimes` are 0 for them, the fee is deducted from the delivery cash, and they are not reported as an unpaid pickup fee. `POST …/pickup-fee` answers 409 `fee_at_delivery` for them.
+- **Changed:** orders booked before the payer choice (every order that existed when migration 0030 ran) keep the pre-ADR-0025 rule (#465). `CourierJob.collectAtPickupMillimes` and `pickupFeeMillimes` are 0 for them, the fee is deducted from the delivery cash, and they are not reported as an unpaid pickup fee. `POST …/pickup-fee` answers 409 `fee_at_delivery` for them.
+
+## 2026-12-17
+- **Added:** `Zone.governorates` in `GET /api/v1/zones` (#490): the governorates a zone covers, by the French name addresses store. Booking clients offer only the zones that cover the typed governorate. Empty = not checked yet.
+- **Changed:** `POST /api/v1/orders` with a typed `dropoff` answers 400 `validation_failed` (`invalid: ["dropoff.governorate"]`) when the recipient's governorate isn't one the quoted delivery zone covers. Zones with no governorates listed aren't checked, so nothing changes until the reviewed zone data (#142) lists them.
 
 ## 2026-12-13
 - **Added:** who pays the delivery (ADR 0025, #464).

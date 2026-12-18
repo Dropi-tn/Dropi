@@ -2487,6 +2487,7 @@ Type: `order.status_changed`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `code` | string | yes | Stable zone code (also used by the `pilotCities` setting). |
+| `governorates` | string[] | yes | The governorates the zone covers, by the French name addresses store ("Ariana"). A recipient typed on an order must be in one of them (#490); booking clients offer only the zones that cover the typed governorate. Empty = not checked yet. |
 | `name` | object | yes |  |
 
 ### ZoneList
