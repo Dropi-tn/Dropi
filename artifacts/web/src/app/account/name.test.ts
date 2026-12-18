@@ -8,4 +8,8 @@ describe("account name (#496)", () => {
     expect(cleanName("x".repeat(120))).toHaveLength(120);
     expect(cleanName("x".repeat(121))).toBeNull();
   });
+  it("refuses control characters: the name is shown on one line", () => {
+    expect(cleanName("Amel\tBen Salah")).toBeNull();
+    expect(cleanName("Amel\nBen Salah")).toBeNull();
+  });
 });

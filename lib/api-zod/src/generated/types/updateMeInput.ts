@@ -13,7 +13,7 @@ import type { Lang } from './lang';
 export interface UpdateMeInput {
   lang?: Lang;
   /**
-     * The account holder's name (#496); trimmed, 1–120 characters; null clears it.
+     * The account holder's name (#496); null clears it. Stored trimmed: 1–120 characters, with no control characters (newlines, tabs). `maxLength` 200 leaves room for surrounding spaces, which are removed.
      * @maxLength 200
      * @nullable
      */

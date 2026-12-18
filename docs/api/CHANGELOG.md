@@ -17,7 +17,7 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-18
-- **Added:** the account holder's name (#496). `Me.name` (`GET`/`POST`/`PATCH /api/v1/me`), null until given. `PATCH /api/v1/me` takes `name` (trimmed, 1–120 characters; `null` clears it). `lang` is no longer required there, but at least one of `lang` and `name` is (otherwise 400 `validation_failed`). New orders copy the name into `pickup.recipientName`, so the courier knows whom to ask for; the address label is used only while no name is given. `AccountExport.account.name` is included in `GET /api/v1/me/export`, and the name is cleared when the account is anonymised.
+- **Added:** the account holder's name (#496). `Me.name` (`GET`/`POST`/`PATCH /api/v1/me`), null until given. `PATCH /api/v1/me` takes `name` (trimmed, 1–120 characters, no control characters; `null` clears it). `lang` is no longer required there, but at least one of `lang` and `name` is (otherwise 400 `validation_failed`). New orders copy the name into `pickup.recipientName`, so the courier knows whom to ask for; the address label is used only while no name is given. `AccountExport.account.name` is included in `GET /api/v1/me/export`, and the name is cleared when the account is anonymised.
 
 ## 2026-12-17
 - **Added:** `Zone.governorates` in `GET /api/v1/zones` (#490): the governorates a zone covers, by the French name addresses store. Booking clients offer only the zones that cover the typed governorate. Empty = not checked yet.

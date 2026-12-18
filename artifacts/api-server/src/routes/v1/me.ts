@@ -125,10 +125,11 @@ router.patch("/me", requireUser, async (req, res) => {
   const parsed = UpdateMeBody.safeParse(bodyOf(req));
   if (!parsed.success) throw validationFailed();
   const { lang, name: rawName } = parsed.data;
-  // The name (#496): trimmed; blank or over 120 characters is refused; null clears it.
+  // The name (#496): trimmed; blank, over 120 characters or with a control character (it is
+  // shown on one line in the courier and ops lists) is refused; null clears it.
   const name = rawName === undefined || rawName === null ? rawName : rawName.trim();
   if (lang === undefined && name === undefined) throw validationFailed();
-  if (typeof name === "string" && (name.length < 1 || name.length > 120)) throw validationFailed();
+  if (typeof name === "string" && (name.length < 1 || name.length > 120 || /\p{Cc}/u.test(name))) throw validationFailed();
   const principal = principalOf(req);
   await db
     .update(usersTable)

@@ -32,7 +32,7 @@
   "app.account.nameHint": "The courier asks for this person at the pickup. You only give it once.",
   "app.account.nameSave": "Save the name",
   "app.account.nameSaved": "Name saved.",
-  "app.account.nameInvalid": "Between 1 and 120 characters.",
+  "app.account.nameInvalid": "Between 1 and 120 characters, on one line.",
   "app.account.reauthExpired": "For your security, confirm once more with the code we text you.",
   "app.account.reauthIntro": "We send a code by SMS to your account’s number.",
   "app.account.reauthTitle": "Confirm it’s you",

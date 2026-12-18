@@ -32,7 +32,7 @@
   "app.account.nameHint": "اللي باش يوصّلك يسأل على الشخص هذا وقت ياخذ الكولي. تعطيه مرة برك.",
   "app.account.nameSave": "سجّل الإسم",
   "app.account.nameSaved": "الإسم تسجّل.",
-  "app.account.nameInvalid": "بين 1 و120 حرف.",
+  "app.account.nameInvalid": "بين 1 و120 حرف، في سطر واحد.",
   "app.account.reauthExpired": "باش نتأكّدو اللي إنت، أكّد مرّة أخرى بالكود اللي يجيك في SMS.",
   "app.account.reauthIntro": "نبعثولك كود في SMS للنومرو متاع حسابك.",
   "app.account.reauthTitle": "أكّد اللي إنت هو",

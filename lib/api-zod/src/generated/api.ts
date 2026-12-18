@@ -291,7 +291,7 @@ export const updateMeBodyNameMax = 200;
 
 export const UpdateMeBody = zod.object({
   "lang": zod.enum(['fr', 'ar', 'en']).optional().describe('Interface language (`ar` is Tunisian Arabic, right-to-left).'),
-  "name": zod.string().max(updateMeBodyNameMax).nullish().describe('The account holder\'s name (#496); trimmed, 1–120 characters; null clears it.')
+  "name": zod.string().max(updateMeBodyNameMax).nullish().describe('The account holder\'s name (#496); null clears it. Stored trimmed: 1–120 characters, with no control characters (newlines, tabs). `maxLength` 200 leaves room for surrounding spaces, which are removed.')
 }).describe('Give at least one of `lang` and `name`.')
 
 export const UpdateMeResponse = zod.object({

@@ -2503,7 +2503,7 @@ Give at least one of `lang` and `name`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `lang` | [Lang](#lang) | no |  |
-| `name` | string \| null | no | The account holder's name (#496); trimmed, 1–120 characters; null clears it.; max length `200` |
+| `name` | string \| null | no | The account holder's name (#496); null clears it. Stored trimmed: 1–120 characters, with no control characters (newlines, tabs). `maxLength` 200 leaves room for surrounding spaces, which are removed.; max length `200` |
 
 ### UpdateSlotInput
 

@@ -100,7 +100,7 @@ describe.skipIf(!enabled)("/api/v1/me", () => {
     // The language is kept when only the name changes, and the other way round.
     await request(app).patch("/api/v1/me").set(bearer(s)).send({ lang: "ar" });
     expect((await request(app).get("/api/v1/me").set(bearer(s))).body).toMatchObject({ lang: "ar", name: "Amel Ben Salah" });
-    for (const name of ["   ", "x".repeat(121)]) {
+    for (const name of ["   ", "x".repeat(121), "Amel\nBen Salah", "Amel\tBen"]) {
       expect((await request(app).patch("/api/v1/me").set(bearer(s)).send({ name })).status).toBe(400);
     }
     expect((await request(app).patch("/api/v1/me").set(bearer(s)).send({ name: null })).body.name).toBeNull();
