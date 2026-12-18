@@ -66,6 +66,12 @@ artifacts/api-server/
                             order:<id>:<event>:<audience>); runSmsBatch() claims due rows (SKIP LOCKED, claim committed
                             before the provider call), never resends an unknown outcome, retries refusals with backoff,
                             daily cap; templates.ts (FR/EN GSM-7, AR, no address/name); provider.ts (Twilio adapter)
+  src/lib/email/             Email queue (#226, ADR 0011): enqueueEmail() = one outbox row in the caller's transaction
+                            (template `<name>_<locale>`, minimum data); runEmailRelay() claims due rows (SKIP LOCKED,
+                            held until committed) and creates mail/<outboxId>-<createdAt ms> in Firestore (create-only,
+                            ALREADY_EXISTS = done, 10 s deadline per call), backoff on errors; producers call
+                            relayEnqueuedEmails() after their commit; scheduled `outboxSweep` every 30 min retries the rest
+                            (ADR 0011 amendment), behind the `email` flag
   src/routes/v1/support.ts  /v1/support/*: search by phone or code (masked), timeline, internal notes, SMS resend (#185)
   src/lib/support/          searchOrders (phone expression indexes, migration 0025), listNotes/addNote, resendSms (audited)
   src/routes/v1/courier.ts  /v1/courier/*: the courier app's shifts, jobs and status changes, role courier (#177)
