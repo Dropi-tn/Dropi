@@ -197,6 +197,13 @@
       "when": 1797123230896,
       "tag": "0027_order_payer",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797212235056,
+      "tag": "0028_addresses_own_contact_optional",
+      "breakpoints": true
     }
   ]
 }

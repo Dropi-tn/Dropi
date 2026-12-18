@@ -140,8 +140,8 @@ Written by `consume()` in `artifacts/api-server/src/lib/rate-limit` with one `IN
 | `landmark` | text, not null | **mandatory**, 1–200 characters after trim ("near the Total station") |
 | `lat`, `lng` | double precision, nullable | optional map pin: both or neither, within ±90 / ±180 |
 | `zone_id` | uuid, nullable, FK `zones` | served zone, set by the server; null = not served yet |
-| `recipient_name` | text, not null | 1–120 characters after trim |
-| `recipient_phone_e164` | text, not null | E.164 (`+216…`), same check as `users.phone_e164` |
+| `recipient_name` | text, nullable | **no longer written** (ADR 0025 §3, migration `0028` made it nullable): set only on addresses saved before, when an address named its recipient; dropped in a later contract step |
+| `recipient_phone_e164` | text, nullable | E.164 (`+216…`), same check as `users.phone_e164`; **no longer written**, like `recipient_name` |
 | `created_at`, `updated_at` | timestamptz | |
 | `deleted_at` | timestamptz, nullable | **soft delete**: hidden from the user, row kept |
 
@@ -188,7 +188,7 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `external_ref` | text, nullable | the shop's own order id, `^[A-Za-z0-9._:/#-]{1,64}$`; only with a shop; **unique per shop** (`orders_shop_external_ref_unique`, #189) |
 | `courier_id` | uuid, nullable, FK `couriers` | assigned courier (#158) |
 | `pickup_zone_id`, `dropoff_zone_id` | uuid, FK `zones` | for ops filters and pricing |
-| `pickup`, `dropoff` | jsonb objects | `AddressSnapshot`: the address and recipient **copied** at booking |
+| `pickup`, `dropoff` | jsonb objects | `AddressSnapshot` **copied** at booking: `pickup` from the sender's own saved address (contact: the account holder's phone; an address saved before ADR 0025 keeps its old contact), `dropoff` from the recipient typed for this order (ADR 0025, #462) |
 | `slot_id` | bigint, nullable, FK `slots` | booked pickup slot |
 | `size` | text | `ParcelSize` |
 | `quote_id` | uuid, nullable, FK `quotes` **on delete set null** | the accepted quote; **unique** when set (a quote books one order); the quote purge never blocks |

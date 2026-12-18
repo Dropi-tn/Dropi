@@ -3,7 +3,8 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, setBookingFlag, test } from "./fixtures";
 import { catalogs, message, signIn } from "./session";
 
-// Booking flow (#151): addresses -> size -> slot -> price -> COD -> confirm. Sign-in
+// Booking flow (#151): addresses -> size -> slot -> price -> COD -> confirm. The pickup
+// is one of the sender's own addresses; the recipient is typed (#463, ADR 0025). Sign-in
 // and the app are real; the booking API answers are stubbed (prices and slots are
 // ops data, and other specs activate price tables in parallel). The order endpoint
 // answers slowly so a double tap lands while the first request is in flight.
@@ -47,12 +48,30 @@ async function pick(radio: Locator) {
   await expect(radio).toBeChecked();
 }
 
+const RECIPIENT = { name: "Amira Trabelsi", phone: "98 765 432", governorate: "Sousse", landmark: "En face de la pharmacie" };
+
+/** Types the recipient of this booking (#463): never one of the saved addresses. */
+async function fillRecipient(page: Page) {
+  await page.locator("#recipient-name").fill(RECIPIENT.name);
+  await page.locator("#recipient-phone").fill(RECIPIENT.phone);
+  await page.locator("#recipient-governorate").selectOption(RECIPIENT.governorate);
+  await page.locator("#recipient-landmark").fill(RECIPIENT.landmark);
+  await page.locator("#recipient-zoneCode").selectOption("e2e-sud");
+}
+
 async function stubBooking(page: Page) {
   const posted: { key: string | null; body: Record<string, unknown> }[] = [];
   await page.route("**/api/v1/config", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), booking: true, maxCodMillimes: 500000 } });
   });
+  await page.route(/\/api\/v1\/zones$/, (route) =>
+    route.fulfill({
+      json: {
+        items: ["e2e-nord", "e2e-sud"].map((code) => ({ code, name: { fr: code, ar: code, en: code } })),
+      },
+    }),
+  );
   await page.route(/\/api\/v1\/addresses(\?.*)?$/, (route) =>
     route.fulfill({ json: { items: [HOME, SHOP, FAR], nextCursor: null } }),
   );
@@ -60,7 +79,7 @@ async function stubBooking(page: Page) {
     const body = route.request().postDataJSON() as {
       size: keyof typeof PRICES;
       pickupAddressId: string;
-      deliveryAddressId: string;
+      deliveryZoneCode: string;
     };
     return route.fulfill({
       status: 201,
@@ -69,7 +88,7 @@ async function stubBooking(page: Page) {
         pickupZoneCode: "e2e-nord",
         deliveryZoneCode: "e2e-sud",
         pickupAddressId: body.pickupAddressId,
-        deliveryAddressId: body.deliveryAddressId,
+        deliveryAddressId: null,
         size: body.size,
         slotId: null,
         lines: [{ kind: "base", amountMillimes: PRICES[body.size] }],
@@ -115,23 +134,36 @@ async function stubBooking(page: Page) {
 test("booking: full journey, one order on a double tap", async ({ page, lang, pageErrors: _ }, testInfo) => {
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
   const posted = await stubBooking(page);
+  const addressWrites: string[] = [];
+  page.on("request", (r) => {
+    if (/\/api\/v1\/addresses/.test(r.url()) && r.method() !== "GET") addressWrites.push(`${r.method()} ${r.url()}`);
+  });
   await signIn(page, lang);
   await page.getByRole("link", { name: t("book.cta") }).click();
   await expect(page).toHaveURL(/\/app\/book$/);
   const next = page.getByRole("button", { name: t("book.next") });
 
-  // Addresses: an address without a zone can't be chosen; the same address twice is refused.
+  // Addresses: the pickup is one of my addresses (one without a zone can't be chosen);
+  // the recipient is typed, and its errors show on the first "Next".
   await expect(page.getByRole("heading", { name: t("book.from") })).toBeFocused();
   const from = page.getByRole("radiogroup", { name: t("book.from") });
-  const to = page.getByRole("radiogroup", { name: t("book.to") });
   await expect(from.getByRole("radio")).toHaveCount(3);
   await expect(from.getByRole("radio").nth(2)).toBeDisabled();
   await expect(next).toBeDisabled();
   await pick(from.getByRole("radio").nth(0));
-  await pick(to.getByRole("radio").nth(0));
-  await expect(page.getByRole("alert")).toHaveText(t("book.sameAddress"));
-  await expect(next).toBeDisabled();
-  await pick(to.getByRole("radio").nth(1));
+  await expect(page.getByText(t("book.recipient.notSaved"))).toBeVisible();
+  await next.click();
+  await expect(page.locator("#recipient-name")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#recipient-name")).toBeFocused();
+  // The recipient step with its errors showing passes axe, in each language.
+  const recipientAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-book-recipient-${lang}.json`, { body: JSON.stringify(recipientAxe.violations, null, 2) });
+  expect(recipientAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+  await fillRecipient(page);
+  await page.locator("#recipient-phone").fill("1234");
+  await next.click();
+  await expect(page.locator("#recipient-phone")).toHaveAttribute("aria-invalid", "true");
+  await page.locator("#recipient-phone").fill(RECIPIENT.phone);
   await next.click();
 
   // Size: every card shows its server price.
@@ -157,7 +189,10 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await page.getByLabel(t("book.cod.amount")).fill("85,5");
   await next.click();
 
-  // Confirm: terms required; a double tap posts once.
+  // Confirm: the recipient's name, phone and landmark are shown before booking.
+  await expect(page.getByText(new RegExp(`${RECIPIENT.name} · \\W*\\+216 98 765 432`))).toBeVisible(); // the phone is an LTR isolate
+  await expect(page.getByText(RECIPIENT.landmark)).toBeVisible();
+  // Terms required; a double tap posts once.
   const confirm = page.getByRole("button", { name: t("book.confirm") });
   await expect(confirm).toBeDisabled();
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -173,11 +208,79 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   expect(posted[0].body).toMatchObject({
     quoteId: "q-medium",
     pickupAddressId: HOME.id,
-    deliveryAddressId: SHOP.id,
+    dropoff: {
+      governorate: RECIPIENT.governorate,
+      landmark: RECIPIENT.landmark,
+      recipientName: RECIPIENT.name,
+      recipientPhone: RECIPIENT.phone,
+    },
     slotId: SLOT_FREE.id,
     codMillimes: 85500,
   });
+  expect(posted[0].body).not.toHaveProperty("deliveryAddressId");
+  // Booking saves nothing to my addresses (#463).
+  expect(addressWrites).toEqual([]);
   expect(typeof posted[0].body.termsVersion).toBe("string");
+});
+
+test("booking: adding a pickup address keeps the recipient typed so far (#491)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await stubBooking(page);
+  // A first-time sender: no saved address at all; the inline form adds the first one.
+  const saved: Record<string, unknown>[] = [];
+  await page.route(/\/api\/v1\/addresses(\?.*)?$/, async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { governorate: string; landmark: string; zoneCode: string | null };
+      const created = { ...ADDR("aaaaaaaa-0000-4000-8000-000000000009", "", body.zoneCode), ...body, label: null };
+      saved.unshift(created);
+      return route.fulfill({ status: 201, json: created });
+    }
+    return route.fulfill({ json: { items: saved, nextCursor: null } });
+  });
+  await signIn(page, lang);
+  await page.getByRole("link", { name: t("book.cta") }).click();
+  await expect(page).toHaveURL(/\/app\/book$/);
+  await expect(page.getByText(t("book.needAddress"))).toBeVisible();
+  await fillRecipient(page);
+
+  // The form opens in place; focus moves to it.
+  const add = page.getByRole("button", { name: t("book.newAddress") });
+  await add.click();
+  await expect(page.getByRole("heading", { name: t("addressNewTitle") })).toBeFocused();
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-book-inline-address-${lang}.json`, { body: JSON.stringify(axe.violations, null, 2) });
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  // Cancel closes it and gives the focus back.
+  await page.getByRole("button", { name: t("addressCancel") }).click();
+  await expect(add).toBeFocused();
+  await add.click();
+  await page.locator("#governorate").selectOption("Ariana");
+  await page.locator("#landmark").fill("Près du lycée");
+  await page.locator("#zoneCode").selectOption("e2e-nord");
+  await page.getByRole("button", { name: t("addressSave") }).click();
+
+  // Still on the booking, the new address picked, the recipient untouched.
+  await expect(page).toHaveURL(/\/app\/book$/);
+  const from = page.getByRole("radiogroup", { name: t("book.from") });
+  await expect(from.getByRole("radio")).toHaveCount(1);
+  await expect(from.getByRole("radio").first()).toBeChecked();
+  await expect(page.getByText(t("book.needAddress"))).toHaveCount(0);
+  // With a pickup picked, opening the form again holds "Next" until it is saved or cancelled.
+  const next = page.getByRole("button", { name: t("book.next") });
+  await expect(next).toBeEnabled();
+  await add.click();
+  await expect(next).toBeDisabled();
+  await page.getByRole("button", { name: t("addressCancel") }).click();
+  await expect(next).toBeEnabled();
+  await expect(page.locator("#recipient-name")).toHaveValue(RECIPIENT.name);
+  await expect(page.locator("#recipient-landmark")).toHaveValue(RECIPIENT.landmark);
+  await next.click();
+  await expect(page.getByRole("heading", { name: t("book.step.size") })).toBeFocused();
 });
 
 test("booking: a full slot sends back to the slots", async ({ page, lang, pageErrors: _ }) => {
@@ -197,12 +300,7 @@ test("booking: a full slot sends back to the slots", async ({ page, lang, pageEr
       .getByRole("radio")
       .nth(0),
   );
-  await pick(
-    page
-      .getByRole("radiogroup", { name: t("book.to") })
-      .getByRole("radio")
-      .nth(1),
-  );
+  await fillRecipient(page);
   await next.click();
   await pick(page.getByRole("radio").nth(0));
   await next.click();
@@ -257,12 +355,7 @@ test("booking: an expired quote at a new price asks before booking", async ({ pa
       .getByRole("radio")
       .nth(0),
   );
-  await pick(
-    page
-      .getByRole("radiogroup", { name: t("book.to") })
-      .getByRole("radio")
-      .nth(1),
-  );
+  await fillRecipient(page);
   await next.click();
   await pick(page.getByRole("radio").nth(1));
   await next.click();
