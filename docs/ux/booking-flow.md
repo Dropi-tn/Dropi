@@ -59,7 +59,7 @@ Three cards with a pictogram, a plain-words limit and **the price for this route
 - **Too big for large:** "Votre colis est plus grand ? Contactez-nous". The pilot has no oversize parcels.
 
 ### 3. Time slot: `slot`
-- Date chips for **today to +6 days**, in Africa/Tunis time; `GET /v1/slots` accepts up to 60 days, but a week keeps the screen short.
+- Date chips for **today to +6 days**, in Africa/Tunis time, wrapping onto two lines so all seven are visible without horizontal scrolling (#504); `GET /v1/slots` accepts up to 60 days, but a week keeps the screen short.
 - For the chosen date: the pickup zone's slots, as "08:00 – 10:00" with "Plus que 2 places" when `remaining ≤ 2`.
 - **Full slots** are shown disabled, marked "Complet", rather than hidden, so the customer understands why a slot is missing.
 - **No slot that day:** "Pas de créneau ce jour-là" plus a **"Prochain créneau : <date>"** button.
