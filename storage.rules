@@ -1,0 +1,13 @@
+rules_version = '2';
+
+// Proof photos and courier documents are not accessed with the Firebase client SDK
+// (ADR 0019, #105). Files go through the API (authorization in Postgres, ADR 0007)
+// into private buckets; the runtime service account bypasses these rules. Clients
+// get no access to any path, so shipping `firebase/storage` by mistake stays harmless.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -238,6 +238,8 @@ jobs:
       - name: Deploy Hosting, Functions and Firestore rules
         # firestore:rules only (deny-all rules for the email queue, #224): no indexes,
         # so the deployer needs roles/firebaserules.admin and no Firestore data role.
+        # Not `storage`: the project has no Firebase Storage bucket (ADR 0019 §5 amendment),
+        # and that target fails with "Firebase Storage has not been set up".
         env:
           DEPLOY_MESSAGE: "${{ inputs.environment }} ${{ steps.meta.outputs.short_sha }} (run ${{ github.run_id }})"
         run: |
