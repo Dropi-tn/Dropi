@@ -1,5 +1,5 @@
 {
-  "id": "62cdf591-c047-4430-899b-5a495416678f",
+  "id": "5a0112e7-8def-4883-98f5-a45176a80698",
   "prevId": "83f2c232-4e57-4d97-a729-1b8dc9b16029",
   "version": "7",
   "dialect": "postgresql",
@@ -917,6 +917,12 @@
           "notNull": true,
           "default": 0
         },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1743,13 +1749,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "legacy_fee_rule": {
-          "name": "legacy_fee_rule",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "delivery_code_hash": {
           "name": "delivery_code_hash",

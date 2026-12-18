@@ -35,6 +35,56 @@ export interface Slot {
   remaining: number;
 }
 
+export interface OpsSlot {
+  id: string;
+  zoneCode: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  booked: number;
+  /** Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity. */
+  closed: boolean;
+  /** @nullable */
+  closedAt: string | null;
+  /** Every place is booked (`booked >= capacity`). */
+  full: boolean;
+}
+
+export interface OpsSlotList {
+  items: OpsSlot[];
+}
+
+export interface GenerateSlotsInput {
+  /**
+     * How many days from today (Tunis), for example 7.
+     * @minimum 1
+     * @maximum 14
+     */
+  days: number;
+}
+
+export interface GenerateSlotsResult {
+  created: number;
+  /** Future slots of the pilot zones whose window is no longer standard (settings changed) and that have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept. */
+  closed: number;
+  /** Future slots of windows no longer standard that no order or quote ever used, deleted. */
+  removed: number;
+  /** Future unbooked slots whose start is still standard and whose end was moved to the new end. */
+  adjusted: number;
+  zones: number;
+  days: number;
+}
+
+export type UpdateSlotInput = {
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  capacity?: number;
+  /** true closes the slot to new bookings; false reopens it. */
+  closed?: boolean;
+} & ({ capacity: number; } | { closed: boolean; });
+
 export interface SlotList {
   items: Slot[];
 }
@@ -1820,6 +1870,13 @@ export type ListSlotsParams = {
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */
   date: string;
+};
+
+export type ListOpsSlotsParams = {
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  date: string;
+  /** @pattern ^[a-z0-9-]{1,40}$ */
+  zone?: string;
 };
 
 export type ListPriceTablesParams = {

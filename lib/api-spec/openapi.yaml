@@ -557,6 +557,120 @@ paths:
           $ref: "#/components/responses/AppVersionUnsupported"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/ops/slots:
+    get:
+      operationId: listOpsSlots
+      tags: [ops]
+      summary: One day's pickup slots with capacity and places booked (#469)
+      description: >-
+        Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for
+        new bookings (capacity reached). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: zone
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: "^[a-z0-9-]{1,40}$"
+      responses:
+        "200":
+          description: The day's slots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsSlotList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/ops/slots/generate:
+    post:
+      operationId: generateSlots
+      tags: [ops]
+      summary: Create the standard pickup slots for the coming days (#469)
+      description: >-
+        Creates the missing standard slots (settings `pickup_windows`, `pickup_days`,
+        `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for
+        `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones'
+        future slots in line with the settings: a slot whose window is no longer standard is **removed** if no
+        order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still
+        standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity
+        changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`).
+        Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateSlotsInput"
+      responses:
+        "200":
+          description: How many slots were created, closed and adjusted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateSlotsResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/ops/slots/{slotId}:
+    parameters:
+      - name: slotId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+    patch:
+      operationId: updateSlot
+      tags: [ops]
+      summary: Change a pickup slot's capacity, or close or reopen it (#469)
+      description: >-
+        `capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`.
+        `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation
+        doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSlotInput"
+      responses:
+        "200":
+          description: The slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsSlot"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /v1/ops/price-tables:
     get:
       operationId: listPriceTables
@@ -2915,6 +3029,87 @@ components:
           type: integer
           minimum: 0
           description: Places left; 0 when full.
+    OpsSlot:
+      type: object
+      additionalProperties: false
+      required: [id, zoneCode, startsAt, endsAt, capacity, booked, closed, closedAt, full]
+      properties:
+        id:
+          type: string
+        zoneCode:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        capacity:
+          type: integer
+        booked:
+          type: integer
+        closed:
+          type: boolean
+          description: Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity.
+        closedAt:
+          type: [string, "null"]
+          format: date-time
+        full:
+          type: boolean
+          description: Every place is booked (`booked >= capacity`).
+    OpsSlotList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpsSlot"
+    GenerateSlotsInput:
+      type: object
+      additionalProperties: false
+      required: [days]
+      properties:
+        days:
+          type: integer
+          minimum: 1
+          maximum: 14
+          description: How many days from today (Tunis), for example 7.
+    GenerateSlotsResult:
+      type: object
+      additionalProperties: false
+      required: [created, closed, removed, adjusted, zones, days]
+      properties:
+        created:
+          type: integer
+        closed:
+          type: integer
+          description: >-
+            Future slots of the pilot zones whose window is no longer standard (settings changed) and that
+            have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept.
+        removed:
+          type: integer
+          description: Future slots of windows no longer standard that no order or quote ever used, deleted.
+        adjusted:
+          type: integer
+          description: Future unbooked slots whose start is still standard and whose end was moved to the new end.
+        zones:
+          type: integer
+        days:
+          type: integer
+    UpdateSlotInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        capacity:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        closed:
+          type: boolean
+          description: true closes the slot to new bookings; false reopens it.
     SlotList:
       type: object
       additionalProperties: false
