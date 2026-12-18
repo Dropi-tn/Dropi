@@ -155,6 +155,16 @@ describe("JobsScreen", () => {
     expect(onAction).toHaveBeenCalledTimes(1);
   });
 
+  it("asks for nothing at pickup for a sender order booked before the payer choice (#465)", async () => {
+    const onAction = jest.fn();
+    const legacy = job({ payer: "sender", status: "in_transit", collectAtPickupMillimes: 0, collectAtDeliveryMillimes: 30_000 });
+    const jobs = { list: list([legacy]), fetchedAt: "2026-12-12T09:00:00Z", courierCash: true };
+    await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
+    expect(screen.queryByText(/at pickup/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Record the pickup cash" })).toBeNull();
+    expect(screen.getByText(/Collect .*30\.000.* at delivery/)).toBeTruthy();
+  });
+
   it("records the pickup cash later when ops recorded the pickup, once (#465)", async () => {
     const onAction = jest.fn();
     const jobs = (over: object) => ({

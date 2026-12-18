@@ -7,11 +7,14 @@ import type { Order } from "@workspace/db";
 // - `payer = recipient`: the recipient pays the delivery price at delivery.
 // - The goods value (`cod_millimes`, cash on delivery) is always paid at delivery.
 // The recipient sees ONE amount: goods value plus the delivery price when they pay it.
+// Orders booked before the payer choice (`legacyFeeRule`, #465) collect nothing at pickup:
+// the fee is deducted from the delivery cash, as before ADR 0025.
 
 type Amounts = Pick<Order, "payer" | "priceMillimes" | "codMillimes" | "feeCollectedAt">;
 
 /** What the courier collects from the sender at pickup. */
-export const pickupFeeMillimes = (o: Amounts): number => (o.payer === "sender" ? o.priceMillimes : 0);
+export const pickupFeeMillimes = (o: Pick<Order, "payer" | "priceMillimes" | "legacyFeeRule">): number =>
+  o.payer === "sender" && !o.legacyFeeRule ? o.priceMillimes : 0;
 
 /** What the recipient pays at delivery, as one amount. */
 export const amountDueMillimes = (o: Amounts): number => o.codMillimes + (o.payer === "recipient" ? o.priceMillimes : 0);
