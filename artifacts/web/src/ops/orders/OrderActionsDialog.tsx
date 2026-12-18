@@ -14,7 +14,7 @@ import { apiReason } from "../../shared/api";
 import { useOpsT, type OpsMessageId } from "../../shared/i18n";
 import { errorText } from "../errors";
 import { STATUS_LABEL } from "./StatusBadge";
-import { ASSIGN_REASONS, canAssign, MOVE_REASONS, OPS_MOVES } from "./logic";
+import { ASSIGN_REASONS, canAssign, MOVE_REASONS, movesFor } from "./logic";
 
 const REFUSAL: Record<string, OpsMessageId> = {
   stale_version: "orders.err.stale",
@@ -47,7 +47,7 @@ export function OrderActionsDialog({
   const t = useOpsT();
   const keys = useRef(createKeyRing());
   const inFlight = useRef(false); // isPending updates a render late: a double click would send twice
-  const moves = OPS_MOVES[order.status];
+  const moves = movesFor(order);
   const [courierId, setCourierId] = useState(order.courierId ?? "");
   const [assignReason, setAssignReason] = useState<string>(order.courierId ? "courier_unavailable" : "dispatch");
   const [to, setTo] = useState<OrderStatus | "">(moves[0] ?? "");

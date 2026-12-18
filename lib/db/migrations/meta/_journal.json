@@ -204,6 +204,13 @@
       "when": 1797212235056,
       "tag": "0028_addresses_own_contact_optional",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797545072778,
+      "tag": "0029_delivery_attempts_return_fee",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,8 @@ import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@workspace/db", () => ({}));
-const { canTransition, FINAL_STATUSES, TRANSITIONS } = await import("../src/lib/orders/transitions");
+const { canRetryDelivery, canTransition, FINAL_STATUSES, MAX_DELIVERY_ATTEMPTS, returnFeeMillimes, TRANSITIONS } =
+  await import("../src/lib/orders/transitions");
 type Status = keyof typeof TRANSITIONS;
 type Role = Parameters<typeof canTransition>[2];
 
@@ -18,13 +19,19 @@ const attempts = fc.array(attempt, { maxLength: 40 });
 
 type Event = { seq: number; from: Status | null; to: Status };
 
-/** What the service does: apply an attempt only if the map allows it; record history. */
+/**
+ * What the service does: apply an attempt only if the map allows it and, for another
+ * delivery after a failed one, attempts are left (#468); record history.
+ */
 function play(steps: { to: Status; role: Role }[]) {
   let status: Status = "booked";
+  let failed = 0;
   const history: Event[] = [{ seq: 1, from: null, to: "booked" }];
   const applied: { from: Status; to: Status; role: Role }[] = [];
   for (const { to, role } of steps) {
     if (!canTransition(status, to, role)) continue;
+    if (status === "failed_attempt" && to === "in_transit" && !canRetryDelivery(failed)) continue;
+    if (to === "failed_attempt") failed++;
     applied.push({ from: status, to, role });
     history.push({ seq: history.length + 1, from: status, to });
     status = to;
@@ -81,6 +88,43 @@ describe("order lifecycle properties (#144)", () => {
             expect(pickedUp).toBeLessThan(i);
           }
         }
+      }),
+      { numRuns: RUNS },
+    );
+  });
+
+  it(`never has more than ${MAX_DELIVERY_ATTEMPTS} failed delivery attempts (#468)`, () => {
+    // The delivery loop only, so long retry chains are common.
+    const loop = fc.array(
+      fc.record({
+        to: fc.constantFrom<Status>("in_transit", "failed_attempt", "returned", "delivered"),
+        role: fc.constantFrom<Role>("courier", "ops"),
+      }),
+      { maxLength: 40 },
+    );
+    const start = [
+      { to: "assigned", role: "ops" },
+      { to: "picked_up", role: "courier" },
+    ] as { to: Status; role: Role }[];
+    fc.assert(
+      fc.property(loop, (steps) => {
+        const { history, status } = play([...start, ...steps]);
+        const failed = history.filter((e) => e.to === "failed_attempt").length;
+        expect(failed).toBeLessThanOrEqual(MAX_DELIVERY_ATTEMPTS);
+        // After the last attempt, the only way on is back to the sender.
+        if (failed === MAX_DELIVERY_ATTEMPTS && status !== "failed_attempt") expect(status).toBe("returned");
+      }),
+      { numRuns: RUNS },
+    );
+  });
+
+  it("rounds the return fee up to the next 500 millimes, never below the share (#468)", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 10_000_000 }), fc.integer({ min: 0, max: 100 }), (price, percent) => {
+        const fee = returnFeeMillimes(price, percent);
+        expect(fee % 500).toBe(0);
+        expect(fee * 100).toBeGreaterThanOrEqual(price * percent);
+        expect((fee - 500) * 100).toBeLessThan(price * percent);
       }),
       { numRuns: RUNS },
     );

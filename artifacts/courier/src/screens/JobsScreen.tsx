@@ -10,6 +10,7 @@ import {
   conflicts,
   COURIER_REASONS,
   courierMoves,
+  returnIsNext,
   dinarsInput,
   expectedVersion,
   MAX_COLLECTED_MILLIMES,
@@ -144,6 +145,8 @@ export function conflictMessageId(a: QueuedAction): string {
       return "courier.conflict.codeLocked";
     case "not_on_shift":
       return "courier.conflict.notOnShift";
+    case "attempts_exhausted":
+      return "courier.conflict.attemptsExhausted";
     case "stale_version":
     case "transition_not_allowed":
       return "courier.conflict.changed";
@@ -245,6 +248,13 @@ function JobCard({
         <Text style={s.cod}>{i18n._("courier.jobs.cod", { amount: formatMillimes(job.codMillimes, lang) })}</Text>
       ) : null}
       {job.needsDeliveryCode ? <Text style={s.text}>{i18n._("courier.jobs.codeNeeded")}</Text> : null}
+      {job.collectAtReturnMillimes > 0 ? (
+        <Text style={s.cod}>
+          {i18n._(returnIsNext(job) ? "courier.jobs.collectAtReturn" : "courier.jobs.collectIfReturned", {
+            amount: formatMillimes(job.collectAtReturnMillimes, lang),
+          })}
+        </Text>
+      ) : null}
 
       {asking === "deliver" ? (
         <View style={s.ask}>
@@ -309,7 +319,7 @@ function JobCard({
         </View>
       ) : canAct ? (
         <View style={s.ask}>
-          {courierMoves(job.status).map((to, i) => (
+          {courierMoves(job).map((to, i) => (
             <Button
               key={to}
               variant={i === 0 ? "primary" : "secondary"}
@@ -320,7 +330,7 @@ function JobCard({
             />
           ))}
         </View>
-      ) : courierMoves(job.status).length > 0 ? (
+      ) : courierMoves(job).length > 0 ? (
         <Text style={s.label}>{i18n._("courier.action.startShiftFirst")}</Text>
       ) : null}
     </View>

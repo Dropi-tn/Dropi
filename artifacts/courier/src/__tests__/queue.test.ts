@@ -3,6 +3,7 @@ import {
   backoffMs,
   classify,
   courierMoves,
+  returnIsNext,
   dinarsInput,
   expectedVersion,
   nextToSend,
@@ -12,6 +13,7 @@ import {
 } from "../queue/logic";
 import { drain, recoverQueue } from "../queue/runner";
 import { memoryQueue } from "../queue/store";
+import type { OrderStatus } from "@workspace/api-client-react";
 import { job, list } from "./fixtures";
 
 jest.mock("expo-crypto", () => ({ randomUUID: () => "unused" }));
@@ -89,11 +91,59 @@ describe("queue state", () => {
     expect(expectedVersion(job({ version: 1 }), pending)).toBe(2);
   });
 
+  it("counts a failed attempt waiting to be sent, so no retry is offered past the last one (#468)", () => {
+    const failed = action({
+      key: "f",
+      payload: {
+        kind: "status",
+        orderId: "o1",
+        publicCode: "DRP-7K2Q",
+        input: { to: "failed_attempt", version: 4, reason: "recipient_absent" },
+      },
+    });
+    const shown = applyPending(list([job({ status: "in_transit", version: 4, deliveryAttempts: 2 })]), [failed]);
+    expect(shown.jobs[0]).toMatchObject({ status: "failed_attempt", deliveryAttempts: 3 });
+    expect(courierMoves(shown.jobs[0]!)).toEqual(["returned"]);
+  });
+
   it("offers the courier only the lifecycle's next moves", () => {
-    expect(courierMoves("assigned")).toEqual(["picked_up"]);
-    expect(courierMoves("in_transit")).toEqual(["delivered", "failed_attempt"]);
-    expect(courierMoves("failed_attempt")).toEqual(["in_transit", "returned"]);
-    expect(courierMoves("delivered")).toEqual([]);
+    const at = (status: OrderStatus, deliveryAttempts = 0) => ({ status, deliveryAttempts, maxDeliveryAttempts: 3 });
+    expect(courierMoves(at("assigned"))).toEqual(["picked_up"]);
+    expect(courierMoves(at("in_transit"))).toEqual(["delivered", "failed_attempt"]);
+    expect(courierMoves(at("failed_attempt", 1))).toEqual(["in_transit", "returned"]);
+    expect(courierMoves(at("failed_attempt", 2))).toEqual(["in_transit", "returned"]);
+    expect(courierMoves(at("delivered"))).toEqual([]);
+  });
+
+  it("offers only the return after the last failed attempt (#468)", () => {
+    expect(courierMoves({ status: "failed_attempt", deliveryAttempts: 3, maxDeliveryAttempts: 3 })).toEqual(["returned"]);
+  });
+
+  it("keeps the retry when a job has no attempt fields (API without #468, or a list cached by an older app)", () => {
+    expect(courierMoves({ status: "failed_attempt" })).toEqual(["in_transit", "returned"]);
+    expect(returnIsNext({ status: "failed_attempt" })).toBe(false);
+    const legacy = job({ status: "in_transit", version: 4 }) as Partial<ReturnType<typeof job>>;
+    delete legacy.deliveryAttempts;
+    delete legacy.maxDeliveryAttempts;
+    const failed = action({
+      key: "f",
+      payload: {
+        kind: "status",
+        orderId: "o1",
+        publicCode: "DRP-7K2Q",
+        input: { to: "failed_attempt", version: 4, reason: "recipient_absent" },
+      },
+    });
+    const shown = applyPending(list([legacy as ReturnType<typeof job>]), [failed]);
+    expect(shown.jobs[0]!.deliveryAttempts).toBe(1);
+    expect(courierMoves(shown.jobs[0]!)).toEqual(["in_transit", "returned"]);
+  });
+
+  it("says the return is next only once it is the only move, or done", () => {
+    const at = (status: OrderStatus, deliveryAttempts: number) => ({ status, deliveryAttempts, maxDeliveryAttempts: 3 });
+    expect(returnIsNext(at("failed_attempt", 1))).toBe(false);
+    expect(returnIsNext(at("failed_attempt", 3))).toBe(true);
+    expect(returnIsNext(at("returned", 1))).toBe(true);
   });
 });
 

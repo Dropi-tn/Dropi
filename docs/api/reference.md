@@ -816,7 +816,7 @@ Request body (`application/json`, required): [AssignCourierInput](#assigncourier
 
 Change an order's status on a courier's or customer's behalf, audited (#158).
 
-When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move, 409 `attempts_exhausted` (with `deliveryAttempts` and `maxDeliveryAttempts`) for another delivery after the last failed attempt (#468): the order can then only be returned. `returned` sets `returnFeeMillimes` (audited as `order.return_fee`). Roles `ops`, `admin`.
 
 - Operation: `setOrderStatusAsOps` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -1301,7 +1301,7 @@ Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_tr
 
 Record a pickup, departure, delivery, failed attempt or return (#177).
 
-Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
+Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. After the 3rd failed attempt only `returned` is possible (409 `attempts_exhausted`, #468). Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
 
 - Operation: `setCourierJobStatus` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -1777,6 +1777,9 @@ Type: map of string.
 | `collectAtPickupMillimes` | integer | yes | Cash to collect from the sender at pickup (the delivery price when the sender pays). |
 | `collectAtDeliveryMillimes` | integer | yes | Cash to collect from the recipient at delivery, as one amount (ADR 0025). |
 | `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`). |
+| `deliveryAttempts` | integer | yes | Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".; min `0` |
+| `maxDeliveryAttempts` | integer | yes | Attempts allowed before the parcel goes back to the sender (3, decision; min `1` |
+| `collectAtReturnMillimes` | integer | yes | Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.; min `0` |
 
 ### CourierJobChange
 
@@ -1962,6 +1965,10 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `size` | [ParcelSize](#parcelsize) | yes |  |
 | `priceMillimes` | integer | yes |  |
 | `codMillimes` | integer | yes |  |
+| `deliveryAttempts` | integer | yes | Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".; min `0` |
+| `maxDeliveryAttempts` | integer | yes | Attempts allowed before the parcel goes back to the sender (3, decision; min `1` |
+| `returnFeeMillimes` | integer \| null | yes | Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.; min `0` |
+| `collectAtReturnMillimes` | integer | yes | Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.; min `0` |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
@@ -2008,6 +2015,9 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `size` | [ParcelSize](#parcelsize) | yes |  |
 | `priceMillimes` | integer | yes | Delivery price in millimes, fixed at booking. |
 | `codMillimes` | integer | yes |  |
+| `deliveryAttempts` | integer | yes | Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".; min `0` |
+| `maxDeliveryAttempts` | integer | yes | Attempts allowed before the parcel goes back to the sender (3, decision; min `1` |
+| `returnFeeMillimes` | integer \| null | yes | Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.; min `0` |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
@@ -2369,6 +2379,8 @@ Exactly one of `phone` or `code`.
 | `pickupZoneCode` | string | yes |  |
 | `deliveryZoneCode` | string | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
+| `deliveryAttempts` | integer | yes | Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".; min `0` |
+| `maxDeliveryAttempts` | integer | yes | Attempts allowed before the parcel goes back to the sender (3, decision; min `1` |
 | `timeline` | object[] | yes | Status changes, oldest first (no actors, no reasons). |
 | `updatedAt` | string (date-time) | yes |  |
 | `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (goods value plus the delivery price when the recipient pays it; ADR 0025). 0 = nothing to pay. Never split into parts. |

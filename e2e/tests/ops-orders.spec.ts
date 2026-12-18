@@ -102,6 +102,10 @@ test("ops orders: live refresh updates rows in place, a stale change is explaine
     priceMillimes: 7500,
     codMillimes: 0,
     payer: "sender",
+    deliveryAttempts: 0,
+    maxDeliveryAttempts: 3,
+    returnFeeMillimes: null,
+    collectAtReturnMillimes: 0,
     createdAt: "2030-01-01T08:00:00Z",
     updatedAt: "2030-01-01T08:00:00Z",
   });

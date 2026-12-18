@@ -2,7 +2,10 @@ import { and, desc, eq, gte, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, ordersTable, slotsTable, zonesTable, type Order, type OrderStatus } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
+import { flags } from "../flags";
 import { maskAddress } from "../privacy/mask";
+import { collectAtReturnMillimes } from "./amounts";
+import { MAX_DELIVERY_ATTEMPTS } from "./transitions";
 
 // The ops console's order list (#156, used by #159): every customer's orders, most
 // recently changed first, with masked contacts (#104). Polling: the caller keeps the
@@ -78,25 +81,31 @@ type MaskedRow = {
   slot: { id: number; startsAt: Date; endsAt: Date } | null;
 };
 
-/** The `OpsOrder` shape: contacts masked (#104). */
-export const toOpsOrder = ({ order, pickupZoneCode, deliveryZoneCode, slot }: MaskedRow) => ({
-  id: order.id,
-  publicCode: order.publicCode,
-  status: order.status,
-  version: order.version,
-  courierId: order.courierId,
-  pickupZoneCode,
-  deliveryZoneCode,
-  pickup: maskAddress(order.pickup),
-  delivery: maskAddress(order.dropoff),
-  slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
-  size: order.size,
-  priceMillimes: order.priceMillimes,
-  codMillimes: order.codMillimes,
-  payer: order.payer,
-  createdAt: order.createdAt,
-  updatedAt: order.updatedAt,
-});
+/** The `OpsOrder` shape: contacts masked (#104). `returnFeePercent` is the `return_fee_percent` setting. */
+export const toOpsOrder =
+  (returnFeePercent: number) =>
+  ({ order, pickupZoneCode, deliveryZoneCode, slot }: MaskedRow) => ({
+    id: order.id,
+    publicCode: order.publicCode,
+    status: order.status,
+    version: order.version,
+    courierId: order.courierId,
+    pickupZoneCode,
+    deliveryZoneCode,
+    pickup: maskAddress(order.pickup),
+    delivery: maskAddress(order.dropoff),
+    slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
+    size: order.size,
+    priceMillimes: order.priceMillimes,
+    codMillimes: order.codMillimes,
+    payer: order.payer,
+    deliveryAttempts: order.deliveryAttempts,
+    maxDeliveryAttempts: MAX_DELIVERY_ATTEMPTS,
+    returnFeeMillimes: order.returnFeeMillimes,
+    collectAtReturnMillimes: collectAtReturnMillimes(order, returnFeePercent),
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+  });
 
 export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Date()) {
   const after = filters.cursor === undefined ? undefined : decodeOpsCursor(filters.cursor);
@@ -120,7 +129,7 @@ export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Da
   const items = rows.slice(0, filters.limit);
   const last = items.at(-1);
   return {
-    items: items.map(toOpsOrder),
+    items: items.map(toOpsOrder((await flags.get()).return_fee_percent)),
     nextCursor: rows.length > filters.limit && last ? encodeOpsCursor(last.cursorTs, last.order.id) : null,
     asOf: new Date(now.getTime() - POLL_OVERLAP_MS),
   };

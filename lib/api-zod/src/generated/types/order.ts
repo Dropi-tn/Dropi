@@ -27,6 +27,22 @@ export interface Order {
   /** Delivery price in millimes, fixed at booking. */
   priceMillimes: number;
   codMillimes: number;
+  /**
+     * Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+     * @minimum 0
+     */
+  deliveryAttempts: number;
+  /**
+     * Attempts allowed before the parcel goes back to the sender (3, decision
+     * @minimum 1
+     */
+  maxDeliveryAttempts: number;
+  /**
+     * Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.
+     * @minimum 0
+     * @nullable
+     */
+  returnFeeMillimes: number | null;
   createdAt: Date;
   updatedAt: Date;
   payer: OrderPayer;

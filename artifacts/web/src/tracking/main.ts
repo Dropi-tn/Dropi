@@ -41,6 +41,9 @@ const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 const APP_CHECK_SITE_KEY: string = import.meta.env.VITE_APP_CHECK_SITE_KEY ?? "";
 const FIREBASE_APP_ID: string = import.meta.env.VITE_FIREBASE_APP_ID ?? "";
 
+/** Statuses where the attempt number helps the recipient (#468): a delivery failed, another may come. */
+const ATTEMPT_SHOWN: readonly OrderStatus[] = ["failed_attempt", "in_transit"];
+
 type State = {
   lang: Lang;
   token: string | null;
@@ -254,6 +257,10 @@ function parcelView(parcel: TrackedParcel): HTMLElement {
       h("p", { class: "font-serif text-2xl font-bold", "data-status": parcel.status }, t(`status.${key}`)),
       h("p", {}, t(`hint.${key}`)),
       parcel.courierFirstName ? h("p", { class: "font-bold" }, t("courier", { name: parcel.courierFirstName })) : null,
+      // #468: "attempt 2 of 3" once a delivery failed, while the parcel can still come.
+      parcel.deliveryAttempts > 0 && ATTEMPT_SHOWN.includes(parcel.status)
+        ? h("p", { class: "font-bold" }, t("attempt", { n: parcel.deliveryAttempts, max: parcel.maxDeliveryAttempts }))
+        : null,
       progress(parcel),
     ),
     showsCodeHint(parcel.status)

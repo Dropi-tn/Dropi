@@ -23,6 +23,8 @@ const parcel = (status: string, extra: object = {}) => ({
     ...(status === "in_transit" || status === "delivered" ? [{ status: "in_transit", at: "2026-12-12T09:00:00Z" }] : []),
     ...(status === "delivered" ? [{ status: "delivered", at: "2026-12-12T11:00:00Z" }] : []),
   ],
+  deliveryAttempts: 0,
+  maxDeliveryAttempts: 3,
   updatedAt: "2026-12-12T09:00:00Z",
   ...extra,
 });
@@ -106,6 +108,14 @@ test("tracking: status, progress, code hint, contact; token in the body; polling
   await page.clock.runFor(120_000);
   expect(lookups.length).toBe(final);
 
+  expect(await cspViolations(page)).toEqual([]);
+});
+
+test("tracking: after a failed delivery, the attempt number is shown (#468)", async ({ page, lang, pageErrors: _ }) => {
+  await stubTracking(page, [{ status: 200, body: parcel("failed_attempt", { deliveryAttempts: 2 }) }]);
+  await page.goto(`/t/${TOKEN}`);
+  await chooseLang(page, lang);
+  await expect(page.getByText(message(lang, "t.attempt", { n: 2, max: 3 }))).toBeVisible();
   expect(await cspViolations(page)).toEqual([]);
 });
 
