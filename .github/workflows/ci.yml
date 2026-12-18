@@ -132,16 +132,17 @@ jobs:
           firebase emulators:exec --project demo-dropi --only auth \
             "pnpm --filter @workspace/api-server exec vitest run emulator.test"
 
-      - name: Firestore rules test (emulator, #224)
+      - name: Firestore rules and email relay tests (emulator, #224, #226)
         # Deny-all rules for the email queue: no client may read or write `mail`,
-        # `mail_templates` or any other path. Offline ("demo-" project).
-        # The emulator needs Java 21 (firebase-tools 15); the runner image ships it.
+        # `mail_templates` or any other path. Then the email relay (#226) against the
+        # emulator and the CI Postgres: one create-only `mail/<outboxId>` per outbox row.
+        # Offline ("demo-" project). The emulator needs Java 21 (firebase-tools 15); the runner image ships it.
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH"
           java -version
           npm ci --no-audit --no-fund --prefix infra/firestore-rules-test
           firebase emulators:exec --project demo-dropi --only firestore \
-            "npm test --prefix infra/firestore-rules-test"
+            "npm test --prefix infra/firestore-rules-test && pnpm --filter @workspace/api-server exec vitest run firestore-emulator.test"
 
       - name: Full-stack test (Firebase emulators -> Postgres)
         # Hosting -> /api rewrite -> Cloud Function -> CI Postgres, then the Playwright
