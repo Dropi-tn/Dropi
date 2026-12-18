@@ -41,7 +41,8 @@ Updated for ADR 0025 (#463): saved addresses are the sender's own; the recipient
 - **"Vers où ?"** is a **recipient form**, never saved to my addresses (a note says so):
   - name, phone (8 Tunisian digits), governorate, landmark and the Dropi zone are required;
   - delegation, area and street are optional;
-  - the zone decides the price (the quote uses `deliveryZoneCode`).
+  - the zone decides the price (the quote uses `deliveryZoneCode`);
+  - only the zones that cover the typed governorate are offered (#490), and the only one is picked for the sender. A zone that no longer covers it is cleared. The API refuses a mismatch with `dropoff.governorate`, shown as "Cette adresse n’est pas dans la zone choisie".
 - **Errors:** the recipient's errors show on the first "Suivant", and the first one gets the focus. Errors from the API on `dropoff.*` bring the sender back here with the field marked.
 - **Out of area:** a saved address whose zone isn't served shows its card greyed out with "Zone pas encore desservie". The recipient's zone is picked from `GET /v1/zones` (the active zones). `400 out_of_area` on the quote is the safety net.
 

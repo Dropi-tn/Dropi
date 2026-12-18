@@ -101,6 +101,7 @@
   "app.book.progress": "المرحلة {n} من {total}",
   "app.book.recipient.name": "اسم اللي باش يستلم",
   "app.book.recipient.notSaved": "اللي باش ياخذ الكولي ما يتسجّلش في العناوين متاعك: يستعمل كان للبعثة هذي.",
+  "app.book.recipient.outsideZone": "العنوان هذا موش في المنطقة اللي اخترتها. اختار المنطقة متاع العنوان هذا.",
   "app.book.recipient.phone": "نومرو اللي باش يستلم",
   "app.book.recipient.summary": "المستلم",
   "app.book.recipient.zoneHint": "منطقة Dropi الأقرب لعنوان اللي باش يستلم. السوم يتبدّل حسبها.",

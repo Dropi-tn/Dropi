@@ -101,6 +101,7 @@
   "app.book.progress": "Step {n} of {total}",
   "app.book.recipient.name": "Recipient’s name",
   "app.book.recipient.notSaved": "The recipient isn’t saved to your addresses: it’s used for this delivery only.",
+  "app.book.recipient.outsideZone": "This address isn’t in the chosen zone. Choose the zone of this address.",
   "app.book.recipient.phone": "Recipient’s phone",
   "app.book.recipient.summary": "Recipient",
   "app.book.recipient.zoneHint": "The Dropi zone closest to the recipient’s address. The price depends on it.",

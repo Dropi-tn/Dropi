@@ -69,7 +69,7 @@ Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE 
 | `firebase_uid` | text, **unique**, not null | Firebase Auth uid (the token's `sub`) |
 | `phone_e164` | text, **unique**, nullable | from the verified token, never from a request body; CHECK E.164 format; NULL once anonymised |
 | `lang` | text, nullable | `fr`, `ar` or `en` (CHECK) |
-| `name` | text, nullable | the account holder's name, given once (#496, migration `0029_user_name`); CHECK 1–120 characters after trim; copied into each new order's `pickup.recipientName` (the label when null); NULL once anonymised |
+| `name` | text, nullable | the account holder's name, given once (#496, migration `0030_user_name`); CHECK 1–120 characters after trim; copied into each new order's `pickup.recipientName` (the label when null); NULL once anonymised |
 | `created_at`, `updated_at` | timestamptz | |
 | `deleted_at` | timestamptz, nullable | set by account deletion (#165); a deleted user is refused by the API |
 | `tokens_valid_after` | timestamptz, nullable | session revocation (#97): ID tokens with `auth_time` at or before it are refused (401 `session_revoked`); whole seconds, never moved backwards |
@@ -114,7 +114,7 @@ Reference data, no personal data. The tables ship empty; the reviewed pilot zone
 
 | Table | Columns | Rules |
 |---|---|---|
-| `zones` (`zones.ts`) | `id` uuid PK, `code`, `name_fr`, `name_ar`, `name_en`, `active`, `sort_order`, `created_at` | `code` unique, `^[a-z0-9-]{1,40}$` (the same codes as the `pilot_cities` setting) |
+| `zones` (`zones.ts`) | `id` uuid PK, `code`, `name_fr`, `name_ar`, `name_en`, `active`, `sort_order`, `governorates` text[] (default empty, migration `0029`, #490), `created_at` | `code` unique, `^[a-z0-9-]{1,40}$` (the same codes as the `pilot_cities` setting). `governorates`: the governorates the zone covers, by the French name addresses store; a typed recipient must be in one of them; empty = not checked. Check `zones_governorates_known`: only the 24 exact names (`TUNISIA_GOVERNORATES`, the same list as the web address form, checked by `test/governorates.test.ts`) |
 | `price_tables` (`price-tables.ts`) | `id` uuid PK, `name`, `status`, `activated_at`, `created_at`, `created_by` | `status` ∈ `draft`, `active`, `archived`; partial unique index `price_tables_one_active`, so **at most one active table**. Activation (`POST /v1/ops/price-tables/{id}/activate`, #140) archives the old one and activates the new one in one transaction, serialized by an advisory lock; only drafts are editable |
 | `prices` (`prices.ts`) | PK (`price_table_id` FK cascade, `from_zone_id` FK, `to_zone_id` FK, `size`), `amount_millimes` integer | `amount_millimes >= 0`; `size` from `PARCEL_SIZES` (`small`, `medium`, `large`) checked in TypeScript, and only its format in SQL, so a new size needs no contract migration |
 | `slots` (`slots.ts`) | `id` bigserial PK, `zone_id` FK, `starts_at`, `ends_at`, `capacity`, `booked`, `created_at` | `ends_at > starts_at`; unique (`zone_id`, `starts_at`); `0 <= booked <= capacity`, so **overbooking is impossible**. Book with `UPDATE slots SET booked = booked + 1 WHERE id = $1 AND booked < capacity` (0 rows = full) |
