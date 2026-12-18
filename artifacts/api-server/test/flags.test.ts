@@ -25,6 +25,13 @@ describe("parseRuntimeConfig", () => {
       pilot_cash: false,
       courier_cash: false,
       max_cod_millimes: 500_000,
+      pickup_windows: [
+        { start: "09:00", end: "12:00" },
+        { start: "12:00", end: "15:00" },
+        { start: "15:00", end: "18:00" },
+      ],
+      pickup_days: [1, 2, 3, 4, 5, 6],
+      pickup_slot_capacity: 20,
       change_cutoff_minutes: 120,
       client_min_version: {},
       client_latest_version: {},
@@ -49,6 +56,37 @@ describe("parseRuntimeConfig", () => {
 
   it.each([[["Tunis"]], [["a b"]], ["tunis"], [[1]]])("PILOT_CITIES rejects %j (stays closed)", (value) => {
     expect(parseRuntimeConfig([{ key: "pilot_cities", value }]).flags.pilot_cities).toEqual([]);
+  });
+
+  it.each([
+    [
+      [
+        { start: "09:00", end: "12:00" },
+        { start: "11:00", end: "14:00" },
+      ],
+    ], // overlap
+    [
+      [
+        { start: "09:00", end: "12:00" },
+        { start: "09:00", end: "12:00" },
+      ],
+    ], // repeat
+    [
+      [
+        { start: "12:00", end: "15:00" },
+        { start: "08:00", end: "13:00" },
+      ],
+    ], // overlap, out of order
+  ])("pickup_windows rejects overlapping or repeated windows %j (keeps the default)", (value) => {
+    expect(parseRuntimeConfig([{ key: "pickup_windows", value }]).flags.pickup_windows).toEqual(defaultFlags().pickup_windows);
+  });
+
+  it("pickup_windows accepts back-to-back windows in any order", () => {
+    const value = [
+      { start: "12:00", end: "15:00" },
+      { start: "09:00", end: "12:00" },
+    ];
+    expect(parseRuntimeConfig([{ key: "pickup_windows", value }]).flags.pickup_windows).toEqual(value);
   });
 
   it.each([
