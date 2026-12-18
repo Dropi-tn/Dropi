@@ -141,6 +141,16 @@ describe.skipIf(!hasDb)("courier offboarding (#402)", () => {
     expect(JSON.stringify(res.body)).not.toContain("+2165");
   });
 
+  it("offboards once when two calls race (row lock)", async () => {
+    const userId = await user("farah", ["courier"]);
+    const courierId = await courier("Farah", userId);
+    const results = await Promise.all([deactivate("ops", courierId), deactivate("ops", courierId)]);
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    expect(results.map((r) => r.body.alreadyInactive).sort()).toEqual([false, true]);
+    expect((await audits("courier", courierId)).map((a) => a.action)).toEqual(["courier.deactivate"]);
+    expect((await audits("user", userId)).map((a) => a.action)).toEqual(["role.remove", "session.revoke"]);
+  });
+
   it("changes nothing when repeated", async () => {
     const userId = await user("bilel", ["courier"]);
     const courierId = await courier("Bilel", userId);
