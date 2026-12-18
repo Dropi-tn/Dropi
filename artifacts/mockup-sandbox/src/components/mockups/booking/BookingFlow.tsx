@@ -7,13 +7,14 @@ import { Button } from "@/components/ui/button";
 // task 3 (slot full, price changed, offline, booking closed).
 
 type Lang = "fr" | "ar" | "en";
-type Step = "from" | "to" | "parcel" | "slot" | "payer" | "confirm" | "done";
+type Step = "addresses" | "size" | "slot" | "payer" | "confirm" | "done";
 type Scenario = "normal" | "slotFull" | "priceChanged" | "offline" | "closed";
 type Size = "small" | "medium" | "large";
 type Weight = "w2" | "w5" | "w10" | "w20";
 type Payer = "sender" | "recipient";
 
-const STEPS: Exclude<Step, "done">[] = ["from", "to", "parcel", "slot", "payer", "confirm"];
+// The step ids of the app (`STEPS` in artifacts/web/src/app/book/logic.ts) and of `booking_step_viewed`.
+const STEPS: Exclude<Step, "done">[] = ["addresses", "size", "slot", "payer", "confirm"];
 const SIZES: Size[] = ["small", "medium", "large"];
 const WEIGHTS: Weight[] = ["w2", "w5", "w10", "w20"];
 const MAX_VALUE = 500; // TND, `maxCodMillimes` of /v1/config
@@ -21,9 +22,9 @@ const MAX_VALUE = 500; // TND, `maxCodMillimes` of /v1/config
 const T = {
   fr: {
     title: "Envoyer un colis", dt: "DT", next: "Continuer", back: "Retour", edit: "Modifier",
-    steps: ["Départ", "Destinataire", "Colis", "Créneau", "Paiement", "Confirmer"],
-    fromTitle: "D’où part le colis ?", fromHint: "Vos adresses uniquement. Gérez-les dans votre compte.", newAddress: "+ Ajouter une de mes adresses",
-    toTitle: "À qui et où livrer ?", toHint: "Pour cet envoi seulement : rien n’est ajouté à vos adresses.",
+    steps: ["Adresses", "Taille", "Créneau", "Paiement", "Confirmer"],
+    fromTitle: "D’où ?", newAddress: "+ Nouvelle adresse",
+    toTitle: "Vers où ?", toHint: "Le destinataire n’est pas enregistré dans vos adresses : il sert seulement pour cet envoi.",
     name: "Nom du destinataire", phone: "Téléphone du destinataire", governorate: "Gouvernorat", pick: "Choisir", zone: "Zone Dropi",
     area: "Quartier, rue et numéro (facultatif)", landmark: "Point de repère", landmarkHint: "Par exemple : en face de la poste, porte bleue",
     onlyGrandTunis: "Pour l’instant, nous livrons dans le Grand Tunis.", required: "Ce champ est obligatoire.", phoneInvalid: "Entrez un numéro tunisien de 8 chiffres.",
@@ -50,9 +51,9 @@ const T = {
   },
   en: {
     title: "Send a parcel", dt: "TND", next: "Continue", back: "Back", edit: "Edit",
-    steps: ["Pickup", "Recipient", "Parcel", "Time slot", "Payment", "Confirm"],
-    fromTitle: "Where do we pick it up?", fromHint: "Your own addresses only. Manage them in your account.", newAddress: "+ Add one of my addresses",
-    toTitle: "Who receives it, and where?", toHint: "For this parcel only: nothing is added to your addresses.",
+    steps: ["Addresses", "Size", "Time slot", "Payment", "Confirm"],
+    fromTitle: "From where?", newAddress: "+ New address",
+    toTitle: "Where to?", toHint: "The recipient isn’t saved to your addresses: it’s used for this delivery only.",
     name: "Recipient’s name", phone: "Recipient’s phone", governorate: "Governorate", pick: "Choose", zone: "Dropi zone",
     area: "Area, street and number (optional)", landmark: "Landmark", landmarkHint: "For example: opposite the post office, blue door",
     onlyGrandTunis: "For now, we deliver in Grand Tunis.", required: "This field is required.", phoneInvalid: "Enter an 8-digit Tunisian number.",
@@ -79,9 +80,9 @@ const T = {
   },
   ar: {
     title: "ابعث كولي", dt: "د.ت", next: "كمّل", back: "ارجع", edit: "بدّل",
-    steps: ["منين", "لشكون", "الكولي", "الموعد", "الخلاص", "أكّد"],
-    fromTitle: "منين نهزّو الكولي؟", fromHint: "عناوينك إنت برك. تنجم تبدّلهم من حسابك.", newAddress: "+ زيد عنوان متاعك",
-    toTitle: "لشكون ولوين نوصّلوه؟", toHint: "للكولي هذا برك: ما يتزاد شي في عناوينك.",
+    steps: ["العناوين", "القياس", "الموعد", "الخلاص", "أكّد"],
+    fromTitle: "منين؟", newAddress: "+ عنوان جديد",
+    toTitle: "لوين؟", toHint: "اللي باش ياخذو ما يتسجّلش في العناوين متاعك: يستعمل كان للبعثة هذي.",
     name: "اسم اللي باش ياخذو", phone: "نومرو اللي باش ياخذو", governorate: "الولاية", pick: "اختار", zone: "منطقة Dropi",
     area: "الحومة، النهج والنومرو (اختياري)", landmark: "علامة قريبة", landmarkHint: "مثلا: قدّام البوسطة، الباب الأزرق",
     onlyGrandTunis: "توّا نوصّلو كان في تونس الكبرى.", required: "لازم تعمّر هذي.", phoneInvalid: "اكتب نومرو تونسي فيه 8 أرقام.",
@@ -97,7 +98,7 @@ const T = {
     me: "أنا", meHint: "كاش، كي يجي اللي باش يوصّلك يهزّ الكولي", them: "اللي باش ياخذو", themHint: "كاش، كي يوصلو الكولي",
     valueOn: "اللي باش ياخذو يخلّصني زادة في الحاجة (اختياري)", value: "قدّاش تسوى الحاجة اللي باش تبعثها؟ (د.ت)", valueHelp: "المبلغ هذا يرجعلك بعد ما يوصل الكولي.",
     valueInvalid: "اكتب مبلغ، مثلا 85 ولا 85,500.", valueMax: "500 د.ت كحدّ أقصى",
-    youPay: "إنت تخلّص كي نهزّو الكولي", theyPay: "اللي باش ياخذو يخلّص كي يوصلو الكولي", nothing: "ما يخلّص شي",
+    youPay: "إنت تخلّص كي يجي يهزّ الكولي", theyPay: "اللي باش ياخذو يخلّص كي يوصلو الكولي", nothing: "ما فمّا شي باش يتخلّص",
     confirmTitle: "ثبّت وأكّد", terms: "أوافق على شروط الاستخدام", confirm: "أكّد الحجز",
     doneTitle: "تسجّل الحجز!", doneNext: "اللي باش يوصّلك يجي في الموعد. ابعث للي باش ياخذو رابط التتبّع والكود متاع التوصيل.",
     share: "ابعث بالواتساب", myOrders: "طلباتي", another: "ابعث كولي آخر", copy: "انسخ",
@@ -162,7 +163,7 @@ function Field({ id, label, hint, error, children }: { id: string; label: string
 export function BookingFlow() {
   const [lang, setLang] = useState<Lang>("fr");
   const [scenario, setScenario] = useState<Scenario>("normal");
-  const [step, setStep] = useState<Step>("from");
+  const [step, setStep] = useState<Step>("addresses");
   const [from, setFrom] = useState("home");
   const [to, setTo] = useState<Recipient>(EMPTY_RECIPIENT);
   const [showErrors, setShowErrors] = useState(false);
@@ -213,9 +214,8 @@ export function BookingFlow() {
   };
   const idx = step === "done" ? STEPS.length : STEPS.indexOf(step);
   const canNext =
-    step === "from" ||
-    step === "to" ||
-    (step === "parcel" && price !== null) ||
+    step === "addresses" ||
+    (step === "size" && price !== null) ||
     (step === "slot" && slot !== null) ||
     (step === "payer" && payer !== null && (!valueOn || (Boolean(value) && !valueError))) ||
     (step === "confirm" && terms);
@@ -227,7 +227,7 @@ export function BookingFlow() {
   };
   const next = () => {
     const firstError = REQUIRED.find((k) => errors[k]);
-    if (step === "to" && firstError) {
+    if (step === "addresses" && firstError) {
       setShowErrors(true);
       document.getElementById(`to-${firstError}`)?.focus();
       return;
@@ -261,7 +261,7 @@ export function BookingFlow() {
     setTerms(false);
     setIncrease(0);
     setStartedAt(Date.now());
-    go("from");
+    go("addresses");
   };
 
   const card = (selected: boolean, disabled = false) =>
@@ -295,10 +295,10 @@ export function BookingFlow() {
   const summary: [string, ReactNode, Step][] =
     size && weight && weight !== "over"
       ? [
-          [t.steps[0], `${origin.label[lang]} · ${origin.area[lang]}`, "from"],
-          [t.steps[1], <>{to.name} · <bdi dir="ltr">{to.phone}</bdi><br />{governorate?.zones.find((z) => z.en === to.zone)?.[lang]} · {to.landmark}</>, "to"],
-          [t.steps[2], `${t.sizes[size][0]} · ${t.weights[weight][0]}`, "parcel"],
-          [t.steps[3], <>{DAYS[lang][day]} · <bdi dir="ltr">{SLOTS.find((s) => s.id === slot)?.time}</bdi></>, "slot"],
+          [t.fromTitle, `${origin.label[lang]} · ${origin.area[lang]}`, "addresses"],
+          [t.toTitle, <>{to.name} · <bdi dir="ltr">{to.phone}</bdi><br />{governorate?.zones.find((z) => z.en === to.zone)?.[lang]} · {to.landmark}</>, "addresses"],
+          [t.steps[1], `${t.sizes[size][0]} · ${t.weights[weight][0]}`, "size"],
+          [t.steps[2], <>{DAYS[lang][day]} · <bdi dir="ltr">{SLOTS.find((s) => s.id === slot)?.time}</bdi></>, "slot"],
           [t.payerTitle, payer === "sender" ? t.me : t.them, "payer"],
         ]
       : [];
@@ -344,10 +344,10 @@ export function BookingFlow() {
           <main className="flex-1 space-y-3 p-4">
             {notice && <p role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">{notice}</p>}
 
-            {step === "from" && (
+            {step === "addresses" && (
               <>
-                {title(t.fromTitle)}
-                <p className="text-sm text-muted-foreground">{t.fromHint}</p>
+                {title(t.steps[0])}
+                <h2 className="font-semibold">{t.fromTitle}</h2>
                 {MY_ADDRESSES.map((a) => (
                   <button key={a.id} aria-pressed={from === a.id} className={card(from === a.id)} onClick={() => setFrom(a.id)}>
                     <div className="font-medium">{a.label[lang]}</div>
@@ -355,12 +355,7 @@ export function BookingFlow() {
                   </button>
                 ))}
                 <Button variant="link" className="px-0">{t.newAddress}</Button>
-              </>
-            )}
-
-            {step === "to" && (
-              <>
-                {title(t.toTitle)}
+                <h2 className="pt-2 font-semibold">{t.toTitle}</h2>
                 <p className="text-sm text-muted-foreground">{t.toHint}</p>
                 <Field id="to-name" label={t.name} error={errorOf("name")}>
                   <input type="text" autoComplete="off" {...bound("name")} onChange={(e) => set({ name: e.target.value })} />
@@ -399,7 +394,7 @@ export function BookingFlow() {
               </>
             )}
 
-            {step === "parcel" && (
+            {step === "size" && (
               <>
                 {title(t.sizeTitle)}
                 {SIZES.map((s, i) => (
@@ -522,7 +517,7 @@ export function BookingFlow() {
                 {title(t.confirmTitle)}
                 <dl className="space-y-2 rounded-xl border p-4 text-sm">
                   {summary.map(([k, v, s]) => (
-                    <div key={s} className="flex items-center justify-between gap-2">
+                    <div key={k} className="flex items-center justify-between gap-2">
                       <dt className="text-muted-foreground">{k}</dt>
                       <dd className="flex flex-1 items-center justify-end gap-2 text-end">
                         <span>{v}</span>
