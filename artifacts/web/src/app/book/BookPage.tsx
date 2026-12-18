@@ -21,6 +21,7 @@ import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
+import { AddressForm } from "../addresses/AddressFormPage";
 import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
 import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
@@ -32,6 +33,9 @@ import {
   recipientServerErrors,
   toDropoff,
   validateRecipient,
+  withGovernorate,
+  withoutServerError,
+  zonesFor,
   type RecipientErrors,
   type RecipientField,
   type RecipientValues,
@@ -69,6 +73,13 @@ export function BookPage() {
 
   const [step, setStep] = useState<Step>("addresses");
   const [fromId, setFromId] = useState<string | null>(null);
+  // Adding a pickup address inline keeps the booking (recipient and all) as it is (#491).
+  const [addingAddress, setAddingAddress] = useState(false);
+  const addAddressButton = useRef<HTMLButtonElement>(null);
+  const closeAddAddress = () => {
+    setAddingAddress(false);
+    requestAnimationFrame(() => addAddressButton.current?.focus());
+  };
   const [recipient, setRecipient] = useState<RecipientValues>(EMPTY_RECIPIENT);
   const [showRecipientErrors, setShowRecipientErrors] = useState(false);
   const [serverRecipientErrors, setServerRecipientErrors] = useState<RecipientErrors>({});
@@ -178,6 +189,8 @@ export function BookPage() {
         const invalid =
           err instanceof ApiRequestError ? (err.data as { details?: { invalid?: unknown } } | null)?.details?.invalid : undefined;
         const fields = recipientServerErrors(invalid);
+        // A zone/governorate refusal means the zone list shown may be out of date (#490).
+        if (fields.governorate) void queryClient.invalidateQueries({ queryKey: getListZonesQueryKey() });
         if (Object.keys(fields).length) {
           setServerRecipientErrors(fields);
           setShowRecipientErrors(true);
@@ -221,7 +234,8 @@ export function BookPage() {
 
   const idx = STEPS.indexOf(step);
   const canNext =
-    (step === "addresses" && Boolean(from)) ||
+    // Not while the inline address form is open: its input would be lost silently (#491 review).
+    (step === "addresses" && Boolean(from) && !addingAddress) ||
     (step === "size" && Boolean(quote)) ||
     (step === "slot" && Boolean(slot)) ||
     (step === "price" && Boolean(quote)) ||
@@ -266,9 +280,24 @@ export function BookPage() {
           ) : (
             <Choices name="from" value={fromId} onChange={setFromId} items={list} label={place} notServed={t("book.notServed")} />
           )}
-          <Link href="/addresses/new" className={buttonClass("link")}>
-            {t("book.newAddress")}
-          </Link>
+          {addingAddress ? (
+            <div className="rounded-xl border border-line bg-white p-4">
+              <AddressForm
+                inline={{
+                  onSaved: (saved) => {
+                    closeAddAddress();
+                    // Selected at once when Dropi serves its zone; otherwise its card shows why not.
+                    if (saved.zoneCode) setFromId(saved.id);
+                  },
+                  onCancel: closeAddAddress,
+                }}
+              />
+            </div>
+          ) : (
+            <button ref={addAddressButton} type="button" onClick={() => setAddingAddress(true)} className={buttonClass("link")}>
+              {t("book.newAddress")}
+            </button>
+          )}
           <h3 id="to-title" className="pt-2 text-xl font-bold">
             {t("book.to")}
           </h3>
@@ -289,8 +318,10 @@ export function BookPage() {
               ) : null
             }
             onChange={(field, value) => {
-              setServerRecipientErrors(({ [field]: _cleared, ...rest }) => rest);
-              setRecipient((r) => ({ ...r, [field]: value }));
+              setServerRecipientErrors((errors) => withoutServerError(errors, field));
+              setRecipient((r) =>
+                field === "governorate" ? withGovernorate(r, value, zones.data?.items ?? []) : { ...r, [field]: value },
+              );
             }}
           />
         </div>
@@ -591,7 +622,7 @@ function RecipientFields({
 }: {
   values: RecipientValues;
   errors: RecipientErrors;
-  zones: { code: string; name: Record<"fr" | "ar" | "en", string> }[];
+  zones: { code: string; name: Record<"fr" | "ar" | "en", string>; governorates: string[] }[];
   /** Shown instead of the zone list while it loads or after it failed. */
   zonesStatus: ReactNode;
   onChange: (field: RecipientField, value: string) => void;
@@ -683,7 +714,7 @@ function RecipientFields({
           onChange={(e) => onChange("zoneCode", e.target.value)}
         >
           <option value="">{t("book.recipient.zonePick")}</option>
-          {zones.map((z) => (
+          {zonesFor(zones, values.governorate).map((z) => (
             <option key={z.code} value={z.code}>
               {z.name[lang]}
             </option>

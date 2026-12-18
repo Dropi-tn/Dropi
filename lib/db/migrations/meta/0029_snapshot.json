@@ -1,5 +1,5 @@
 {
-  "id": "5435530d-0356-4183-9b15-5a510afb27b8",
+  "id": "83f2c232-4e57-4d97-a729-1b8dc9b16029",
   "prevId": "65318a31-04d2-4d02-993d-ccdb6796f864",
   "version": "7",
   "dialect": "postgresql",
@@ -679,6 +679,13 @@
           "notNull": true,
           "default": 0
         },
+        "governorates": {
+          "name": "governorates",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -702,6 +709,10 @@
         "zones_code_format": {
           "name": "zones_code_format",
           "value": "\"zones\".\"code\" ~ '^[a-z0-9-]{1,40}$'"
+        },
+        "zones_governorates_known": {
+          "name": "zones_governorates_known",
+          "value": "\"zones\".\"governorates\" <@ ARRAY['Tunis', 'Ariana', 'Ben Arous', 'Manouba', 'Nabeul', 'Zaghouan', 'Bizerte', 'Béja', 'Jendouba', 'Le Kef', 'Siliana', 'Sousse', 'Monastir', 'Mahdia', 'Sfax', 'Kairouan', 'Kasserine', 'Sidi Bouzid', 'Gabès', 'Médenine', 'Tataouine', 'Gafsa', 'Tozeur', 'Kébili']::text[]"
         }
       },
       "isRLSEnabled": false
@@ -905,12 +916,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",

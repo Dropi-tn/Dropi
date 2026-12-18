@@ -383,6 +383,22 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
       }
     });
 
+    it("refuses a recipient outside the governorates the quoted zone covers (#490)", async () => {
+      try {
+        await q("update zones set governorates = '{Tunis,Manouba}' where id = $1", [zoneId.b]);
+        const outside = await book("alice", await order({ deliveryAddressId: undefined, dropoff }));
+        expect(outside.status).toBe(400);
+        expect(outside.body.details).toEqual({ invalid: ["dropoff.governorate"] });
+        const inside = await book(
+          "alice",
+          await order({ deliveryAddressId: undefined, dropoff: { ...dropoff, governorate: "Manouba" } }),
+        );
+        expect(inside.status, JSON.stringify(inside.body)).toBe(201);
+      } finally {
+        await q("update zones set governorates = '{}' where id = $1", [zoneId.b]);
+      }
+    });
+
     it("uses the account holder's phone for a pickup address without a contact", async () => {
       await q("update users set phone_e164 = $2 where id = $1", [userId.alice, `+2162${String(Date.now()).slice(-7)}`]);
       const own = (

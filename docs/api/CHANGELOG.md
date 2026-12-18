@@ -16,6 +16,10 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-17
+- **Added:** `Zone.governorates` in `GET /api/v1/zones` (#490): the governorates a zone covers, by the French name addresses store. Booking clients offer only the zones that cover the typed governorate. Empty = not checked yet.
+- **Changed:** `POST /api/v1/orders` with a typed `dropoff` answers 400 `validation_failed` (`invalid: ["dropoff.governorate"]`) when the recipient's governorate isn't one the quoted delivery zone covers. Zones with no governorates listed aren't checked, so nothing changes until the reviewed zone data (#142) lists them.
+
 ## 2026-12-13
 - **Added:** who pays the delivery (ADR 0025, #464).
   - `POST /api/v1/orders` takes an optional `payer` (`sender` | `recipient`; absent = `sender`).

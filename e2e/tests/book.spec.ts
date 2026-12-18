@@ -55,8 +55,9 @@ async function fillRecipient(page: Page) {
   await page.locator("#recipient-name").fill(RECIPIENT.name);
   await page.locator("#recipient-phone").fill(RECIPIENT.phone);
   await page.locator("#recipient-governorate").selectOption(RECIPIENT.governorate);
+  // The only zone covering Sousse is picked by itself (#490).
+  await expect(page.locator("#recipient-zoneCode")).toHaveValue("e2e-sud");
   await page.locator("#recipient-landmark").fill(RECIPIENT.landmark);
-  await page.locator("#recipient-zoneCode").selectOption("e2e-sud");
 }
 
 async function stubBooking(page: Page) {
@@ -68,7 +69,11 @@ async function stubBooking(page: Page) {
   await page.route(/\/api\/v1\/zones$/, (route) =>
     route.fulfill({
       json: {
-        items: ["e2e-nord", "e2e-sud"].map((code) => ({ code, name: { fr: code, ar: code, en: code } })),
+        // Each zone lists the governorates it covers (#490): the recipient's zone follows the governorate.
+        items: [
+          ["e2e-nord", ["Tunis"]],
+          ["e2e-sud", ["Sousse"]],
+        ].map(([code, governorates]) => ({ code, name: { fr: code, ar: code, en: code }, governorates })),
       },
     }),
   );
@@ -160,6 +165,8 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await testInfo.attach(`axe-book-recipient-${lang}.json`, { body: JSON.stringify(recipientAxe.violations, null, 2) });
   expect(recipientAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   await fillRecipient(page);
+  // Only the zone covering the typed governorate (Sousse) is offered (#490).
+  await expect(page.locator("#recipient-zoneCode option")).toHaveCount(2); // placeholder + e2e-sud
   await page.locator("#recipient-phone").fill("1234");
   await next.click();
   await expect(page.locator("#recipient-phone")).toHaveAttribute("aria-invalid", "true");
@@ -221,6 +228,66 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   // Booking saves nothing to my addresses (#463).
   expect(addressWrites).toEqual([]);
   expect(typeof posted[0].body.termsVersion).toBe("string");
+});
+
+test("booking: adding a pickup address keeps the recipient typed so far (#491)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await stubBooking(page);
+  // A first-time sender: no saved address at all; the inline form adds the first one.
+  const saved: Record<string, unknown>[] = [];
+  await page.route(/\/api\/v1\/addresses(\?.*)?$/, async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { governorate: string; landmark: string; zoneCode: string | null };
+      const created = { ...ADDR("aaaaaaaa-0000-4000-8000-000000000009", "", body.zoneCode), ...body, label: null };
+      saved.unshift(created);
+      return route.fulfill({ status: 201, json: created });
+    }
+    return route.fulfill({ json: { items: saved, nextCursor: null } });
+  });
+  await signIn(page, lang);
+  await page.getByRole("link", { name: t("book.cta") }).click();
+  await expect(page).toHaveURL(/\/app\/book$/);
+  await expect(page.getByText(t("book.needAddress"))).toBeVisible();
+  await fillRecipient(page);
+
+  // The form opens in place; focus moves to it.
+  const add = page.getByRole("button", { name: t("book.newAddress") });
+  await add.click();
+  await expect(page.getByRole("heading", { name: t("addressNewTitle") })).toBeFocused();
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-book-inline-address-${lang}.json`, { body: JSON.stringify(axe.violations, null, 2) });
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  // Cancel closes it and gives the focus back.
+  await page.getByRole("button", { name: t("addressCancel") }).click();
+  await expect(add).toBeFocused();
+  await add.click();
+  await page.locator("#governorate").selectOption("Ariana");
+  await page.locator("#landmark").fill("Près du lycée");
+  await page.locator("#zoneCode").selectOption("e2e-nord");
+  await page.getByRole("button", { name: t("addressSave") }).click();
+
+  // Still on the booking, the new address picked, the recipient untouched.
+  await expect(page).toHaveURL(/\/app\/book$/);
+  const from = page.getByRole("radiogroup", { name: t("book.from") });
+  await expect(from.getByRole("radio")).toHaveCount(1);
+  await expect(from.getByRole("radio").first()).toBeChecked();
+  await expect(page.getByText(t("book.needAddress"))).toHaveCount(0);
+  // With a pickup picked, opening the form again holds "Next" until it is saved or cancelled.
+  const next = page.getByRole("button", { name: t("book.next") });
+  await expect(next).toBeEnabled();
+  await add.click();
+  await expect(next).toBeDisabled();
+  await page.getByRole("button", { name: t("addressCancel") }).click();
+  await expect(next).toBeEnabled();
+  await expect(page.locator("#recipient-name")).toHaveValue(RECIPIENT.name);
+  await expect(page.locator("#recipient-landmark")).toHaveValue(RECIPIENT.landmark);
+  await next.click();
+  await expect(page.getByRole("heading", { name: t("book.step.size") })).toBeFocused();
 });
 
 test("booking: a full slot sends back to the slots", async ({ page, lang, pageErrors: _ }) => {
