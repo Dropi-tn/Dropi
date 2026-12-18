@@ -308,6 +308,7 @@
   "courier.jobs.cod": "À encaisser : {amount}",
   "courier.jobs.codeNeeded": "Code du destinataire requis",
   "courier.jobs.collectAtReturn": "À la remise, encaisser auprès de l’expéditeur : {amount}",
+  "courier.jobs.collectIfReturned": "En cas de retour, encaisser auprès de l’expéditeur : {amount}",
   "courier.jobs.delivery": "Livraison",
   "courier.jobs.empty": "Aucune course pour aujourd’hui.",
   "courier.jobs.next.deliver": "À livrer",

@@ -10,6 +10,7 @@ import {
   conflicts,
   COURIER_REASONS,
   courierMoves,
+  returnIsNext,
   dinarsInput,
   expectedVersion,
   MAX_COLLECTED_MILLIMES,
@@ -249,7 +250,9 @@ function JobCard({
       {job.needsDeliveryCode ? <Text style={s.text}>{i18n._("courier.jobs.codeNeeded")}</Text> : null}
       {job.collectAtReturnMillimes > 0 ? (
         <Text style={s.cod}>
-          {i18n._("courier.jobs.collectAtReturn", { amount: formatMillimes(job.collectAtReturnMillimes, lang) })}
+          {i18n._(returnIsNext(job) ? "courier.jobs.collectAtReturn" : "courier.jobs.collectIfReturned", {
+            amount: formatMillimes(job.collectAtReturnMillimes, lang),
+          })}
         </Text>
       ) : null}
 

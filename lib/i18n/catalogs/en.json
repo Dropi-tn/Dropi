@@ -308,6 +308,7 @@
   "courier.jobs.cod": "Collect: {amount}",
   "courier.jobs.codeNeeded": "Recipient’s code needed",
   "courier.jobs.collectAtReturn": "At hand-back, collect from the sender: {amount}",
+  "courier.jobs.collectIfReturned": "If returned, collect from the sender: {amount}",
   "courier.jobs.delivery": "Delivery",
   "courier.jobs.empty": "No jobs today.",
   "courier.jobs.next.deliver": "To deliver",

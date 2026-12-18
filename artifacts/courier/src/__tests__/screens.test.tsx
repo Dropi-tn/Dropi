@@ -219,6 +219,17 @@ describe("JobsScreen", () => {
     expect(screen.queryByText(/At hand-back/)).toBeNull();
   });
 
+  it("while a retry is still possible, words the return fee as conditional (#468)", async () => {
+    const first = job({ status: "failed_attempt", deliveryAttempts: 1, collectAtReturnMillimes: 3500 });
+    await withLang(
+      <JobsScreen jobs={{ list: list([first]), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />,
+      "en",
+    );
+    expect(screen.getByRole("button", { name: "Try delivering again" })).toBeTruthy();
+    expect(screen.getByText(/If returned, collect from the sender: .*3[.,]500/)).toBeTruthy();
+    expect(screen.queryByText(/At hand-back/)).toBeNull();
+  });
+
   it("explains a retry refused because the attempts are used up (#468)", async () => {
     const refused = {
       key: "k3",

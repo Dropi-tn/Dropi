@@ -111,7 +111,7 @@ export function applyPending(list: CourierJobList, actions: readonly QueuedActio
         job.status = input.to;
         job.version = input.version + 1;
         // A failed attempt waiting to be sent already counts (#468): no retry offered past the last one.
-        if (input.to === "failed_attempt") job.deliveryAttempts += 1;
+        if (input.to === "failed_attempt") job.deliveryAttempts = attemptsMade(job) + 1;
         job.pendingActions += 1;
       }
     }
@@ -125,13 +125,33 @@ export function expectedVersion(job: CourierJob, actions: readonly QueuedAction[
 }
 
 /**
+ * The attempt fields of a job. They can be missing on a job from an API without #468, or
+ * from a job list cached offline by an older app version: the app then counts 0 attempts
+ * and keeps offering the retry, and the API still refuses a 4th attempt (409
+ * `attempts_exhausted`).
+ */
+type AttemptFields = Pick<CourierJob, "status"> & Partial<Pick<CourierJob, "deliveryAttempts" | "maxDeliveryAttempts">>;
+
+function attemptsMade(job: AttemptFields): number {
+  return job.deliveryAttempts ?? 0;
+}
+
+/** Whether another delivery attempt is allowed: true when the limit is unknown. */
+function canRetry(job: AttemptFields): boolean {
+  return job.maxDeliveryAttempts == null || attemptsMade(job) < job.maxDeliveryAttempts;
+}
+
+/** Whether the return is the next step, so the return fee is due at hand-back (#468). */
+export function returnIsNext(job: AttemptFields): boolean {
+  return job.status === "returned" || (job.status === "failed_attempt" && !canRetry(job));
+}
+
+/**
  * The moves a courier can make on a job (the API checks again, #143). After the last
  * failed attempt (#468) the only move left is the return: a retry would get 409
  * `attempts_exhausted`, like the console's movesFor().
  */
-export function courierMoves(
-  job: Pick<CourierJob, "status" | "deliveryAttempts" | "maxDeliveryAttempts">,
-): readonly CourierStatusInput["to"][] {
+export function courierMoves(job: AttemptFields): readonly CourierStatusInput["to"][] {
   switch (job.status) {
     case "assigned":
       return ["picked_up"];
@@ -140,7 +160,7 @@ export function courierMoves(
     case "in_transit":
       return ["delivered", "failed_attempt"];
     case "failed_attempt":
-      return job.deliveryAttempts < job.maxDeliveryAttempts ? ["in_transit", "returned"] : ["returned"];
+      return canRetry(job) ? ["in_transit", "returned"] : ["returned"];
     default:
       return [];
   }
