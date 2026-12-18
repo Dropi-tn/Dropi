@@ -1,5 +1,5 @@
 {
-  "id": "498b0882-4858-4e70-b7b7-fca61e326a02",
+  "id": "5a0112e7-8def-4883-98f5-a45176a80698",
   "prevId": "83f2c232-4e57-4d97-a729-1b8dc9b16029",
   "version": "7",
   "dialect": "postgresql",
@@ -360,12 +360,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -423,10 +417,6 @@
         "users_lang_check": {
           "name": "users_lang_check",
           "value": "\"users\".\"lang\" in ('fr', 'ar', 'en')"
-        },
-        "users_name_length": {
-          "name": "users_name_length",
-          "value": "\"users\".\"name\" is null or char_length(btrim(\"users\".\"name\")) between 1 and 120"
         }
       },
       "isRLSEnabled": false
@@ -926,6 +916,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

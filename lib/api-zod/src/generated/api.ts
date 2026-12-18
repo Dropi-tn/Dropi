@@ -386,6 +386,95 @@ export const ListSlotsResponse = zod.object({
 
 
 /**
+ * Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+ * @summary One day's pickup slots with capacity and places booked (#469)
+ */
+export const listOpsSlotsQueryDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const listOpsSlotsQueryZoneRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+
+
+export const ListOpsSlotsQueryParams = zod.object({
+  "date": zod.coerce.string().regex(listOpsSlotsQueryDateRegExp),
+  "zone": zod.coerce.string().regex(listOpsSlotsQueryZoneRegExp).optional()
+})
+
+export const ListOpsSlotsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "zoneCode": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "capacity": zod.int(),
+  "booked": zod.int(),
+  "closed": zod.boolean().describe('Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity.'),
+  "closedAt": zod.coerce.date().nullable(),
+  "full": zod.boolean().describe('Every place is booked (`booked >= capacity`).')
+}))
+})
+
+
+/**
+ * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **removed** if no order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+ * @summary Create the standard pickup slots for the coming days (#469)
+ */
+export const GenerateSlotsHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const generateSlotsBodyDaysMin = 1;
+export const generateSlotsBodyDaysMax = 14;
+
+
+
+export const GenerateSlotsBody = zod.object({
+  "days": zod.int().min(generateSlotsBodyDaysMin).max(generateSlotsBodyDaysMax).describe('How many days from today (Tunis), for example 7.')
+})
+
+export const GenerateSlotsResponse = zod.object({
+  "created": zod.int(),
+  "closed": zod.int().describe('Future slots of the pilot zones whose window is no longer standard (settings changed) and that have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept.'),
+  "removed": zod.int().describe('Future slots of windows no longer standard that no order or quote ever used, deleted.'),
+  "adjusted": zod.int().describe('Future unbooked slots whose start is still standard and whose end was moved to the new end.'),
+  "zones": zod.int(),
+  "days": zod.int()
+})
+
+
+/**
+ * `capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`. `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
+ * @summary Change a pickup slot's capacity, or close or reopen it (#469)
+ */
+export const updateSlotPathSlotIdRegExp = new RegExp('^[0-9]{1,15}$');
+
+
+export const UpdateSlotParams = zod.object({
+  "slotId": zod.coerce.string().regex(updateSlotPathSlotIdRegExp)
+})
+
+export const updateSlotBodyCapacityMin = 0;
+export const updateSlotBodyCapacityMax = 10000;
+
+
+
+export const UpdateSlotBody = zod.object({
+  "capacity": zod.int().min(updateSlotBodyCapacityMin).max(updateSlotBodyCapacityMax).optional(),
+  "closed": zod.boolean().optional().describe('true closes the slot to new bookings; false reopens it.')
+})
+
+export const UpdateSlotResponse = zod.object({
+  "id": zod.string(),
+  "zoneCode": zod.string(),
+  "startsAt": zod.coerce.date(),
+  "endsAt": zod.coerce.date(),
+  "capacity": zod.int(),
+  "booked": zod.int(),
+  "closed": zod.boolean().describe('Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity.'),
+  "closedAt": zod.coerce.date().nullable(),
+  "full": zod.boolean().describe('Every place is booked (`booked >= capacity`).')
+})
+
+
+/**
  * @summary Price tables, newest first (#140)
  */
 export const listPriceTablesQueryLimitDefault = 20;

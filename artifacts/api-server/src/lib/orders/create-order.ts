@@ -196,6 +196,7 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
           eq(slotsTable.zoneId, quote.fromZoneId),
           gt(slotsTable.startsAt, now),
           lt(slotsTable.booked, slotsTable.capacity),
+          isNull(slotsTable.closedAt), // a closed slot takes no booking (#469)
         ),
       )
       .returning({ id: slotsTable.id, startsAt: slotsTable.startsAt, endsAt: slotsTable.endsAt });
