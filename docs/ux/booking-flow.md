@@ -3,7 +3,7 @@
 The customer's core journey in `/app`: send one parcel from **one of their own addresses** to a **recipient typed for this order**, in a standard pickup slot, at a known price, with a clear answer to "who pays?".
 - **Target:** under **3 minutes** on a phone for a returning customer whose pickup address is saved.
 - **Decisions:** [ADR 0025](../adr/0025-product-decisions-2026-12.md) (#461), points 2, 3, 4 and 6.
-- **Status:** this page describes the flow the app builds, and marks what isn't built yet. On `main`: the addresses step, with the pickup from my own addresses and a recipient typed for each order (#463, #491). Who pays: #465 (PR #488). Weight: #467 (PR #477).
+- **Status:** this page describes the flow the app builds, and marks what isn't built yet. On `main`: the addresses step, with the pickup from my own addresses and a recipient typed for each order (#463, #491), with the zones filtered by the governorate (#490). Who pays: #465 (PR #488). Weight: #467 (PR #477).
 - **Step ids:** `addresses`, `size`, `slot`, `payer`, `confirm`: `STEPS` in `artifacts/web/src/app/book/logic.ts`, and the `step` of [`booking_step_viewed`](../architecture/analytics-events.md).
 - **Prototype:** `artifacts/mockup-sandbox/src/components/mockups/booking/BookingFlow.tsx`, a design canvas that is never deployed. Open it with `pnpm --filter @workspace/mockup-sandbox run dev`, then `/preview/booking/BookingFlow`.
 
