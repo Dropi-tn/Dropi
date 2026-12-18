@@ -16,6 +16,10 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-17
+- **Added:** `Zone.governorates` in `GET /api/v1/zones` (#490): the governorates a zone covers, by the French name addresses store. Booking clients offer only the zones that cover the typed governorate. Empty = not checked yet.
+- **Changed:** `POST /api/v1/orders` with a typed `dropoff` answers 400 `validation_failed` (`invalid: ["dropoff.governorate"]`) when the recipient's governorate isn't one the quoted delivery zone covers. Zones with no governorates listed aren't checked, so nothing changes until the reviewed zone data (#142) lists them.
+
 ## 2026-12-13
 - **Added:** who pays the delivery (ADR 0025, #464).
   - `POST /api/v1/orders` takes an optional `payer` (`sender` | `recipient`; absent = `sender`).
@@ -28,6 +32,10 @@ Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, *
 - **Added:** `CourierJob.pickupFeeCollectedAt` and `OpsOrder.payer`. The anomaly report (`GET /api/v1/ops/anomalies`) now compares with the one amount due at delivery, and also reports a delivered or returned sender-paid order whose fee nobody paid as `cash_not_collected`. The daily cash report counts the fees paid at pickup.
 - **Deprecated:** `CourierJob.codMillimes` (the goods value only). Clients show and collect `collectAtDeliveryMillimes`. **No client may send `payer: recipient` until the courier app and the console cash page use the new fields (#465).** `payer` becomes required one release after #465.
 - **Changed:** `dueToSenderMillimes` no longer deducts the fee when the sender paid it at pickup. The courier's `cash-collection` also accepts an order whose recipient pays the fee and has no goods value.
+- **Added:** `POST /api/v1/orders` takes `dropoff`, the recipient's address, name and phone typed for this order (ADR 0025, #462). It is copied into the order and never saved to the caller's addresses, and its zone is the quote's delivery zone (quote with `deliveryZoneCode`). Give exactly one of `dropoff` and `deliveryAddressId`, otherwise 400 `validation_failed`.
+- **Deprecated:** `deliveryAddressId` on `POST /api/v1/orders` (ADR 0025). Send `dropoff` instead. It still works for an address that has a contact, and is removed in a later contract step.
+- **Changed:** saved addresses are the caller's own and hold no contact (ADR 0025 §3). On `POST`/`PATCH /api/v1/addresses`, `recipientName` and `recipientPhone` are no longer required, **deprecated and ignored**: they are still accepted so older clients don't get a 400, but never written. In `Address`, `recipientName` and `recipientPhoneE164` are deprecated and `null` on every address saved since; addresses saved before keep theirs. The booking uses the account holder's phone as the pickup contact when the address has none.
+- **Fixed:** `GET /api/v1/me/export`: `ExportedAddress.recipientName` and `recipientPhoneE164` are nullable, so the export no longer fails for an address saved without a contact.
 - **Added:** standard pickup slots (ADR 0025, #469), for ops and admins:
   - `POST /api/v1/ops/slots/generate` (`{ days }`, 1–14, required) creates the missing slots of every open pilot zone from the settings `pickup_windows`, `pickup_days` and `pickup_slot_capacity`. It is idempotent and keeps a standard slot as it is. After the settings change, it also takes the future slots of removed windows out of booking: deleted when no order or quote used them, otherwise closed with their bookings kept. The answer reports `removed` and `closed` separately. Unbooked slots whose end moved get the new end (`adjusted`). `GET /api/v1/ops/slots` refuses a `date` that doesn't exist (`2026-02-31`). The `pickup_windows` setting refuses overlapping or repeated windows.
   - `GET /api/v1/ops/slots?date=&zone=` lists a day's slots with `capacity`, `booked`, `closed`, `closedAt` and `full`.

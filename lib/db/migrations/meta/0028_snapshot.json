@@ -1,5 +1,5 @@
 {
-  "id": "4c3f4e08-fb25-421c-b77f-0116aa05ac92",
+  "id": "65318a31-04d2-4d02-993d-ccdb6796f864",
   "prevId": "4f35f613-d81c-433f-af27-25245a2f7541",
   "version": "7",
   "dialect": "postgresql",
@@ -906,12 +906,6 @@
           "notNull": true,
           "default": 0
         },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1106,13 +1100,13 @@
           "name": "recipient_name",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "recipient_phone_e164": {
           "name": "recipient_phone_e164",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

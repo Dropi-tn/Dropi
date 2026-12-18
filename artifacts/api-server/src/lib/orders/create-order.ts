@@ -6,10 +6,12 @@ import {
   orderEventsTable,
   ordersTable,
   slotsTable,
+  usersTable,
   zonesTable,
   type Address,
   type AddressSnapshot,
 } from "@workspace/db";
+import { normalizeTunisianPhone } from "../auth/phone";
 import { ApiHttpError, notFound } from "../api-error";
 import { isUniqueViolation } from "../db-errors";
 import type { Flags } from "../flags";
@@ -27,10 +29,24 @@ import { toOrderView } from "./view";
 // The customer must have accepted the current terms of service (#150): the version is
 // stored on the order, and an outdated one is refused before anything is reserved.
 
+/** The recipient typed for this order (ADR 0025): copied into the order, never saved as an address. */
+export type DropoffFields = {
+  governorate: string;
+  delegation?: string | null;
+  area?: string | null;
+  landmark: string;
+  street?: string | null;
+  pin?: { lat: number; lng: number } | null;
+  recipientName: string;
+  recipientPhone: string;
+};
+
 export type CreateOrderFields = {
   quoteId: string;
   pickupAddressId: string;
-  deliveryAddressId: string;
+  /** Give exactly one of `dropoff` (current) and `deliveryAddressId` (deprecated, ADR 0025). */
+  dropoff?: DropoffFields;
+  deliveryAddressId?: string;
   slotId: string;
   codMillimes?: number;
   /** Who pays the delivery (ADR 0025); absent = `sender`. */
@@ -47,7 +63,10 @@ const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const newPublicCode = (): string =>
   `DRP-${Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("")}`;
 
-const snapshotOf = (a: Address): AddressSnapshot => ({
+const invalid = (paths: string[]) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: paths });
+
+/** A saved address as it is now; the contact defaults to the account holder (ADR 0025). */
+const snapshotOf = (a: Address, contact: { name: string; phoneE164: string }): AddressSnapshot => ({
   governorate: a.governorate,
   delegation: a.delegation,
   area: a.area,
@@ -55,9 +74,36 @@ const snapshotOf = (a: Address): AddressSnapshot => ({
   street: a.street,
   lat: a.lat,
   lng: a.lng,
-  recipientName: a.recipientName,
-  recipientPhoneE164: a.recipientPhoneE164,
+  recipientName: a.recipientName ?? contact.name,
+  recipientPhoneE164: a.recipientPhoneE164 ?? contact.phoneE164,
 });
+
+const optionalText = (value: string | null | undefined) => (value?.trim() ? value.trim() : null);
+
+/** The typed recipient as an order snapshot, or a 400 naming the bad fields. */
+function dropoffSnapshot(d: DropoffFields): AddressSnapshot {
+  const bad: string[] = [];
+  const governorate = d.governorate.trim();
+  const landmark = d.landmark.trim();
+  const recipientName = d.recipientName.trim();
+  const phone = normalizeTunisianPhone(d.recipientPhone);
+  if (!governorate) bad.push("dropoff.governorate");
+  if (!landmark) bad.push("dropoff.landmark");
+  if (!recipientName) bad.push("dropoff.recipientName");
+  if (!phone) bad.push("dropoff.recipientPhone");
+  if (bad.length > 0) throw invalid(bad);
+  return {
+    governorate,
+    delegation: optionalText(d.delegation),
+    area: optionalText(d.area),
+    landmark,
+    street: optionalText(d.street),
+    lat: d.pin?.lat ?? null,
+    lng: d.pin?.lng ?? null,
+    recipientName,
+    recipientPhoneE164: phone!,
+  };
+}
 
 export async function createOrder(userId: string, input: CreateOrderFields, flags: Flags, now = new Date()) {
   if (!flags.booking) {
@@ -80,26 +126,62 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
   const quote = await getValidQuote(userId, input.quoteId, now);
   if (!quote) throw notFound();
 
-  const [pickup, delivery] = await Promise.all(
-    [input.pickupAddressId, input.deliveryAddressId].map(async (id) => {
-      const [row] = await db
-        .select({ address: addressesTable, zoneCode: zonesTable.code, zoneActive: zonesTable.active })
-        .from(addressesTable)
-        .leftJoin(zonesTable, eq(zonesTable.id, addressesTable.zoneId))
-        .where(and(eq(addressesTable.id, id), eq(addressesTable.userId, userId), isNull(addressesTable.deletedAt)));
-      if (!row) throw notFound();
-      return row;
-    }),
-  );
+  if ((input.dropoff === undefined) === (input.deliveryAddressId === undefined)) {
+    throw invalid(["dropoff", "deliveryAddressId"]);
+  }
+  const dropoff = input.dropoff ? dropoffSnapshot(input.dropoff) : undefined;
+
+  const ownAddress = async (id: string) => {
+    const [row] = await db
+      .select({ address: addressesTable, zoneCode: zonesTable.code, zoneActive: zonesTable.active })
+      .from(addressesTable)
+      .leftJoin(zonesTable, eq(zonesTable.id, addressesTable.zoneId))
+      .where(and(eq(addressesTable.id, id), eq(addressesTable.userId, userId), isNull(addressesTable.deletedAt)));
+    if (!row) throw notFound();
+    return row;
+  };
+  const [pickup, legacyDelivery, [holder]] = await Promise.all([
+    ownAddress(input.pickupAddressId),
+    input.deliveryAddressId === undefined ? undefined : ownAddress(input.deliveryAddressId),
+    db.select({ phoneE164: usersTable.phoneE164 }).from(usersTable).where(eq(usersTable.id, userId)),
+  ]);
+  // The courier calls the pickup contact: the address's own contact, else the account holder.
+  if (!pickup.address.recipientPhoneE164 && !holder?.phoneE164) throw invalid(["pickupAddressId"]);
+  const holderContact = { name: pickup.address.label ?? "", phoneE164: holder?.phoneE164 ?? "" };
+  // A saved address used as the recipient (deprecated) must name one.
+  if (legacyDelivery && (!legacyDelivery.address.recipientName || !legacyDelivery.address.recipientPhoneE164)) {
+    throw invalid(["deliveryAddressId"]);
+  }
+
+  // The delivery zone is the saved address's, or (typed recipient) the quote's.
+  const [deliveryZone] = legacyDelivery
+    ? [
+        {
+          id: legacyDelivery.address.zoneId,
+          code: legacyDelivery.zoneCode,
+          active: legacyDelivery.zoneActive,
+          governorates: [] as string[],
+        },
+      ]
+    : await db
+        .select({ id: zonesTable.id, code: zonesTable.code, active: zonesTable.active, governorates: zonesTable.governorates })
+        .from(zonesTable)
+        .where(eq(zonesTable.id, quote.toZoneId));
   // The zones must still be open (the pilot list can shrink after the quote)…
-  const open = (row: typeof pickup) =>
-    row.zoneCode !== null && row.zoneActive === true && flags.pilot_cities.includes(row.zoneCode);
-  if (!open(pickup)) throw outOfArea("pickup");
-  if (!open(delivery)) throw outOfArea("delivery");
+  const open = (zone: { code: string | null; active: boolean | null } | undefined) =>
+    zone !== undefined && zone.code !== null && zone.active === true && flags.pilot_cities.includes(zone.code);
+  if (!open({ code: pickup.zoneCode, active: pickup.zoneActive })) throw outOfArea("pickup");
+  if (!open(deliveryZone)) throw outOfArea("delivery");
   // …and the ones the price was computed for.
-  if (pickup.address.zoneId !== quote.fromZoneId || delivery.address.zoneId !== quote.toZoneId) {
+  if (pickup.address.zoneId !== quote.fromZoneId || deliveryZone!.id !== quote.toZoneId) {
     throw conflict("quote_mismatch", "The price was for other zones. Please get a new quote.");
   }
+  // A typed recipient must be in a governorate the quoted zone covers (#490): otherwise a
+  // cheap zone could be quoted for a farther address. Zones that list none aren't checked.
+  const covered = deliveryZone!.governorates;
+  if (dropoff && covered.length > 0 && !covered.includes(dropoff.governorate)) throw invalid(["dropoff.governorate"]);
+  const pickupSnapshot = snapshotOf(pickup.address, holderContact);
+  const dropoffSnap = dropoff ?? snapshotOf(legacyDelivery!.address, holderContact);
 
   const result = await db.transaction(async (tx) => {
     const slotId = Number(input.slotId);
@@ -140,8 +222,8 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
               customerId: userId,
               pickupZoneId: quote.fromZoneId,
               dropoffZoneId: quote.toZoneId,
-              pickup: snapshotOf(pickup.address),
-              dropoff: snapshotOf(delivery.address),
+              pickup: pickupSnapshot,
+              dropoff: dropoffSnap,
               slotId: claimed.id,
               size: quote.size,
               quoteId: quote.id,
@@ -181,7 +263,7 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
 
   return toOrderView(result.order, {
     pickupZoneCode: pickup.zoneCode!,
-    deliveryZoneCode: delivery.zoneCode!,
+    deliveryZoneCode: deliveryZone!.code!,
     slot: result.slot,
   });
 }

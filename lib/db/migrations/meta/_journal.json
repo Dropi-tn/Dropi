@@ -201,8 +201,22 @@
     {
       "idx": 28,
       "version": "7",
-      "when": 1797508885596,
-      "tag": "0028_slot_closed_at",
+      "when": 1797212235056,
+      "tag": "0028_addresses_own_contact_optional",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797508166807,
+      "tag": "0029_zone_governorates",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797610367852,
+      "tag": "0030_slot_closed_at",
       "breakpoints": true
     }
   ]
