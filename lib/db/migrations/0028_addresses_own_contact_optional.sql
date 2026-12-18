@@ -1,6 +1,6 @@
 -- Saved addresses are the user's own (ADR 0025, #462): recipients are typed on each
--- order. The recipient columns become an optional contact at the address (null = the
--- account holder). Expand-only: relaxing NOT NULL keeps old code working; the columns
+-- order. The recipient columns are no longer written (ADR 0025 §3): only addresses saved
+-- before keep them. Expand-only: relaxing NOT NULL keeps old code working; the columns
 -- are dropped in a later contract step. Idempotent: DROP NOT NULL on a nullable column
 -- is a no-op.
 SET lock_timeout = '5s';--> statement-breakpoint

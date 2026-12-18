@@ -32,7 +32,7 @@ One concept, one word per language. **Arabic entries marked “proposed” are d
 |---|---|---|---|---|---|
 | parcel | colis | parcel (not “package”) | كولي / كوليات (native review, #149) | طرد / طرود | the landing page and the SMS still say طرد: landing in #123; landing EN currently mixes “package” and “parcel” |
 | send, shipment | envoyer, envoi | send, shipment | يبعث، بعث (current) | إرسال | |
-| pickup (courier collects from the sender) | enlèvement (UI: retrait) | pickup | يجي يهزّ الكولي (native review, #149) | استلام الطرد من المُرسِل | a verb, conjugated to fit the sentence: وقتاش يجي يهزّ الكولي؟, تخلّص كي يجي يهزّ الكولي, status هزّ الكولي, to the courier هزّيت الكولي. Never الاستلام in Derja: it stays in MSA money and legal texts (cash on delivery, terms). Older strings are still being changed |
+| pickup (courier collects from the sender) | enlèvement (UI: retrait) | pickup | الاستلام (current) — proposed | استلام الطرد من المُرسِل | ⚠ the same word appears in the MSA cash on delivery term below; reviewer to confirm whether pickup needs a distinct word (e.g. “يجي يهز الكولي”) |
 | delivery | livraison | delivery | توصيل (current) | توصيل | |
 | cash on delivery (COD) | contre-remboursement (paiement à la livraison) | cash on delivery | — (money text: use MSA) | الدفع عند الاستلام — proposed | money text, so MSA; the booking flow’s “who pays?” step is in Derja (`app.book.payer.*`, `app.book.value.*`, native review, #149) |
 | courier | coursier | courier | اللي باش يوصّلك (native review, #149) | عون التوصيل — proposed | never “livreur” in French UI |
