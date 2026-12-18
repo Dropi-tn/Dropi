@@ -51,10 +51,11 @@ Three cards with a pictogram, a plain-words limit and **the price for this route
 
 | Size | Pictogram | Limit (**proposed, to confirm with ops, #198**) | Everyday example |
 |---|---|---|---|
-| `small` | envelope or small box | up to 30 × 20 × 10 cm, up to 2 kg | phone box, cosmetics, clothes in a bag |
-| `medium` | shoebox | up to 40 × 30 × 20 cm, up to 5 kg | shoes, small appliance |
-| `large` | moving box | up to 60 × 40 × 40 cm, up to 15 kg | duvet, several items |
+| `small` | envelope or small box | up to 30 × 20 × 10 cm, up to 2 kg | a phone box (shown on the card) |
+| `medium` | shoebox | up to 40 × 30 × 20 cm, up to 5 kg | a shoebox (shown on the card) |
+| `large` | moving box | up to 60 × 40 × 40 cm, up to 15 kg | a cabin suitcase, about 55 × 40 × 20 cm (shown on the card) |
 
+- The card shows only the familiar object (`app.book.size.*Hint`), not the dimensions, until the limits are confirmed (#198). Each example fits its size only: a cabin suitcase fits `large` and not `medium` (#503). The Arabic wording is for native review.
 - Helper link **"Comment choisir ?"** opens a bottom sheet with the three examples.
 - **Too big for large:** "Votre colis est plus grand ? Contactez-nous". The pilot has no oversize parcels.
 
