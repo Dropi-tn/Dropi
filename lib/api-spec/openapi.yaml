@@ -1631,7 +1631,9 @@ paths:
       tags: [addresses]
       summary: Save a new address (#136)
       description: >-
-        The recipient phone is normalised to E.164 and must be a Tunisian number. `zoneCode`, if
+        One of the caller's own addresses (ADR 0025 §3): it holds no contact. `recipientName` and
+        `recipientPhone` are deprecated and ignored (accepted so older clients don't get a 400, never
+        stored); the pickup contact is the account holder, and recipients are typed on each order. `zoneCode`, if
         given, must be an active zone from GET /v1/zones; without it the address is saved with
         `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
       security:
@@ -3564,10 +3566,15 @@ components:
           type: [string, "null"]
           description: Served zone (GET /v1/zones), or null when not served yet.
         recipientName:
-          type: string
+          type: [string, "null"]
+          deprecated: true
+          description: >-
+            Set only on addresses saved before ADR 0025, when an address named its recipient; null on
+            every address saved since (the API no longer writes it). Recipients are typed on each order.
         recipientPhoneE164:
-          type: string
-          description: Recipient phone in E.164 (Tunisian number).
+          type: [string, "null"]
+          deprecated: true
+          description: E.164 phone of an address saved before ADR 0025; null on every address saved since.
         createdAt:
           type: string
           format: date-time
@@ -3588,7 +3595,7 @@ components:
     CreateAddressInput:
       type: object
       additionalProperties: false
-      required: [governorate, landmark, recipientName, recipientPhone]
+      required: [governorate, landmark]
       properties:
         label:
           type: [string, "null"]
@@ -3619,16 +3626,21 @@ components:
           maxLength: 40
           description: An active zone code from GET /v1/zones.
         recipientName:
-          type: string
-          minLength: 1
+          type: [string, "null"]
           maxLength: 120
-        recipientPhone:
-          type: string
-          minLength: 8
-          maxLength: 30
+          deprecated: true
           description: >-
-            Tunisian number in any common form (`20 123 456`, `+216 20 123 456`,
-            `00216 20123456`); stored and returned as E.164.
+            Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the
+            pickup contact is the account holder. Still accepted so older clients don't get a 400;
+            removed in the contract step.
+        recipientPhone:
+          type: [string, "null"]
+          maxLength: 30
+          deprecated: true
+          description: >-
+            Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the
+            pickup contact is the account holder. Still accepted so older clients don't get a 400;
+            removed in the contract step.
     UpdateAddressInput:
       type: object
       additionalProperties: false
@@ -3661,13 +3673,21 @@ components:
           type: [string, "null"]
           maxLength: 40
         recipientName:
-          type: string
-          minLength: 1
+          type: [string, "null"]
           maxLength: 120
+          deprecated: true
+          description: >-
+            Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the
+            pickup contact is the account holder. Still accepted so older clients don't get a 400;
+            removed in the contract step.
         recipientPhone:
-          type: string
-          minLength: 8
+          type: [string, "null"]
           maxLength: 30
+          deprecated: true
+          description: >-
+            Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the
+            pickup contact is the account holder. Still accepted so older clients don't get a 400;
+            removed in the contract step.
     CreateQuoteInput:
       type: object
       additionalProperties: false
@@ -3698,7 +3718,7 @@ components:
     CreateOrderInput:
       type: object
       additionalProperties: false
-      required: [quoteId, pickupAddressId, deliveryAddressId, slotId, termsVersion]
+      required: [quoteId, pickupAddressId, slotId, termsVersion]
       properties:
         quoteId:
           type: string
@@ -3707,11 +3727,17 @@ components:
         pickupAddressId:
           type: string
           format: uuid
-          description: One of the caller's addresses, in the quote's pickup zone.
+          description: One of the caller's own addresses, in the quote's pickup zone.
+        dropoff:
+          $ref: "#/components/schemas/DropoffInput"
         deliveryAddressId:
           type: string
           format: uuid
-          description: One of the caller's addresses, in the quote's delivery zone.
+          deprecated: true
+          description: >-
+            Deprecated (ADR 0025): send `dropoff` instead. One of the caller's addresses with a
+            contact, in the quote's delivery zone. Give exactly one of `dropoff` and
+            `deliveryAddressId`.
         slotId:
           type: string
           pattern: "^[0-9]{1,15}$"
@@ -3734,6 +3760,45 @@ components:
           description: >-
             Who pays the delivery (ADR 0025, #464). Absent = `sender`, for clients that don't ask
             yet. The price is the same either way.
+    DropoffInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        The recipient's address, name and phone, typed for this order (ADR 0025). Copied into
+        the order and never saved to the caller's addresses. Its zone is the quote's delivery
+        zone (quote with `deliveryZoneCode`).
+      required: [governorate, landmark, recipientName, recipientPhone]
+      properties:
+        governorate:
+          type: string
+          minLength: 1
+          maxLength: 60
+        delegation:
+          type: [string, "null"]
+          maxLength: 100
+        area:
+          type: [string, "null"]
+          maxLength: 100
+        landmark:
+          type: string
+          minLength: 1
+          maxLength: 200
+        street:
+          type: [string, "null"]
+          maxLength: 200
+        pin:
+          oneOf:
+            - $ref: "#/components/schemas/AddressPin"
+            - type: "null"
+        recipientName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        recipientPhone:
+          type: string
+          minLength: 8
+          maxLength: 30
+          description: Tunisian number in any common form; stored as E.164.
     RevealContactInput:
       type: object
       additionalProperties: false
@@ -4798,9 +4863,11 @@ components:
         lng:
           type: [number, "null"]
         recipientName:
-          type: string
+          type: [string, "null"]
+          description: Null on addresses saved since ADR 0025 (a saved address holds no contact).
         recipientPhoneE164:
-          type: string
+          type: [string, "null"]
+          description: Null on addresses saved since ADR 0025.
         createdAt:
           type: string
           format: date-time

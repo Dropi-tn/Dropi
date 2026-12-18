@@ -35,10 +35,14 @@ The entry point is the **"Envoyer un colis"** button on the home screen. The flo
 Progress bar: **Adresses · Taille · Créneau · Prix · Paiement · Confirmer**. The analytics events use the same step names ([dictionary](../architecture/analytics-events.md)).
 
 ### 1. Addresses: `addresses`
-- **"D'où ?"** is the pickup address, **"Vers où ?"** the delivery address. Each is a list of saved addresses (label, landmark and area, recipient name) with **"+ Nouvelle adresse"** at the end, which opens the address form (#138) and comes back with the new address selected.
-- Defaults: pickup = the last address used for pickup; delivery has no default.
-- **Same address on both sides:** "Choisissez deux adresses différentes" (inline, before any API call).
-- **Out of area:** an address whose zone isn't served shows its card greyed out with "Zone pas encore desservie". The answer comes from `GET /v1/zones` (the active zones) and, as a safety net, from `400 out_of_area` on the quote.
+Updated for ADR 0025 (#463): saved addresses are the sender's own; the recipient is typed for each booking.
+- **"D'où ?"** is the pickup: one of **my addresses** (label, or area and governorate), with **"+ Nouvelle adresse"** to add one: the address form (#138) opens **in place** (#491), so the recipient and everything else typed so far stay. Focus moves to the form; *Annuler* closes it and gives focus back. The saved address is picked as the pickup when Dropi serves its zone.
+- **"Vers où ?"** is a **recipient form**, never saved to my addresses (a note says so):
+  - name, phone (8 Tunisian digits), governorate, landmark and the Dropi zone are required;
+  - delegation, area and street are optional;
+  - the zone decides the price (the quote uses `deliveryZoneCode`).
+- **Errors:** the recipient's errors show on the first "Suivant", and the first one gets the focus. Errors from the API on `dropoff.*` bring the sender back here with the field marked.
+- **Out of area:** a saved address whose zone isn't served shows its card greyed out with "Zone pas encore desservie". The recipient's zone is picked from `GET /v1/zones` (the active zones). `400 out_of_area` on the quote is the safety net.
 
 ### 2. Size: `size`
 Three cards with a pictogram, a plain-words limit and **the price for this route**: three `POST /v1/quotes` calls without `slotId`, run in parallel and loaded as skeletons.
@@ -72,7 +76,7 @@ Three cards with a pictogram, a plain-words limit and **the price for this route
 - **Open question Q1:** #149 says "COD only for shops (flag)", but the API accepts COD from any customer up to the cap, and no flag exists. **Decide in #149:** either (a) everyone (as the API is today), or (b) a client-visible flag that hides this step for non-shop customers. The prototype shows the step.
 
 ### 6. Confirm: `confirm`
-- Summary card with "Modifier" links back to each step: from → to (labels and areas), size, slot, price total, COD amount.
+- Summary card with "Modifier" links back to each step: from → to (labels and areas), **the recipient** (name, phone and landmark, so a mistyped number is seen before booking), size, slot, price total, COD amount.
 - Checkbox **"J'accepte les conditions d'utilisation"**, linking to `/terms` in a new tab. It sends `termsVersion` from `/v1/config` (#150).
 - Button **"Confirmer la réservation"**. A fresh `Idempotency-Key` is made when this screen opens and reused for every retry from it.
 - **Success screen:**

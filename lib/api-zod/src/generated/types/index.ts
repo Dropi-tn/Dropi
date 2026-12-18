@@ -65,6 +65,7 @@ export * from './createQuoteInput';
 export * from './cursorParameter';
 export * from './deactivateCourierInput';
 export * from './deactivateCourierInputReason';
+export * from './dropoffInput';
 export * from './errorCode';
 export * from './exportedAddress';
 export * from './exportShopStatementParams';

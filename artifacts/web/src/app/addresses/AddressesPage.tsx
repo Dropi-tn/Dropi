@@ -7,7 +7,6 @@ import { useT } from "../../shared/i18n";
 import { Alert, buttonClass, Loading, Notice, PageTitle } from "@workspace/ui";
 import { END_SESSION } from "../finish-sign-in";
 import { errorMessageId } from "../messages";
-import { formatPhone, ltr } from "../phone";
 import { governorateMessage } from "./governorates";
 
 /**
@@ -87,9 +86,6 @@ function AddressItem({ address: a, onDeleted }: { address: Address; onDeleted: (
       </h2>
       {a.label && <p>{place}</p>}
       <p className="text-muted">{a.landmark}</p>
-      <p className="text-sm text-muted">
-        {t("addressFor", { name: a.recipientName })} · {ltr(formatPhone(a.recipientPhoneE164.replace(/^\+216/, "")))}
-      </p>
       {remove.isError && <Alert>{t(errorMessageId(apiReason(remove.error)))}</Alert>}
       <div className="flex flex-wrap items-center gap-4 pt-1">
         <Link href={`/addresses/${a.id}`} className={buttonClass("link")}>
