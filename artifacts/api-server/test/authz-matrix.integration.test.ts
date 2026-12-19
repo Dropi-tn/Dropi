@@ -52,6 +52,10 @@ const MATRIX: Record<string, Rule> = {
   "GET /seller-guide.pdf": PUBLIC,
   // Browser error reports (#197): outside /v1 by decision (no App Check on the landing page); log-only.
   "POST /client-errors": PUBLIC,
+  // Unsubscribe links of optional emails (#229): outside /v1 and public, the token in the
+  // email is the credential (mail providers send the one-click POST, no App Check).
+  "POST /email/unsubscribe": PUBLIC,
+  "POST /email/unsubscribe/status": PUBLIC,
   // Shop API (ADR 0020, #193): API keys only.
   "GET /shop-api/v1/shop": SHOP_KEY_ONLY,
   // Webhook subscriptions (#194): keys with webhooks:manage, see webhooks.integration.test.ts.
