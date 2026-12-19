@@ -18,6 +18,7 @@ import { useClientConfig } from "../../shared/config";
 import { LANGS, useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
 import { PhoneVerification } from "../components/PhoneVerification";
+import { PrivacyLink } from "../components/PrivacyLink";
 import { NameSection } from "./NameSection";
 import { errorMessageId, type MessageId } from "../messages";
 
@@ -68,6 +69,9 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
       {booking && <AddressesSection />}
       <ExportSection />
       <DeleteSection onClosed={onClosed} />
+      <p>
+        <PrivacyLink />
+      </p>
     </section>
   );
 }

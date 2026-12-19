@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page, TestInfo } from "@playwright/test";
 import { expect, test, type Lang } from "./fixtures";
+import { message } from "./session";
 
 // Accessibility (#72): axe (WCAG 2.1 A/AA rules) on the public screens in each language.
 // Serious and critical violations fail, except known ones listed in BASELINE with their
@@ -63,4 +64,22 @@ test("customer app sign-in: no serious or critical axe violations", async ({ pag
   // The privacy notice is one tap away where the app collects personal data (#84).
   await expect(page.locator(`a[href="/privacy#${lang}"]`)).toBeVisible();
   await expectNoSeriousViolations(page, testInfo, `app-sign-in-${lang}`);
+});
+
+test("phone verification after an email sign-up links to the privacy notice (#84)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  const t = (id: string) => message(lang, `app.${id}`);
+  await chooseLanguage(page, lang);
+  await page.goto("/app/sign-in");
+  await page.getByRole("tab", { name: t("tabEmail") }).click();
+  await page.getByRole("button", { name: t("toSignUp") }).click();
+  await page.locator("#email").fill(`privacy-${lang}-${Date.now()}-${testInfo.workerIndex}@example.com`);
+  await page.locator("#password").fill("e2e-password-123");
+  await page.getByRole("button", { name: t("emailSignUp"), exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/verify-phone$/); // a new email account has no number yet (ADR 0016)
+  await expect(page.getByRole("link", { name: t("privacyLink") })).toHaveAttribute("href", `/privacy#${lang}`);
+  await expectNoSeriousViolations(page, testInfo, `app-verify-phone-${lang}`);
 });
