@@ -306,6 +306,70 @@ Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/slots`
+
+One day's pickup slots with capacity and places booked (#469).
+
+Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+
+- Operation: `listOpsSlots` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `date` | query | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `zone` | query | string | no | pattern `^[a-z0-9-]{1,40}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The day's slots | [OpsSlotList](#opsslotlist) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/slots/generate`
+
+Create the standard pickup slots for the coming days (#469).
+
+Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **removed** if no order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+
+- Operation: `generateSlots` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [GenerateSlotsInput](#generateslotsinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | How many slots were created, closed and adjusted | [GenerateSlotsResult](#generateslotsresult) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+
+### `PATCH /api/v1/ops/slots/{slotId}`
+
+Change a pickup slot's capacity, or close or reopen it (#469).
+
+`capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`. `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
+
+- Operation: `updateSlot` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `slotId` | path | string | yes | pattern `^[0-9]{1,15}$` |
+
+Request body (`application/json`, required): [UpdateSlotInput](#updateslotinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The slot | [OpsSlot](#opsslot) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/ops/price-tables`
 
 Price tables, newest first (#140).
@@ -1897,6 +1961,23 @@ Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_
 | `updatedAt` | string (date-time) | yes |  |
 | `deletedAt` | string (date-time) \| null (date-time) | yes |  |
 
+### GenerateSlotsInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `days` | integer | yes | How many days from today (Tunis), for example 7.; min `1`, max `14` |
+
+### GenerateSlotsResult
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `created` | integer | yes |  |
+| `closed` | integer | yes | Future slots of the pilot zones whose window is no longer standard (settings changed) and that have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept. |
+| `removed` | integer | yes | Future slots of windows no longer standard that no order or quote ever used, deleted. |
+| `adjusted` | integer | yes | Future unbooked slots whose start is still standard and whose end was moved to the new end. |
+| `zones` | integer | yes |  |
+| `days` | integer | yes |  |
+
 ### HealthStatus
 
 | Field | Type | Required | Notes |
@@ -1985,6 +2066,26 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `items` | [OpsOrder](#opsorder)[] | yes |  |
 | `nextCursor` | string \| null | yes |  |
 | `asOf` | string (date-time) | yes | Send as `updatedSince` on the next poll (already includes a safety overlap). |
+
+### OpsSlot
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `zoneCode` | string | yes |  |
+| `startsAt` | string (date-time) | yes |  |
+| `endsAt` | string (date-time) | yes |  |
+| `capacity` | integer | yes |  |
+| `booked` | integer | yes |  |
+| `closed` | boolean | yes | Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity. |
+| `closedAt` | string (date-time) \| null (date-time) | yes |  |
+| `full` | boolean | yes | Every place is booked (`booked >= capacity`). |
+
+### OpsSlotList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OpsSlot](#opsslot)[] | yes |  |
 
 ### OpsStatusInput
 
@@ -2405,6 +2506,13 @@ Exactly one of `phone` or `code`.
 |---|---|---|---|
 | `lang` | [Lang](#lang) | yes |  |
 
+### UpdateSlotInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `capacity` | integer | no | min `0`, max `10000` |
+| `closed` | boolean | no | true closes the slot to new bookings; false reopens it. |
+
 ### WaitlistSignupInput
 
 | Field | Type | Required | Notes |
@@ -2496,6 +2604,7 @@ Type: `w2`, `w5`, `w10`, `w20`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `code` | string | yes | Stable zone code (also used by the `pilotCities` setting). |
+| `governorates` | string[] | yes | The governorates the zone covers, by the French name addresses store ("Ariana"). A recipient typed on an order must be in one of them (#490); booking clients offer only the zones that cover the typed governorate. Empty = not checked yet. |
 | `name` | object | yes |  |
 
 ### ZoneList

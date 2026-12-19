@@ -16,6 +16,7 @@ import opsContactRevealRouter from "./ops-contact-reveal";
 import opsOrderActionsRouter from "./ops-order-actions";
 import opsOrdersRouter from "./ops-orders";
 import opsPriceTablesRouter from "./ops-price-tables";
+import opsSlotsRouter from "./ops-slots";
 import ordersRouter from "./orders";
 import quotesRouter from "./quotes";
 import shopApiKeysRouter from "./shop-api-keys";
@@ -60,6 +61,7 @@ export const V1_ROUTES: V1Routes = {
     quotesRouter,
     ordersRouter,
     opsPriceTablesRouter,
+    opsSlotsRouter,
     opsOrderActionsRouter,
     opsOrdersRouter,
     opsContactRevealRouter,

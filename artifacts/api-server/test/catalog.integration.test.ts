@@ -18,7 +18,7 @@ describe.skipIf(!hasDb)("public zones and slots (#139)", () => {
     const q = dbModule.pool;
     zoneId = (
       await q.query<{ id: string }>(
-        "insert into zones (code, name_fr, name_ar, name_en, sort_order) values ($1, 'Ariana', 'أريانة', 'Ariana', 2) returning id",
+        "insert into zones (code, name_fr, name_ar, name_en, sort_order, governorates) values ($1, 'Ariana', 'أريانة', 'Ariana', 2, '{Ariana}') returning id",
         [`${run}-ariana`],
       )
     ).rows[0].id;
@@ -51,15 +51,28 @@ describe.skipIf(!hasDb)("public zones and slots (#139)", () => {
     await dbModule.pool.end();
   });
 
-  it("lists active zones in display order, with names in three languages, cacheable", async () => {
+  it("lists active zones in display order, with names in three languages and their governorates, cacheable", async () => {
     const res = await request(app).get("/api/v1/zones");
     expect(res.status).toBe(200);
     expect(res.headers["cache-control"]).toBe(catalog.ZONES_CACHE);
     const mine = res.body.items.filter((z: { code: string }) => z.code.startsWith(run));
     expect(mine).toEqual([
-      { code: `${run}-tunis`, name: { fr: "Tunis", ar: "تونس", en: "Tunis" } },
-      { code: `${run}-ariana`, name: { fr: "Ariana", ar: "أريانة", en: "Ariana" } },
+      { code: `${run}-tunis`, name: { fr: "Tunis", ar: "تونس", en: "Tunis" }, governorates: [] }, // not listed yet (#490)
+      { code: `${run}-ariana`, name: { fr: "Ariana", ar: "أريانة", en: "Ariana" }, governorates: ["Ariana"] },
     ]);
+  });
+
+  it("refuses a zone governorate that isn't one of the 24 exact names (#490)", async () => {
+    await expect(
+      dbModule.pool.query(
+        "insert into zones (code, name_fr, name_ar, name_en, active, governorates) values ($1, 'B', 'ب', 'B', false, '{Beja}')",
+        [`${run}-typo`],
+      ),
+    ).rejects.toMatchObject({ code: "23514" });
+    await dbModule.pool.query(
+      "insert into zones (code, name_fr, name_ar, name_en, active, governorates) values ($1, 'B', 'ب', 'B', false, '{Béja,Le Kef}')",
+      [`${run}-ok`],
+    );
   });
 
   it("lists a local day's slots with remaining capacity (full ones at 0), cacheable", async () => {

@@ -72,6 +72,47 @@ export const FLAG_REGISTRY = {
     clientVisible: true,
     apiName: "maxCodMillimes",
   },
+  // Standard pickup slots (ADR 0025, #469): the fixed daily windows (Africa/Tunis, HH:MM),
+  // the ISO weekdays they run on (1 = Monday) and the places per slot. Ops generate the
+  // slots from these for every open pilot zone (POST /v1/ops/slots/generate).
+  pickup_windows: {
+    schema: z
+      .array(
+        z
+          .object({ start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) })
+          .refine((w) => w.end > w.start, "end after start"),
+      )
+      .min(1)
+      .max(12)
+      // No two windows may overlap or repeat ("HH:MM" strings compare in time order).
+      .refine(
+        (ws) =>
+          [...ws].sort((a, b) => (a.start < b.start ? -1 : 1)).every((w, i, sorted) => i === 0 || sorted[i - 1].end <= w.start),
+        "windows overlap",
+      ),
+    default: [
+      { start: "09:00", end: "12:00" },
+      { start: "12:00", end: "15:00" },
+      { start: "15:00", end: "18:00" },
+    ] as { start: string; end: string }[],
+    clientVisible: false,
+    apiName: "pickupWindows",
+  },
+  pickup_days: {
+    schema: z
+      .array(z.number().int().min(1).max(7))
+      .max(7)
+      .transform((days) => [...new Set(days)].sort()),
+    default: [1, 2, 3, 4, 5, 6] as number[],
+    clientVisible: false,
+    apiName: "pickupDays",
+  },
+  pickup_slot_capacity: {
+    schema: z.number().int().min(1).max(10_000),
+    default: 20,
+    clientVisible: false,
+    apiName: "pickupSlotCapacity",
+  },
   // Customers can cancel or reschedule an order until this many minutes before its
   // pickup slot starts (#153; ADR 0009: the cutoff is configuration). Proposed: 2 hours.
   change_cutoff_minutes: {

@@ -155,9 +155,16 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
 
   // The delivery zone is the saved address's, or (typed recipient) the quote's.
   const [deliveryZone] = legacyDelivery
-    ? [{ id: legacyDelivery.address.zoneId, code: legacyDelivery.zoneCode, active: legacyDelivery.zoneActive }]
+    ? [
+        {
+          id: legacyDelivery.address.zoneId,
+          code: legacyDelivery.zoneCode,
+          active: legacyDelivery.zoneActive,
+          governorates: [] as string[],
+        },
+      ]
     : await db
-        .select({ id: zonesTable.id, code: zonesTable.code, active: zonesTable.active })
+        .select({ id: zonesTable.id, code: zonesTable.code, active: zonesTable.active, governorates: zonesTable.governorates })
         .from(zonesTable)
         .where(eq(zonesTable.id, quote.toZoneId));
   // The zones must still be open (the pilot list can shrink after the quote)…
@@ -169,6 +176,10 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
   if (pickup.address.zoneId !== quote.fromZoneId || deliveryZone!.id !== quote.toZoneId) {
     throw conflict("quote_mismatch", "The price was for other zones. Please get a new quote.");
   }
+  // A typed recipient must be in a governorate the quoted zone covers (#490): otherwise a
+  // cheap zone could be quoted for a farther address. Zones that list none aren't checked.
+  const covered = deliveryZone!.governorates;
+  if (dropoff && covered.length > 0 && !covered.includes(dropoff.governorate)) throw invalid(["dropoff.governorate"]);
   const pickupSnapshot = snapshotOf(pickup.address, holderContact);
   const dropoffSnap = dropoff ?? snapshotOf(legacyDelivery!.address, holderContact);
 
@@ -184,6 +195,7 @@ export async function createOrder(userId: string, input: CreateOrderFields, flag
           eq(slotsTable.zoneId, quote.fromZoneId),
           gt(slotsTable.startsAt, now),
           lt(slotsTable.booked, slotsTable.capacity),
+          isNull(slotsTable.closedAt), // a closed slot takes no booking (#469)
         ),
       )
       .returning({ id: slotsTable.id, startsAt: slotsTable.startsAt, endsAt: slotsTable.endsAt });
