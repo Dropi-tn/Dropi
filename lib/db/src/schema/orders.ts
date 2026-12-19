@@ -113,7 +113,7 @@ export const ordersTable = pgTable(
     feeCollectedAt: timestamp("fee_collected_at", { withTimezone: true }),
     feeCollectedBy: uuid("fee_collected_by").references(() => usersTable.id),
     // Orders booked before the payer choice of ADR 0025 (#465): true for every order that
-    // existed when migration 0031 ran, false for all later ones. They keep the old rule:
+    // existed when migration 0032 ran, false for all later ones. They keep the old rule:
     // nothing is collected at pickup, and the fee is deducted from the delivery cash.
     legacyFeeRule: boolean("legacy_fee_rule").notNull().default(false),
     // The recipient's delivery code (#102, #103), never stored in clear: a salted slow

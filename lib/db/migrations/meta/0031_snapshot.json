@@ -1,5 +1,5 @@
 {
-  "id": "a1098a62-ad14-4629-ba32-a4bd2d700633",
+  "id": "239e7d99-de54-4d7c-98df-eec199260472",
   "prevId": "5a0112e7-8def-4883-98f5-a45176a80698",
   "version": "7",
   "dialect": "postgresql",
@@ -360,6 +360,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -417,6 +423,10 @@
         "users_lang_check": {
           "name": "users_lang_check",
           "value": "\"users\".\"lang\" in ('fr', 'ar', 'en')"
+        },
+        "users_name_length": {
+          "name": "users_name_length",
+          "value": "\"users\".\"name\" is null or char_length(btrim(\"users\".\"name\")) between 1 and 120"
         }
       },
       "isRLSEnabled": false
@@ -1749,13 +1759,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "legacy_fee_rule": {
-          "name": "legacy_fee_rule",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "delivery_code_hash": {
           "name": "delivery_code_hash",

@@ -10,7 +10,7 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Dialog, Loading, PageTitle } from "@workspace/ui";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link, Redirect } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
@@ -18,6 +18,7 @@ import { useClientConfig } from "../../shared/config";
 import { LANGS, useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
 import { PhoneVerification } from "../components/PhoneVerification";
+import { NameSection } from "./NameSection";
 import { errorMessageId, type MessageId } from "../messages";
 
 // Account settings (#166) at /app/account, on the API of #165: the language Dropi
@@ -61,6 +62,7 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
         {t("account.back")}
       </Link>
       <PageTitle>{t("account.title")}</PageTitle>
+      <NameSection saved={me.data.name ?? null} />
       <LanguageSection saved={me.data.lang ?? null} />
       {/* The address book is behind `booking` (#138), like the link on the home page. */}
       {booking && <AddressesSection />}
@@ -199,6 +201,7 @@ function DeleteSection({ onClosed }: { onClosed: (d: AccountDeletion) => void })
   const [step, setStep] = useState<"idle" | "reauth" | "confirm">("idle");
   const [problem, setProblem] = useState<MessageId | null>(null);
   const inFlight = useRef(false); // isPending updates a render late: a double tap would send twice
+  const reauthTitle = useId();
   const close = useMutation({
     mutationFn: () => deleteMe({ confirm: true }),
     onSuccess: async (deletion) => {
@@ -247,8 +250,10 @@ function DeleteSection({ onClosed }: { onClosed: (d: AccountDeletion) => void })
         </Alert>
       )}
       {step === "reauth" ? (
-        <div className="space-y-3">
-          <p className="font-bold">{t("account.reauthTitle")}</p>
+        <div role="group" aria-labelledby={reauthTitle} className="space-y-3">
+          <p id={reauthTitle} className="font-bold">
+            {t("account.reauthTitle")}
+          </p>
           <PhoneVerification
             mode="reauth"
             intro={t("account.reauthIntro")}

@@ -2009,6 +2009,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `id` | string (uuid) | yes |  |
 | `phoneE164` | string \| null | yes | Verified phone number in E.164 (from Firebase Authentication). |
 | `lang` | [Lang](#lang) \| null | yes |  |
+| `name` | string \| null | yes | The account holder's name, given once (#496). Copied into each new order's pickup so the courier knows whom to ask for. Null until given. |
 | `roles` | [RoleGrant](#rolegrant)[] | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `staffMfa` | `not_required`, `satisfied`, `required` | yes | Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. |
@@ -2499,9 +2500,12 @@ Exactly one of `phone` or `code`.
 
 ### UpdateMeInput
 
+Give at least one of `lang` and `name`.
+
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `lang` | [Lang](#lang) | yes |  |
+| `lang` | [Lang](#lang) | no |  |
+| `name` | string \| null | no | The account holder's name (#496); null clears it. Stored trimmed: 1–120 characters, with no control characters (newlines, tabs). `maxLength` 200 leaves room for surrounding spaces, which are removed.; max length `200` |
 
 ### UpdateSlotInput
 
