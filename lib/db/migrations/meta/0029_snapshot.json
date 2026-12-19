@@ -1,5 +1,5 @@
 {
-  "id": "5297075f-f5f9-445e-9351-def51bdc63d2",
+  "id": "83f2c232-4e57-4d97-a729-1b8dc9b16029",
   "prevId": "65318a31-04d2-4d02-993d-ccdb6796f864",
   "version": "7",
   "dialect": "postgresql",
@@ -679,6 +679,13 @@
           "notNull": true,
           "default": 0
         },
+        "governorates": {
+          "name": "governorates",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -702,6 +709,10 @@
         "zones_code_format": {
           "name": "zones_code_format",
           "value": "\"zones\".\"code\" ~ '^[a-z0-9-]{1,40}$'"
+        },
+        "zones_governorates_known": {
+          "name": "zones_governorates_known",
+          "value": "\"zones\".\"governorates\" <@ ARRAY['Tunis', 'Ariana', 'Ben Arous', 'Manouba', 'Nabeul', 'Zaghouan', 'Bizerte', 'Béja', 'Jendouba', 'Le Kef', 'Siliana', 'Sousse', 'Monastir', 'Mahdia', 'Sfax', 'Kairouan', 'Kasserine', 'Sidi Bouzid', 'Gabès', 'Médenine', 'Tataouine', 'Gafsa', 'Tozeur', 'Kébili']::text[]"
         }
       },
       "isRLSEnabled": false
@@ -808,13 +819,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "weight_bracket": {
-          "name": "weight_bracket",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'w2'"
-        },
         "amount_millimes": {
           "name": "amount_millimes",
           "type": "integer",
@@ -855,7 +859,7 @@
       "compositePrimaryKeys": {
         "prices_pkey": {
           "name": "prices_pkey",
-          "columns": ["price_table_id", "from_zone_id", "to_zone_id", "size", "weight_bracket"]
+          "columns": ["price_table_id", "from_zone_id", "to_zone_id", "size"]
         }
       },
       "uniqueConstraints": {},
@@ -868,10 +872,6 @@
         "prices_size_format": {
           "name": "prices_size_format",
           "value": "\"prices\".\"size\" ~ '^[a-z0-9_]{1,20}$'"
-        },
-        "prices_weight_bracket_format": {
-          "name": "prices_weight_bracket_format",
-          "value": "\"prices\".\"weight_bracket\" ~ '^[a-z0-9_]{1,20}$'"
         }
       },
       "isRLSEnabled": false
@@ -1376,13 +1376,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "weight_bracket": {
-          "name": "weight_bracket",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'w2'"
-        },
         "delivery_fee_millimes": {
           "name": "delivery_fee_millimes",
           "type": "integer",
@@ -1502,10 +1495,6 @@
         "quotes_size_format": {
           "name": "quotes_size_format",
           "value": "\"quotes\".\"size\" ~ '^[a-z0-9_]{1,20}$'"
-        },
-        "quotes_weight_bracket_format": {
-          "name": "quotes_weight_bracket_format",
-          "value": "\"quotes\".\"weight_bracket\" ~ '^[a-z0-9_]{1,20}$'"
         },
         "quotes_expiry_after_creation": {
           "name": "quotes_expiry_after_creation",
@@ -1710,13 +1699,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "weight_bracket": {
-          "name": "weight_bracket",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'w2'"
         },
         "quote_id": {
           "name": "quote_id",
@@ -2129,10 +2111,6 @@
         "orders_payer_format": {
           "name": "orders_payer_format",
           "value": "\"orders\".\"payer\" ~ '^[a-z_]{1,20}$'"
-        },
-        "orders_weight_bracket_format": {
-          "name": "orders_weight_bracket_format",
-          "value": "\"orders\".\"weight_bracket\" ~ '^[a-z0-9_]{1,20}$'"
         },
         "orders_version_non_negative": {
           "name": "orders_version_non_negative",

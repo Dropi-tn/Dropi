@@ -33,6 +33,9 @@ import {
   recipientServerErrors,
   toDropoff,
   validateRecipient,
+  withGovernorate,
+  withoutServerError,
+  zonesFor,
   type RecipientErrors,
   type RecipientField,
   type RecipientValues,
@@ -186,6 +189,8 @@ export function BookPage() {
         const invalid =
           err instanceof ApiRequestError ? (err.data as { details?: { invalid?: unknown } } | null)?.details?.invalid : undefined;
         const fields = recipientServerErrors(invalid);
+        // A zone/governorate refusal means the zone list shown may be out of date (#490).
+        if (fields.governorate) void queryClient.invalidateQueries({ queryKey: getListZonesQueryKey() });
         if (Object.keys(fields).length) {
           setServerRecipientErrors(fields);
           setShowRecipientErrors(true);
@@ -313,8 +318,10 @@ export function BookPage() {
               ) : null
             }
             onChange={(field, value) => {
-              setServerRecipientErrors(({ [field]: _cleared, ...rest }) => rest);
-              setRecipient((r) => ({ ...r, [field]: value }));
+              setServerRecipientErrors((errors) => withoutServerError(errors, field));
+              setRecipient((r) =>
+                field === "governorate" ? withGovernorate(r, value, zones.data?.items ?? []) : { ...r, [field]: value },
+              );
             }}
           />
         </div>
@@ -615,7 +622,7 @@ function RecipientFields({
 }: {
   values: RecipientValues;
   errors: RecipientErrors;
-  zones: { code: string; name: Record<"fr" | "ar" | "en", string> }[];
+  zones: { code: string; name: Record<"fr" | "ar" | "en", string>; governorates: string[] }[];
   /** Shown instead of the zone list while it loads or after it failed. */
   zonesStatus: ReactNode;
   onChange: (field: RecipientField, value: string) => void;
@@ -707,7 +714,7 @@ function RecipientFields({
           onChange={(e) => onChange("zoneCode", e.target.value)}
         >
           <option value="">{t("book.recipient.zonePick")}</option>
-          {zones.map((z) => (
+          {zonesFor(zones, values.governorate).map((z) => (
             <option key={z.code} value={z.code}>
               {z.name[lang]}
             </option>

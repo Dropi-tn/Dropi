@@ -280,6 +280,10 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     const wrongSlot = await book("alice", await order({ slotId: slot.otherZone }));
     expect(wrongSlot.status).toBe(400);
     expect(wrongSlot.body.details).toEqual({ invalid: ["slotId"] });
+    // Only generated slots can be booked (#469): an id no slot has is refused the same way.
+    const notGenerated = await book("alice", await order({ slotId: "999999999" }));
+    expect(notGenerated.status).toBe(400);
+    expect(notGenerated.body.details).toEqual({ invalid: ["slotId"] });
   });
 
   it("refuses an expired quote", async () => {
@@ -393,6 +397,22 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
         const res = await book("alice", body);
         expect(res.status, JSON.stringify(res.body)).toBe(400);
         expect(res.body.code).toBe("validation_failed");
+      }
+    });
+
+    it("refuses a recipient outside the governorates the quoted zone covers (#490)", async () => {
+      try {
+        await q("update zones set governorates = '{Tunis,Manouba}' where id = $1", [zoneId.b]);
+        const outside = await book("alice", await order({ deliveryAddressId: undefined, dropoff }));
+        expect(outside.status).toBe(400);
+        expect(outside.body.details).toEqual({ invalid: ["dropoff.governorate"] });
+        const inside = await book(
+          "alice",
+          await order({ deliveryAddressId: undefined, dropoff: { ...dropoff, governorate: "Manouba" } }),
+        );
+        expect(inside.status, JSON.stringify(inside.body)).toBe(201);
+      } finally {
+        await q("update zones set governorates = '{}' where id = $1", [zoneId.b]);
       }
     });
 
