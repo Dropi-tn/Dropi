@@ -309,6 +309,7 @@ export const GetMeResponse = zod.object({
   "id": zod.uuid(),
   "phoneE164": zod.string().nullable().describe('Verified phone number in E.164 (from Firebase Authentication).'),
   "lang": zod.union([zod.enum(['fr', 'ar', 'en']).describe('Interface language (`ar` is Tunisian Arabic, right-to-left).'),zod.null()]),
+  "name": zod.string().nullable().describe('The account holder\'s name, given once (#496). Copied into each new order\'s pickup so the courier knows whom to ask for. Null until given.'),
   "roles": zod.array(zod.object({
   "role": zod.enum(['customer', 'courier', 'ops', 'support', 'admin', 'shop_member']),
   "shopId": zod.uuid().nullable().describe('Set only for `shop_member`.')
@@ -330,6 +331,7 @@ export const ProvisionMeResponse = zod.object({
   "id": zod.uuid(),
   "phoneE164": zod.string().nullable().describe('Verified phone number in E.164 (from Firebase Authentication).'),
   "lang": zod.union([zod.enum(['fr', 'ar', 'en']).describe('Interface language (`ar` is Tunisian Arabic, right-to-left).'),zod.null()]),
+  "name": zod.string().nullable().describe('The account holder\'s name, given once (#496). Copied into each new order\'s pickup so the courier knows whom to ask for. Null until given.'),
   "roles": zod.array(zod.object({
   "role": zod.enum(['customer', 'courier', 'ops', 'support', 'admin', 'shop_member']),
   "shopId": zod.uuid().nullable().describe('Set only for `shop_member`.')
@@ -342,14 +344,20 @@ export const ProvisionMeResponse = zod.object({
 /**
  * @summary Update the signed-in user's preferences
  */
+export const updateMeBodyNameMax = 200;
+
+
+
 export const UpdateMeBody = zod.object({
-  "lang": zod.enum(['fr', 'ar', 'en']).describe('Interface language (`ar` is Tunisian Arabic, right-to-left).')
-})
+  "lang": zod.enum(['fr', 'ar', 'en']).optional().describe('Interface language (`ar` is Tunisian Arabic, right-to-left).'),
+  "name": zod.string().max(updateMeBodyNameMax).nullish().describe('The account holder\'s name (#496); null clears it. Stored trimmed: 1–120 characters, with no control characters (newlines, tabs). `maxLength` 200 leaves room for surrounding spaces, which are removed.')
+}).describe('Give at least one of `lang` and `name`.')
 
 export const UpdateMeResponse = zod.object({
   "id": zod.uuid(),
   "phoneE164": zod.string().nullable().describe('Verified phone number in E.164 (from Firebase Authentication).'),
   "lang": zod.union([zod.enum(['fr', 'ar', 'en']).describe('Interface language (`ar` is Tunisian Arabic, right-to-left).'),zod.null()]),
+  "name": zod.string().nullable().describe('The account holder\'s name, given once (#496). Copied into each new order\'s pickup so the courier knows whom to ask for. Null until given.'),
   "roles": zod.array(zod.object({
   "role": zod.enum(['customer', 'courier', 'ops', 'support', 'admin', 'shop_member']),
   "shopId": zod.uuid().nullable().describe('Set only for `shop_member`.')
@@ -2165,6 +2173,7 @@ export const ExportMyDataResponse = zod.object({
   "id": zod.uuid(),
   "phoneE164": zod.string().nullable(),
   "lang": zod.string().nullable(),
+  "name": zod.string().nullable(),
   "roles": zod.array(zod.string()),
   "createdAt": zod.coerce.date()
 }),

@@ -24,7 +24,7 @@ Dernière mise à jour : [DATE]
 **Qui sommes-nous ?** Dropi est un service d'envoi de colis en Tunisie, en cours de lancement. Le responsable du traitement de vos données est : [NOMS DU RESPONSABLE], [ADRESSE POSTALE]. Contact : [E-MAIL DE CONTACT].
 
 **Quelles données collectons-nous ?**
-- **Compte :** votre numéro de téléphone (vérifié une fois par SMS), la langue choisie et l'identifiant de connexion (téléphone, Google ou e-mail, via Firebase Authentication).
+- **Compte :** votre numéro de téléphone (vérifié une fois par SMS), votre nom (donné une fois : le coursier le demande au ramassage), la langue choisie et l'identifiant de connexion (téléphone, Google ou e-mail, via Firebase Authentication).
 - **Vos adresses :** les adresses que vous enregistrez (gouvernorat, quartier, rue, point de repère, éventuellement un contact sur place), pour l'enlèvement de vos colis.
 - **Envois :** pour chaque envoi, l'adresse d'enlèvement et l'**adresse, le nom et le téléphone du destinataire** que vous saisissez, la taille et le poids du colis, le créneau, le prix, qui paie la livraison, le montant éventuel à encaisser et l'historique de l'envoi. Le code de livraison n'est conservé que sous une forme chiffrée irréversible.
 - **Destinataires :** si vous recevez un colis, l'expéditeur nous a donné votre nom, votre téléphone et votre adresse. Nous les utilisons uniquement pour livrer ce colis. La page de suivi n'affiche que vos initiales.
@@ -82,7 +82,7 @@ Vos données sont donc hébergées dans l'Union européenne. Ce transfert hors d
 **من نحن؟** ‏Dropi خدمة لإرسال الطرود في تونس، في طور الإطلاق. المسؤول عن معالجة معطياتك الشخصية: [أسماء المسؤولين]، [العنوان البريدي]. للاتصال: [البريد الإلكتروني للاتصال].
 
 **ما هي المعطيات التي نجمعها؟**
-- **الحساب:** رقم هاتفك (يُتحقَّق منه مرة واحدة برسالة قصيرة)، واللغة التي اخترتها، ومعرّف تسجيل الدخول (الهاتف أو Google أو البريد الإلكتروني، عبر Firebase Authentication).
+- **الحساب:** رقم هاتفك (يُتحقَّق منه مرة واحدة برسالة قصيرة)، واسمك (تعطيه مرة واحدة: يسأل عنك عامل التوصيل عند الاستلام)، واللغة التي اخترتها، ومعرّف تسجيل الدخول (الهاتف أو Google أو البريد الإلكتروني، عبر Firebase Authentication).
 - **عناوينك:** العناوين التي تسجّلها (الولاية، الحي، النهج، علامة مميّزة، وعند الاقتضاء شخص للاتصال به في العنوان)، لاستلام طرودك منها.
 - **الإرساليات:** لكل إرسالية، عنوان الاستلام، و**عنوان المُرسَل إليه واسمه ورقم هاتفه** التي تُدخلها، وحجم الطرد ووزنه، والموعد، والسعر، ومن يدفع ثمن التوصيل، والمبلغ المطلوب تحصيله إن وُجد، وتاريخ الإرسالية. لا يُحفَظ رمز التسليم إلا في صيغة مشفّرة لا يمكن عكسها.
 - **المُرسَل إليهم:** إذا كنت تتلقّى طردًا، فقد زوّدنا المُرسِل باسمك ورقم هاتفك وعنوانك. لا نستعملها إلا لتسليم ذلك الطرد. لا تعرض صفحة التتبّع سوى الأحرف الأولى من اسمك.
@@ -140,7 +140,7 @@ Last updated: [DATE]
 **Who we are.** Dropi is a parcel-sending service in Tunisia that is preparing its launch. The controller of your personal data is: [CONTROLLER NAMES], [POSTAL ADDRESS]. Contact: [CONTACT EMAIL].
 
 **What we collect.**
-- **Account:** your phone number (verified once by SMS), the language you chose and your sign-in identity (phone, Google or email, through Firebase Authentication).
+- **Account:** your phone number (verified once by SMS), your name (given once: the courier asks for you at the pickup), the language you chose and your sign-in identity (phone, Google or email, through Firebase Authentication).
 - **Your addresses:** the addresses you save (governorate, area, street, landmark, optionally a contact there), used to pick up your parcels.
 - **Deliveries:** for each delivery, the pickup address and the **recipient's address, name and phone** that you enter, the parcel's size and weight, the time slot, the price, who pays the delivery, any amount to collect and the delivery's history. The delivery code is only kept in an irreversibly encrypted form.
 - **Recipients:** if you receive a parcel, the sender gave us your name, phone and address. We use them only to deliver that parcel. The tracking page shows only your initials.

@@ -9,6 +9,8 @@ export type Principal = {
   firebaseUid: string;
   phoneE164: string | null;
   lang: UserLang | null;
+  /** The name given once for pickups (#496); null until given. */
+  name: string | null;
   roles: RoleGrant[];
   createdAt: Date;
   deletedAt: Date | null;
@@ -31,6 +33,7 @@ export async function loadPrincipal(firebaseUid: string): Promise<Principal | nu
     firebaseUid: user.firebaseUid,
     phoneE164: user.phoneE164,
     lang: user.lang,
+    name: user.name,
     roles,
     createdAt: user.createdAt,
     deletedAt: user.deletedAt,
