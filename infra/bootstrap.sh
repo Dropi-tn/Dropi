@@ -50,6 +50,7 @@ REQUIRED_APIS=(
   secretmanager.googleapis.com         # DATABASE_URL for the function
   firebaserules.googleapis.com
   firestore.googleapis.com            # email queue (Trigger Email, ADR 0011)
+  firebaseextensions.googleapis.com   # Trigger Email installed as code from firebase.json (#225)
   identitytoolkit.googleapis.com       # Firebase Authentication / Identity Platform (phone sign-in, ADR 0007)
   firebaseappcheck.googleapis.com      # App Check for the web apps (#130)
   recaptchaenterprise.googleapis.com   # App Check / phone-auth reCAPTCHA provider (#130)
@@ -80,6 +81,7 @@ DEPLOYER_PROJECT_ROLES=(
   roles/artifactregistry.admin          # function images + cleanup policy (--force)
   roles/firebaserules.admin             # Firestore security rules (deny-all, #224); Cloud Storage later
   roles/cloudscheduler.admin            # create/update/delete the Cloud Scheduler jobs of scheduled functions (#114)
+  roles/firebaseextensions.admin        # install/update/remove the Trigger Email instance listed in firebase.json (#225)
   roles/serviceusage.serviceUsageAdmin  # enable APIs + generate service identities
   roles/browser                         # read project metadata/billing state/IAM policy
 )
@@ -99,6 +101,12 @@ FIRESTORE_LOCATION="eur3"
 # TTL on the extension's delivery.expireAt field (TTL_EXPIRE_TYPE/VALUE = 7 days).
 MAIL_COLLECTION="mail"
 MAIL_TTL_FIELD="delivery.expireAt"
+# Trigger Email (#225): the Secret Manager secret holding the Brevo SMTP key, named in
+# extensions/firestore-send-email.env.<project> by the deploy job. Its value is typed here,
+# hidden, or added later; never stored in the repository or GitHub.
+EMAIL_SMTP_SECRET="firestore-send-email-SMTP_PASSWORD"
+# The extension's Cloud Run service: its info logs hold recipients and rendered mail (ADR 0011 §2).
+EMAIL_EXTENSION_SERVICE="ext-firestore-send-email-processqueue"
 
 # Secrets the function reads (firebase-functions defineSecret). Values are
 # prompted for (hidden) when the secret has no version yet; never pass them as
@@ -364,6 +372,46 @@ else
   "${GC[@]}" firestore fields ttls update "$MAIL_TTL_FIELD" --database="$FIRESTORE_DATABASE" \
     --collection-group="$MAIL_COLLECTION" --enable-ttl --async >/dev/null
   ok "TTL policy on $MAIL_TTL_FIELD requested (check: gcloud firestore fields ttls list --project $PROJECT_ID)"
+fi
+
+# --- 4d'. Trigger Email: SMTP key secret and log exclusion (#225, ADR 0011) ------
+log "Ensuring the Trigger Email SMTP key secret $EMAIL_SMTP_SECRET"
+if ! "${GC[@]}" secrets describe "$EMAIL_SMTP_SECRET" >/dev/null 2>&1; then
+  "${GC[@]}" secrets create "$EMAIL_SMTP_SECRET" --replication-policy=user-managed --locations=europe-west1 >/dev/null
+  ok "created secret $EMAIL_SMTP_SECRET (no value yet)"
+fi
+if [[ -z "$("${GC[@]}" secrets versions list "$EMAIL_SMTP_SECRET" --filter='state=ENABLED' --format='value(name)' --limit=1)" ]]; then
+  # Optional: the Brevo account may not exist yet (#117). The deploy installs Trigger Email
+  # only once EMAIL_EXTENSION is `on`, which needs a value here first.
+  value=""
+  if [[ -t 0 ]]; then
+    read -rsp "    Brevo SMTP key for $EMAIL_SMTP_SECRET (input hidden; Enter to skip): " value; echo
+  fi
+  if [[ -n "$value" ]]; then
+    printf %s "$value" | "${GC[@]}" secrets versions add "$EMAIL_SMTP_SECRET" --data-file=- >/dev/null
+    ok "stored a version of $EMAIL_SMTP_SECRET"
+  else
+    warn "$EMAIL_SMTP_SECRET has no value: keep EMAIL_EXTENSION off until it has one (docs/firebase-deployment.md, Trigger Email)"
+  fi
+  unset value
+else
+  ok "$EMAIL_SMTP_SECRET has a value (to rotate: gcloud secrets versions add $EMAIL_SMTP_SECRET --data-file=- --project $PROJECT_ID, then redeploy)"
+fi
+# The Firebase CLI grants the Extensions service agent access to this secret on deploy, so
+# the deployer administers this one secret. Not the runtime SA: the API never reads it.
+"${GC[@]}" secrets add-iam-policy-binding "$EMAIL_SMTP_SECRET" \
+  --member="serviceAccount:$DEPLOYER_SA" --role=roles/secretmanager.admin >/dev/null
+ok "$EMAIL_SMTP_SECRET: admin (this secret only) -> deployer"
+
+# The extension logs every message (recipient, rendered content) at info level before
+# sending. Drop its logs below WARNING from the _Default bucket; its errors stay (ADR 0011 §2).
+EXCLUSION="trigger-email-info"
+if "${GC[@]}" logging sinks describe _Default --format='value(exclusions[].name)' 2>/dev/null | tr ';' '\n' | grep -qx "$EXCLUSION"; then
+  ok "log exclusion $EXCLUSION exists"
+else
+  "${GC[@]}" logging sinks update _Default \
+    --add-exclusion="name=$EXCLUSION,filter=resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$EMAIL_EXTENSION_SERVICE\" AND severity<WARNING" >/dev/null
+  ok "log exclusion $EXCLUSION added (Trigger Email logs below WARNING are not stored)"
 fi
 
 # --- 4e. Budget alert (opt-in, #130) ------------------------------------------

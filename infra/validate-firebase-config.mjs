@@ -314,6 +314,71 @@ if (!firestore || Array.isArray(firestore)) {
   else ok("function.ts uses no non-secret params (only defineSecret)");
 }
 
+// --- Trigger Email, installed as code (#225, ADR 0011) ----------------------
+// firebase.json pins the extension's version; the committed params file holds only the
+// fixed settings. Credentials, the sender and the SMTP login come from the deploy job
+// (extensions/firestore-send-email.env.<project>), so they must never appear here.
+{
+  const extensions = config.extensions ?? {};
+  const names = Object.keys(extensions);
+  const ref = extensions["firestore-send-email"];
+  if (names.length !== 1 || !ref) {
+    fail(`firebase.json extensions must list exactly firestore-send-email (got ${names.join(", ") || "none"}, #225)`);
+  } else if (!/^firebase\/firestore-send-email@\d+\.\d+\.\d+$/.test(ref)) {
+    fail(
+      `firebase.json extensions.firestore-send-email must pin an exact version (firebase/firestore-send-email@x.y.z), got ${ref}`,
+    );
+  } else ok(`Trigger Email pinned: ${ref}`);
+
+  const paramsFile = "extensions/firestore-send-email.env";
+  const file = path.join(root, paramsFile);
+  if (!existsSync(file)) fail(`${paramsFile} is missing (#225)`);
+  else {
+    const params = Object.fromEntries(
+      readFileSync(file, "utf8")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#"))
+        .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
+    );
+    // MAIL_COLLECTION must be the collection the relay writes (src/lib/email/mail-queue.ts).
+    const queueSource = readFileSync(path.join(root, "artifacts/api-server/src/lib/email/mail-queue.ts"), "utf8");
+    const relayCollection = /MAIL_COLLECTION\s*=\s*"([^"]+)"/.exec(queueSource)?.[1];
+    const expected = {
+      DATABASE: config.firestore?.database ?? "(default)",
+      DATABASE_REGION: "eur3",
+      AUTH_TYPE: "UsernamePassword",
+      MAIL_COLLECTION: relayCollection ?? "mail",
+      TEMPLATES_COLLECTION: "mail_templates",
+      TTL_EXPIRE_TYPE: "day",
+      TTL_EXPIRE_VALUE: "7",
+    };
+    const wrong = Object.entries(expected).filter(([key, value]) => params[key] !== value);
+    if (wrong.length > 0)
+      fail(`${paramsFile}: expected ${wrong.map(([k, v]) => `${k}=${v} (got ${params[k] ?? "unset"})`).join(", ")} (ADR 0011)`);
+    else ok(`${paramsFile} matches ADR 0011 (database, region, collections, 7-day TTL)`);
+    // Never committed: secrets, account values, and USERS_COLLECTION (recipients resolve in Postgres, ADR 0011 §2).
+    const forbidden = [
+      "SMTP_PASSWORD",
+      "SMTP_CONNECTION_URI",
+      "DEFAULT_FROM",
+      "DEFAULT_REPLY_TO",
+      "CLIENT_ID",
+      "CLIENT_SECRET",
+      "REFRESH_TOKEN",
+      "USER",
+      "USERS_COLLECTION",
+    ].filter((key) => key in params);
+    if (forbidden.length > 0)
+      fail(
+        `${paramsFile} must not set ${forbidden.join(", ")}: the deploy job writes account values per project, secrets stay in Secret Manager (#225)`,
+      );
+    else ok(`${paramsFile} holds no credential or account value`);
+  }
+  if (existsSync(path.join(root, "extensions/firestore-send-email.secret.local")))
+    fail("extensions/firestore-send-email.secret.local must not exist: the SMTP key lives in Secret Manager (#225)");
+}
+
 // --- No environment-specific values committed ----------------------------
 if (existsSync(path.join(root, ".firebaserc"))) {
   const rc = readJson(".firebaserc");

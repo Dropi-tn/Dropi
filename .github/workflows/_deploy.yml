@@ -235,15 +235,71 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
         run: pnpm --filter @workspace/db run migrate
 
-      - name: Deploy Hosting, Functions and Firestore rules
+      - name: Prepare Trigger Email parameters (#225)
+        # Trigger Email (ADR 0011) is installed as code from firebase.json `extensions` and
+        # extensions/firestore-send-email.env. It is deployed only once EMAIL_EXTENSION is `on`,
+        # which the Owner sets after storing the SMTP key in Secret Manager
+        # (firestore-send-email-SMTP_PASSWORD, infra/bootstrap.sh): a non-interactive deploy
+        # fails when the secret has no version. The account values come from Environment
+        # variables (docs/firebase-deployment.md §5) into a per-project params file, never
+        # committed. No secret value passes through this step, only the secret's name.
+        id: targets
+        env:
+          EMAIL_EXTENSION: ${{ vars.EMAIL_EXTENSION }}
+          EMAIL_SMTP_LOGIN: ${{ vars.EMAIL_SMTP_LOGIN }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          EMAIL_REPLY_TO: ${{ vars.EMAIL_REPLY_TO }}
+        run: |
+          only="hosting,functions,firestore:rules"
+          case "${EMAIL_EXTENSION:-off}" in
+            off)
+              echo "::notice title=Trigger Email not deployed::EMAIL_EXTENSION is not 'on' in Environment '$DEPLOY_ENVIRONMENT' (docs/firebase-deployment.md, Trigger Email)."
+              ;;
+            on)
+              errors=0
+              address='[^[:space:]@<>"]+@[^[:space:]@<>"]+\.[^[:space:]@<>"]+'
+              if [[ ! "$EMAIL_SMTP_LOGIN" =~ ^${address}$ ]]; then
+                echo "::error title=Invalid variable EMAIL_SMTP_LOGIN::Expected the Brevo SMTP login (an address, shown under SMTP & API in Brevo)."
+                errors=$((errors + 1))
+              fi
+              if [[ ! "$EMAIL_FROM" =~ ^(${address}|[^<>\"]*<${address}>)$ ]]; then
+                echo "::error title=Invalid variable EMAIL_FROM::Expected the verified sender, e.g. Dropi <team@example.com>."
+                errors=$((errors + 1))
+              fi
+              if [[ -n "$EMAIL_REPLY_TO" && ! "$EMAIL_REPLY_TO" =~ ^${address}$ ]]; then
+                echo "::error title=Invalid variable EMAIL_REPLY_TO::Expected one address, or leave it unset."
+                errors=$((errors + 1))
+              fi
+              ((errors == 0)) || exit 1
+              params="extensions/firestore-send-email.env.$GCP_PROJECT_ID"
+              {
+                printf 'SMTP_CONNECTION_URI=smtp://%s@smtp-relay.brevo.com:587\n' "${EMAIL_SMTP_LOGIN//@/%40}"
+                printf 'SMTP_PASSWORD=projects/%s/secrets/firestore-send-email-SMTP_PASSWORD/versions/latest\n' "$GCP_PROJECT_ID"
+                printf 'DEFAULT_FROM="%s"\n' "$EMAIL_FROM"
+                if [[ -n "$EMAIL_REPLY_TO" ]]; then printf 'DEFAULT_REPLY_TO=%s\n' "$EMAIL_REPLY_TO"; fi
+              } >"$params"
+              only="$only,extensions"
+              echo "Trigger Email is deployed with this release ($params written)."
+              ;;
+            *)
+              echo "::error title=Invalid variable EMAIL_EXTENSION::EMAIL_EXTENSION must be 'on' or 'off' (unset means off)."
+              exit 1
+              ;;
+          esac
+          echo "only=$only" >>"$GITHUB_OUTPUT"
+
+      - name: Deploy Hosting, Functions, Firestore rules (and Trigger Email when on)
         # firestore:rules only (deny-all rules for the email queue, #224): no indexes,
         # so the deployer needs roles/firebaserules.admin and no Firestore data role.
+        # With `extensions`, --force also removes extension instances that firebase.json
+        # doesn't list (none are installed by hand, #225).
         env:
           DEPLOY_MESSAGE: "${{ inputs.environment }} ${{ steps.meta.outputs.short_sha }} (run ${{ github.run_id }})"
+          DEPLOY_ONLY: ${{ steps.targets.outputs.only }}
         run: |
           firebase deploy \
             --project "$GCP_PROJECT_ID" \
-            --only hosting,functions,firestore:rules \
+            --only "$DEPLOY_ONLY" \
             --message "$DEPLOY_MESSAGE" \
             --non-interactive \
             --force
