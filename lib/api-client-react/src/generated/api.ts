@@ -56,6 +56,8 @@ import type {
   CreateQuoteInput,
   ExportShopStatementParams,
   ForbiddenResponse,
+  GenerateSlotsInput,
+  GenerateSlotsResult,
   GetAnomalyReportParams,
   GetCashReportParams,
   GetShopStatementParams,
@@ -64,6 +66,7 @@ import type {
   ListCashClosesParams,
   ListCashOrdersParams,
   ListOpsOrdersParams,
+  ListOpsSlotsParams,
   ListOrdersParams,
   ListPriceTablesParams,
   ListSlotsParams,
@@ -72,6 +75,8 @@ import type {
   OpsCourierList,
   OpsOrderChange,
   OpsOrderList,
+  OpsSlot,
+  OpsSlotList,
   OpsStatusInput,
   Order,
   OrderCash,
@@ -111,6 +116,7 @@ import type {
   UnauthenticatedResponse,
   UpdateAddressInput,
   UpdateMeInput,
+  UpdateSlotInput,
   ValidationFailedResponse,
   WaitlistSignupInput,
   WaitlistSignupResponse,
@@ -1906,6 +1912,280 @@ export function useListSlots<TData = Awaited<ReturnType<typeof listSlots>>, TErr
 
 
 
+export const getListOpsSlotsUrl = (params: ListOpsSlotsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/slots?${stringifiedParams}` : `/api/v1/ops/slots`
+}
+
+/**
+ * Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+ * @summary One day's pickup slots with capacity and places booked (#469)
+ */
+export const listOpsSlots = async (params: ListOpsSlotsParams, options?: Parameters<typeof customFetch>[1]): Promise<OpsSlotList> => {
+
+  return customFetch<OpsSlotList>(getListOpsSlotsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOpsSlotsQueryKey = (params?: ListOpsSlotsParams,) => {
+    return [
+    `/api/v1/ops/slots`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOpsSlotsQueryOptions = <TData = Awaited<ReturnType<typeof listOpsSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>>(params: ListOpsSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsSlots>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpsSlotsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpsSlots>>> = ({ signal }) => listOpsSlots(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpsSlots>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOpsSlotsQueryResult = NonNullable<Awaited<ReturnType<typeof listOpsSlots>>>
+export type ListOpsSlotsQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>
+
+
+/**
+ * Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+ * @summary One day's pickup slots with capacity and places booked (#469)
+ */
+export function useListOpsSlots<TData = Awaited<ReturnType<typeof listOpsSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>>(
+ params: ListOpsSlotsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsSlots>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpsSlots>>,
+          TError,
+          Awaited<ReturnType<typeof listOpsSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+ * @summary One day's pickup slots with capacity and places booked (#469)
+ */
+export function useListOpsSlots<TData = Awaited<ReturnType<typeof listOpsSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>>(
+ params: ListOpsSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsSlots>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpsSlots>>,
+          TError,
+          Awaited<ReturnType<typeof listOpsSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+ * @summary One day's pickup slots with capacity and places booked (#469)
+ */
+export function useListOpsSlots<TData = Awaited<ReturnType<typeof listOpsSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>>(
+ params: ListOpsSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsSlots>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+ * @summary One day's pickup slots with capacity and places booked (#469)
+ */
+export function useListOpsSlots<TData = Awaited<ReturnType<typeof listOpsSlots>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>>(
+ params: ListOpsSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsSlots>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOpsSlotsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGenerateSlotsUrl = () => {
+
+
+
+
+  return `/api/v1/ops/slots/generate`
+}
+
+/**
+ * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **removed** if no order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+ * @summary Create the standard pickup slots for the coming days (#469)
+ */
+export const generateSlots = async (generateSlotsInput: GenerateSlotsInput, options?: Parameters<typeof customFetch>[1]): Promise<GenerateSlotsResult> => {
+
+  return customFetch<GenerateSlotsResult>(getGenerateSlotsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(generateSlotsInput)
+  }
+);}
+
+
+
+
+
+export const getGenerateSlotsMutationKey = () => ['generateSlots'] as const;
+
+export const getGenerateSlotsMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateSlots>>, TError,GenerateSlotsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateSlots>>, TError,GenerateSlotsMutationVariables, TContext> => {
+
+const mutationKey = getGenerateSlotsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateSlots>>, GenerateSlotsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateSlots(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateSlotsMutationResult = NonNullable<Awaited<ReturnType<typeof generateSlots>>>
+    export type GenerateSlotsMutationBody = BodyType<GenerateSlotsInput>
+    export type GenerateSlotsMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>
+    export type GenerateSlotsMutationVariables = {data: BodyType<GenerateSlotsInput>}
+
+    /**
+ * Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **removed** if no order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+ * @summary Create the standard pickup slots for the coming days (#469)
+ */
+export const useGenerateSlots = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateSlots>>, TError,GenerateSlotsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof generateSlots>>,
+        TError,
+        GenerateSlotsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGenerateSlotsMutationOptions(options), queryClient);
+    }
+
+export const getUpdateSlotUrl = (slotId: string,) => {
+
+
+
+
+  return `/api/v1/ops/slots/${slotId}`
+}
+
+/**
+ * `capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`. `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
+ * @summary Change a pickup slot's capacity, or close or reopen it (#469)
+ */
+export const updateSlot = async (slotId: string,
+    updateSlotInput: UpdateSlotInput, options?: Parameters<typeof customFetch>[1]): Promise<OpsSlot> => {
+
+  return customFetch<OpsSlot>(getUpdateSlotUrl(slotId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateSlotInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateSlotMutationKey = () => ['updateSlot'] as const;
+
+export const getUpdateSlotMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSlot>>, TError,UpdateSlotMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSlot>>, TError,UpdateSlotMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSlotMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSlot>>, UpdateSlotMutationVariables> = (props) => {
+          const {slotId,data} = props ?? {};
+
+          return  updateSlot(slotId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSlotMutationResult = NonNullable<Awaited<ReturnType<typeof updateSlot>>>
+    export type UpdateSlotMutationBody = BodyType<UpdateSlotInput>
+    export type UpdateSlotMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>
+    export type UpdateSlotMutationVariables = {slotId: string;data: BodyType<UpdateSlotInput>}
+
+    /**
+ * `capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`. `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
+ * @summary Change a pickup slot's capacity, or close or reopen it (#469)
+ */
+export const useUpdateSlot = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSlot>>, TError,UpdateSlotMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSlot>>,
+        TError,
+        UpdateSlotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSlotMutationOptions(options), queryClient);
+    }
+
 export const getListPriceTablesUrl = (params?: ListPriceTablesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -2430,7 +2710,7 @@ export const getRecordPickupFeeUrl = (id: string,) => {
 }
 
 /**
- * For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
  * @summary Record that the sender paid the delivery price at pickup (#464)
  */
 export const recordPickupFee = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
@@ -2483,7 +2763,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RecordPickupFeeMutationVariables = {id: string}
 
     /**
- * For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
  * @summary Record that the sender paid the delivery price at pickup (#464)
  */
 export const useRecordPickupFee = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError>,
@@ -4195,7 +4475,7 @@ export const getCreateAddressUrl = () => {
 }
 
 /**
- * The recipient phone is normalised to E.164 and must be a Tunisian number. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
+ * One of the caller's own addresses (ADR 0025 §3): it holds no contact. `recipientName` and `recipientPhone` are deprecated and ignored (accepted so older clients don't get a 400, never stored); the pickup contact is the account holder, and recipients are typed on each order. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
  * @summary Save a new address (#136)
  */
 export const createAddress = async (createAddressInput: CreateAddressInput, options?: Parameters<typeof customFetch>[1]): Promise<Address> => {
@@ -4248,7 +4528,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateAddressMutationVariables = {data: BodyType<CreateAddressInput>}
 
     /**
- * The recipient phone is normalised to E.164 and must be a Tunisian number. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
+ * One of the caller's own addresses (ADR 0025 §3): it holds no contact. `recipientName` and `recipientPhone` are deprecated and ignored (accepted so older clients don't get a 400, never stored); the pickup contact is the account holder, and recipients are typed on each order. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
  * @summary Save a new address (#136)
  */
 export const useCreateAddress = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse>,
@@ -6108,7 +6388,7 @@ export const getRecordCourierPickupFeeUrl = (id: string,) => {
 }
 
 /**
- * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+ * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
  * @summary Record that the sender paid the delivery price at pickup (#464)
  */
 export const recordCourierPickupFee = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OrderCash> => {
@@ -6161,7 +6441,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RecordCourierPickupFeeMutationVariables = {id: string}
 
     /**
- * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+ * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
  * @summary Record that the sender paid the delivery price at pickup (#464)
  */
 export const useRecordCourierPickupFee = <TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,

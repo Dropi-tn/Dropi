@@ -59,7 +59,7 @@ describe.skipIf(!hasDb)("addresses (#100)", () => {
     expect(row).toMatchObject({ lat: 36.86, lng: 10.19, zone_id: zoneId, deleted_at: null });
   });
 
-  it("requires a landmark, a recipient and a valid E.164 phone", async () => {
+  it("requires a landmark; a recipient name and phone, when set, are valid", async () => {
     expect(await pgCode(insert({ ...valid(), landmark: null }))).toMatchObject({ code: "23502" });
     expect(await pgCode(insert({ ...valid(), landmark: "   " }))).toMatchObject({
       code: "23514",
@@ -73,7 +73,8 @@ describe.skipIf(!hasDb)("addresses (#100)", () => {
       code: "23514",
       constraint: "addresses_recipient_phone_e164_format",
     });
-    expect(await pgCode(insert({ ...valid(), recipient_phone_e164: null }))).toMatchObject({ code: "23502" });
+    // Nullable since ADR 0025 §3 (#462): addresses saved since hold no recipient.
+    expect(await pgCode(insert({ ...valid(), recipient_phone_e164: null, recipient_name: null }))).toBeNull();
   });
 
   it("accepts a pin only as both coordinates within range", async () => {

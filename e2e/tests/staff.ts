@@ -80,9 +80,13 @@ export function seedBooking() {
 /**
  * One booked order for tomorrow 09:00 (Tunis) in the E2E zones, and one active courier,
  * both new on every call (ops console #159). Returns the order's public code, the
- * courier's name and the pickup day. Throwaway database only.
+ * courier's name and the pickup day. `payer`: who pays the delivery (ADR 0025). Throwaway
+ * database only.
  */
-export function seedOpsOrder(tag: string): { code: string; courier: string; day: string; recipientPhone: string } {
+export function seedOpsOrder(
+  tag: string,
+  payer: "sender" | "recipient" = "sender",
+): { code: string; courier: string; day: string; recipientPhone: string } {
   seedZones();
   const script = `
     import { randomInt } from "node:crypto";
@@ -106,8 +110,8 @@ export function seedOpsOrder(tag: string): { code: string; courier: string; day:
     const snap = (name, phoneE164 = phone()) => JSON.stringify({ governorate: "Tunis", delegation: "La Marsa", area: "Lac 2", landmark: "Pres de la poste", street: null, lat: null, lng: null, recipientName: name, recipientPhoneE164: phoneE164 });
     const code = "DRP-E2E" + n; // unique per call, even across parallel projects
     const order = (await q(
-      "insert into orders (public_code, customer_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, slot_id, cod_millimes) values ($1, $2, $3, $4, $5, $6, 'small', $7, 7500, $8, 40000) returning id",
-      [code, customer, north, south, snap("Sami Ben Ali"), snap("Amira Trabelsi", recipientPhone), table, slot],
+      "insert into orders (public_code, customer_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, slot_id, cod_millimes, payer) values ($1, $2, $3, $4, $5, $6, 'small', $7, 7500, $8, 40000, $9) returning id",
+      [code, customer, north, south, snap("Sami Ben Ali"), snap("Amira Trabelsi", recipientPhone), table, slot, process.env.SEED_PAYER],
     )).rows[0].id;
     // The first timeline event, as a real booking writes it (#147).
     await q("insert into order_events (order_id, seq, from_status, to_status, actor_id, actor_role) values ($1, 1, null, 'booked', $2, 'customer')", [order, customer]);
@@ -115,7 +119,7 @@ export function seedOpsOrder(tag: string): { code: string; courier: string; day:
     await q("insert into couriers (name, phone_e164, zone_id) values ($1, $2, $3)", [courier, "+2169" + String(randomInt(1e6, 1e7 - 1)), north]);
     process.stdout.write(JSON.stringify({ code, courier, day, recipientPhone }));
     await pool.end();`;
-  const out = apiServer(["tsx", "--input-type=module", "-e", script], { SEED_TAG: tag });
+  const out = apiServer(["tsx", "--input-type=module", "-e", script], { SEED_TAG: tag, SEED_PAYER: payer });
   return JSON.parse(out.slice(out.indexOf("{"))) as { code: string; courier: string; day: string; recipientPhone: string };
 }
 

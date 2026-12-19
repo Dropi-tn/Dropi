@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "./fixtures";
+import { expect, setBookingFlag, test } from "./fixtures";
 import { message, signIn, smsCode } from "./session";
 
 // Account settings (#166) on the real API (#165), Auth emulator and the throwaway
@@ -8,12 +8,23 @@ import { message, signIn, smsCode } from "./session";
 
 test("account: language saved on the account, data export downloaded", async ({ page, lang, pageErrors: _ }) => {
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await setBookingFlag(page, true); // the "My addresses" link is behind `booking`
   const phone = await signIn(page, lang);
   await page.getByRole("link", { name: t("account.title") }).click();
   await expect(page).toHaveURL(/\/app\/account$/);
   await expect(page.getByRole("heading", { level: 1, name: t("account.title") })).toBeVisible();
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  // The name, given once (#496): saved on the account and shown again after a reload.
+  const nameField = page.getByLabel(t("account.nameLabel"));
+  await nameField.fill("Amel Ben Salah");
+  const named = page.waitForResponse((r) => r.url().endsWith("/api/v1/me") && r.request().method() === "PATCH");
+  await page.getByRole("button", { name: t("account.nameSave") }).click();
+  expect(((await (await named).json()) as { name: string }).name).toBe("Amel Ben Salah");
+  await expect(page.getByText(t("account.nameSaved"))).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel(t("account.nameLabel"))).toHaveValue("Amel Ben Salah");
 
   // Another language: the app switches and the choice is stored on the account.
   const other = lang === "en" ? "fr" : "en";
@@ -26,6 +37,12 @@ test("account: language saved on the account, data export downloaded", async ({ 
   await expect(page.getByRole("status").filter({ hasText: message(other, "app.account.langSaved") })).toBeVisible();
   await page.locator(`input[name=lang][value=${lang}]`).check();
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
+
+  // My addresses (#463): the account links to the address book.
+  await page.getByRole("link", { name: t("account.addressesLink") }).click();
+  await expect(page).toHaveURL(/\/app\/addresses$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/app\/account$/);
 
   // Export: a JSON file with the account in it.
   const download = page.waitForEvent("download");
@@ -48,7 +65,10 @@ test("account: closing needs the account's own SMS code, then a confirmation", a
   // Another number is refused.
   const other = `2${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`; // unique: projects run in parallel
   await page.locator("#phone").fill(other);
-  await page.locator("form button[type=submit]").click();
+  await page
+    .getByRole("group", { name: t("account.reauthTitle") })
+    .locator("form button[type=submit]")
+    .click();
   await expect(page.locator("#code")).toBeVisible();
   await page.locator("#code").fill(await smsCode(`+216${other}`));
   await expect(page.getByText(t("reauthOtherNumber"))).toBeVisible();
@@ -56,7 +76,10 @@ test("account: closing needs the account's own SMS code, then a confirmation", a
   // The account's own number: the confirmation opens, "keep" is focused and keeps it.
   await page.getByRole("button", { name: t("changeNumber") }).click();
   await page.locator("#phone").fill(phone.replace("+216", ""));
-  await page.locator("form button[type=submit]").click();
+  await page
+    .getByRole("group", { name: t("account.reauthTitle") })
+    .locator("form button[type=submit]")
+    .click();
   await expect(page.locator("#code")).toBeVisible();
   await page.locator("#code").fill(await smsCode(phone));
   const dialog = page.getByRole("dialog", { name: t("account.confirmTitle") });
@@ -68,7 +91,10 @@ test("account: closing needs the account's own SMS code, then a confirmation", a
   // Again, and this time confirm.
   await page.getByRole("button", { name: t("account.deleteButton") }).click();
   await page.locator("#phone").fill(phone.replace("+216", ""));
-  await page.locator("form button[type=submit]").click();
+  await page
+    .getByRole("group", { name: t("account.reauthTitle") })
+    .locator("form button[type=submit]")
+    .click();
   await expect(page.locator("#code")).toBeVisible();
   await page.locator("#code").fill(await smsCode(phone));
   await dialog.getByRole("button", { name: t("account.confirmYes") }).click();
@@ -95,7 +121,10 @@ test("account: a stale sign-in asks for the SMS code again (#417)", async ({ pag
   });
   const confirmWithCode = async () => {
     await page.locator("#phone").fill(phone.replace("+216", ""));
-    await page.locator("form button[type=submit]").click();
+    await page
+      .getByRole("group", { name: t("account.reauthTitle") })
+      .locator("form button[type=submit]")
+      .click();
     await expect(page.locator("#code")).toBeVisible();
     await page.locator("#code").fill(await smsCode(phone));
   };

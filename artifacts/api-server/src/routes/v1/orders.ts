@@ -35,6 +35,10 @@ router.post("/orders", idempotent({ required: true }), async (req, res) => {
   const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
   const parsed = CreateOrderBody.safeParse(body);
   if (!parsed.success) throw validationFailed(parsed.error.issues.slice(0, 50).map((i) => i.path.join(".")));
+  // Deprecated (ADR 0025, #462): count what still books with a saved address as the recipient.
+  if (parsed.data.deliveryAddressId !== undefined) {
+    req.log.info({ event: "deprecated_use", feature: "order_delivery_address_id" }, "deprecated: deliveryAddressId");
+  }
   const order = await createOrder(principalOf(req).userId, parsed.data, await flags.get());
   res.status(201).json(CreateOrderResponse.parse(order));
 });

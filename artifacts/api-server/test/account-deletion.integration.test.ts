@@ -61,22 +61,23 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
   async function customer(name: string, orderStatus = "delivered", role = "customer") {
     const uid = `${run}${name}`;
     const user = (
-      await q<{ id: string }>("insert into users (firebase_uid, phone_e164, lang) values ($1, $2, 'fr') returning id", [
+      await q<{ id: string }>("insert into users (firebase_uid, phone_e164, lang, name) values ($1, $2, 'fr', $1) returning id", [
         uid,
         phone(),
       ])
     ).rows[0].id;
     await q("insert into user_roles (user_id, role) values ($1, $2)", [user, role]);
-    const address = async (recipient: string, deleted: boolean) =>
+    const address = async (recipient: string | null, deleted: boolean) =>
       (
         await q<{ id: string }>(
           `insert into addresses (user_id, governorate, landmark, street, zone_id, recipient_name, recipient_phone_e164, deleted_at)
            values ($1, 'Ariana', 'Pharmacie', 'Rue 7', $2, $3, $4, $5) returning id`,
-          [user, ids.zone, recipient, phone(), deleted ? new Date() : null],
+          [user, ids.zone, recipient, recipient === null ? null : phone(), deleted ? new Date() : null],
         )
       ).rows[0].id;
     const live = await address(`${name} Home`, false);
-    const gone = await address(`${name} Old`, true);
+    // Saved since ADR 0025: an own address with no contact (#462).
+    const gone = await address(null, true);
     const quote = (
       await q<{ id: string }>(
         `insert into quotes (user_id, price_table_id, from_zone_id, to_zone_id, pickup_address_id, delivery_address_id, size, delivery_fee_millimes, total_millimes, expires_at)
@@ -124,9 +125,10 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
         firebase_uid: string;
         phone_e164: string | null;
         lang: string | null;
+        name: string | null;
         deleted_at: Date | null;
         tokens_valid_after: Date | null;
-      }>("select firebase_uid, phone_e164, lang, deleted_at, tokens_valid_after from users where id = $1", [id])
+      }>("select firebase_uid, phone_e164, lang, name, deleted_at, tokens_valid_after from users where id = $1", [id])
     ).rows[0];
   const count = async (table: string, column: string, id: string) =>
     Number((await q<{ c: string }>(`select count(*) c from ${table} where ${column} = $1`, [id])).rows[0].c);
@@ -156,10 +158,14 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
     expect(res.headers["content-disposition"]).toBe('attachment; filename="dropi-data.json"');
     expect(res.headers["cache-control"]).toBe("private, no-store");
     const body = res.body;
-    expect(body.account).toMatchObject({ id: me.user, lang: "fr", roles: ["customer"] });
+    expect(body.account).toMatchObject({ id: me.user, lang: "fr", name: me.uid, roles: ["customer"] });
     expect(body.account.phoneE164).toMatch(/^\+2162/);
     expect(body.addresses.map((a: { id: string }) => a.id).sort()).toEqual([me.live, me.gone].sort());
-    expect(body.addresses.find((a: { id: string }) => a.id === me.gone).deletedAt).not.toBeNull();
+    expect(body.addresses.find((a: { id: string }) => a.id === me.gone)).toMatchObject({
+      deletedAt: expect.any(String),
+      recipientName: null,
+      recipientPhoneE164: null,
+    });
     expect(body.quotes.map((x: { id: string }) => x.id)).toEqual([me.quote]);
     expect(body.orders).toHaveLength(1);
     expect(body.orders[0].order).toMatchObject({ id: me.order, pickup: { recipientName: "Amel Sender" } });
@@ -234,7 +240,7 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
     await account.purgeDeletedAccounts();
     expect(firebase.deleted).toContain(me.uid);
     const gone = await userRow(me.user);
-    expect(gone).toMatchObject({ firebase_uid: `deleted:${me.user}`, phone_e164: null, lang: null });
+    expect(gone).toMatchObject({ firebase_uid: `deleted:${me.user}`, phone_e164: null, lang: null, name: null });
     expect(await count("addresses", "user_id", me.user)).toBe(0);
     expect(await count("quotes", "user_id", me.user)).toBe(0);
     expect(await count("user_roles", "user_id", me.user)).toBe(0);

@@ -10,6 +10,7 @@ import {
   type ParcelSize,
 } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
+import { isForeignKeyViolation } from "../db-errors";
 import type { Flags } from "../flags";
 
 // Price quotes (#146, epic #11). The price is computed here, from the active price
@@ -57,7 +58,10 @@ async function checkSlot(slotId: string, pickupZoneId: string, now: Date) {
     .select({
       zoneId: slotsTable.zoneId,
       startsAt: slotsTable.startsAt,
-      remaining: sql<number>`${slotsTable.capacity} - ${slotsTable.booked}`.mapWith(Number),
+      remaining:
+        sql<number>`case when ${slotsTable.closedAt} is null then ${slotsTable.capacity} - ${slotsTable.booked} else 0 end`.mapWith(
+          Number,
+        ),
     })
     .from(slotsTable)
     .where(eq(slotsTable.id, Number(slotId)));
@@ -93,6 +97,7 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
   if (input.slotId !== undefined) await checkSlot(input.slotId, from.id, now);
 
   const deliveryFee = price.amount;
+  // The slot can be removed by the generator between checkSlot and here (#469): 400, not 500.
   const [quote] = await db
     .insert(quotesTable)
     .values({
@@ -109,7 +114,11 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
       createdAt: now,
       expiresAt: new Date(now.getTime() + QUOTE_TTL_MS),
     })
-    .returning();
+    .returning()
+    .catch((err: unknown) => {
+      if (isForeignKeyViolation(err, "quotes_slot_id_slots_id_fk")) throw invalid(["slotId"]);
+      throw err;
+    });
   return {
     id: quote.id,
     pickupZoneCode: from.code,
