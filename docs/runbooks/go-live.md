@@ -22,7 +22,7 @@ State on **2026-12-11**: ✅ done · ⏳ open · 🧑 needs a person (drill, dec
 | [ ] | Ops console: orders, filters, assign and status actions | #158 (API), #159 (UI) | ⏳ |
 | [ ] | Tracking page `/t/:token` | #162 (UI); API #103 ✅ | ⏳ |
 | [ ] | SMS for booking and delivery events | #163 (provider), #164 (worker) | ⏳ |
-| [ ] | Pilot zones and the initial price table, reviewed | #142 | 🧑 |
+| [ ] | Pilot zones and the initial price table, reviewed ([pilot-pricing.md](pilot-pricing.md): sign-off, seed, activate) | #142 | 🧑 |
 | [ ] | Cash on delivery recorded, daily report, remittance | #169 | ⏳ |
 | [ ] | Pilot ops runbook and its walkthrough on dev | #198, [pilot-ops.md](pilot-ops.md) §9 | 🧑 |
 | [ ] | Support phone set (`support_phone`) | set-config run | 🧑 |
