@@ -69,6 +69,7 @@ Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE 
 | `firebase_uid` | text, **unique**, not null | Firebase Auth uid (the token's `sub`) |
 | `phone_e164` | text, **unique**, nullable | from the verified token, never from a request body; CHECK E.164 format; NULL once anonymised |
 | `lang` | text, nullable | `fr`, `ar` or `en` (CHECK) |
+| `name` | text, nullable | the account holder's name, given once (#496, migration `0031_user_name`); CHECK 1–120 characters after trim; copied into each new order's `pickup.recipientName` (the label when null); NULL once anonymised |
 | `created_at`, `updated_at` | timestamptz | |
 | `deleted_at` | timestamptz, nullable | set by account deletion (#165); a deleted user is refused by the API |
 | `tokens_valid_after` | timestamptz, nullable | session revocation (#97): ID tokens with `auth_time` at or before it are refused (401 `session_revoked`); whole seconds, never moved backwards |
@@ -197,6 +198,7 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `cod_millimes` | integer 0–10 000 000, default 0 | cash to collect from the recipient |
 | `payer` | text, default `sender` | who pays the delivery (ADR 0025, #464): `sender` (at pickup) or `recipient` (at delivery, with the goods value, as one amount); migration `0027` |
 | `fee_collected_at`, `fee_collected_by` | timestamptz / uuid FK `users`, nullable | the delivery price recorded as paid by the sender at pickup (audited `order.fee_collected`, ledger journal `fee_collected`). Null = not collected at pickup: the fee is kept from the delivery cash, as before ADR 0025 |
+| `legacy_fee_rule` | boolean, default `false` | true for every order that existed when migration `0032` ran (#465): booked before the payer choice, so nothing is collected at pickup and the fee is kept from the delivery cash |
 | `cash_collected_millimes`, `cash_collected_at`, `cash_collected_by` | integer 0–10 000 000, timestamptz, FK `users`; all nullable | pilot cash on delivery (#169): what the courier actually collected, set by ops through `lib/cash`, every change audited; amount and time are set together (CHECK). Index on `cash_collected_at` (daily report) |
 | `cash_remitted_at`, `cash_remitted_by`, `cash_remittance_ref` | timestamptz, FK `users`, text `^[A-Za-z0-9._/-]{1,64}$`; nullable | Dropi paid the sender (collected minus the delivery fee); only after a collection; time and reference set together |
 | `terms_version` | text `YYYY-MM-DD`, nullable | the terms of service version the customer accepted when booking (#150, [docs/legal/terms.md](../legal/terms.md)); set by every booking since migration `0020`, null only for older orders |

@@ -205,6 +205,9 @@ describe.skipIf(!hasDb)("anomaly report (#108)", () => {
     await order({ courier: c, path, at: day, cod: 50_000, collected: { millimes: 50_000, at: day } });
     // Sender pays at pickup, recorded: nothing to flag.
     await order({ courier: c, path, at: day, feeAt: day });
+    // Booked before the payer choice (#465): the old rule, no pickup fee expected, nothing to flag.
+    const legacy = await order({ courier: c, path, at: day });
+    await q("update orders set legacy_fee_rule = true where id = $1", [legacy]);
     const res = await report("2019-04-01", "2019-04-10");
     const ours = (res.body.items as Item[]).filter((i) => i.courierId === c);
     expect(ours.map(({ type, orderId, amountMillimes }) => ({ type, orderId, amountMillimes }))).toEqual(

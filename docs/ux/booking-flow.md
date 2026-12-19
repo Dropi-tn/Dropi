@@ -36,6 +36,7 @@ Progress bar: **Adresses · Taille · Créneau · Prix · Paiement · Confirmer*
 
 ### 1. Addresses: `addresses`
 Updated for ADR 0025 (#463): saved addresses are the sender's own; the recipient is typed for each booking.
+- **Your name, once (#496).** While the account has no name, the step starts with a notice (*"Avant de réserver, dites-nous votre nom : le coursier vous demandera au ramassage."*, `app.book.needName`) and a one-field form; *Continuer* stays disabled until it is saved. It is asked only once: later it is changed under *Mon compte*. The name becomes the pickup contact of each order (the address label is used for accounts that have none, e.g. orders made before #496).
 - **"D'où ?"** is the pickup: one of **my addresses** (label, or area and governorate), with **"+ Nouvelle adresse"** to add one: the address form (#138) opens **in place** (#491), so the recipient and everything else typed so far stay. Focus moves to the form; *Annuler* closes it and gives focus back. The saved address is picked as the pickup when Dropi serves its zone.
 - **"Vers où ?"** is a **recipient form**, never saved to my addresses (a note says so):
   - name, phone (8 Tunisian digits), governorate, landmark and the Dropi zone are required;
@@ -58,7 +59,7 @@ Three cards with a pictogram, a plain-words limit and **the price for this route
 - **Too big for large:** "Votre colis est plus grand ? Contactez-nous". The pilot has no oversize parcels.
 
 ### 3. Time slot: `slot`
-- Date chips for **today to +6 days**, in Africa/Tunis time; `GET /v1/slots` accepts up to 60 days, but a week keeps the screen short.
+- Date chips for **today to +6 days**, in Africa/Tunis time, wrapping onto two lines so all seven are visible without horizontal scrolling (#504); `GET /v1/slots` accepts up to 60 days, but a week keeps the screen short.
 - For the chosen date: the pickup zone's slots, as "08:00 – 10:00" with "Plus que 2 places" when `remaining ≤ 2`.
 - **Full slots** are shown disabled, marked "Complet", rather than hidden, so the customer understands why a slot is missing.
 - **No slot that day:** "Pas de créneau ce jour-là" plus a **"Prochain créneau : <date>"** button.
