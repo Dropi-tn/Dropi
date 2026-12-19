@@ -1,25 +1,28 @@
 # Booking flow: UX spec (#149)
 
-The customer's core journey in `/app`: book the pickup of one parcel, from a saved address to a recipient's address, in a time slot, at a known price, optionally with cash on delivery (COD).
-- **Target:** under **3 minutes** on a phone for a returning customer with saved addresses.
-- **Build:** the screens are #151 (UI); the API exists (`/v1/addresses`, `/v1/zones`, `/v1/slots`, `/v1/quotes`, `/v1/orders`).
+The customer's core journey in `/app`: send one parcel from **one of their own addresses** to a **recipient typed for this order**, in a standard pickup slot, at a known price, with a clear answer to "who pays?".
+- **Target:** under **3 minutes** on a phone for a returning customer whose pickup address is saved.
+- **Decisions:** [ADR 0025](../adr/0025-product-decisions-2026-12.md) (#461), points 2, 3, 4 and 6.
+- **Status:** this page describes the flow the app builds, and marks what isn't built yet. On `main`: the addresses step, with the pickup from my own addresses and a recipient typed for each order (#463, #491), with the zones filtered by the governorate (#490). Who pays: #465 (PR #488). Weight: #467 (PR #477).
+- **Step ids:** `addresses`, `size`, `slot`, `payer`, `confirm`: `STEPS` in `artifacts/web/src/app/book/logic.ts`, and the `step` of [`booking_step_viewed`](../architecture/analytics-events.md).
 - **Prototype:** `artifacts/mockup-sandbox/src/components/mockups/booking/BookingFlow.tsx`, a design canvas that is never deployed. Open it with `pnpm --filter @workspace/mockup-sandbox run dev`, then `/preview/booking/BookingFlow`.
 
-Arabic copy follows the [glossary](../i18n-glossary.md): Derja for UI text, MSA for money text. **All Arabic below needs the native review of #135** before it goes into `lib/i18n/catalogs`.
+Arabic copy follows the [glossary](../i18n-glossary.md): Derja for UI text; terms and the price guarantee stay in MSA. New Arabic strings need the native review of #135 before they go into `lib/i18n/catalogs`.
 
 ## Principles
-1. **One decision per screen, one primary button**, fixed at the bottom within thumb reach. "Back" never loses what was chosen.
-2. **The price is visible before the customer commits:** on the size cards (one quote per size), then as a breakdown. No surprises at the confirmation step.
-3. **The server decides:**
-   - prices, capacity and the COD cap come from the API (`/v1/config` → `maxCodMillimes`);
+1. **One decision per screen, one primary button**, fixed at the bottom within thumb reach. The flow's own "Retour" button never loses what was chosen.
+2. **The price is visible before the customer commits:** on the size step (for each size, and for the weight once #467 adds it), then on the payer and confirm steps. No surprises at the end.
+3. **One amount per person.** The recipient's amount is one total, never split into "delivery" and "goods" (ADR 0025 §2).
+4. **The server decides:**
+   - prices, capacity and the cap on the goods value come from the API (`/v1/config` → `maxCodMillimes`);
    - the client never computes a fee;
    - every API refusal has a screen state below, so no state is a dead end.
-4. **Fast on a weak connection:** skeletons, not spinners. Choices stay in memory if the network drops. Booking is retried with the **same `Idempotency-Key`**, so a double tap or a retry never books twice.
-5. **Same flow in FR, AR (right-to-left) and EN:**
+5. **Fast on a weak connection:** skeletons, not spinners. Choices stay in memory if the network drops. Booking is retried with the **same `Idempotency-Key`**, so a double tap or a retry never books twice.
+6. **Same flow in FR, AR (right-to-left) and EN:**
    - the progress bar and arrows mirror in Arabic;
    - phone numbers, amounts, order codes and times stay left-to-right inside an LTR isolate;
    - digits are Western (0–9).
-6. **Accessible:** targets of at least 44 px; each step has a heading, and focus moves to it on step change; errors are announced (`role="alert"`); size pictograms have text labels; no meaning carried by colour alone.
+7. **Accessible:** targets of at least 44 px; each step has a heading, and focus moves to it on step change; errors are announced (`role="alert"`); size pictograms have text labels; no meaning carried by colour alone.
 
 ## Entry and preconditions
 | Condition | What the customer sees |
@@ -27,64 +30,94 @@ Arabic copy follows the [glossary](../i18n-glossary.md): Derja for UI text, MSA 
 | Not signed in | Sign-in (#133), then back to the flow |
 | Phone not verified (ADR 0016) | Verify phone (#303), then back |
 | `booking` flag off (`/v1/config`) or 503 `booking_disabled` | **Closed state:** "La réservation ouvre bientôt" with a link to the waitlist; no form |
-| No saved address | Step 1 opens directly on "Add a pickup address" (#138) |
+| No saved address | Step 1 asks to add one first (`app.book.needAddress`); the form opens in place (#491), and the new address is saved and selected |
 
-The entry point is the **"Envoyer un colis"** button on the home screen. The flow uses wouter routes `/app/book/<step>`, so the browser and Android back buttons work. The draft lives in memory: address ids, size, slot and COD, no personal data.
+The entry point is the **"Envoyer un colis"** button on the home screen. The whole flow is one route, `/app/book`, and the step is component state. **Today the browser and Android back buttons leave the flow, and the draft is lost.** One route per step, so that they go back one step and keep the draft, is #502. The draft lives in memory only. It now holds the recipient's name, phone and address, so it is **never** written to the URL, to browser storage or to analytics, and it is gone after a reload.
 
 ## Steps
-Progress bar: **Adresses · Taille · Créneau · Prix · Paiement · Confirmer**. The analytics events use the same step names ([dictionary](../architecture/analytics-events.md)).
+Five steps: `addresses`, `size`, `slot`, `payer`, `confirm`. The progress bar shows one segment per step and reads "Étape 2 sur 5" (`app.book.progress`). Each step's name comes from `app.book.step.addresses`, `.size`, `.slot`, `.payment` and `.confirm`.
 
 ### 1. Addresses: `addresses`
-Updated for ADR 0025 (#463): saved addresses are the sender's own; the recipient is typed for each booking.
-- **"D'où ?"** is the pickup: one of **my addresses** (label, or area and governorate), with **"+ Nouvelle adresse"** to add one: the address form (#138) opens **in place** (#491), so the recipient and everything else typed so far stay. Focus moves to the form; *Annuler* closes it and gives focus back. The saved address is picked as the pickup when Dropi serves its zone.
-- **"Vers où ?"** is a **recipient form**, never saved to my addresses (a note says so):
-  - name, phone (8 Tunisian digits), governorate, landmark and the Dropi zone are required;
-  - delegation, area and street are optional;
-  - the zone decides the price (the quote uses `deliveryZoneCode`);
-  - only the zones that cover the typed governorate are offered (#490), and the only one is picked for the sender. A zone that no longer covers it is cleared. The API refuses a mismatch with `dropoff.governorate`, shown as "Cette adresse n’est pas dans la zone choisie".
-- **Errors:** the recipient's errors show on the first "Suivant", and the first one gets the focus. Errors from the API on `dropoff.*` bring the sender back here with the field marked.
-- **Out of area:** a saved address whose zone isn't served shows its card greyed out with "Zone pas encore desservie". The recipient's zone is picked from `GET /v1/zones` (the active zones). `400 out_of_area` on the quote is the safety net.
+Pickup and recipient are on **one screen** (#463), under the heading "Adresses".
+
+**"D'où ?"** (`app.book.from`) is the pickup:
+- one of **my own** saved addresses (label, or area and governorate), managed in the account (#463);
+- **"+ Nouvelle adresse"** opens the address form (#138) **in place** (#491), so the recipient and everything else typed so far stay. Focus moves to the form; *Annuler* closes it and gives focus back. The saved address becomes the pickup when Dropi serves its zone;
+- a saved address whose zone isn't served is greyed out with "Zone pas encore desservie".
+
+**"Vers où ?"** (`app.book.to`) is a **recipient form**, typed for each order. A note says so: "Le destinataire n'est pas enregistré dans vos adresses : il sert seulement pour cet envoi." Nothing is offered from the address book.
+
+| Field | Required | Notes |
+|---|---|---|
+| Name | yes | |
+| Phone | yes | Tunisian, 8 digits, any usual spacing, optional +216; left-to-right |
+| Governorate | yes | the 24 governorates. Target: only Tunis, Ariana, Ben Arous and Manouba (ADR 0025 §7). Today all 24 are listed, and the governorate narrows the zones (next row) |
+| Dropi zone | yes | the active zones from `GET /v1/zones` that cover the governorate, plus any zone with no governorate list (#490). Changing the governorate clears a zone that doesn't cover it, and picks the zone when exactly one covers it. It decides the price (the quote uses `deliveryZoneCode`). There is no geocoding (ADR 0015) |
+| Delegation, area, street and number | no | three fields; the prototype shows one |
+| Landmark | yes | |
+| Map pin | no | later, once the map provider of ADR 0015 is chosen |
+
+- **Errors:** they show on the first "Continuer", and the first one gets the focus. API errors on `dropoff.*` bring the sender back here with the field marked.
+- **Zone mismatch:** the API refuses a zone that doesn't cover the governorate, as an error on `dropoff.governorate`, shown on the governorate field as "Cette adresse n’est pas dans la zone choisie" (`app.book.recipient.outsideZone`).
+- **Out of area:** `400 out_of_area` on the quote is the safety net.
 
 ### 2. Size: `size`
-Three cards with a pictogram, a plain-words limit and **the price for this route**: three `POST /v1/quotes` calls without `slotId`, run in parallel and loaded as skeletons.
+Today the step asks for the **size** only, with the price of each size for this route. #467 (PR #477) adds the **weight** on the same step: both are required and neither has a default.
 
 | Size | Pictogram | Limit (**proposed, to confirm with ops, #198**) | Everyday example |
 |---|---|---|---|
-| `small` | envelope or small box | up to 30 × 20 × 10 cm, up to 2 kg | phone box, cosmetics, clothes in a bag |
-| `medium` | shoebox | up to 40 × 30 × 20 cm, up to 5 kg | shoes, small appliance |
-| `large` | moving box | up to 60 × 40 × 40 cm, up to 15 kg | duvet, several items |
+| `small` | envelope or small box | up to 30 × 20 × 10 cm | phone box, clothes in a bag |
+| `medium` | shoebox | up to 40 × 30 × 20 cm | shoes, small appliance |
+| `large` | moving box | up to 60 × 40 × 40 cm | duvet, several items |
 
-- Helper link **"Comment choisir ?"** opens a bottom sheet with the three examples.
-- **Too big for large:** "Votre colis est plus grand ? Contactez-nous". The pilot has no oversize parcels.
+| Weight (#467) | Label | Everyday example |
+|---|---|---|
+| `w2` | Jusqu'à 2 kg | a book, clothes |
+| `w5` | 2 à 5 kg | two pairs of shoes |
+| `w10` | 5 à 10 kg | a small suitcase |
+| `w20` | 10 à 20 kg | a large suitcase |
+| – | Plus de 20 kg | **not accepted yet** |
+
+- The size no longer carries a weight limit: the weight has its own choice.
+- A parcel exactly on a limit (5 kg) belongs to the lighter bracket.
+- **Over 20 kg** can be tapped, so nobody is left guessing: "Les colis de plus de 20 kg ne sont pas encore acceptés." "Continuer" stays disabled.
+- **Price:** each size card shows its price, from `POST /v1/quotes` with the pickup address, the delivery zone and the size. With the weight (#467), the quote also takes the weight bracket.
 
 ### 3. Time slot: `slot`
-- Date chips for **today to +6 days**, in Africa/Tunis time; `GET /v1/slots` accepts up to 60 days, but a week keeps the screen short.
-- For the chosen date: the pickup zone's slots, as "08:00 – 10:00" with "Plus que 2 places" when `remaining ≤ 2`.
-- **Full slots** are shown disabled, marked "Complet", rather than hidden, so the customer understands why a slot is missing.
-- **No slot that day:** "Pas de créneau ce jour-là" plus a **"Prochain créneau : <date>"** button.
+- Date chips for **today to +6 days**, in Africa/Tunis time.
+- Standard windows only, never a typed time: **09:00 – 12:00, 12:00 – 15:00, 15:00 – 18:00**, Monday to Saturday (ADR 0025 §6, #469). They come from `GET /v1/slots`; the screen doesn't hard-code them.
+- Hint (not in the app yet): "Le coursier passe à un moment de ce créneau de 3 heures."
+- "Plus que 2 places" when few are left. **Full slots** are shown disabled, marked "Complet", rather than hidden.
+- **No slot that day** (Sunday, for example): "Pas de créneau ce jour-là."
 - The pickup happens in the slot; the delivery time is not promised in the pilot.
 
-### 4. Price: `price`
-- `POST /v1/quotes` again with `slotId`; it gives the final quote, valid 30 minutes.
-- The breakdown shows the API's `lines` (e.g. delivery fee) and the **total** in TND with 3 decimals ("7,000 DT" / "7.000 TND"), in MSA in Arabic.
-- Line: "Prix garanti jusqu'à <heure>". There's no visible countdown, since it creates pressure.
+### 4. Who pays: `payer`
+- **"Qui paie la livraison ?"** with two cards, **Moi** / **Le destinataire**. It is **required and has no default**: "Continuer" stays disabled until one is chosen.
+  - **Moi:** in cash, when the courier picks up the parcel.
+  - **Le destinataire:** in cash, on delivery.
+- The delivery price is shown above, with "Le prix est le même dans les deux cas."
+- **Optional:** "Le destinataire me paie aussi ce que j'envoie" opens one amount field, the value of what is sent (`codMillimes`). Maximum `maxCodMillimes` from `/v1/config` (500 TND today), refused inline above it. Help: "Nous vous reversons ce montant après la livraison."
+- **The result, one amount per person,** updated as the customer chooses. Example with a delivery at 8 TND and goods worth 85 TND:
 
-### 5. Payment at delivery: `cod`
-- Question: **"Le destinataire paie-t-il à la livraison ?"**, Non (default) / Oui.
-- **Oui:** an amount field in TND, digits keyboard, maximum `maxCodMillimes` from `/v1/config` (500 TND today).
-  - Helper: "Le coursier encaisse ce montant en espèces et vous le reverse" (MSA in Arabic).
-  - Above the cap: the field is refused inline ("500 DT maximum"), mirroring the API's `400 cod_too_high`.
-- **Open question Q1:** #149 says "COD only for shops (flag)", but the API accepts COD from any customer up to the cap, and no flag exists. **Decide in #149:** either (a) everyone (as the API is today), or (b) a client-visible flag that hides this step for non-shop customers. The prototype shows the step.
+| Who pays the delivery | Value of the goods | "Vous payez à l'enlèvement" | "Le destinataire paie à la livraison" |
+|---|---|---|---|
+| Me | none | 8,000 DT | Rien à payer |
+| Me | 85 DT | 8,000 DT | 85,000 DT |
+| The recipient | none | (line not shown) | 8,000 DT |
+| The recipient | 85 DT | (line not shown) | **93,000 DT**, one total |
 
-### 6. Confirm: `confirm`
-- Summary card with "Modifier" links back to each step: from → to (labels and areas), **the recipient** (name, phone and landmark, so a mistyped number is seen before booking), size, slot, price total, COD amount.
+- The sums come from the API (`amountDueMillimes`, `pickupFeeMillimes`, #464). Before the order exists, the screen adds the quoted price and the typed value for display only. The server computes what is collected.
+- The tracking page and the courier app show the same single amount (#465), never its parts.
+
+### 5. Confirm: `confirm`
+- Summary with "Modifier" back to each step: the route (my address → the recipient's area), the recipient (name, phone and landmark, so a mistyped number is seen before booking), size (and weight with #467), slot, who pays. Then the delivery price and the same amounts as step 4.
+- "Prix garanti jusqu'à <heure>". There's no visible countdown, since it creates pressure.
 - Checkbox **"J'accepte les conditions d'utilisation"**, linking to `/terms` in a new tab. It sends `termsVersion` from `/v1/config` (#150).
 - Button **"Confirmer la réservation"**. A fresh `Idempotency-Key` is made when this screen opens and reused for every retry from it.
-- **Success screen:**
-  - the order code `DRP-XXXXXX`, in an LTR isolate, with "Copier";
-  - the pickup slot;
-  - **what happens next:** "Le coursier passe dans le créneau. Le destinataire reçoit un SMS avec le lien de suivi.";
-  - buttons **"Voir mes commandes"** (#152) and **"Envoyer un autre colis"**.
+- **After booking**, the app opens the order page (`/app/orders/{id}?booked=1`, #152):
+  - "C'est réservé !" and the order code `DRP-XXXXXX`, in an LTR isolate;
+  - who pays what, from the server's amounts (`pickupFeeMillimes`, `amountDueMillimes`);
+  - **what happens next:** the sender sends the recipient the tracking link and the delivery code with **"Prévenir le destinataire"**, by WhatsApp or by copying the message. Dropi sends no SMS in the pilot ([ADR 0024](../adr/0024-zero-cost-pilot.md)).
 
 ## States and errors
 Every API answer maps to a state. **Nothing is a dead end.**
@@ -93,77 +126,112 @@ Every API answer maps to a state. **Nothing is a dead end.**
 |---|---|---|---|
 | Loading | – | each step | skeleton of the list or cards; buttons disabled |
 | Offline / network error | fetch fails | any step | banner "Pas de connexion. Vos choix sont gardés." + "Réessayer"; booking retries with the same `Idempotency-Key` |
-| Zone not served | `400 out_of_area` | addresses, size | address card greyed out, "Zone pas encore desservie" + waitlist link |
+| Zone or route not served | `400 out_of_area` | addresses, size | pickup card greyed out or the zone field in error, "Zone pas encore desservie" + waitlist link |
+| Recipient details refused | `400 validation_failed` | confirm | back to **Adresses**, the message on the field named by `details.invalid` |
+| Over 20 kg | none (no request sent) | size (#467) | "Les colis de plus de 20 kg ne sont pas encore acceptés." |
 | Booking closed | `503 booking_disabled` | any | closed state (see Entry) |
 | Slot just filled | `409 slot_full` | confirm | back to **Créneau**, slots refreshed, "Ce créneau vient d'être complet, choisissez-en un autre" |
 | Quote expired, same price | `409 quote_expired` | confirm | silent new quote, then book again |
-| **Price changed** | `409 quote_expired` + new total ≠ old | confirm | **"Le prix a changé : 7,000 → 8,000 DT"**, "Confirmer au nouveau prix" or "Annuler"; never booked silently at a new price |
-| Address moved zone | `409 quote_mismatch` | confirm | new quote; if the price differs, as "Price changed" |
+| **Price changed** | `409 quote_expired` + new total ≠ old | confirm | **"Le prix a changé : 7,000 → 8,000 DT"**, "Confirmer au nouveau prix" or "Annuler"; the amounts of step 4 follow; never booked silently at a new price |
+| Quote no longer matches (pickup address moved zone, recipient's zone changed) | `409 quote_mismatch` | confirm | new quote; if the price differs, as "Price changed" |
 | Quote already used | `409 quote_used` | confirm | new quote and new key; "Votre réservation précédente est dans Mes commandes" if one exists |
 | Terms changed | `409 terms_outdated` | confirm | "Les conditions ont changé": link, checkbox unticked, accept again |
-| COD above the cap | `400 cod_too_high` | cod | inline on the amount field |
+| Goods value above the cap | `400 cod_too_high` | payer | inline on the amount field |
 | Too many tries | `429 rate_limited` | any | "Trop d'essais. Réessayez dans N min." (`Retry-After`) |
 | Unexpected | `5xx` | any | "Un problème est survenu. Réessayer"; the request id is in the console, never shown as text |
 
 ## Copy (key → FR / EN / AR)
-Keys are proposals for `lib/i18n/catalogs`. Arabic is **Derja (UI)** or **MSA (money)** as marked, and all of it is subject to the #135 review.
+The keys of `lib/i18n/catalogs`:
+- **Where** says where each string is: `main`, #488 (who pays, #465), or **proposed** (not in a catalog yet).
+- The Arabic is the wording after #483 (#501): recipient اللي باش ياخذو, courier اللي باش يوصّلك, pickup يهزّ الكولي.
+- Arabic is **Derja**, or **MSA** where marked. New Arabic strings get the native review (#149) before they go into a catalog.
 
-| Key | FR | EN | AR |
-|---|---|---|---|
-| `app.book.cta` | Envoyer un colis | Send a parcel | ابعث كولي |
-| `app.book.step.addresses` | Adresses | Addresses | العناوين |
-| `app.book.step.size` | Taille | Size | القياس |
-| `app.book.step.slot` | Créneau | Time slot | الموعد |
-| `app.book.step.price` | Prix | Price | السعر (MSA) |
-| `app.book.step.cod` | Paiement | Payment | الدفع (MSA) |
-| `app.book.step.confirm` | Confirmer | Confirm | أكّد |
-| `app.book.from` | D’où ? | From where? | منين؟ |
-| `app.book.to` | Vers où ? | Where to? | لوين؟ |
-| `app.book.newAddress` | + Nouvelle adresse | + New address | + عنوان جديد |
-| `app.book.notServed` | Zone pas encore desservie | Not served yet | المنطقة هذي مازلنا ما نوصلولهاش |
-| `app.book.size.small` | Petit | Small | صغير |
-| `app.book.size.medium` | Moyen | Medium | متوسط |
-| `app.book.size.large` | Grand | Large | كبير |
-| `app.book.size.help` | Comment choisir ? | How to choose? | كيفاش تختار؟ |
-| `app.book.slot.full` | Complet | Full | كامل |
-| `app.book.slot.fewLeft` | Plus que {n} places | Only {n} left | مازال {n} بلايص |
-| `app.book.slot.none` | Pas de créneau ce jour-là | No time slot that day | ما فماش موعد في النهار هذا |
-| `app.book.price.total` | Total | Total | المجموع (MSA) |
-| `app.book.price.until` | Prix garanti jusqu’à {time} | Price guaranteed until {time} | السعر مضمون حتى الساعة {time} (MSA) |
-| `app.book.cod.question` | Le destinataire paie-t-il à la livraison ? | Does the recipient pay on delivery? | اللي باش ياخذو يخلّص كي يوصلو الكولي؟ |
-| `app.book.cod.help` | Le coursier encaisse ce montant en espèces et vous le reverse. | The courier collects this amount in cash and pays it to you. | يتسلّم عون التوصيل هذا المبلغ نقدًا ثم يُحوّله إليك. (MSA) |
-| `app.book.terms` | J’accepte les conditions d’utilisation | I accept the terms of service | أوافق على شروط الاستخدام (MSA, legal) |
-| `app.book.confirm` | Confirmer la réservation | Confirm booking | أكّد الحجز |
-| `app.book.done.title` | C’est réservé ! | Booked! | تسجّل الحجز! |
-| `app.book.done.next` | Le coursier passe dans le créneau. Le destinataire reçoit un SMS avec le lien de suivi. | The courier comes during the slot. The recipient gets an SMS with the tracking link. | اللي باش يوصّلك يجي في الموعد، واللي باش ياخذو يوصلو SMS فيه رابط التتبّع. |
-| `app.book.priceChanged` | Le prix a changé : {old} → {new} | The price changed: {old} → {new} | تبدّل السعر: {old} ← {new} (MSA) |
-| `app.book.offline` | Pas de connexion. Vos choix sont gardés. | No connection. Your choices are kept. | ما فماش كونكسيون. اختياراتك محفوظة. |
-| `app.book.closed` | La réservation ouvre bientôt | Booking opens soon | الحجز يتحل قريب |
+| Key | FR | EN | AR | Where |
+|---|---|---|---|---|
+| `app.book.cta` | Envoyer un colis | Send a parcel | ابعث كولي | main |
+| `app.book.step.addresses` | Adresses | Addresses | العناوين | main |
+| `app.book.from` | D’où ? | From where? | منين؟ | main |
+| `app.book.newAddress` | + Nouvelle adresse | + New address | + عنوان جديد | main |
+| `app.book.needAddress` | Ajoutez d’abord votre adresse : c’est là que le coursier vient chercher le colis. | First add your address: it’s where the courier picks up the parcel. | زيد عنوانك قبل: منّو يجي اللي باش يوصّلك يهزّ الكولي. | main |
+| `app.book.notServed` | Zone pas encore desservie | Not served yet | المنطقة هذي مازلنا ما نوصلولهاش | main |
+| `app.book.to` | Vers où ? | Where to? | لوين؟ | main |
+| `app.book.recipient.notSaved` | Le destinataire n’est pas enregistré dans vos adresses : il sert seulement pour cet envoi. | The recipient isn’t saved to your addresses: it’s used for this delivery only. | اللي باش ياخذو ما يتسجّلش في العناوين متاعك: يستعمل كان للبعثة هذي. | main |
+| `app.book.recipient.outsideZone` | Cette adresse n’est pas dans la zone choisie. Choisissez la zone de cette adresse. | This address isn’t in the chosen zone. Choose the zone of this address. | عنوان اللي باش ياخذو موش في المنطقة اللي اخترتها. اختار المنطقة متاع العنوان هذا. | main |
+| `app.book.recipient.name` | Nom du destinataire | Recipient’s name | اسم اللي باش ياخذو | main |
+| `app.book.recipient.phone` | Téléphone du destinataire | Recipient’s phone | نومرو اللي باش ياخذو | main |
+| `app.book.recipient.zoneHint` | La zone Dropi la plus proche de l’adresse du destinataire. Le prix en dépend. | The Dropi zone closest to the recipient’s address. The price depends on it. | منطقة Dropi الأقرب لعنوان اللي باش ياخذو. السوم يتبدّل حسبها. | main |
+| `app.book.recipient.zonePick` | Choisir une zone | Choose a zone | اختار منطقة | main |
+| `app.book.recipient.summary` | Destinataire | Recipient | اللي باش ياخذو | main |
+| `app.book.step.size` | Quelle taille ? | What size? | قدّاش قياس الكولي؟ | main |
+| `app.orderSizeSmall` / `Medium` / `Large` | Petit / Moyen / Grand | Small / Medium / Large | صغير / متوسط / كبير | main |
+| `app.book.size.smallHint` | Téléphone, vêtements | Phone, clothes | تليفون، حوايج | main |
+| `app.book.size.mediumHint` | Chaussures, petit appareil | Shoes, small appliance | صبابط، ماكينة صغيرة | main |
+| `app.book.size.largeHint` | Couette, plusieurs articles | Duvet, several items | كوفرتة، برشا حاجات | main |
+| `app.book.size.unavailable` | Indisponible sur ce trajet | Not available on this route | موش متوفّر في الثنية هذي | main |
+| `app.book.price.delivery` | Prix de la livraison | Delivery price | سعر التوصيل | #488 |
+| `app.book.price.until` | Prix garanti jusqu’à {time} | Price guaranteed until {time} | السعر مضمون حتى الساعة {time} (MSA) | main |
+| `app.book.step.slot` | Quand passe le coursier ? | When should the courier come? | وقتاش يجي اللي باش يوصّلك؟ | main |
+| `app.book.slot.hint` | Le coursier passe à un moment de ce créneau de 3 heures. | The courier comes at some point in this 3-hour window. | يجي في أي وقت وسط الـ 3 سوايع هاذم. | proposed |
+| `app.book.slot.full` | Complet | Full | كامل | main |
+| `app.book.slot.fewLeft` | Plus que {n} places | Only {n} left | مازال {n} بلايص | main |
+| `app.book.slot.none` | Pas de créneau ce jour-là. | No time slot that day. | ما فماش موعد في النهار هذا. | main |
+| `app.book.slot.justFull` | Ce créneau vient d’être complet, choisissez-en un autre. | This slot just filled up, please choose another one. | الموعد هذا تعمّر توّا، اختار موعد آخر. | main |
+| `app.book.step.payment` | Paiement | Payment | الخلاص | #488 |
+| `app.book.step.payer` | Qui paie la livraison ? | Who pays the delivery? | شكون يخلّص التوصيل؟ | #488 |
+| `app.book.payer.samePrice` | Le prix est le même dans les deux cas. | The price is the same either way. | السعر هو بيدو في الحالتين. | #488 |
+| `app.book.payer.sender` | Moi | Me | أنا | #488 |
+| `app.book.payer.senderHint` | en espèces, quand le coursier prend le colis | in cash, when the courier picks up the parcel | كاش، كي يجي اللي باش يوصّلك يهزّ الكولي | #488 |
+| `app.book.payer.recipient` | Le destinataire | The recipient | اللي باش ياخذو | #488 |
+| `app.book.payer.recipientHint` | en espèces, à la livraison | in cash, on delivery | كاش، كي يوصلو الكولي | #488 |
+| `app.book.value.on` | Le destinataire me paie aussi ce que j’envoie (facultatif) | The recipient also pays me for what I’m sending (optional) | اللي باش ياخذو يخلّصني زادة في الحاجة (اختياري) | #488 |
+| `app.book.value.amount` | Valeur de ce que vous envoyez (DT) | Value of what you send (TND) | قدّاش تسوى الحاجة اللي باش تبعثها؟ (د.ت) | #488 |
+| `app.book.value.help` | Nous vous reversons ce montant après la livraison. | We pay you this amount after the delivery. | المبلغ هذا يرجعلك بعد ما يوصل الكولي. | #488 |
+| `app.book.value.invalid` | Entrez un montant, par exemple 85 ou 85,500. | Enter an amount, for example 85 or 85.500. | اكتب مبلغ، مثلا 85 ولا 85,500. | #488 |
+| `app.book.value.max` | Maximum {max}. | Maximum {max}. | أقصى حاجة {max} | #488 |
+| `app.book.value.tooHigh` | Le montant dépasse le maximum de {max}. | The amount is above the maximum of {max}. | المبلغ فات {max} | #488 |
+| `app.book.pay.sender` | Vous payez à l’enlèvement | You pay at pickup | إنت تخلّص كي يجي يهزّ الكولي | #488 |
+| `app.book.pay.recipient` | Le destinataire paie à la livraison | The recipient pays on delivery | اللي باش ياخذو يخلّص كي يوصلو الكولي | #488 |
+| `app.book.pay.nothing` | Rien à payer | Nothing to pay | ما فمّا شي باش يتخلّص | #488 |
+| `app.book.step.confirm` | Vérifiez et confirmez | Check and confirm | ثبّت وأكّد | main |
+| `app.book.terms` | J’accepte les conditions d’utilisation. | I accept the terms of service. | أوافق على شروط الاستخدام. (MSA, legal) | main |
+| `app.book.confirm` | Confirmer la réservation | Confirm booking | أكّد الحجز | main |
+| `app.book.priceChanged` | Le prix a changé : {old} {arrow} {new} | The price changed: {old} {arrow} {new} | تغيّر السعر: {old} {arrow} {new} (MSA) | main |
+| `app.book.offline` | Vos choix sont gardés. | Your choices are kept. | اختياراتك محفوظة. | main |
+| `app.book.closed` | La réservation ouvre bientôt. | Booking opens soon. | الحجز يتحلّ قريب. | main |
+| `app.book.done.title` | C’est réservé ! | Booked! | تسجّل الحجز! | main |
+| `app.book.done.next` | Le coursier passe pendant le créneau. Envoyez au destinataire le lien de suivi et son code de livraison (bouton ci-dessous). | The courier comes during the slot. Send the recipient the tracking link and their delivery code (button below). | اللي باش يوصّلك يجي في الموعد. ابعث للّي باش ياخذو رابط التتبّع والكود متاع التوصيل (البوطون اللوطة). | main |
+
+**Weight (#467):** PR #477 defines the keys: `app.book.step.weightAndSize`, `app.book.weight.legend`, `.hint`, `.first`, `.over`, `.overNotice` and `.notServed`. The bracket labels reuse `ops.weightW2` … `ops.weightW20`. The everyday examples of the weight table above are **proposed** for #467.
+
+**No longer used:**
+- `app.book.needAddresses` and `app.book.sameAddress` (#463).
+- `app.book.step.price`, `app.book.step.cod`, `app.book.price.total`, `app.book.cod.*`, `app.orderCod` and `app.orderCodNone` (#465). The old help text said the whole amount collected goes to the sender, which is wrong when the recipient also pays the delivery.
 
 ## Moderated test (acceptance criterion of #149)
 **Who:** 5 people, mixing senders who use social-media shops and people sending to family; at least 2 sessions in Arabic and 1 on a low-end Android phone. **This needs a person to recruit and moderate**; the full pilot plan (real app, recipients, TalkBack) is [pilot-usability-test.md](pilot-usability-test.md) (#168).
 
 **Script** (prototype in a phone browser, think aloud, about 20 min):
-1. "Envoyez une paire de chaussures depuis chez vous à votre sœur à La Marsa, demain matin." Measures **time to booked**; target under 3 min, with addresses already saved in the prototype.
-2. "Le destinataire doit vous payer 85 DT à la livraison." Measures COD understanding.
+1. "Envoyez une paire de chaussures (1 kg) depuis chez vous à votre sœur à La Marsa, demain matin. C'est vous qui payez la livraison." The moderator gives a card with a **made-up** name, phone and landmark. Measures **time to booked**; target under 3 min, typing the recipient included. The pickup address is already saved in the prototype.
+2. "Même envoi, mais votre sœur paie la livraison, et elle vous doit aussi 85 DT pour les chaussures. Combien va-t-elle payer ? Combien allez-vous recevoir ?" Measures whether the single amount is understood.
 3. The moderator switches the prototype to **Créneau complet** and **Prix changé** (state panel), then asks "Que se passe-t-il ? Que faites-vous ?"
 4. Debrief:
    - "Qu'est-ce qui était le moins clair ?"
    - "Le prix vous paraît-il juste ?" (perceived price, not the price itself)
-   - "Pour la taille, qu'avez-vous choisi et pourquoi ?"
+   - "Pour la taille et le poids, qu'avez-vous choisi et pourquoi ?"
 
 **Findings template** (one comment per session in #149):
 
 ```
 Session N — language, device, profile
 Task 1 time: m:ss · completed: yes / with help / no
-Task 2 COD understood: yes / partly / no — quote:
+Task 2 who pays and one amount understood: yes / partly / no — quote:
 Task 3 recovery: slot full ok? price change ok? — quote:
 Top 3 problems (severity 1-3):
 Quotes worth keeping:
 ```
 
 ## Open questions
-- **Q1:** COD for everyone, or only shops behind a flag (see step 5).
+- **Q1 (closed by ADR 0025 §2):** every customer may ask the recipient to pay for what they send, up to the cap.
 - **Q2:** the size limits in the size table (ops, #198).
 - **Q3:** whether pickup notes ("Sonner au 2e étage") belong in this flow or in the address form (#138). Proposed: the address form, since the API has no order note field.
+- **Q4:** where the sender learns about the return fee (half the delivery price after three failed attempts, ADR 0025 §5). Proposed: one line on the confirm step, with a link to the terms. Not in the prototype; to decide with #468.
