@@ -4,7 +4,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { addressesTable } from "./addresses";
 import { priceTablesTable } from "./price-tables";
-import type { ParcelSize } from "./prices";
+import { DEFAULT_WEIGHT_BRACKET, type ParcelSize, type WeightBracket } from "./prices";
 import { slotsTable } from "./slots";
 import { usersTable } from "./users";
 import { zonesTable } from "./zones";
@@ -38,6 +38,8 @@ export const quotesTable = pgTable(
     deliveryAddressId: uuid("delivery_address_id").references(() => addressesTable.id, { onDelete: "set null" }),
     slotId: bigint("slot_id", { mode: "number" }).references(() => slotsTable.id),
     size: text("size").$type<ParcelSize>().notNull(),
+    // #466: rows created before weight brackets existed are the lightest one.
+    weightBracket: text("weight_bracket").$type<WeightBracket>().notNull().default(DEFAULT_WEIGHT_BRACKET),
     deliveryFeeMillimes: integer("delivery_fee_millimes").notNull(),
     totalMillimes: integer("total_millimes").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -48,6 +50,7 @@ export const quotesTable = pgTable(
     index("quotes_expires_at_idx").on(table.expiresAt),
     check("quotes_amounts_non_negative", sql`${table.deliveryFeeMillimes} >= 0 and ${table.totalMillimes} >= 0`),
     check("quotes_size_format", sql`${table.size} ~ '^[a-z0-9_]{1,20}$'`),
+    check("quotes_weight_bracket_format", sql`${table.weightBracket} ~ '^[a-z0-9_]{1,20}$'`),
     check("quotes_expiry_after_creation", sql`${table.expiresAt} > ${table.createdAt}`),
   ],
 );

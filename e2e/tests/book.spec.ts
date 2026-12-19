@@ -83,6 +83,7 @@ async function stubBooking(page: Page) {
   await page.route("**/api/v1/quotes", (route) => {
     const body = route.request().postDataJSON() as {
       size: keyof typeof PRICES;
+      weightBracket: string;
       pickupAddressId: string;
       deliveryZoneCode: string;
     };
@@ -95,6 +96,7 @@ async function stubBooking(page: Page) {
         pickupAddressId: body.pickupAddressId,
         deliveryAddressId: null,
         size: body.size,
+        weightBracket: body.weightBracket,
         slotId: null,
         lines: [{ kind: "base", amountMillimes: PRICES[body.size] }],
         totalMillimes: PRICES[body.size],
@@ -115,6 +117,7 @@ async function stubBooking(page: Page) {
     delivery: { ...SHOP, lat: null, lng: null },
     slot: { id: SLOT_FREE.id, startsAt: SLOT_FREE.startsAt, endsAt: SLOT_FREE.endsAt },
     size: "medium",
+    weightBracket: "w2",
     priceMillimes: PRICES.medium,
     codMillimes: 85500,
     createdAt: new Date().toISOString(),
@@ -339,6 +342,7 @@ test("booking: an expired quote at a new price asks before booking", async ({ pa
         pickupAddressId: HOME.id,
         deliveryAddressId: SHOP.id,
         size: "medium",
+        weightBracket: "w2",
         slotId: null,
         lines: [{ kind: "base", amountMillimes: 9500 }],
         totalMillimes: 9500,

@@ -93,6 +93,45 @@ describe.skipIf(!hasDb)("zones, price tables, prices and slots (#99)", () => {
     expect(await pgCode(insert(zoneA, "00000000-0000-0000-0000-000000000000", "small", 1))).toMatchObject({ code: "23503" });
   });
 
+  it("prices: one per zone pair, size and weight bracket; old rows read w2 (#466)", async () => {
+    const table = await priceTable("draft");
+    const insert = (size: string, weight: string | null, amount: number) =>
+      weight === null
+        ? q("insert into prices (price_table_id, from_zone_id, to_zone_id, size, amount_millimes) values ($1, $2, $3, $4, $5)", [
+            table,
+            zoneA,
+            zoneB,
+            size,
+            amount,
+          ])
+        : q(
+            "insert into prices (price_table_id, from_zone_id, to_zone_id, size, weight_bracket, amount_millimes) values ($1, $2, $3, $4, $5, $6)",
+            [table, zoneA, zoneB, size, weight, amount],
+          );
+    await insert("small", null, 7000); // written as before #466
+    expect(await pgCode(insert("small", "w2", 7100))).toMatchObject({ code: "23505", constraint: "prices_pkey" });
+    await insert("small", "w5", 8000);
+    await insert("small", "w20", 13_000);
+    expect(await pgCode(insert("small", "W 5", 1))).toMatchObject({ constraint: "prices_weight_bracket_format" });
+    const { rows } = await q(
+      "select weight_bracket, amount_millimes from prices where price_table_id = $1 order by amount_millimes",
+      [table],
+    );
+    // Quotes and orders made before #466 read the lightest bracket too.
+    const defaults = await q(
+      "select table_name, column_default from information_schema.columns where column_name = 'weight_bracket' and table_name in ('quotes', 'orders') order by table_name",
+    );
+    expect(defaults.rows).toEqual([
+      { table_name: "orders", column_default: "'w2'::text" },
+      { table_name: "quotes", column_default: "'w2'::text" },
+    ]);
+    expect(rows).toEqual([
+      { weight_bracket: "w2", amount_millimes: 7000 },
+      { weight_bracket: "w5", amount_millimes: 8000 },
+      { weight_bracket: "w20", amount_millimes: 13_000 },
+    ]);
+  });
+
   it("overbooking is impossible via constraint, even with concurrent bookings", async () => {
     const id = await slot(3, 8);
     expect(await pgCode(q("update slots set booked = 4 where id = $1", [id]))).toMatchObject({

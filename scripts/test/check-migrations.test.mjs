@@ -125,6 +125,14 @@ const LABELLED_ON_MAIN = {
       text: 'ALTER TABLE "shop_api_keys" DROP CONSTRAINT IF EXISTS "shop_api_keys_scopes_valid";--> statement-breakpoint',
     },
   ],
+  // #466: the prices primary key gains weight_bracket (old key dropped, wider key added in
+  // the same DO block). No data lost: every row is still unique under the wider key.
+  "0031_weight_brackets.sql": [
+    {
+      rule: "DROP",
+      text: 'ALTER TABLE "prices" DROP CONSTRAINT IF EXISTS "prices_pkey";',
+    },
+  ],
 };
 
 describe("existing migrations on main", () => {

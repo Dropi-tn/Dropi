@@ -3593,10 +3593,17 @@ components:
     ParcelSize:
       type: string
       enum: [small, medium, large]
+    WeightBracket:
+      type: string
+      enum: [w2, w5, w10, w20]
+      description: >-
+        Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to
+        10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and
+        quotes made before weight brackets existed read `w2`.
     PriceCell:
       type: object
       additionalProperties: false
-      required: [from, to, size, amountMillimes]
+      required: [from, to, size, weightBracket, amountMillimes]
       properties:
         from:
           type: string
@@ -3608,6 +3615,8 @@ components:
           pattern: "^[a-z0-9-]{1,40}$"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         amountMillimes:
           type: integer
           minimum: 0
@@ -3868,6 +3877,13 @@ components:
           pattern: "^[a-z0-9-]{1,40}$"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          allOf:
+            - $ref: "#/components/schemas/WeightBracket"
+          default: w2
+          description: >-
+            The parcel's weight bracket (#466). Optional for one release so clients built before
+            weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg).
         slotId:
           type: string
           pattern: "^[0-9]{1,15}$"
@@ -4325,7 +4341,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes, pickupFeeMillimes]
+        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, weightBracket, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes, pickupFeeMillimes]
       properties:
         id:
           type: string
@@ -4352,6 +4368,8 @@ components:
             - type: "null"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         priceMillimes:
           type: integer
           description: Delivery price in millimes, fixed at booking.
@@ -4432,7 +4450,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, weightBracket, priceMillimes, codMillimes, createdAt, updatedAt, payer]
       properties:
         id:
           type: string
@@ -4461,6 +4479,8 @@ components:
             - type: "null"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         priceMillimes:
           type: integer
         codMillimes:
@@ -4748,7 +4768,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, pickupZoneCode, deliveryZoneCode, pickupAddressId, deliveryAddressId, size, slotId, lines, totalMillimes, expiresAt, createdAt]
+        [id, pickupZoneCode, deliveryZoneCode, pickupAddressId, deliveryAddressId, size, weightBracket, slotId, lines, totalMillimes, expiresAt, createdAt]
       properties:
         id:
           type: string
@@ -4765,6 +4785,8 @@ components:
           format: uuid
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         slotId:
           type: [string, "null"]
         lines:
@@ -4858,13 +4880,15 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, size, totalMillimes, expiresAt, createdAt]
+            required: [id, size, weightBracket, totalMillimes, expiresAt, createdAt]
             properties:
               id:
                 type: string
                 format: uuid
               size:
                 $ref: "#/components/schemas/ParcelSize"
+              weightBracket:
+                $ref: "#/components/schemas/WeightBracket"
               totalMillimes:
                 type: integer
               expiresAt:
