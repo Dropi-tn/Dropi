@@ -232,6 +232,13 @@
       "when": 1797700073998,
       "tag": "0032_email_deliveries",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797700222288,
+      "tag": "0033_email_unsubscribe_tokens",
+      "breakpoints": true
     }
   ]
 }

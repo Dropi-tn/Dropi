@@ -62,6 +62,60 @@ Request body (`application/json`, required): [ClientErrorReport](#clienterrorrep
 | 400 | Invalid report (`code: validation_failed`) | [ApiError](#apierror) (`application/json`) |
 | 429 | More than 30 reports an hour from one IP address. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/email/unsubscribe`
+
+Redirect a GET of the one-click URL to the unsubscribe page.
+
+For mail clients that open the `List-Unsubscribe` URL with GET instead of the RFC 8058 one-click POST (#229): answers 303 to `/u/<token>`, which shows the status and asks before unsubscribing. Changes nothing. A missing or malformed token goes to `/u/`, which says the link is not valid.
+
+- Operation: `openEmailUnsubscribePage` · Tag: email · Auth: none
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `t` | query | string | no | The token from the `List-Unsubscribe` URL.; max length `64` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 303 | Redirect to the unsubscribe page | — |
+
+### `POST /api/email/unsubscribe`
+
+Stop optional emails, with the token from an email's unsubscribe link.
+
+No sign-in: the random 256-bit token from the link is the credential (#229). Postgres keeps its SHA-256; the token itself only until the email is handed to the mail queue. Outside `/v1` on purpose, like `/client-errors`: mail providers send the one-click unsubscribe themselves (RFC 8058, from the email's `List-Unsubscribe` header) and can't carry an App Check token. Two callers. The unsubscribe page `/u/<token>` sends the token in the JSON body, so request logs never hold it. A mail provider POSTs to the header's URL with the token in `t` and the form body `List-Unsubscribe=One-Click`, which is ignored. The app's logs keep the path only; Cloud Run's and Hosting's request logs keep the full URL. Unsubscribing a waitlist signup deletes every waitlist row of that address (retention register). Idempotent: a used token answers `unsubscribed` again. An unknown or malformed token answers 404 and changes nothing. Transactional emails (receipts, security) are not affected. Rate-limited per IP address.
+
+- Operation: `unsubscribeEmail` · Tag: email · Auth: none
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `t` | query | string | no | The token, from the `List-Unsubscribe` URL (one-click). The page sends it in the body instead.; max length `64` |
+
+Request body (`application/json`): [EmailUnsubscribeInput](#emailunsubscribeinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | Unsubscribed (now or earlier) | [EmailUnsubscribeStatus](#emailunsubscribestatus) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many requests: more than 30 per 10 minutes from one IP address. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/email/unsubscribe/status`
+
+Whether an unsubscribe link is still active, without using it.
+
+Read by the unsubscribe page `/u/<token>` before it shows its button (#229). It never unsubscribes, so a link scanner opening the page changes nothing. The token travels in the body. Answers only the status, nothing about the recipient. An unknown or malformed token answers 404. Rate-limited per IP address, with `POST /email/unsubscribe`.
+
+- Operation: `getEmailUnsubscribeStatus` · Tag: email · Auth: none
+
+Request body (`application/json`, required): [EmailUnsubscribeInput](#emailunsubscribeinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The link's status | [EmailUnsubscribeStatus](#emailunsubscribestatus) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many requests (see `POST /email/unsubscribe`). `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/seller-guide.pdf` **(deprecated)**
 
 Download the anti-returns guide as a PDF.
@@ -1934,6 +1988,18 @@ The recipient's address, name and phone, typed for this order (ADR 0025). Copied
 | `pin` | [AddressPin](#addresspin) \| null | no |  |
 | `recipientName` | string | yes | min length `1`, max length `120` |
 | `recipientPhone` | string | yes | Tunisian number in any common form; stored as E.164.; min length `8`, max length `30` |
+
+### EmailUnsubscribeInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `token` | string | yes | The token from the unsubscribe link (43 characters, base64url).; min length `1`, max length `64` |
+
+### EmailUnsubscribeStatus
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `status` | `active`, `unsubscribed` | yes | `active`: the link would unsubscribe; `unsubscribed`: already done. |
 
 ### ErrorCode
 

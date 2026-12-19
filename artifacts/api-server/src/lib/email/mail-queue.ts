@@ -9,6 +9,8 @@ export type MailDocument = {
   to: string;
   template: { name: string; data: Record<string, unknown> };
   categories?: string[];
+  /** Extra message headers, e.g. `List-Unsubscribe` on optional emails (#229). */
+  headers?: Record<string, string>;
 };
 
 export interface MailQueue {

@@ -39,3 +39,11 @@ where address_sha256 = encode(sha256(convert_to(lower(btrim('<address>')), 'UTF8
 ```
 
 Run it through the usual audited support path, never with the address in a ticket or log.
+
+## Unsubscribe links (#229)
+- **Transactional** emails (receipts, security, something the person just asked for) always go out and carry no unsubscribe link. **Optional** emails (news, reports) each carry their own link, `/u/<token>`, plus `List-Unsubscribe` headers, so mail clients show their own button.
+- A click (page button or the mail client's one-click POST) deletes every waitlist row of that address; queued optional emails to it then end `failed` with `last_error = unsubscribed` and never go out.
+- Someone says the link doesn't work: the page shows "link not found" for an unknown or malformed token. Ask them to open it again from the email (some clients cut long links). There is no way to look a token up from the address, by design.
+- Someone asks to unsubscribe by email instead: delete their waitlist rows through the usual audited support path (the same effect as the link).
+- **Rate limit:** both unsubscribe endpoints allow 30 requests per 10 minutes per IP address. Gmail's and Outlook's one-click POSTs come from their own servers, which many recipients share, so a large send could hit it; the mail client then shows its usual message and the page link still works. Worth revisiting with the monitoring of #231 before larger optional sends.
+- **Where the token is:** only its SHA-256 stays in Postgres once the email is handed over (the relay removes the link and headers from the outbox payload); the Firestore `mail` document keeps it until its 7-day TTL. Cloud Run's and Hosting's request logs record the full one-click URL (`?t=`), not the app's logs.

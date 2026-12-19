@@ -110,6 +110,65 @@ export const ReportClientErrorResponse = zod.void()
 
 
 /**
+ * No sign-in: the random 256-bit token from the link is the credential (#229). Postgres keeps its SHA-256; the token itself only until the email is handed to the mail queue. Outside `/v1` on purpose, like `/client-errors`: mail providers send the one-click unsubscribe themselves (RFC 8058, from the email's `List-Unsubscribe` header) and can't carry an App Check token. Two callers. The unsubscribe page `/u/<token>` sends the token in the JSON body, so request logs never hold it. A mail provider POSTs to the header's URL with the token in `t` and the form body `List-Unsubscribe=One-Click`, which is ignored. The app's logs keep the path only; Cloud Run's and Hosting's request logs keep the full URL. Unsubscribing a waitlist signup deletes every waitlist row of that address (retention register). Idempotent: a used token answers `unsubscribed` again. An unknown or malformed token answers 404 and changes nothing. Transactional emails (receipts, security) are not affected. Rate-limited per IP address.
+ * @summary Stop optional emails, with the token from an email's unsubscribe link
+ */
+export const unsubscribeEmailQueryTMax = 64;
+
+
+
+export const UnsubscribeEmailQueryParams = zod.object({
+  "t": zod.coerce.string().max(unsubscribeEmailQueryTMax).optional().describe('The token, from the `List-Unsubscribe` URL (one-click). The page sends it in the body instead.')
+})
+
+export const unsubscribeEmailBodyTokenMin = 1;
+export const unsubscribeEmailBodyTokenMax = 64;
+
+
+
+export const UnsubscribeEmailBody = zod.object({
+  "token": zod.string().min(unsubscribeEmailBodyTokenMin).max(unsubscribeEmailBodyTokenMax).describe('The token from the unsubscribe link (43 characters, base64url).')
+})
+
+export const UnsubscribeEmailResponse = zod.object({
+  "status": zod.enum(['active', 'unsubscribed']).describe('`active`: the link would unsubscribe; `unsubscribed`: already done.')
+})
+
+
+/**
+ * For mail clients that open the `List-Unsubscribe` URL with GET instead of the RFC 8058 one-click POST (#229): answers 303 to `/u/<token>`, which shows the status and asks before unsubscribing. Changes nothing. A missing or malformed token goes to `/u/`, which says the link is not valid.
+ * @summary Redirect a GET of the one-click URL to the unsubscribe page
+ */
+export const openEmailUnsubscribePageQueryTMax = 64;
+
+
+
+export const OpenEmailUnsubscribePageQueryParams = zod.object({
+  "t": zod.coerce.string().max(openEmailUnsubscribePageQueryTMax).optional().describe('The token from the `List-Unsubscribe` URL.')
+})
+
+export const OpenEmailUnsubscribePageResponse = zod.void()
+
+
+/**
+ * Read by the unsubscribe page `/u/<token>` before it shows its button (#229). It never unsubscribes, so a link scanner opening the page changes nothing. The token travels in the body. Answers only the status, nothing about the recipient. An unknown or malformed token answers 404. Rate-limited per IP address, with `POST /email/unsubscribe`.
+ * @summary Whether an unsubscribe link is still active, without using it
+ */
+export const getEmailUnsubscribeStatusBodyTokenMin = 1;
+export const getEmailUnsubscribeStatusBodyTokenMax = 64;
+
+
+
+export const GetEmailUnsubscribeStatusBody = zod.object({
+  "token": zod.string().min(getEmailUnsubscribeStatusBodyTokenMin).max(getEmailUnsubscribeStatusBodyTokenMax).describe('The token from the unsubscribe link (43 characters, base64url).')
+})
+
+export const GetEmailUnsubscribeStatusResponse = zod.object({
+  "status": zod.enum(['active', 'unsubscribed']).describe('`active`: the link would unsubscribe; `unsubscribed`: already done.')
+})
+
+
+/**
  * Deprecated (#126): the landing page no longer links to it. Each download is logged (`event: deprecated_use`, `feature: seller_guide`) to measure remaining use before the endpoint is removed in a later, announced step (E1).
  * @deprecated
  * @summary Download the anti-returns guide as a PDF

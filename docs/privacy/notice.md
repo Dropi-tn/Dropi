@@ -64,7 +64,7 @@ Nous ne vendons pas vos données et ne les utilisons pas pour de la publicité.
 
 Vos données sont donc hébergées dans l'Union européenne. Ce transfert hors de Tunisie fait l'objet des démarches requises auprès de l'INPDP.
 
-**Vos droits.** Conformément à la loi organique n° 2004-63 du 27 juillet 2004 portant sur la protection des données à caractère personnel, vous pouvez accéder à vos données, les faire rectifier, vous opposer à leur traitement et retirer votre consentement à tout moment. Dans les réglages de votre compte, vous pouvez **télécharger vos données** et **supprimer votre compte**. Chaque e-mail contient un lien de désinscription. Un destinataire peut aussi nous écrire au sujet d'un colis qu'il a reçu. Pour toute demande : [E-MAIL DE CONTACT]. Nous répondons dans un délai d'un mois. Vous pouvez aussi saisir l'Instance nationale de protection des données personnelles (INPDP).
+**Vos droits.** Conformément à la loi organique n° 2004-63 du 27 juillet 2004 portant sur la protection des données à caractère personnel, vous pouvez accéder à vos données, les faire rectifier, vous opposer à leur traitement et retirer votre consentement à tout moment. Dans les réglages de votre compte, vous pouvez **télécharger vos données** et **supprimer votre compte**. Chaque e-mail facultatif (nouvelles, rapports) contient un lien de désinscription, utilisable sans vous connecter ; les e-mails liés à vos colis ou à votre compte (reçus, sécurité) n'en ont pas, car ils sont nécessaires au service. Un destinataire peut aussi nous écrire au sujet d'un colis qu'il a reçu. Pour toute demande : [E-MAIL DE CONTACT]. Nous répondons dans un délai d'un mois. Vous pouvez aussi saisir l'Instance nationale de protection des données personnelles (INPDP).
 
 **Sécurité.** Les échanges sont chiffrés (HTTPS), l'accès aux données est limité aux personnes qui en ont besoin, et les actions sensibles sont journalisées.
 
@@ -122,7 +122,7 @@ Vos données sont donc hébergées dans l'Union européenne. Ce transfert hors d
 
 وبالتالي فإن معطياتك مستضافة في الاتحاد الأوروبي. ويخضع هذا النقل خارج تونس للإجراءات المطلوبة لدى الهيئة الوطنية لحماية المعطيات الشخصية.
 
-**حقوقك.** وفقًا للقانون الأساسي عدد 63 لسنة 2004 المؤرخ في 27 جويلية 2004 المتعلق بحماية المعطيات الشخصية، يحق لك النفاذ إلى معطياتك، وطلب تصحيحها، والاعتراض على معالجتها، وسحب موافقتك في أي وقت. يمكنك من إعدادات حسابك **تنزيل معطياتك** و**حذف حسابك**. تتضمّن كل رسالة إلكترونية رابطًا لإلغاء الاشتراك. ويمكن للمُرسَل إليه أيضًا مراسلتنا بشأن طرد تلقّاه. لأي طلب: [البريد الإلكتروني للاتصال]. نجيب في أجل لا يتجاوز شهرًا واحدًا. كما يمكنك تقديم شكوى إلى الهيئة الوطنية لحماية المعطيات الشخصية.
+**حقوقك.** وفقًا للقانون الأساسي عدد 63 لسنة 2004 المؤرخ في 27 جويلية 2004 المتعلق بحماية المعطيات الشخصية، يحق لك النفاذ إلى معطياتك، وطلب تصحيحها، والاعتراض على معالجتها، وسحب موافقتك في أي وقت. يمكنك من إعدادات حسابك **تنزيل معطياتك** و**حذف حسابك**. تتضمّن كل رسالة إلكترونية اختيارية (الأخبار، التقارير) رابطًا لإلغاء الاشتراك يمكن استعماله دون تسجيل الدخول؛ أمّا الرسائل المتعلّقة بطرودك أو بحسابك (الإيصالات، الأمان) فلا تتضمّنه لأنها ضرورية للخدمة. ويمكن للمُرسَل إليه أيضًا مراسلتنا بشأن طرد تلقّاه. لأي طلب: [البريد الإلكتروني للاتصال]. نجيب في أجل لا يتجاوز شهرًا واحدًا. كما يمكنك تقديم شكوى إلى الهيئة الوطنية لحماية المعطيات الشخصية.
 
 **الأمن.** المبادلات مشفّرة (HTTPS)، والنفاذ إلى المعطيات مقتصر على الأشخاص الذين يحتاجون إليها، وتُسجَّل العمليات الحساسة.
 
@@ -180,7 +180,7 @@ We do not sell your data or use it for advertising.
 
 Your data is therefore hosted in the European Union. This transfer outside Tunisia is subject to the required steps with the INPDP.
 
-**Your rights.** Under Organic Law No. 2004-63 of 27 July 2004 on the protection of personal data, you can access your data, have it corrected, object to its processing and withdraw your consent at any time. In your account settings you can **download your data** and **delete your account**. Every email has an unsubscribe link. A recipient can also write to us about a parcel they received. For any request: [CONTACT EMAIL]. We reply within one month. You can also complain to the national personal data protection authority (INPDP).
+**Your rights.** Under Organic Law No. 2004-63 of 27 July 2004 on the protection of personal data, you can access your data, have it corrected, object to its processing and withdraw your consent at any time. In your account settings you can **download your data** and **delete your account**. Every optional email (news, reports) has an unsubscribe link that works without signing in; emails about your parcels or your account (receipts, security) don't, because the service needs them. A recipient can also write to us about a parcel they received. For any request: [CONTACT EMAIL]. We reply within one month. You can also complain to the national personal data protection authority (INPDP).
 
 **Security.** Traffic is encrypted (HTTPS), access to data is limited to the people who need it, and sensitive actions are logged.
 

@@ -1172,6 +1172,31 @@ export interface CashReport {
   bySender: CashReportBySenderItem[];
 }
 
+export interface EmailUnsubscribeInput {
+  /**
+     * The token from the unsubscribe link (43 characters, base64url).
+     * @minLength 1
+     * @maxLength 64
+     */
+  token: string;
+}
+
+/**
+ * `active`: the link would unsubscribe; `unsubscribed`: already done.
+ */
+export type EmailUnsubscribeStatusStatus = typeof EmailUnsubscribeStatusStatus[keyof typeof EmailUnsubscribeStatusStatus];
+
+
+export const EmailUnsubscribeStatusStatus = {
+  active: 'active',
+  unsubscribed: 'unsubscribed',
+} as const;
+
+export interface EmailUnsubscribeStatus {
+  /** `active`: the link would unsubscribe; `unsubscribed`: already done. */
+  status: EmailUnsubscribeStatusStatus;
+}
+
 export interface TrackingLookupInput {
   /**
      * The token from the tracking link (22 characters, base64url).
@@ -1872,6 +1897,22 @@ export type CursorParameter = string;
  * Client-generated UUID; repeats return the stored response (ADR 0006).
  */
 export type IdempotencyKeyParameter = string;
+
+export type UnsubscribeEmailParams = {
+  /**
+   * The token, from the `List-Unsubscribe` URL (one-click). The page sends it in the body instead.
+   * @maxLength 64
+   */
+  t?: string;
+};
+
+export type OpenEmailUnsubscribePageParams = {
+  /**
+   * The token from the `List-Unsubscribe` URL.
+   * @maxLength 64
+   */
+  t?: string;
+};
 
 export type ListSlotsParams = {
   /**
