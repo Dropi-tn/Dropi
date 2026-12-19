@@ -7,19 +7,22 @@
 -- active or archived it is never edited here; a correction is a new table (new name).
 --
 -- Zones = the four governorates of Grand Tunis. Addresses pick their zone (#138); the
--- `pilot_cities` setting opens them for booking (docs/runbooks/go-live.md).
+-- `pilot_cities` setting opens them for booking (docs/runbooks/go-live.md). Each zone covers
+-- its own governorate (`zones.governorates`, #490, by the exact names TUNISIA_GOVERNORATES
+-- uses: `Manouba`, not `La Manouba`), so a recipient typed in another governorate is refused.
 -- Grid (ADR 0025 §4, accepted starting grid, up to 2 kg): same governorate small 7.000 /
 -- medium 9.000 / large 12.000 TND; another governorate of Grand Tunis +1.000 TND.
 -- Weight brackets are added once #466 is on main. Must equal
 -- artifacts/api-server/test/fixtures/pilot-price-sheet.csv (checked by a test).
 
-insert into zones (code, name_fr, name_ar, name_en, sort_order) values
-  ('tunis', 'Tunis', 'تونس', 'Tunis', 10),
-  ('ariana', 'Ariana', 'أريانة', 'Ariana', 20),
-  ('ben-arous', 'Ben Arous', 'بن عروس', 'Ben Arous', 30),
-  ('manouba', 'La Manouba', 'منوبة', 'Manouba', 40)
+insert into zones (code, name_fr, name_ar, name_en, sort_order, governorates) values
+  ('tunis', 'Tunis', 'تونس', 'Tunis', 10, '{Tunis}'),
+  ('ariana', 'Ariana', 'أريانة', 'Ariana', 20, '{Ariana}'),
+  ('ben-arous', 'Ben Arous', 'بن عروس', 'Ben Arous', 30, '{"Ben Arous"}'),
+  ('manouba', 'La Manouba', 'منوبة', 'Manouba', 40, '{Manouba}')
 on conflict (code) do update
-  set name_fr = excluded.name_fr, name_ar = excluded.name_ar, name_en = excluded.name_en, sort_order = excluded.sort_order;
+  set name_fr = excluded.name_fr, name_ar = excluded.name_ar, name_en = excluded.name_en, sort_order = excluded.sort_order,
+      governorates = excluded.governorates;
 
 insert into price_tables (name, status, created_by)
 select 'Pilot Grand Tunis 2026-12', 'draft', 'seed #142'

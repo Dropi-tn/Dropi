@@ -64,6 +64,18 @@ describe.skipIf(!hasDb)("pilot pricing seed (#142)", () => {
     expect(sheet).toHaveLength(4 * 4 * 3);
   });
 
+  it("each zone covers its own governorate (#490)", async () => {
+    const { rows } = await q<{ code: string; governorates: string[] }>(
+      "select code, governorates from zones where code in ('tunis', 'ariana', 'ben-arous', 'manouba') order by sort_order",
+    );
+    expect(rows).toEqual([
+      { code: "tunis", governorates: ["Tunis"] },
+      { code: "ariana", governorates: ["Ariana"] },
+      { code: "ben-arous", governorates: ["Ben Arous"] },
+      { code: "manouba", governorates: ["Manouba"] },
+    ]);
+  });
+
   it("creates a draft, and never rewrites a table once it is active", async () => {
     expect((await q<{ status: string }>("select status from price_tables where name = $1", [TABLE])).rows[0].status).toBe(
       "draft",
