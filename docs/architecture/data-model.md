@@ -62,6 +62,12 @@ Generic transactional outbox for emails, SMS and outbound webhooks: the side eff
 
 Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE status = 'pending' AND next_attempt_at <= now() ... FOR UPDATE SKIP LOCKED`). Enqueue with `enqueueOutbox(tx, { kind, dedupeKey, payload })` (`artifacts/api-server/src/lib/outbox/`) inside the business transaction; a duplicate key returns `{ enqueued: false }` without aborting the transaction. Workers, retry policy and purge of sent rows belong to the consuming issues (#164 SMS, #194 webhooks, email relay #226) and to the retention job (#115). SMS rows (#164): payload `{orderId, event, audience}` (no phone or text), plus `providerMessageId` once sent; `processing` rows older than 15 minutes end `failed` (`unknown_outcome`), never resent.
 
+### `email_deliveries` — `lib/db/src/schema/email-deliveries.ts` (#228, ADR 0011 §1)
+What Trigger Email did with each email the relay handed to the Firestore `mail` queue (`outbox.status = 'sent'` only means handed over). One row per email outbox row: `outbox_id` (primary key, FK to `outbox` **ON DELETE CASCADE**, so it follows the outbox's retention), `state` (`pending`, `retrying`, `delivered`, `failed`, `unknown`), `smtp_attempts` (`delivery.attempts`), `retries_requested`, `error_class` (`transient`, `recipient`, `rejected`, `lease_expired`, `missing`, `unknown`), `smtp_code` (`5.1.1` or `550`), `message_id` (the provider's), `checked_at`, `final_at` (set once the outcome is final; partial index `email_deliveries_open_idx` on open rows). **No error text**: the extension's can quote the address. Written by `runEmailDeliverySync()` in the 30-minute `outboxSweep`, which also writes `RETRY` on the mail document for transient failures (at most 5 sends) and never retries a lease expiry.
+
+### `email_suppressions` — `lib/db/src/schema/email-suppressions.ts` (#228)
+Addresses not to send to again: `address_sha256` (primary key, SHA-256 of the trimmed, lower-cased address, CHECK 64 hex characters), `reason` (`bounce`), `smtp_code`, `outbox_id` (the failed email, no FK), `created_at`. Added on a permanent recipient failure (SMTP 5.1.x, 5.2.1, all recipients rejected); the relay checks every recipient against it and fails a match with `last_error = suppressed` without handing it over. Never the address itself (retention register).
+
 ### `users` — `lib/db/src/schema/users.ts` (#95, ADR 0007)
 | Column | Type | Notes |
 |---|---|---|

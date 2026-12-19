@@ -17,6 +17,7 @@ Single source of truth for how Dropi is built. It describes the **implemented** 
 | [../firebase-deployment.md](../firebase-deployment.md) | Deployment runbook (setup, rollback, troubleshooting) |
 | [../runbooks/secret-rotation.md](../runbooks/secret-rotation.md) | Rotating the database credentials |
 | [../runbooks/backup.md](../runbooks/backup.md) | Nightly database backup: setup, failures, restore |
+| [../runbooks/email.md](../runbooks/email.md) | Email delivery outcomes, retries and suppression (#228) |
 | [../runbooks/pilot-ops.md](../runbooks/pilot-ops.md) | Pilot operations: daily routine, assignment, failed attempts and returns, cash handover, courier vetting, escalation |
 | [../runbooks/shop-payouts.md](../runbooks/shop-payouts.md) | Shop cash-on-delivery statements and recording payouts in the ledger (#192) |
 | [../runbooks/go-live.md](../runbooks/go-live.md) | Pilot go-live checklist, evidence and sign-off (#172) |
