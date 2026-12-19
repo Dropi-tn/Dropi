@@ -46,8 +46,10 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await page.goto("/app");
   await cta.click();
   const next = page.getByRole("button", { name: t("book.next") });
+  await page.getByLabel(t("account.nameLabel")).fill("Moi E2E");
+  await page.getByRole("button", { name: t("account.nameSave") }).click();
+  await expect(page.getByText(t("book.needName"))).toHaveCount(0);
 
-  // Addresses.
   // My own address (the only one of this user).
   const own = page
     .getByRole("radiogroup", { name: t("book.from") })

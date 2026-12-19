@@ -69,6 +69,7 @@ Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE 
 | `firebase_uid` | text, **unique**, not null | Firebase Auth uid (the token's `sub`) |
 | `phone_e164` | text, **unique**, nullable | from the verified token, never from a request body; CHECK E.164 format; NULL once anonymised |
 | `lang` | text, nullable | `fr`, `ar` or `en` (CHECK) |
+| `name` | text, nullable | the account holder's name, given once (#496, migration `0031_user_name`); CHECK 1–120 characters after trim; copied into each new order's `pickup.recipientName` (the label when null); NULL once anonymised |
 | `created_at`, `updated_at` | timestamptz | |
 | `deleted_at` | timestamptz, nullable | set by account deletion (#165); a deleted user is refused by the API |
 | `tokens_valid_after` | timestamptz, nullable | session revocation (#97): ID tokens with `auth_time` at or before it are refused (401 `session_revoked`); whole seconds, never moved backwards |
