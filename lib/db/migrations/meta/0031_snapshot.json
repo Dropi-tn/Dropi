@@ -1,5 +1,5 @@
 {
-  "id": "5cb6f461-7714-492e-9bc2-e033c4695a35",
+  "id": "239e7d99-de54-4d7c-98df-eec199260472",
   "prevId": "5a0112e7-8def-4883-98f5-a45176a80698",
   "version": "7",
   "dialect": "postgresql",
@@ -360,6 +360,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -417,6 +423,10 @@
         "users_lang_check": {
           "name": "users_lang_check",
           "value": "\"users\".\"lang\" in ('fr', 'ar', 'en')"
+        },
+        "users_name_length": {
+          "name": "users_name_length",
+          "value": "\"users\".\"name\" is null or char_length(btrim(\"users\".\"name\")) between 1 and 120"
         }
       },
       "isRLSEnabled": false
@@ -4151,157 +4161,6 @@
         "courier_cash_closes_two_people": {
           "name": "courier_cash_closes_two_people",
           "value": "\"courier_cash_closes\".\"confirmed_by\" is null or \"courier_cash_closes\".\"confirmed_by\" <> \"courier_cash_closes\".\"declared_by\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.email_deliveries": {
-      "name": "email_deliveries",
-      "schema": "",
-      "columns": {
-        "outbox_id": {
-          "name": "outbox_id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "smtp_attempts": {
-          "name": "smtp_attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "retries_requested": {
-          "name": "retries_requested",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "error_class": {
-          "name": "error_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "smtp_code": {
-          "name": "smtp_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "message_id": {
-          "name": "message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "final_at": {
-          "name": "final_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "email_deliveries_open_idx": {
-          "name": "email_deliveries_open_idx",
-          "columns": [
-            {
-              "expression": "outbox_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"email_deliveries\".\"final_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "email_deliveries_outbox_id_outbox_id_fk": {
-          "name": "email_deliveries_outbox_id_outbox_id_fk",
-          "tableFrom": "email_deliveries",
-          "tableTo": "outbox",
-          "columnsFrom": ["outbox_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "email_deliveries_attempts_nonnegative": {
-          "name": "email_deliveries_attempts_nonnegative",
-          "value": "\"email_deliveries\".\"smtp_attempts\" >= 0 and \"email_deliveries\".\"retries_requested\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.email_suppressions": {
-      "name": "email_suppressions",
-      "schema": "",
-      "columns": {
-        "address_sha256": {
-          "name": "address_sha256",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "smtp_code": {
-          "name": "smtp_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "outbox_id": {
-          "name": "outbox_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "email_suppressions_sha256_hex": {
-          "name": "email_suppressions_sha256_hex",
-          "value": "\"email_suppressions\".\"address_sha256\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": false

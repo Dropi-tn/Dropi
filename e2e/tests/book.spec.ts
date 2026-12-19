@@ -60,8 +60,21 @@ async function fillRecipient(page: Page) {
   await page.locator("#recipient-landmark").fill(RECIPIENT.landmark);
 }
 
-async function stubBooking(page: Page) {
+async function stubBooking(page: Page, opts: { name?: string | null } = {}) {
   const posted: { key: string | null; body: Record<string, unknown> }[] = [];
+  // The account's name (#496): given already unless a test asks otherwise; a PATCH sets it.
+  let name = opts.name === undefined ? "E2E Sender" : opts.name;
+  await page.route(/\/api\/v1\/me$/, async (route) => {
+    const method = route.request().method();
+    if (method === "PATCH") {
+      const body = route.request().postDataJSON() as { name?: string | null };
+      if (body.name !== undefined) name = body.name;
+    }
+    // POST too: the sign-in puts its answer in the cache as the account (finish-sign-in.ts).
+    if (method !== "GET" && method !== "PATCH" && method !== "POST") return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), name } });
+  });
   await page.route("**/api/v1/config", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), booking: true, maxCodMillimes: 500000 } });
@@ -286,6 +299,37 @@ test("booking: adding a pickup address keeps the recipient typed so far (#491)",
   await expect(next).toBeEnabled();
   await expect(page.locator("#recipient-name")).toHaveValue(RECIPIENT.name);
   await expect(page.locator("#recipient-landmark")).toHaveValue(RECIPIENT.landmark);
+  await next.click();
+  await expect(page.getByRole("heading", { name: t("book.step.size") })).toBeFocused();
+});
+
+test("booking: asks the sender's name once before the first booking (#496)", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await stubBooking(page, { name: null });
+  await signIn(page, lang);
+  await page.getByRole("link", { name: t("book.cta") }).click();
+  await expect(page.getByText(t("book.needName"))).toBeVisible();
+  const next = page.getByRole("button", { name: t("book.next") });
+  await pick(
+    page
+      .getByRole("radiogroup", { name: t("book.from") })
+      .getByRole("radio")
+      .nth(0),
+  );
+  await fillRecipient(page);
+  await expect(next).toBeDisabled(); // no name yet
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-book-name-${lang}.json`, { body: JSON.stringify(axe.violations, null, 2) });
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  const field = page.getByLabel(t("account.nameLabel"));
+  await page.getByRole("button", { name: t("account.nameSave") }).click();
+  await expect(field).toHaveAttribute("aria-invalid", "true"); // blank is refused
+  await field.fill("  Amel Ben Salah ");
+  await page.getByRole("button", { name: t("account.nameSave") }).click();
+  // Saved: the prompt goes away and the booking continues.
+  await expect(page.getByText(t("book.needName"))).toHaveCount(0);
+  await expect(next).toBeEnabled();
   await next.click();
   await expect(page.getByRole("heading", { name: t("book.step.size") })).toBeFocused();
 });

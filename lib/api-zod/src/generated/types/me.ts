@@ -17,6 +17,11 @@ export interface Me {
      */
   phoneE164: string | null;
   lang: Lang | null;
+  /**
+     * The account holder's name, given once (#496). Copied into each new order's pickup so the courier knows whom to ask for. Null until given.
+     * @nullable
+     */
+  name: string | null;
   roles: RoleGrant[];
   createdAt: Date;
   /** Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. */
