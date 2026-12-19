@@ -259,6 +259,22 @@ describe.skipIf(!hasDb)("optional-email unsubscribe (#229)", () => {
     ]);
   });
 
+  it("redirects a GET of the one-click URL to the page, which asks first", async () => {
+    const to = address("get");
+    const id = await signup(to);
+    await enqueueOptional(`${run}:get`, to, id);
+    const token = await tokenOf(`${run}:get`);
+    const res = await request(app).get(`/api/email/unsubscribe?t=${token}`);
+    expect(res.status).toBe(303);
+    expect(res.headers.location).toBe(`/u/${token}`);
+    expect(await signupsOf(to)).toBe(1); // nothing changed
+    for (const query of ["", "?t=short", "?t=%2F%2Fevil.test"]) {
+      const bad = await request(app).get(`/api/email/unsubscribe${query}`);
+      expect(bad.status).toBe(303);
+      expect(bad.headers.location).toBe("/u/");
+    }
+  });
+
   it("hands an optional email over with its List-Unsubscribe headers", async () => {
     const to = address("headers");
     const id = await signup(to);
@@ -267,6 +283,11 @@ describe.skipIf(!hasDb)("optional-email unsubscribe (#229)", () => {
     const mem = memoryQueue();
     expect((await email.runEmailRelay({ queue: mem.queue, flags: on, dedupeKeyPrefix: `${run}:headers` })).relayed).toBe(1);
     const [doc] = [...mem.docs.values()];
+    // Handed over: the token leaves the outbox payload; Postgres keeps only its hash.
+    const stored = await payload(`${run}:headers`);
+    expect(stored.data).toEqual({ firstName: "Amel" });
+    expect(stored.headers).toBeUndefined();
+    expect(JSON.stringify(stored)).not.toContain(token);
     expect(doc).toMatchObject({
       to,
       categories: ["optional"],

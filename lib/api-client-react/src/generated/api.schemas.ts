@@ -1890,6 +1890,14 @@ export type UnsubscribeEmailParams = {
   t?: string;
 };
 
+export type OpenEmailUnsubscribePageParams = {
+  /**
+   * The token from the `List-Unsubscribe` URL.
+   * @maxLength 64
+   */
+  t?: string;
+};
+
 export type ListSlotsParams = {
   /**
    * Zone code (from GET /v1/zones).

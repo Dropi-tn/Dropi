@@ -54,6 +54,7 @@ const MATRIX: Record<string, Rule> = {
   "POST /client-errors": PUBLIC,
   // Unsubscribe links of optional emails (#229): outside /v1 and public, the token in the
   // email is the credential (mail providers send the one-click POST, no App Check).
+  "GET /email/unsubscribe": PUBLIC,
   "POST /email/unsubscribe": PUBLIC,
   "POST /email/unsubscribe/status": PUBLIC,
   // Shop API (ADR 0020, #193): API keys only.

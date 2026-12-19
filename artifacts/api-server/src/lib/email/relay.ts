@@ -21,7 +21,8 @@ import type { MailDocument, MailQueue } from "./mail-queue";
 // Off unless the `email` flag is on: rows then wait in the outbox. Never logs the payload.
 // A recipient on the suppression list (a hard bounce, #228) is never handed over: the row
 // becomes `failed` with `last_error = suppressed`. An optional email whose recipient has
-// unsubscribed since it was enqueued (#229) becomes `failed` with `last_error = unsubscribed`.
+// unsubscribed since it was enqueued (#229) becomes `failed` with `last_error = unsubscribed`;
+// once one is handed over, its unsubscribe link and headers are removed from the payload.
 //
 // When it runs (ADR 0011 amendment, 2026-12-15): right after the producer's transaction
 // commits (`relayEnqueuedEmails`, for the rows it just enqueued), plus the 30-minute
@@ -214,7 +215,17 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
         );
         await tx
           .update(outboxTable)
-          .set({ status: "sent", attempts, sentAt: now, lastError: null })
+          .set({
+            status: "sent",
+            attempts,
+            sentAt: now,
+            lastError: null,
+            // Handed over: the unsubscribe token (link and headers) leaves Postgres, where only its
+            // hash stays (#229). The mail document keeps it until its 7-day TTL.
+            ...(row.payload.category === "optional"
+              ? { payload: sql`(${outboxTable.payload} #- '{data,unsubscribeUrl}') - 'headers'` }
+              : {}),
+          })
           .where(eq(outboxTable.id, row.id));
         result.relayed++;
       } catch (err) {

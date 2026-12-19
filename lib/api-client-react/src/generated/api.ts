@@ -74,6 +74,7 @@ import type {
   ListSlotsParams,
   Me,
   NotFoundResponse,
+  OpenEmailUnsubscribePageParams,
   OpsCourierList,
   OpsOrderChange,
   OpsOrderList,
@@ -568,7 +569,7 @@ export const getUnsubscribeEmailUrl = (params?: UnsubscribeEmailParams,) => {
 }
 
 /**
- * No sign-in: the random 256-bit token from the link is the credential, and only its SHA-256 is stored (#229). Outside `/v1` on purpose, like `/client-errors`: mail providers send the one-click unsubscribe themselves (RFC 8058, from the email's `List-Unsubscribe` header) and can't carry an App Check token. Two callers. The unsubscribe page `/u/<token>` sends the token in the JSON body, so request logs never hold it. A mail provider POSTs to the header's URL with the token in `t` and the form body `List-Unsubscribe=One-Click`, which is ignored; request logs keep the path, never the query. Unsubscribing a waitlist signup deletes every waitlist row of that address (retention register). Idempotent: a used token answers `unsubscribed` again. An unknown or malformed token answers 404 and changes nothing. Transactional emails (receipts, security) are not affected. Rate-limited per IP address.
+ * No sign-in: the random 256-bit token from the link is the credential (#229). Postgres keeps its SHA-256; the token itself only until the email is handed to the mail queue. Outside `/v1` on purpose, like `/client-errors`: mail providers send the one-click unsubscribe themselves (RFC 8058, from the email's `List-Unsubscribe` header) and can't carry an App Check token. Two callers. The unsubscribe page `/u/<token>` sends the token in the JSON body, so request logs never hold it. A mail provider POSTs to the header's URL with the token in `t` and the form body `List-Unsubscribe=One-Click`, which is ignored. The app's logs keep the path only; Cloud Run's and Hosting's request logs keep the full URL. Unsubscribing a waitlist signup deletes every waitlist row of that address (retention register). Idempotent: a used token answers `unsubscribed` again. An unknown or malformed token answers 404 and changes nothing. Transactional emails (receipts, security) are not affected. Rate-limited per IP address.
  * @summary Stop optional emails, with the token from an email's unsubscribe link
  */
 export const unsubscribeEmail = async (emailUnsubscribeInput?: EmailUnsubscribeInput,
@@ -622,7 +623,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UnsubscribeEmailMutationVariables = {data?: BodyType<EmailUnsubscribeInput>;params?: UnsubscribeEmailParams}
 
     /**
- * No sign-in: the random 256-bit token from the link is the credential, and only its SHA-256 is stored (#229). Outside `/v1` on purpose, like `/client-errors`: mail providers send the one-click unsubscribe themselves (RFC 8058, from the email's `List-Unsubscribe` header) and can't carry an App Check token. Two callers. The unsubscribe page `/u/<token>` sends the token in the JSON body, so request logs never hold it. A mail provider POSTs to the header's URL with the token in `t` and the form body `List-Unsubscribe=One-Click`, which is ignored; request logs keep the path, never the query. Unsubscribing a waitlist signup deletes every waitlist row of that address (retention register). Idempotent: a used token answers `unsubscribed` again. An unknown or malformed token answers 404 and changes nothing. Transactional emails (receipts, security) are not affected. Rate-limited per IP address.
+ * No sign-in: the random 256-bit token from the link is the credential (#229). Postgres keeps its SHA-256; the token itself only until the email is handed to the mail queue. Outside `/v1` on purpose, like `/client-errors`: mail providers send the one-click unsubscribe themselves (RFC 8058, from the email's `List-Unsubscribe` header) and can't carry an App Check token. Two callers. The unsubscribe page `/u/<token>` sends the token in the JSON body, so request logs never hold it. A mail provider POSTs to the header's URL with the token in `t` and the form body `List-Unsubscribe=One-Click`, which is ignored. The app's logs keep the path only; Cloud Run's and Hosting's request logs keep the full URL. Unsubscribing a waitlist signup deletes every waitlist row of that address (retention register). Idempotent: a used token answers `unsubscribed` again. An unknown or malformed token answers 404 and changes nothing. Transactional emails (receipts, security) are not affected. Rate-limited per IP address.
  * @summary Stop optional emails, with the token from an email's unsubscribe link
  */
 export const useUnsubscribeEmail = <TError = ErrorType<ValidationFailedResponse | NotFoundResponse | ApiError>,
@@ -635,6 +636,127 @@ export const useUnsubscribeEmail = <TError = ErrorType<ValidationFailedResponse 
       > => {
       return useMutation(getUnsubscribeEmailMutationOptions(options), queryClient);
     }
+
+export const getOpenEmailUnsubscribePageUrl = (params?: OpenEmailUnsubscribePageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/email/unsubscribe?${stringifiedParams}` : `/api/email/unsubscribe`
+}
+
+/**
+ * For mail clients that open the `List-Unsubscribe` URL with GET instead of the RFC 8058 one-click POST (#229): answers 303 to `/u/<token>`, which shows the status and asks before unsubscribing. Changes nothing. A missing or malformed token goes to `/u/`, which says the link is not valid.
+ * @summary Redirect a GET of the one-click URL to the unsubscribe page
+ */
+export const openEmailUnsubscribePage = async (params?: OpenEmailUnsubscribePageParams, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+
+  return customFetch<unknown>(getOpenEmailUnsubscribePageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getOpenEmailUnsubscribePageQueryKey = (params?: OpenEmailUnsubscribePageParams,) => {
+    return [
+    `/api/email/unsubscribe`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getOpenEmailUnsubscribePageQueryOptions = <TData = Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError = ErrorType<void>>(params?: OpenEmailUnsubscribePageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getOpenEmailUnsubscribePageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof openEmailUnsubscribePage>>> = ({ signal }) => openEmailUnsubscribePage(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type OpenEmailUnsubscribePageQueryResult = NonNullable<Awaited<ReturnType<typeof openEmailUnsubscribePage>>>
+export type OpenEmailUnsubscribePageQueryError = ErrorType<void>
+
+
+/**
+ * For mail clients that open the `List-Unsubscribe` URL with GET instead of the RFC 8058 one-click POST (#229): answers 303 to `/u/<token>`, which shows the status and asks before unsubscribing. Changes nothing. A missing or malformed token goes to `/u/`, which says the link is not valid.
+ * @summary Redirect a GET of the one-click URL to the unsubscribe page
+ */
+export function useOpenEmailUnsubscribePage<TData = Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError = ErrorType<void>>(
+ params: undefined |  OpenEmailUnsubscribePageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof openEmailUnsubscribePage>>,
+          TError,
+          Awaited<ReturnType<typeof openEmailUnsubscribePage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For mail clients that open the `List-Unsubscribe` URL with GET instead of the RFC 8058 one-click POST (#229): answers 303 to `/u/<token>`, which shows the status and asks before unsubscribing. Changes nothing. A missing or malformed token goes to `/u/`, which says the link is not valid.
+ * @summary Redirect a GET of the one-click URL to the unsubscribe page
+ */
+export function useOpenEmailUnsubscribePage<TData = Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError = ErrorType<void>>(
+ params?: OpenEmailUnsubscribePageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof openEmailUnsubscribePage>>,
+          TError,
+          Awaited<ReturnType<typeof openEmailUnsubscribePage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For mail clients that open the `List-Unsubscribe` URL with GET instead of the RFC 8058 one-click POST (#229): answers 303 to `/u/<token>`, which shows the status and asks before unsubscribing. Changes nothing. A missing or malformed token goes to `/u/`, which says the link is not valid.
+ * @summary Redirect a GET of the one-click URL to the unsubscribe page
+ */
+export function useOpenEmailUnsubscribePage<TData = Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError = ErrorType<void>>(
+ params?: OpenEmailUnsubscribePageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For mail clients that open the `List-Unsubscribe` URL with GET instead of the RFC 8058 one-click POST (#229): answers 303 to `/u/<token>`, which shows the status and asks before unsubscribing. Changes nothing. A missing or malformed token goes to `/u/`, which says the link is not valid.
+ * @summary Redirect a GET of the one-click URL to the unsubscribe page
+ */
+export function useOpenEmailUnsubscribePage<TData = Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError = ErrorType<void>>(
+ params?: OpenEmailUnsubscribePageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openEmailUnsubscribePage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getOpenEmailUnsubscribePageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetEmailUnsubscribeStatusUrl = () => {
 

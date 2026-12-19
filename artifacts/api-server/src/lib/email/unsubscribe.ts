@@ -3,16 +3,20 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { db, emailUnsubscribeTokensTable, waitlistSignupsTable } from "@workspace/db";
 
 // Unsubscribe links of optional emails (#229). Each optional email gets a fresh random
-// 256-bit token; Postgres keeps only its SHA-256, so the link can't be forged or rebuilt
-// from a database copy. The token is the credential: no sign-in.
+// 256-bit token, the credential (no sign-in). `email_unsubscribe_tokens` keeps only its
+// SHA-256. The token itself is in the outbox payload (link and headers) until the relay hands
+// the email over, which then removes it; the Firestore `mail` document keeps it until its
+// 7-day TTL, since it is what the provider sends.
 //
 // Two URLs carry it:
 // - the page `/u/<token>`, in the email body. It shows a button and calls
 //   `POST /api/email/unsubscribe` with the token in the body. A link scanner that opens the
 //   page unsubscribes no one;
 // - `/api/email/unsubscribe?t=<token>`, in the `List-Unsubscribe` header, for the mail
-//   client's own button (RFC 8058 one-click POST). Request logs keep the path, never the
-//   query, so the token isn't logged.
+//   client's own button (RFC 8058 one-click POST; a client that opens it with GET is
+//   redirected to the page). The app's logs keep the path only. Cloud Run's and Hosting's own
+//   request logs keep the full URL, so a one-click token can sit there for their 30 days; it
+//   can only unsubscribe, and has usually been used by then.
 
 /** 32 random bytes, base64url: 43 characters. */
 export const UNSUBSCRIBE_TOKEN = /^[A-Za-z0-9_-]{43}$/;

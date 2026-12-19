@@ -62,11 +62,27 @@ Request body (`application/json`, required): [ClientErrorReport](#clienterrorrep
 | 400 | Invalid report (`code: validation_failed`) | [ApiError](#apierror) (`application/json`) |
 | 429 | More than 30 reports an hour from one IP address. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/email/unsubscribe`
+
+Redirect a GET of the one-click URL to the unsubscribe page.
+
+For mail clients that open the `List-Unsubscribe` URL with GET instead of the RFC 8058 one-click POST (#229): answers 303 to `/u/<token>`, which shows the status and asks before unsubscribing. Changes nothing. A missing or malformed token goes to `/u/`, which says the link is not valid.
+
+- Operation: `openEmailUnsubscribePage` · Tag: email · Auth: none
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `t` | query | string | no | The token from the `List-Unsubscribe` URL.; max length `64` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 303 | Redirect to the unsubscribe page | — |
+
 ### `POST /api/email/unsubscribe`
 
 Stop optional emails, with the token from an email's unsubscribe link.
 
-No sign-in: the random 256-bit token from the link is the credential, and only its SHA-256 is stored (#229). Outside `/v1` on purpose, like `/client-errors`: mail providers send the one-click unsubscribe themselves (RFC 8058, from the email's `List-Unsubscribe` header) and can't carry an App Check token. Two callers. The unsubscribe page `/u/<token>` sends the token in the JSON body, so request logs never hold it. A mail provider POSTs to the header's URL with the token in `t` and the form body `List-Unsubscribe=One-Click`, which is ignored; request logs keep the path, never the query. Unsubscribing a waitlist signup deletes every waitlist row of that address (retention register). Idempotent: a used token answers `unsubscribed` again. An unknown or malformed token answers 404 and changes nothing. Transactional emails (receipts, security) are not affected. Rate-limited per IP address.
+No sign-in: the random 256-bit token from the link is the credential (#229). Postgres keeps its SHA-256; the token itself only until the email is handed to the mail queue. Outside `/v1` on purpose, like `/client-errors`: mail providers send the one-click unsubscribe themselves (RFC 8058, from the email's `List-Unsubscribe` header) and can't carry an App Check token. Two callers. The unsubscribe page `/u/<token>` sends the token in the JSON body, so request logs never hold it. A mail provider POSTs to the header's URL with the token in `t` and the form body `List-Unsubscribe=One-Click`, which is ignored. The app's logs keep the path only; Cloud Run's and Hosting's request logs keep the full URL. Unsubscribing a waitlist signup deletes every waitlist row of that address (retention register). Idempotent: a used token answers `unsubscribed` again. An unknown or malformed token answers 404 and changes nothing. Transactional emails (receipts, security) are not affected. Rate-limited per IP address.
 
 - Operation: `unsubscribeEmail` · Tag: email · Auth: none
 
