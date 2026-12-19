@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, like, lte, sql } from "drizzle-orm";
-import { db, emailSuppressionsTable, outboxTable } from "@workspace/db";
+import { db, emailSuppressionsTable, outboxTable, waitlistSignupsTable } from "@workspace/db";
 import type { Flags } from "../flags";
 import { logger } from "../logger";
 import { addressSha256 } from "./address";
@@ -20,7 +20,8 @@ import type { MailDocument, MailQueue } from "./mail-queue";
 // Firestore never pins the claimed rows until the function timeout.
 // Off unless the `email` flag is on: rows then wait in the outbox. Never logs the payload.
 // A recipient on the suppression list (a hard bounce, #228) is never handed over: the row
-// becomes `failed` with `last_error = suppressed`.
+// becomes `failed` with `last_error = suppressed`. An optional email whose recipient has
+// unsubscribed since it was enqueued (#229) becomes `failed` with `last_error = unsubscribed`.
 //
 // When it runs (ADR 0011 amendment, 2026-12-15): right after the producer's transaction
 // commits (`relayEnqueuedEmails`, for the rows it just enqueued), plus the 30-minute
@@ -49,15 +50,34 @@ export type EmailRelayOptions = {
   stopOnTimeout?: boolean;
 };
 
-export type EmailRelayResult = { disabled: boolean; relayed: number; retried: number; failed: number; suppressed: number };
+export type EmailRelayResult = {
+  disabled: boolean;
+  relayed: number;
+  retried: number;
+  failed: number;
+  suppressed: number;
+  unsubscribed: number;
+};
 
 function toMailDocument(payload: Record<string, unknown>): MailDocument | null {
-  const { to, template, data, category } = payload;
+  const { to, template, data, category, headers } = payload;
   if (typeof to !== "string" || to === "" || typeof template !== "string" || template === "") return null;
   if (typeof data !== "object" || data === null || Array.isArray(data)) return null;
   const doc: MailDocument = { to, template: { name: template, data: data as Record<string, unknown> } };
   if (typeof category === "string") doc.categories = [category];
+  if (headers !== undefined) {
+    if (typeof headers !== "object" || headers === null || Array.isArray(headers)) return null;
+    if (!Object.values(headers).every((v) => typeof v === "string")) return null;
+    doc.headers = headers as Record<string, string>;
+  }
   return doc;
+}
+
+/** The waitlist signup an optional email can unsubscribe (#229); null when it has none. */
+function optionalRecipient(payload: Record<string, unknown>): number | null {
+  if (payload.category !== "optional") return null;
+  const id = (payload.recipient as { waitlistSignupId?: unknown } | undefined)?.waitlistSignupId;
+  return typeof id === "number" && Number.isInteger(id) ? id : null;
 }
 
 /** The `mail` document id: the outbox id plus its creation time, so it can't repeat. */
@@ -86,7 +106,7 @@ function errorCode(err: unknown): string {
 }
 
 export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRelayResult> {
-  const result: EmailRelayResult = { disabled: false, relayed: 0, retried: 0, failed: 0, suppressed: 0 };
+  const result: EmailRelayResult = { disabled: false, relayed: 0, retried: 0, failed: 0, suppressed: 0, unsubscribed: 0 };
   if (!options.flags.email) return { ...result, disabled: true };
   const now = options.now ?? new Date();
   // Due by the database clock unless a time is given (next_attempt_at has microseconds).
@@ -125,6 +145,18 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
       const to = row.payload.to;
       if (typeof to === "string") hashOf.set(row.id, addressSha256(to));
     }
+    // Optional emails whose recipient is still subscribed (#229): the waitlist row exists.
+    const signupIds = [...new Set(due.map((row) => optionalRecipient(row.payload)).filter((id): id is number => id !== null))];
+    const subscribed = new Set(
+      signupIds.length === 0
+        ? []
+        : (
+            await tx
+              .select({ id: waitlistSignupsTable.id })
+              .from(waitlistSignupsTable)
+              .where(inArray(waitlistSignupsTable.id, signupIds))
+          ).map((r) => r.id),
+    );
     const hashes = [...new Set(hashOf.values())];
     const suppressed = new Set(
       hashes.length === 0
@@ -149,6 +181,21 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
           .where(eq(outboxTable.id, row.id));
         result.suppressed++;
         continue;
+      }
+      // An optional email with no recipient to unsubscribe, or one who has unsubscribed, never goes out.
+      if (row.payload.category === "optional") {
+        const signupId = optionalRecipient(row.payload);
+        if (signupId === null || !subscribed.has(signupId)) {
+          await tx
+            .update(outboxTable)
+            .set({ status: "failed", attempts, lastError: signupId === null ? "invalid_payload" : "unsubscribed" })
+            .where(eq(outboxTable.id, row.id));
+          if (signupId === null) {
+            result.failed++;
+            failedIds.push(row.id);
+          } else result.unsubscribed++;
+          continue;
+        }
       }
       const doc = toMailDocument(row.payload);
       if (!doc) {
@@ -190,7 +237,9 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
     }
   });
 
-  if (result.relayed + result.retried + result.failed + result.suppressed > 0) logger.info({ ...result }, "email relay");
+  if (result.relayed + result.retried + result.failed + result.suppressed + result.unsubscribed > 0) {
+    logger.info({ ...result }, "email relay");
+  }
   // A permanent failure is an error, so the error-log alert fires (ids only, never the payload).
   if (failedIds.length > 0) logger.error({ outboxIds: failedIds }, "email relay: emails failed permanently");
   return result;

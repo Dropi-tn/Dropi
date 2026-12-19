@@ -23,6 +23,7 @@ import {
   tokenFromPath,
   type LoadProblem,
 } from "./logic";
+import { h } from "../shared/dom";
 import "./tracking.css";
 
 // Recipient tracking page /t/:token (#162, ADR 0023): plain DOM, no React, no Firebase
@@ -90,25 +91,6 @@ async function activate(lang: Lang) {
   document.documentElement.lang = lang;
   document.documentElement.dir = dirOf(lang);
   document.title = t("pageTitle");
-}
-
-// --- DOM helpers -------------------------------------------------------------
-
-type Attrs = Record<string, string | boolean | undefined>;
-type Child = Node | string | null | false | undefined;
-
-function h(tag: string, attrs: Attrs = {}, ...children: Child[]): HTMLElement {
-  const el = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    if (value === undefined || value === false) continue;
-    if (key === "class") el.className = String(value);
-    else el.setAttribute(key, value === true ? "" : value);
-  }
-  for (const child of children) {
-    if (child === null || child === false || child === undefined) continue;
-    el.append(typeof child === "string" ? document.createTextNode(child) : child);
-  }
-  return el;
 }
 
 const time = (iso: string) => formatDateTime(new Date(iso), state.lang, { dateStyle: "medium", timeStyle: "short" });

@@ -14,6 +14,8 @@ tags:
     description: Dropi waitlist signups and seller guide
   - name: monitoring
     description: Browser error reports from the landing page and the web apps (#197)
+  - name: email
+    description: Unsubscribing from optional emails, without signing in (#229)
   - name: shops
     description: Shop settings for shop members, such as API keys (#193)
   - name: shop-api
@@ -143,6 +145,93 @@ paths:
         "429":
           description: >-
             More than 30 reports an hour from one IP address. `code: rate_limited`, with a
+            `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /email/unsubscribe:
+    post:
+      operationId: unsubscribeEmail
+      tags: [email]
+      summary: Stop optional emails, with the token from an email's unsubscribe link
+      description: >-
+        No sign-in: the random 256-bit token from the link is the credential, and only its
+        SHA-256 is stored (#229). Outside `/v1` on purpose, like `/client-errors`: mail
+        providers send the one-click unsubscribe themselves (RFC 8058, from the email's
+        `List-Unsubscribe` header) and can't carry an App Check token. Two callers. The
+        unsubscribe page `/u/<token>` sends the token in the JSON body, so request logs never
+        hold it. A mail provider POSTs to the header's URL with the token in `t` and the form
+        body `List-Unsubscribe=One-Click`, which is ignored; request logs keep the path, never
+        the query. Unsubscribing a waitlist signup deletes every waitlist row of that address
+        (retention register). Idempotent: a used token answers `unsubscribed` again. An
+        unknown or malformed token answers 404 and changes nothing. Transactional emails
+        (receipts, security) are not affected. Rate-limited per IP address.
+      security: []
+      parameters:
+        - name: t
+          in: query
+          required: false
+          description: The token, from the `List-Unsubscribe` URL (one-click). The page sends it in the body instead.
+          schema:
+            type: string
+            maxLength: 64
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailUnsubscribeInput"
+      responses:
+        "200":
+          description: Unsubscribed (now or earlier)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailUnsubscribeStatus"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: >-
+            Too many requests: more than 30 per 10 minutes from one IP address. `code:
+            rate_limited`, with a `Retry-After` header.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /email/unsubscribe/status:
+    post:
+      operationId: getEmailUnsubscribeStatus
+      tags: [email]
+      summary: Whether an unsubscribe link is still active, without using it
+      description: >-
+        Read by the unsubscribe page `/u/<token>` before it shows its button (#229). It never
+        unsubscribes, so a link scanner opening the page changes nothing. The token travels in
+        the body. Answers only the status, nothing about the recipient. An unknown or malformed
+        token answers 404. Rate-limited per IP address, with `POST /email/unsubscribe`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailUnsubscribeInput"
+      responses:
+        "200":
+          description: The link's status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailUnsubscribeStatus"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: >-
+            Too many requests (see `POST /email/unsubscribe`). `code: rate_limited`, with a
             `Retry-After` header.
           content:
             application/json:
@@ -4242,6 +4331,25 @@ components:
     OrderStatus:
       type: string
       enum: [booked, assigned, picked_up, in_transit, delivered, failed_attempt, returned, cancelled]
+    EmailUnsubscribeInput:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The token from the unsubscribe link (43 characters, base64url).
+    EmailUnsubscribeStatus:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [active, unsubscribed]
+          description: "`active`: the link would unsubscribe; `unsubscribed`: already done."
     TrackingLookupInput:
       type: object
       additionalProperties: false

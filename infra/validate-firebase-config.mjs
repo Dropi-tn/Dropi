@@ -64,6 +64,7 @@ if (!hosting || Array.isArray(hosting)) {
   if (rewriteIndex(hosting, "**") !== (hosting.rewrites ?? []).length - 1) fail("the catch-all ** rewrite must be the last one");
   checkOpsHeaders(hosting);
   checkTrackingHeaders(hosting);
+  checkUnsubscribeHeaders(hosting);
   checkCorp(hosting);
 }
 
@@ -118,6 +119,29 @@ function checkTrackingHeaders(hostingConfig) {
   if (!headers.has("content-security-policy")) problems.push("an enforcing Content-Security-Policy");
   if (problems.length > 0) fail(`/t{,/**} must send ${problems.join(", ")} (#162)`);
   else ok("/t is no-store, noindex, no-referrer and has a CSP (#162)");
+}
+
+// --- Unsubscribe page (/u, #229) -------------------------------------------
+// The URL holds an unsubscribe token: same rules as /t (never cached, never indexed, never
+// sent as a Referer), and it must come before the catch-all rewrite to be served at all.
+function checkUnsubscribeHeaders(hostingConfig) {
+  const index = rewriteIndex(hostingConfig, "/u{,/**}");
+  if (index === -1) return; // no unsubscribe page deployed
+  const catchAll = rewriteIndex(hostingConfig, "**");
+  if (catchAll !== -1 && catchAll < index) fail("/u{,/**} must be rewritten before ** (#229)");
+  const headers = new Map(
+    (hostingConfig.headers ?? [])
+      .filter((h) => h.source === "/u{,/**}")
+      .flatMap((h) => h.headers ?? [])
+      .map((h) => [h.key.toLowerCase(), h.value]),
+  );
+  const problems = [];
+  if (headers.get("cache-control") !== "no-store") problems.push("Cache-Control: no-store");
+  if (!/\bnoindex\b/.test(headers.get("x-robots-tag") ?? "")) problems.push("X-Robots-Tag: noindex");
+  if (headers.get("referrer-policy") !== "no-referrer") problems.push("Referrer-Policy: no-referrer");
+  if (!headers.has("content-security-policy")) problems.push("an enforcing Content-Security-Policy");
+  if (problems.length > 0) fail(`/u{,/**} must send ${problems.join(", ")} (#229)`);
+  else ok("/u is no-store, noindex, no-referrer and has a CSP (#229)");
 }
 
 // --- Content-Security-Policy (#79) ---------------------------------------

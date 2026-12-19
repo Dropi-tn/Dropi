@@ -39,3 +39,9 @@ where address_sha256 = encode(sha256(convert_to(lower(btrim('<address>')), 'UTF8
 ```
 
 Run it through the usual audited support path, never with the address in a ticket or log.
+
+## Unsubscribe links (#229)
+- **Transactional** emails (receipts, security, something the person just asked for) always go out and carry no unsubscribe link. **Optional** emails (news, reports) each carry their own link, `/u/<token>`, plus `List-Unsubscribe` headers, so mail clients show their own button.
+- A click (page button or the mail client's one-click POST) deletes every waitlist row of that address; queued optional emails to it then end `failed` with `last_error = unsubscribed` and never go out.
+- Someone says the link doesn't work: the page shows "link not found" for an unknown or malformed token. Ask them to open it again from the email (some clients cut long links). There is no way to look a token up from the address, by design.
+- Someone asks to unsubscribe by email instead: delete their waitlist rows through the usual audited support path (the same effect as the link).
