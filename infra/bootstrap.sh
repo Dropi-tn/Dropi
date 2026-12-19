@@ -292,6 +292,10 @@ done
 
 log "Granting Cloud Build permissions to the default compute SA (2nd-gen function builds)"
 grant_project_role "serviceAccount:$COMPUTE_SA" roles/cloudbuild.builds.builder
+# Trigger Email (#225): an extensions deploy checks that the default compute SA can receive
+# Eventarc events (the extension's Firestore trigger), and otherwise tries to grant it
+# itself with setIamPolicy, which the deployer can't do. Granted here once.
+grant_project_role "serviceAccount:$COMPUTE_SA" roles/eventarc.eventReceiver
 
 # --- 4b. Function secrets (Secret Manager) -------------------------------------
 log "Ensuring function secrets in Secret Manager"

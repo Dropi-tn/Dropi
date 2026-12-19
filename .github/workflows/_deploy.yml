@@ -63,6 +63,12 @@ jobs:
     steps:
       - name: Validate environment configuration
         env:
+          # Trigger Email (#225): checked here, before any migration, so a typo can't stop a
+          # release halfway. The "Prepare Trigger Email parameters" step writes them later.
+          EMAIL_EXTENSION: ${{ vars.EMAIL_EXTENSION }}
+          EMAIL_SMTP_LOGIN: ${{ vars.EMAIL_SMTP_LOGIN }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          EMAIL_REPLY_TO: ${{ vars.EMAIL_REPLY_TO }}
           # Step-level: Environment secrets resolve here (not reliably in job-level env
           # of a reusable workflow). Only a presence flag; the value is used by migrate alone.
           HAS_DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT != '' }}
@@ -89,6 +95,28 @@ jobs:
             echo "::error title=Missing secret DATABASE_URL_DIRECT::Secret DATABASE_URL_DIRECT (Neon direct, non-pooled connection string, used for migrations) is not set in GitHub Environment '$DEPLOY_ENVIRONMENT'."
             errors=$((errors + 1))
           fi
+          case "${EMAIL_EXTENSION:-off}" in
+            off) ;;
+            on)
+              address='[^[:space:][:cntrl:]@<>"]+@[^[:space:][:cntrl:]@<>"]+\.[^[:space:][:cntrl:]@<>"]+'
+              if [[ ! "$EMAIL_SMTP_LOGIN" =~ ^${address}$ ]]; then
+                echo "::error title=Invalid variable EMAIL_SMTP_LOGIN::Expected the Brevo SMTP login (an address, shown under SMTP & API in Brevo)."
+                errors=$((errors + 1))
+              fi
+              if [[ ! "$EMAIL_FROM" =~ ^(${address}|[^<>\"[:cntrl:]]*<${address}>)$ ]]; then
+                echo "::error title=Invalid variable EMAIL_FROM::Expected the verified sender on one line, e.g. Dropi <team@example.com>."
+                errors=$((errors + 1))
+              fi
+              if [[ -n "$EMAIL_REPLY_TO" && ! "$EMAIL_REPLY_TO" =~ ^${address}$ ]]; then
+                echo "::error title=Invalid variable EMAIL_REPLY_TO::Expected one address, or leave it unset."
+                errors=$((errors + 1))
+              fi
+              ;;
+            *)
+              echo "::error title=Invalid variable EMAIL_EXTENSION::EMAIL_EXTENSION must be 'on' or 'off' (unset means off)."
+              errors=$((errors + 1))
+              ;;
+          esac
           if [[ -n "$APP_URL" && ! "$APP_URL" =~ ^https://[^/]+/?$ ]]; then
             echo "::error title=Invalid variable APP_URL::APP_URL must be an https origin like https://example.com"
             errors=$((errors + 1))
@@ -180,7 +208,9 @@ jobs:
             echo "::error::Could not list the deployed functions; refusing to deploy with --force."
             exit 1
           fi
-          deployed="$(jq -r '.result[].id' <<<"$listed" | sort)"
+          # Only the functions the CLI manages (label deployment-tool=cli-firebase…), the ones
+          # --force can delete: extension functions (Trigger Email, #225) are not among them.
+          deployed="$(jq -r '.result[] | select((.labels["deployment-tool"] // "") | startswith("cli-firebase")) | .id' <<<"$listed" | sort)"
           to_delete="$(comm -23 <(printf '%s\n' "$deployed" | sed '/^$/d' | sort) <(printf '%s\n' "$bundle" | sort))"
           confirmed="$(tr ', ' '\n\n' <<<"$CONFIRMED_DELETIONS" | sed '/^$/d' | sort -u)"
           echo "Bundle exports: $(echo $bundle)"
@@ -256,21 +286,7 @@ jobs:
               echo "::notice title=Trigger Email not deployed::EMAIL_EXTENSION is not 'on' in Environment '$DEPLOY_ENVIRONMENT' (docs/firebase-deployment.md, Trigger Email)."
               ;;
             on)
-              errors=0
-              address='[^[:space:]@<>"]+@[^[:space:]@<>"]+\.[^[:space:]@<>"]+'
-              if [[ ! "$EMAIL_SMTP_LOGIN" =~ ^${address}$ ]]; then
-                echo "::error title=Invalid variable EMAIL_SMTP_LOGIN::Expected the Brevo SMTP login (an address, shown under SMTP & API in Brevo)."
-                errors=$((errors + 1))
-              fi
-              if [[ ! "$EMAIL_FROM" =~ ^(${address}|[^<>\"]*<${address}>)$ ]]; then
-                echo "::error title=Invalid variable EMAIL_FROM::Expected the verified sender, e.g. Dropi <team@example.com>."
-                errors=$((errors + 1))
-              fi
-              if [[ -n "$EMAIL_REPLY_TO" && ! "$EMAIL_REPLY_TO" =~ ^${address}$ ]]; then
-                echo "::error title=Invalid variable EMAIL_REPLY_TO::Expected one address, or leave it unset."
-                errors=$((errors + 1))
-              fi
-              ((errors == 0)) || exit 1
+              # Values validated in "Validate environment configuration", before the migrations.
               params="extensions/firestore-send-email.env.$GCP_PROJECT_ID"
               {
                 printf 'SMTP_CONNECTION_URI=smtp://%s@smtp-relay.brevo.com:587\n' "${EMAIL_SMTP_LOGIN//@/%40}"
@@ -282,7 +298,7 @@ jobs:
               echo "Trigger Email is deployed with this release ($params written)."
               ;;
             *)
-              echo "::error title=Invalid variable EMAIL_EXTENSION::EMAIL_EXTENSION must be 'on' or 'off' (unset means off)."
+              echo "::error::EMAIL_EXTENSION must be 'on' or 'off' (checked earlier)."
               exit 1
               ;;
           esac
