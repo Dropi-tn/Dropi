@@ -17,6 +17,7 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-17
+- **Added:** `POST /api/v1/ops/couriers/{courierId}/deactivation` (ops/admin, `{ reason: left | suspected_fraud | other }`, optional `Idempotency-Key`): offboards a courier at once (#402). The profile becomes inactive, the `courier` role is removed and the account's sessions are revoked, all audited in one transaction. Answers `CourierDeactivation` (`alreadyInactive`, `roleRemoved`, `sessionsRevoked`, `openJobs`); 404 for an unknown courier. Repeating it changes nothing.
 - **Added:** `Zone.governorates` in `GET /api/v1/zones` (#490): the governorates a zone covers, by the French name addresses store. Booking clients offer only the zones that cover the typed governorate. Empty = not checked yet.
 - **Changed:** `POST /api/v1/orders` with a typed `dropoff` answers 400 `validation_failed` (`invalid: ["dropoff.governorate"]`) when the recipient's governorate isn't one the quoted delivery zone covers. Zones with no governorates listed aren't checked, so nothing changes until the reviewed zone data (#142) lists them.
 
