@@ -63,3 +63,7 @@ ui-debug.log
 artifacts/api-server/dist-firebase/
 .secret.local
 firebase.emulator.json
+
+# Trigger Email params written by the deploy job per project (#225): never committed.
+extensions/*.env.*
+extensions/*.secret.local
