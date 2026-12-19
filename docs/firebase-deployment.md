@@ -411,7 +411,7 @@ API and data. See §10 to enable them safely with a dev project.
    6. ensure the required APIs are enabled
    7. **apply database migrations** to Neon (`DATABASE_URL_DIRECT`); a failure stops the deploy
       before any code changes
-   8. `firebase deploy --only hosting,functions,firestore:rules --force --non-interactive`
+   8. `firebase deploy --only hosting,functions,firestore:rules --force --non-interactive`, plus `extensions` when `EMAIL_EXTENSION=on` (Trigger Email, [below](#trigger-email-225))
    9. **smoke test the live URL** (read-only): page, SPA fallback, `/api/healthz`,
       `/api/readyz` (a real `SELECT 1` on Neon), validation of `POST /api/waitlist` (400),
       and the PDF endpoint
