@@ -21,7 +21,7 @@ router.post("/quotes", perUser, async (req, res) => {
   const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
   const parsed = CreateQuoteBody.safeParse(body);
   if (!parsed.success) throw validationFailed(parsed.error.issues.slice(0, 50).map((i) => i.path.join(".")));
-  const { pickupAddressId, pickupZoneCode, deliveryAddressId, deliveryZoneCode, size, slotId } = parsed.data;
+  const { pickupAddressId, pickupZoneCode, deliveryAddressId, deliveryZoneCode, size, weightBracket, slotId } = parsed.data;
   // Each side is exactly one of an address or a zone code.
   const bad = [
     ...((pickupAddressId === undefined) === (pickupZoneCode === undefined) ? ["pickupAddressId"] : []),
@@ -34,6 +34,7 @@ router.post("/quotes", perUser, async (req, res) => {
       pickup: { addressId: pickupAddressId, zoneCode: pickupZoneCode },
       delivery: { addressId: deliveryAddressId, zoneCode: deliveryZoneCode },
       size,
+      weightBracket,
       slotId,
     },
     await flags.get(),

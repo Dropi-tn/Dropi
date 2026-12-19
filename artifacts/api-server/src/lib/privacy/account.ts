@@ -120,6 +120,7 @@ export async function exportAccountData(userId: string, now = new Date()) {
     quotes: quotes.map((q) => ({
       id: q.id,
       size: q.size,
+      weightBracket: q.weightBracket,
       totalMillimes: q.totalMillimes,
       expiresAt: q.expiresAt,
       createdAt: q.createdAt,

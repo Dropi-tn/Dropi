@@ -218,6 +218,13 @@
       "when": 1797610367852,
       "tag": "0030_slot_closed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797692700739,
+      "tag": "0031_weight_brackets",
+      "breakpoints": true
     }
   ]
 }

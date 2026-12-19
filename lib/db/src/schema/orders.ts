@@ -17,7 +17,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { couriersTable } from "./couriers";
 import { priceTablesTable } from "./price-tables";
-import type { ParcelSize } from "./prices";
+import { DEFAULT_WEIGHT_BRACKET, type ParcelSize, type WeightBracket } from "./prices";
 import { quotesTable } from "./quotes";
 import { shopsTable } from "./shops";
 import { slotsTable } from "./slots";
@@ -95,6 +95,8 @@ export const ordersTable = pgTable(
     dropoff: jsonb("dropoff").$type<AddressSnapshot>().notNull(),
     slotId: bigint("slot_id", { mode: "number" }).references(() => slotsTable.id),
     size: text("size").$type<ParcelSize>().notNull(),
+    // #466: rows created before weight brackets existed are the lightest one.
+    weightBracket: text("weight_bracket").$type<WeightBracket>().notNull().default(DEFAULT_WEIGHT_BRACKET),
     // The quote the customer accepted (#146), at most once; set to null when quotes are purged.
     quoteId: uuid("quote_id").references(() => quotesTable.id, { onDelete: "set null" }),
     priceTableId: uuid("price_table_id")
@@ -159,6 +161,7 @@ export const ordersTable = pgTable(
     check("orders_status_format", sql`${table.status} ~ '^[a-z_]{1,30}$'`),
     check("orders_size_format", sql`${table.size} ~ '^[a-z0-9_]{1,20}$'`),
     check("orders_payer_format", sql`${table.payer} ~ '^[a-z_]{1,20}$'`),
+    check("orders_weight_bracket_format", sql`${table.weightBracket} ~ '^[a-z0-9_]{1,20}$'`),
     check("orders_version_non_negative", sql`${table.version} >= 0`),
     check(
       "orders_terms_version_format",
