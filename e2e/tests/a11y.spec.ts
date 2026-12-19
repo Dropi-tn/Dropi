@@ -49,10 +49,18 @@ test("terms of service page: no serious or critical axe violations (#150)", asyn
   await expectNoSeriousViolations(page, testInfo, `terms-${lang}`);
 });
 
+test("privacy notice page: no serious or critical axe violations (#84)", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  await page.goto(`/privacy#${lang}`);
+  await expect(page.locator(`section#${lang} h2`)).toBeVisible();
+  await expectNoSeriousViolations(page, testInfo, `privacy-${lang}`);
+});
+
 test("customer app sign-in: no serious or critical axe violations", async ({ page, lang, pageErrors: _ }, testInfo) => {
   await chooseLanguage(page, lang); // the app opens in the language chosen on the landing page
   await page.goto("/app/sign-in");
   await expect(page.locator("#phone")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
+  // The privacy notice is one tap away where the app collects personal data (#84).
+  await expect(page.locator(`a[href="/privacy#${lang}"]`)).toBeVisible();
   await expectNoSeriousViolations(page, testInfo, `app-sign-in-${lang}`);
 });
