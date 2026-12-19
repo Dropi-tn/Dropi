@@ -14,6 +14,12 @@ const STORED: Record<Lang, string> = {
   ar: "سيُحفظ تسجيلك",
 };
 const FALSE_COPY = /ni enregistr|won’t be sent or saved|يتخزّن|ما يتبعت/;
+// The privacy notice title in each language (#84).
+const PRIVACY_TITLE: Record<Lang, string> = {
+  fr: "Politique de confidentialité de Dropi",
+  ar: "سياسة الخصوصية لـ Dropi",
+  en: "Dropi privacy notice",
+};
 
 test.describe("with JavaScript", () => {
   test.beforeEach(async ({ page, lang, pageErrors: _ }) => {
@@ -28,6 +34,21 @@ test.describe("with JavaScript", () => {
     expect(copy).toContain(STORED[lang]);
     expect(copy).not.toMatch(FALSE_COPY);
     expect(await cspViolations(page)).toEqual([]);
+  });
+
+  test("links to the privacy notice next to the waitlist form and in the footer, in the chosen language (#84)", async ({
+    page,
+    lang,
+  }) => {
+    const label = { fr: "Politique de confidentialité", ar: "سياسة الخصوصية", en: "Privacy notice" }[lang];
+    for (const link of [page.locator("#form-note a"), page.locator("footer a[data-privacy-link]")]) {
+      await expect(link).toBeVisible();
+      await expect(link).toHaveText(label);
+      await expect(link).toHaveAttribute("href", `/privacy#${lang}`);
+    }
+    await page.locator("footer a[data-privacy-link]").click();
+    await expect(page).toHaveURL(new RegExp(`/privacy#${lang}$`));
+    await expect(page.locator(`section#${lang} h2`)).toHaveText(PRIVACY_TITLE[lang]);
   });
 
   test("the waitlist form really POSTs and confirms", async ({ page, lang }) => {
@@ -106,6 +127,21 @@ test("the terms of service page is published in each language", async ({ page, l
   const version = await page.locator('meta[name="dropi-terms-version"]').getAttribute("content");
   expect(version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   await expect(section).toContainText(version!);
+  expect(await page.locator("script").count()).toBe(0);
+  expect(await cspViolations(page)).toEqual([]);
+});
+
+// Privacy notice (#84): published at /privacy in the three languages, script-free, and
+// not the landing page that the catch-all rewrite serves for unknown paths.
+test("the privacy notice is published in each language", async ({ page, lang, pageErrors: _ }) => {
+  const response = await page.goto(`/privacy#${lang}`);
+  expect(response?.status()).toBe(200);
+  await expect(page.locator("#waitlist-form")).toHaveCount(0);
+  const section = page.locator(`section#${lang}`);
+  await expect(section).toHaveAttribute("lang", lang);
+  await expect(section).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+  await expect(section.locator("h2")).toHaveText(PRIVACY_TITLE[lang]);
+  await expect(section).toContainText("2004"); // the data protection law (Organic Law 2004-63), in every language
   expect(await page.locator("script").count()).toBe(0);
   expect(await cspViolations(page)).toEqual([]);
 });

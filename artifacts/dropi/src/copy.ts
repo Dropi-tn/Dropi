@@ -436,4 +436,10 @@ Object.assign(copy.ar, {
   formulaToggle: "كيفاش حسبناها؟",
 });
 
+// Link to the privacy notice (#84), next to each form and in the footer. Arabic in MSA,
+// like the notice itself (#135).
+Object.assign(copy.fr, { privacyLink: "Politique de confidentialité" });
+Object.assign(copy.ar, { privacyLink: "سياسة الخصوصية" });
+Object.assign(copy.en, { privacyLink: "Privacy notice" });
+
 export default copy;

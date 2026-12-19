@@ -1,5 +1,6 @@
-/* Terms of service page (/terms, #150). An external stylesheet (bundled by Vite into
-   /assets/), so the page needs no inline style or script under the enforced CSP.
+/* Terms of service (/terms, #150) and privacy notice (/privacy, #84) pages. An external
+   stylesheet (bundled by Vite into /assets/), so the pages need no inline style or
+   script under the enforced CSP.
    Palette and type follow the landing page (artifacts/dropi/index.html). */
 :root {
   --paper: #f4f0e7;
@@ -123,6 +124,16 @@ h2 {
 }
 section p {
   margin: 0 0 12px;
+}
+section ul {
+  margin: 0 0 16px;
+  padding-inline-start: 1.4em;
+}
+section li {
+  margin: 0 0 6px;
+}
+section li ul {
+  margin: 6px 0 0;
 }
 [dir="rtl"] {
   text-align: start;

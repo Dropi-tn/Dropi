@@ -48,13 +48,19 @@ if (!hosting || Array.isArray(hosting)) {
     ok(`hosting.public contains index.html`);
     checkCsp(hosting, readFileSync(path.join(publicDir, "index.html"), "utf8"));
   }
-  // The terms of service page (/terms, #150) must be published, and stays script- and
-  // inline-style-free so the landing CSP needs no extra hash for it.
-  const termsFile = path.join(publicDir, "terms.html");
-  if (!existsSync(termsFile)) fail(`hosting.public (${hosting.public}) has no terms.html (artifacts/dropi, #150)`);
-  else if (/<script\b|<style\b|\sstyle\s*=/i.test(readFileSync(termsFile, "utf8")))
-    fail("terms.html must have no <script>, <style> or style= attribute (enforced CSP, #150)");
-  else ok("terms.html is published, with no script or inline style (#150)");
+  // The terms of service (/terms, #150) and privacy notice (/privacy, #84) pages must be
+  // published, and stay script- and inline-style-free so the landing CSP needs no extra
+  // hash for them.
+  for (const [page, issue] of [
+    ["terms.html", "#150"],
+    ["privacy.html", "#84"],
+  ]) {
+    const file = path.join(publicDir, page);
+    if (!existsSync(file)) fail(`hosting.public (${hosting.public}) has no ${page} (artifacts/dropi, ${issue})`);
+    else if (/<script\b|<style\b|\sstyle\s*=/i.test(readFileSync(file, "utf8")))
+      fail(`${page} must have no <script>, <style> or style= attribute (enforced CSP, ${issue})`);
+    else ok(`${page} is published, with no script or inline style (${issue})`);
+  }
   // Every rewrite to a file must point at a built file (e.g. /app/index.html from artifacts/web, #131).
   for (const rewrite of hosting.rewrites ?? []) {
     if (!rewrite.destination) continue;
