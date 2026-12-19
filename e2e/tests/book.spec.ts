@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, setBookingFlag, test } from "./fixtures";
 import { catalogs, message, signIn } from "./session";
 
-// Booking flow (#151): addresses -> size -> slot -> price -> COD -> confirm. The pickup
+// Booking flow (#151, #465): addresses -> size -> slot -> who pays -> confirm. The pickup
 // is one of the sender's own addresses; the recipient is typed (#463, ADR 0025). Sign-in
 // and the app are real; the booking API answers are stubbed (prices and slots are
 // ops data, and other specs activate price tables in parallel). The order endpoint
@@ -58,6 +58,12 @@ async function fillRecipient(page: Page) {
   // The only zone covering Sousse is picked by itself (#490).
   await expect(page.locator("#recipient-zoneCode")).toHaveValue("e2e-sud");
   await page.locator("#recipient-landmark").fill(RECIPIENT.landmark);
+}
+
+/** The "who pays?" step: no default, so every journey has to choose. */
+async function choosePayer(page: Page, question: string, payer: "sender" | "recipient") {
+  const radios = page.getByRole("radiogroup", { name: question }).getByRole("radio");
+  await pick(radios.nth(payer === "sender" ? 0 : 1));
 }
 
 async function stubBooking(page: Page, opts: { name?: string | null } = {}) {
@@ -130,6 +136,9 @@ async function stubBooking(page: Page, opts: { name?: string | null } = {}) {
     size: "medium",
     priceMillimes: PRICES.medium,
     codMillimes: 85500,
+    payer: "recipient",
+    amountDueMillimes: 94500,
+    pickupFeeMillimes: 0,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
@@ -200,19 +209,39 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await pick(page.getByRole("radio").nth(0));
   await next.click();
 
-  // Price, then cash on delivery (a bad amount blocks).
-  await expect(page.getByRole("heading", { name: t("book.step.price") })).toBeFocused();
-  await next.click();
-  await page.getByRole("button", { name: t("book.cod.yes") }).click();
-  await page.getByLabel(t("book.cod.amount")).fill("abc");
+  // Who pays (ADR 0025): required, nothing chosen for the sender; the price is shown.
+  await expect(page.getByRole("heading", { name: t("book.step.payer") })).toBeFocused();
+  await expect(page.getByText(/9[.,]000/)).toBeVisible();
+  const payers = page.getByRole("radiogroup", { name: t("book.step.payer") }).getByRole("radio");
+  await expect(payers).toHaveCount(2);
+  await expect(payers.nth(0)).not.toBeChecked();
+  await expect(payers.nth(1)).not.toBeChecked();
   await expect(next).toBeDisabled();
-  await page.getByLabel(t("book.cod.amount")).fill("85,5");
+  // I pay: my amount at pickup, nothing for the recipient.
+  const amount = (id: string) => page.locator("dl > div").filter({ hasText: t(id) });
+  await pick(payers.nth(0));
+  await expect(amount("book.pay.sender")).toContainText(/9[.,]000/);
+  await expect(amount("book.pay.recipient")).toContainText(t("book.pay.nothing"));
+  await expect(next).toBeEnabled();
+  // The recipient pays, and the goods too: one total (9 + 85.5), nothing at pickup. A bad amount blocks.
+  await pick(payers.nth(1));
+  await expect(amount("book.pay.sender")).toHaveCount(0);
+  await page.getByRole("checkbox", { name: t("book.value.on") }).check();
+  await page.getByLabel(t("book.value.amount")).fill("abc");
+  await expect(next).toBeDisabled();
+  await page.getByLabel(t("book.value.amount")).fill("85,5");
+  await expect(amount("book.pay.recipient")).toContainText(/94[.,]500/);
+  const payerAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-book-payer-${lang}.json`, { body: JSON.stringify(payerAxe.violations, null, 2) });
+  expect(payerAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   await next.click();
 
   // Confirm: the recipient's name, phone and landmark are shown before booking.
   await expect(page.getByText(new RegExp(`${RECIPIENT.name} · \\W*\\+216 98 765 432`))).toBeVisible(); // the phone is an LTR isolate
   await expect(page.getByText(RECIPIENT.landmark)).toBeVisible();
-  // Terms required; a double tap posts once.
+  // The recipient's one total, never split; terms required; a double tap posts once.
+  await expect(amount("book.pay.recipient")).toContainText(/94[.,]500/);
+  await expect(page.getByText(/85[.,]500/)).toHaveCount(0);
   const confirm = page.getByRole("button", { name: t("book.confirm") });
   await expect(confirm).toBeDisabled();
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -235,6 +264,7 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
       recipientPhone: RECIPIENT.phone,
     },
     slotId: SLOT_FREE.id,
+    payer: "recipient",
     codMillimes: 85500,
   });
   expect(posted[0].body).not.toHaveProperty("deliveryAddressId");
@@ -357,7 +387,7 @@ test("booking: a full slot sends back to the slots", async ({ page, lang, pageEr
   await next.click();
   await pick(page.getByRole("radio").nth(0));
   await next.click();
-  await next.click();
+  await choosePayer(page, t("book.step.payer"), "sender");
   await next.click();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: t("book.confirm") }).click();
@@ -412,7 +442,7 @@ test("booking: an expired quote at a new price asks before booking", async ({ pa
   await next.click();
   await pick(page.getByRole("radio").nth(0));
   await next.click();
-  await next.click();
+  await choosePayer(page, t("book.step.payer"), "sender");
   await next.click();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: t("book.confirm") }).click();

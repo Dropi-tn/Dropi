@@ -17,6 +17,8 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-18
+- **Added:** `GET /api/v1/ops/orders` takes `payer` (`sender` | `recipient`), and `OpsOrder` returns `amountDueMillimes`, what the recipient pays at delivery as one amount (ADR 0025, #465). Show it instead of `codMillimes`. The support search returns the same shape.
+- **Changed:** orders booked before the payer choice (every order that existed when migration 0032 ran) keep the pre-ADR-0025 rule (#465). `CourierJob.collectAtPickupMillimes` and `pickupFeeMillimes` are 0 for them, the fee is deducted from the delivery cash, and they are not reported as an unpaid pickup fee. `POST …/pickup-fee` answers 409 `fee_at_delivery` for them.
 - **Added:** the account holder's name (#496). `Me.name` (`GET`/`POST`/`PATCH /api/v1/me`), null until given. `PATCH /api/v1/me` takes `name` (trimmed, 1–120 characters, no control characters; `null` clears it). `lang` is no longer required there, but at least one of `lang` and `name` is (otherwise 400 `validation_failed`). New orders copy the name into `pickup.recipientName`, so the courier knows whom to ask for; the address label is used only while no name is given. `AccountExport.account.name` is included in `GET /api/v1/me/export`, and the name is cleared when the account is anonymised.
 
 ## 2026-12-17
