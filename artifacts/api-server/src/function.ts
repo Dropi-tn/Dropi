@@ -6,7 +6,7 @@ import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { eveningCloseCheck } from "./lib/cash/closes";
-import { firestoreMailQueue, runEmailRelay } from "./lib/email";
+import { firestoreMailQueue, runEmailDeliverySync, runEmailRelay } from "./lib/email";
 import { flags } from "./lib/flags";
 import { runRetention } from "./lib/retention";
 import app from "./app";
@@ -70,12 +70,17 @@ export const cashCloseCheck = onSchedule(
 // three free Cloud Scheduler jobs; the SMS relay (#368) joins it here. Not every minute: each
 // run reads the settings in Postgres, and Neon only suspends after ~5 idle minutes, so a
 // per-minute job would keep the compute awake all month (ADR 0024, zero-cost pilot).
-// Does nothing unless `email` is on. Needs roles/datastore.user on the runtime account (#224).
+// It also reads delivery outcomes back (#228). Does nothing unless `email` is on. Needs
+// roles/datastore.user on the runtime account (#224).
 export const outboxSweep = onSchedule(
   { schedule: "every 30 minutes", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0, timeoutSeconds: 60 },
   async () => {
     const settings = await flags.get();
     if (!settings.email) return;
-    await runEmailRelay({ queue: firestoreMailQueue(), flags: settings });
+    const queue = firestoreMailQueue();
+    await runEmailRelay({ queue, flags: settings });
+    // Then read back what Trigger Email did with what was handed over: retries transient
+    // failures, suppresses hard bounces (#228).
+    await runEmailDeliverySync({ reader: queue, flags: settings });
   },
 );

@@ -13,7 +13,16 @@ export {
   type EmailRelayOptions,
   type EmailRelayResult,
 } from "./relay";
-export { firestoreMailQueue, type MailDocument, type MailQueue } from "./mail-queue";
+export { firestoreMailQueue, type MailDelivery, type MailDeliveryReader, type MailDocument, type MailQueue } from "./mail-queue";
+export { addressSha256 } from "./address";
+export {
+  runEmailDeliverySync,
+  classifySmtpError,
+  decideOutcome,
+  MAX_SMTP_ATTEMPTS,
+  type EmailDeliverySyncOptions,
+  type EmailDeliverySyncResult,
+} from "./delivery";
 
 // Email enqueue (#226, ADR 0011). A producer calls `enqueueEmail()` inside the
 // transaction of the business change, so the email exists if and only if the change
