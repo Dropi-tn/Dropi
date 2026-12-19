@@ -8,7 +8,7 @@ The scheduled `outboxSweep` (every 30 minutes, only with the `email` setting on)
 | `state` | Meaning | What the sweep does |
 |---|---|---|
 | `pending` | not sent yet, or sending | reads it again next run |
-| `retrying` | a transient failure (connection error, SMTP 4xx) | wrote `RETRY` on the mail document; Trigger Email sends again. At most **5 sends** in all |
+| `retrying` | a transient failure (connection error, SMTP 4xx) | wrote `RETRY` on the mail document; Trigger Email sends again at the next sweep (fixed 30 minutes apart, no backoff). At most **5 sends** in all |
 | `delivered` | the provider accepted it | nothing (final) |
 | `failed` | see `error_class`: `recipient` (address refused for good, now suppressed), `rejected` (authentication or policy, not the address), `transient` (5 sends failed) | nothing (final); logged at ERROR unless `recipient` |
 | `unknown` | `lease_expired` (the sender died mid-send; the provider may have sent it) or `missing` (the document is gone) | never retried (final) |

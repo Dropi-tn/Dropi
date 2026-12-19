@@ -33,6 +33,12 @@ describe("classifySmtpError (#228)", () => {
     ],
     ["Error: Message failed: 550 5.2.1 Mailbox disabled", "recipient", "5.2.1"],
     ["Error: Can't send mail - all recipients were rejected: 550 No such user here", "recipient", "550"],
+    // Sender-side 5.1.x and "recipient" in other wording: not the address's fault (#509 review).
+    ["Error: Message failed: 550 5.1.8 Access denied, bad outbound sender", "rejected", "5.1.8"],
+    ["Error: Message failed: 553 5.1.7 Sender address syntax invalid", "rejected", "5.1.7"],
+    ["Error: Message failed: 550 Sender address rejected: not owned by recipient domain policy", "rejected", "550"],
+    ["Error: Message failed: 554 Relay access denied for recipient", "rejected", "554"],
+    ["Error: Message failed: 550 5.1.10 Recipient address has null MX", "recipient", "5.1.10"],
     // Permanent, but not the address's fault: not suppressed.
     ["Error: Invalid login: 535-5.7.8 Username and Password not accepted", "rejected", "5.7.8"],
     ["Error: Message failed: 554 5.7.1 Message rejected as spam", "rejected", "5.7.1"],
@@ -72,6 +78,16 @@ describe("decideOutcome (#228)", () => {
       retry: false,
       final: true,
       errorClass: "transient",
+    });
+  });
+
+  it("caps retries on the retries already requested too, whatever the attempt count says", () => {
+    const transient = "Error: Message failed: 451 4.7.1 Try again later";
+    expect(decideOutcome(delivery({ error: transient, attempts: 1 }), MAX_SMTP_ATTEMPTS - 2).retry).toBe(true);
+    expect(decideOutcome(delivery({ error: transient, attempts: 1 }), MAX_SMTP_ATTEMPTS - 1)).toMatchObject({
+      state: "failed",
+      retry: false,
+      final: true,
     });
   });
 

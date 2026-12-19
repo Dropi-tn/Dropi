@@ -28,7 +28,10 @@ import { mailDocumentId } from "./relay";
 //   it (at least once at the SMTP layer, ADR 0011).
 // Bounces reported later by the provider (after it accepted the message) are not seen here.
 
-/** At most this many sends per email, the first included: up to 4 retries, 30 minutes apart or more. */
+/**
+ * At most this many sends per email, the first included: up to 4 retries, one per 30-minute
+ * sweep (fixed spacing, no backoff). Also capped on the retries the sync requested.
+ */
 export const MAX_SMTP_ATTEMPTS = 5;
 /** Documents older than this are gone (7-day TTL, ADR 0011 §2): stop reading them. */
 const SYNC_WINDOW_MS = 8 * 24 * 60 * 60 * 1000;
@@ -50,7 +53,16 @@ const NETWORK =
 const ENHANCED = /(?:^|[\s(:-])([245])\.(\d{1,3})\.(\d{1,3})(?=[\s).,;:]|$)/;
 // RFC 5321 reply code after a colon or a space, e.g. "Message failed: 550 ...", "535-5.7.8".
 const BASIC = /(?:^|[:\s])\s*([245]\d\d)(?=[\s-]|$)/;
-const ALL_RECIPIENTS_REJECTED = /all recipients were rejected|recipient/i;
+// nodemailer's own wording when the server refused the (only) recipient. Not just any
+// mention of "recipient": "Sender address rejected: not owned by recipient domain" is ours.
+const ALL_RECIPIENTS_REJECTED = /all recipients were rejected/i;
+/**
+ * RFC 3463 codes that blame the recipient's address: bad mailbox (5.1.1), bad system
+ * (5.1.2), bad address syntax (5.1.3), mailbox moved (5.1.6), null MX (5.1.10), mailbox
+ * disabled (5.2.1). Not 5.1.7 or 5.1.8: those are *sender* address errors (Microsoft answers
+ * "550 5.1.8 bad outbound sender" for a problem on our side).
+ */
+const RECIPIENT_CODES = new Set(["5.1.1", "5.1.2", "5.1.3", "5.1.6", "5.1.10", "5.2.1"]);
 
 /**
  * Classifies the error text Trigger Email wrote (`delivery.error`, the nodemailer error as a
@@ -67,10 +79,9 @@ export function classifySmtpError(error: string | null): ErrorClassification {
     const smtpCode = `${cls}.${subject}.${detail}`;
     if (cls === "4") return { errorClass: "transient", smtpCode };
     if (cls === "5") {
-      // 5.1.x: bad address; 5.2.1: mailbox disabled. Anything else (5.7.x policy or
-      // authentication, 5.3.x system) is not the address's fault.
-      const recipient = subject === "1" || (subject === "2" && detail === "1");
-      return { errorClass: recipient ? "recipient" : "rejected", smtpCode };
+      // Only codes that blame the address suppress it. Anything else (5.1.7/5.1.8 sender
+      // errors, 5.7.x policy or authentication, 5.3.x system) is not the address's fault.
+      return { errorClass: RECIPIENT_CODES.has(smtpCode) ? "recipient" : "rejected", smtpCode };
     }
     return { errorClass: "unknown", smtpCode };
   }
@@ -95,7 +106,11 @@ type Outcome = {
 };
 
 /** What to do with a document's delivery, before any Firestore write. */
-export function decideOutcome(delivery: MailDelivery | null): Outcome {
+/**
+ * `retriesRequested`: how many times the sync already wrote RETRY. The cap holds on both
+ * counts, so it stays bounded even if the extension didn't count its attempts as expected.
+ */
+export function decideOutcome(delivery: MailDelivery | null, retriesRequested = 0): Outcome {
   const outcome = (o: Partial<Outcome> & Pick<Outcome, "state">): Outcome => ({
     final: false,
     errorClass: null,
@@ -116,7 +131,7 @@ export function decideOutcome(delivery: MailDelivery | null): Outcome {
     case "ERROR": {
       const { errorClass, smtpCode } = classifySmtpError(delivery.error);
       if (errorClass === "transient") {
-        return delivery.attempts < MAX_SMTP_ATTEMPTS
+        return delivery.attempts < MAX_SMTP_ATTEMPTS && retriesRequested < MAX_SMTP_ATTEMPTS - 1
           ? outcome({ state: "retrying", errorClass, smtpCode, retry: true })
           : outcome({ state: "failed", final: true, errorClass, smtpCode });
       }
@@ -226,7 +241,7 @@ export async function runEmailDeliverySync(options: EmailDeliverySyncOptions): P
       // A document missing from the answer is treated as not read, not as deleted.
       if (!deliveries.has(docId)) continue;
       const delivery = deliveries.get(docId) ?? null;
-      const decided = decideOutcome(delivery);
+      const decided = decideOutcome(delivery, row.retriesRequested ?? 0);
       let state = decided.state;
       let retriesRequested = row.retriesRequested ?? 0;
 
