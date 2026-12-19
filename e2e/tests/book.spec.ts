@@ -196,6 +196,15 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await expect(page.getByRole("radio")).toHaveCount(2);
   await expect(page.getByRole("radio").nth(1)).toBeDisabled();
   await expect(page.getByText(t("book.slot.fewLeft", { n: 2 }))).toBeVisible();
+  // All 7 pickup days are visible at 360 px with no horizontal scroll (#504), also in RTL.
+  await page.setViewportSize({ width: 360, height: 780 });
+  const days = page.getByRole("group", { name: t("book.day") });
+  await expect(days.getByRole("button")).toHaveCount(7);
+  for (const day of await days.getByRole("button").all()) await expect(day).toBeInViewport();
+  expect(await days.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const slotAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-book-slot-${lang}.json`, { body: JSON.stringify(slotAxe.violations, null, 2) });
+  expect(slotAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   await expect(next).toBeDisabled();
   await pick(page.getByRole("radio").nth(0));
   await next.click();
