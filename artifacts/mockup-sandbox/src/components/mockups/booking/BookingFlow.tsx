@@ -442,7 +442,7 @@ export function BookingFlow() {
               <>
                 {title(t.slotTitle)}
                 <p className="text-sm text-muted-foreground">{t.slotHint}</p>
-                <div className="flex gap-2 overflow-x-auto pb-1">
+                <div className="flex flex-wrap gap-2">
                   {DAYS[lang].map((d, i) => (
                     <Button
                       key={d}

@@ -504,7 +504,7 @@ Request body (`application/json`, required): [RevealContactInput](#revealcontact
 
 Record that the sender paid the delivery price at pickup (#464).
 
-For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
 
 - Operation: `recordPickupFee` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -823,6 +823,7 @@ Every customer's orders, most recently changed first (`updatedAt`, then `id`), f
 |---|---|---|---|---|
 | `status` | query | [OrderStatus](#orderstatus) | no |  |
 | `zone` | query | string | no | A zone code; matches orders picked up or delivered in that zone.; pattern `^[A-Za-z0-9_-]{1,40}$` |
+| `payer` | query | [OrderPayer](#orderpayer) | no | Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). |
 | `date` | query | string | no | A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
 | `updatedSince` | query | string (date-time) | no | Only orders changed at or after this time (the `asOf` of a previous list). |
 | `limit` | query | integer | no | Page size for cursor pagination (ADR 0006).; min `1`, max `100`, default `20` |
@@ -1391,7 +1392,7 @@ Request body (`application/json`, required): [CourierStatusInput](#courierstatus
 
 Record that the sender paid the delivery price at pickup (#464).
 
-The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
 
 - Operation: `recordCourierPickupFee` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -1838,7 +1839,7 @@ Type: map of string.
 | `codMillimes` | integer | yes | Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it. |
 | `needsDeliveryCode` | boolean | yes | Delivering needs the recipient's code. |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
-| `collectAtPickupMillimes` | integer | yes | Cash to collect from the sender at pickup (the delivery price when the sender pays). |
+| `collectAtPickupMillimes` | integer | yes | Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 | `collectAtDeliveryMillimes` | integer | yes | Cash to collect from the recipient at delivery, as one amount (ADR 0025). |
 | `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`). |
 
@@ -2008,6 +2009,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `id` | string (uuid) | yes |  |
 | `phoneE164` | string \| null | yes | Verified phone number in E.164 (from Firebase Authentication). |
 | `lang` | [Lang](#lang) \| null | yes |  |
+| `name` | string \| null | yes | The account holder's name, given once (#496). Copied into each new order's pickup so the courier knows whom to ask for. Null until given. |
 | `roles` | [RoleGrant](#rolegrant)[] | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `staffMfa` | `not_required`, `satisfied`, `required` | yes | Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. |
@@ -2046,6 +2048,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
+| `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone. |
 
 ### OpsOrderChange
 
@@ -2113,7 +2116,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
 | `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. |
-| `pickupFeeMillimes` | integer | yes | What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). |
+| `pickupFeeMillimes` | integer | yes | What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 
 ### OrderCash
 
@@ -2131,7 +2134,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `remittanceRef` | string \| null | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
 | `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (ADR 0025). |
-| `pickupFeeMillimes` | integer | yes | What the sender pays at pickup (the delivery price when `payer` is `sender`). |
+| `pickupFeeMillimes` | integer | yes | What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 | `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`). |
 
 ### OrderEvent
@@ -2497,9 +2500,12 @@ Exactly one of `phone` or `code`.
 
 ### UpdateMeInput
 
+Give at least one of `lang` and `name`.
+
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `lang` | [Lang](#lang) | yes |  |
+| `lang` | [Lang](#lang) | no |  |
+| `name` | string \| null | no | The account holder's name (#496); null clears it. Stored trimmed: 1–120 characters, with no control characters (newlines, tabs). `maxLength` 200 leaves room for surrounding spaces, which are removed.; max length `200` |
 
 ### UpdateSlotInput
 

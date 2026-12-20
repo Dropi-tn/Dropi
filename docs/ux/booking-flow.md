@@ -3,7 +3,7 @@
 The customer's core journey in `/app`: send one parcel from **one of their own addresses** to a **recipient typed for this order**, in a standard pickup slot, at a known price, with a clear answer to "who pays?".
 - **Target:** under **3 minutes** on a phone for a returning customer whose pickup address is saved.
 - **Decisions:** [ADR 0025](../adr/0025-product-decisions-2026-12.md) (#461), points 2, 3, 4 and 6.
-- **Status:** this page describes the flow the app builds, and marks what isn't built yet. On `main`: the addresses step, with the pickup from my own addresses and a recipient typed for each order (#463, #491), with the zones filtered by the governorate (#490). Who pays: #465 (PR #488). Weight: #467 (PR #477).
+- **Status:** this page describes the flow the app builds, and marks what isn't built yet. On `main`: the addresses step, with the pickup from my own addresses and a recipient typed for each order (#463, #491), with the zones filtered by the governorate (#490), and who pays (#465, #488). Weight: #467 (PR #477).
 - **Step ids:** `addresses`, `size`, `slot`, `payer`, `confirm`: `STEPS` in `artifacts/web/src/app/book/logic.ts`, and the `step` of [`booking_step_viewed`](../architecture/analytics-events.md).
 - **Prototype:** `artifacts/mockup-sandbox/src/components/mockups/booking/BookingFlow.tsx`, a design canvas that is never deployed. Open it with `pnpm --filter @workspace/mockup-sandbox run dev`, then `/preview/booking/BookingFlow`.
 
@@ -39,6 +39,8 @@ Five steps: `addresses`, `size`, `slot`, `payer`, `confirm`. The progress bar sh
 
 ### 1. Addresses: `addresses`
 Pickup and recipient are on **one screen** (#463), under the heading "Adresses".
+
+**Your name, once (#496).** While the account has no name, the step starts with a notice (*"Avant de réserver, dites-nous votre nom : le coursier vous demandera au ramassage."*, `app.book.needName`) and a one-field form; *Continuer* stays disabled until it is saved. It is asked only once: later it is changed under *Mon compte*. The name becomes the pickup contact of each order (the address label is used for accounts that have none, e.g. orders made before #496).
 
 **"D'où ?"** (`app.book.from`) is the pickup:
 - one of **my own** saved addresses (label, or area and governorate), managed in the account (#463);
@@ -84,7 +86,7 @@ Today the step asks for the **size** only, with the price of each size for this 
 - **Price:** each size card shows its price, from `POST /v1/quotes` with the pickup address, the delivery zone and the size. With the weight (#467), the quote also takes the weight bracket.
 
 ### 3. Time slot: `slot`
-- Date chips for **today to +6 days**, in Africa/Tunis time.
+- Date chips for **today to +6 days**, in Africa/Tunis time, wrapping onto two lines so all seven are visible without horizontal scrolling (#504).
 - Standard windows only, never a typed time: **09:00 – 12:00, 12:00 – 15:00, 15:00 – 18:00**, Monday to Saturday (ADR 0025 §6, #469). They come from `GET /v1/slots`; the screen doesn't hard-code them.
 - Hint (not in the app yet): "Le coursier passe à un moment de ce créneau de 3 heures."
 - "Plus que 2 places" when few are left. **Full slots** are shown disabled, marked "Complet", rather than hidden.
@@ -142,7 +144,7 @@ Every API answer maps to a state. **Nothing is a dead end.**
 
 ## Copy (key → FR / EN / AR)
 The keys of `lib/i18n/catalogs`:
-- **Where** says where each string is: `main`, #488 (who pays, #465), or **proposed** (not in a catalog yet).
+- **Where** says where each string is: `main` or **proposed** (not in a catalog yet).
 - The Arabic is the wording after #483 (#501): recipient اللي باش ياخذو, courier اللي باش يوصّلك, pickup يهزّ الكولي.
 - Arabic is **Derja**, or **MSA** where marked. New Arabic strings get the native review (#149) before they go into a catalog.
 
@@ -168,7 +170,7 @@ The keys of `lib/i18n/catalogs`:
 | `app.book.size.mediumHint` | Chaussures, petit appareil | Shoes, small appliance | صبابط، ماكينة صغيرة | main |
 | `app.book.size.largeHint` | Couette, plusieurs articles | Duvet, several items | كوفرتة، برشا حاجات | main |
 | `app.book.size.unavailable` | Indisponible sur ce trajet | Not available on this route | موش متوفّر في الثنية هذي | main |
-| `app.book.price.delivery` | Prix de la livraison | Delivery price | سعر التوصيل | #488 |
+| `app.book.price.delivery` | Prix de la livraison | Delivery price | سعر التوصيل | main |
 | `app.book.price.until` | Prix garanti jusqu’à {time} | Price guaranteed until {time} | السعر مضمون حتى الساعة {time} (MSA) | main |
 | `app.book.step.slot` | Quand passe le coursier ? | When should the courier come? | وقتاش يجي اللي باش يوصّلك؟ | main |
 | `app.book.slot.hint` | Le coursier passe à un moment de ce créneau de 3 heures. | The courier comes at some point in this 3-hour window. | يجي في أي وقت وسط الـ 3 سوايع هاذم. | proposed |
@@ -176,22 +178,22 @@ The keys of `lib/i18n/catalogs`:
 | `app.book.slot.fewLeft` | Plus que {n} places | Only {n} left | مازال {n} بلايص | main |
 | `app.book.slot.none` | Pas de créneau ce jour-là. | No time slot that day. | ما فماش موعد في النهار هذا. | main |
 | `app.book.slot.justFull` | Ce créneau vient d’être complet, choisissez-en un autre. | This slot just filled up, please choose another one. | الموعد هذا تعمّر توّا، اختار موعد آخر. | main |
-| `app.book.step.payment` | Paiement | Payment | الخلاص | #488 |
-| `app.book.step.payer` | Qui paie la livraison ? | Who pays the delivery? | شكون يخلّص التوصيل؟ | #488 |
-| `app.book.payer.samePrice` | Le prix est le même dans les deux cas. | The price is the same either way. | السعر هو بيدو في الحالتين. | #488 |
-| `app.book.payer.sender` | Moi | Me | أنا | #488 |
-| `app.book.payer.senderHint` | en espèces, quand le coursier prend le colis | in cash, when the courier picks up the parcel | كاش، كي يجي اللي باش يوصّلك يهزّ الكولي | #488 |
-| `app.book.payer.recipient` | Le destinataire | The recipient | اللي باش ياخذو | #488 |
-| `app.book.payer.recipientHint` | en espèces, à la livraison | in cash, on delivery | كاش، كي يوصلو الكولي | #488 |
-| `app.book.value.on` | Le destinataire me paie aussi ce que j’envoie (facultatif) | The recipient also pays me for what I’m sending (optional) | اللي باش ياخذو يخلّصني زادة في الحاجة (اختياري) | #488 |
-| `app.book.value.amount` | Valeur de ce que vous envoyez (DT) | Value of what you send (TND) | قدّاش تسوى الحاجة اللي باش تبعثها؟ (د.ت) | #488 |
-| `app.book.value.help` | Nous vous reversons ce montant après la livraison. | We pay you this amount after the delivery. | المبلغ هذا يرجعلك بعد ما يوصل الكولي. | #488 |
-| `app.book.value.invalid` | Entrez un montant, par exemple 85 ou 85,500. | Enter an amount, for example 85 or 85.500. | اكتب مبلغ، مثلا 85 ولا 85,500. | #488 |
-| `app.book.value.max` | Maximum {max}. | Maximum {max}. | أقصى حاجة {max} | #488 |
-| `app.book.value.tooHigh` | Le montant dépasse le maximum de {max}. | The amount is above the maximum of {max}. | المبلغ فات {max} | #488 |
-| `app.book.pay.sender` | Vous payez à l’enlèvement | You pay at pickup | إنت تخلّص كي يجي يهزّ الكولي | #488 |
-| `app.book.pay.recipient` | Le destinataire paie à la livraison | The recipient pays on delivery | اللي باش ياخذو يخلّص كي يوصلو الكولي | #488 |
-| `app.book.pay.nothing` | Rien à payer | Nothing to pay | ما فمّا شي باش يتخلّص | #488 |
+| `app.book.step.payment` | Paiement | Payment | الخلاص | main |
+| `app.book.step.payer` | Qui paie la livraison ? | Who pays the delivery? | شكون يخلّص التوصيل؟ | main |
+| `app.book.payer.samePrice` | Le prix est le même dans les deux cas. | The price is the same either way. | السعر هو بيدو في الحالتين. | main |
+| `app.book.payer.sender` | Moi | Me | أنا | main |
+| `app.book.payer.senderHint` | en espèces, quand le coursier prend le colis | in cash, when the courier picks up the parcel | كاش، كي يجي اللي باش يوصّلك يهزّ الكولي | main |
+| `app.book.payer.recipient` | Le destinataire | The recipient | اللي باش ياخذو | main |
+| `app.book.payer.recipientHint` | en espèces, à la livraison | in cash, on delivery | كاش، كي يوصلو الكولي | main |
+| `app.book.value.on` | Le destinataire me paie aussi ce que j’envoie (facultatif) | The recipient also pays me for what I’m sending (optional) | اللي باش ياخذو يخلّصني زادة في الحاجة (اختياري) | main |
+| `app.book.value.amount` | Valeur de ce que vous envoyez (DT) | Value of what you send (TND) | قدّاش تسوى الحاجة اللي باش تبعثها؟ (د.ت) | main |
+| `app.book.value.help` | Nous vous reversons ce montant après la livraison. | We pay you this amount after the delivery. | المبلغ هذا يرجعلك بعد ما يوصل الكولي. | main |
+| `app.book.value.invalid` | Entrez un montant, par exemple 85 ou 85,500. | Enter an amount, for example 85 or 85.500. | اكتب مبلغ، مثلا 85 ولا 85,500. | main |
+| `app.book.value.max` | Maximum {max}. | Maximum {max}. | أقصى حاجة {max} | main |
+| `app.book.value.tooHigh` | Le montant dépasse le maximum de {max}. | The amount is above the maximum of {max}. | المبلغ فات {max} | main |
+| `app.book.pay.sender` | Vous payez à l’enlèvement | You pay at pickup | إنت تخلّص كي يجي يهزّ الكولي | main |
+| `app.book.pay.recipient` | Le destinataire paie à la livraison | The recipient pays on delivery | اللي باش ياخذو يخلّص كي يوصلو الكولي | main |
+| `app.book.pay.nothing` | Rien à payer | Nothing to pay | ما فمّا شي باش يتخلّص | main |
 | `app.book.step.confirm` | Vérifiez et confirmez | Check and confirm | ثبّت وأكّد | main |
 | `app.book.terms` | J’accepte les conditions d’utilisation. | I accept the terms of service. | أوافق على شروط الاستخدام. (MSA, legal) | main |
 | `app.book.confirm` | Confirmer la réservation | Confirm booking | أكّد الحجز | main |
