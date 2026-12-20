@@ -18,6 +18,7 @@ const o = (id: string, version: number, extra: Partial<OpsOrder> = {}): OpsOrder
   priceMillimes: 7000,
   codMillimes: 0,
   payer: "sender",
+  amountDueMillimes: 0,
   createdAt: "2030-01-01T08:00:00Z",
   updatedAt: "2030-01-01T08:00:00Z",
   ...extra,

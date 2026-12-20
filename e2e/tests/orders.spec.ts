@@ -33,12 +33,20 @@ const order = (id: string, publicCode: string, status: string, extra: object = {
   weightBracket: "w2",
   priceMillimes: 9000,
   codMillimes: 85000,
+  payer: "recipient",
+  amountDueMillimes: 94000,
+  pickupFeeMillimes: 0,
   createdAt: "2026-12-11T09:00:00Z",
   updatedAt: "2026-12-11T10:00:00Z",
   ...extra,
 });
 const MOVING = order("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "DRP-7K2M9Q", "in_transit");
-const DONE = order("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "DRP-3XW8PL", "delivered", { codMillimes: 0 });
+const DONE = order("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "DRP-3XW8PL", "delivered", {
+  codMillimes: 0,
+  payer: "sender",
+  amountDueMillimes: 0,
+  pickupFeeMillimes: 9000,
+});
 const events = (last: string) => ({
   items: [
     { seq: 1, fromStatus: null, toStatus: "booked", actorRole: "customer", reason: null, at: "2026-12-11T09:00:00Z" },
@@ -124,6 +132,9 @@ test("my orders: list, timeline, polling only while visible", async ({ page, lan
   await expect(timeline.getByRole("listitem").first()).toHaveAttribute("aria-current", "step");
   await expect(page.getByText("Amira")).toBeVisible();
   await expect(page.getByText("+216 20 123 456").first()).toBeVisible();
+  // The recipient's one total (9 + 85), never the parts.
+  await expect(page.getByText(/94[.,]000/)).toBeVisible();
+  await expect(page.getByText(/85[.,]000/)).toHaveCount(0);
   const detailCalls = calls.moving;
   await page.clock.runFor(31_000);
   await expect.poll(() => calls.moving).toBe(detailCalls + 1);
@@ -131,7 +142,8 @@ test("my orders: list, timeline, polling only while visible", async ({ page, lan
   // A delivered order no longer changes: no polling.
   await page.getByRole("link", { name: m("ordersBack") }).click();
   await list.getByRole("listitem").filter({ hasText: "DRP-3XW8PL" }).getByRole("link").click();
-  await expect(page.getByText(m("orderCodNone"))).toBeVisible();
+  await expect(page.getByText(m("book.pay.sender"))).toBeVisible(); // the sender paid: nothing for the recipient
+  await expect(page.getByText(m("book.pay.nothing"))).toBeVisible();
   const doneCalls = calls.done;
   await page.clock.runFor(95_000);
   expect(calls.done).toBe(doneCalls);

@@ -34,4 +34,6 @@ export interface OpsOrder {
   createdAt: Date;
   updatedAt: Date;
   payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone. */
+  amountDueMillimes: number;
 }

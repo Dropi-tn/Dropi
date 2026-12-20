@@ -19,7 +19,7 @@ const axeSerious = async (page: Page, include?: string) => {
 
 test("ops orders: find, assign, then record pickup to delivery", async ({ page, lang, pageErrors: _ }, testInfo) => {
   const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
-  const { code, courier, day } = seedOpsOrder(testInfo.project.name);
+  const { code, courier, day } = seedOpsOrder(testInfo.project.name, "recipient");
   const phone = await signIn(page, lang);
   grantRole(await uidOf(phone), "ops");
 
@@ -33,6 +33,15 @@ test("ops orders: find, assign, then record pickup to delivery", async ({ page, 
   await expect(row.getByText(m("orders.status.booked"), { exact: true })).toBeVisible();
   await expect(row.getByText(m("orders.noCourier"))).toBeVisible();
   await expect(row).not.toContainText("Ben Ali"); // contacts are masked (#156)
+  // Who pays (ADR 0025): a column and a filter, kept in the URL.
+  const payer = page.getByLabel(m("orders.colPayer"));
+  await expect(row.getByRole("cell", { name: m("orders.payer.recipient"), exact: true })).toBeVisible();
+  await expect(row).toContainText(/47[.,]500/); // one total: 40 + 7.5
+  await payer.selectOption("sender");
+  await expect(page).toHaveURL(/payer=sender/);
+  await expect(row).toHaveCount(0);
+  await payer.selectOption("recipient");
+  await expect(row).toBeVisible();
   expect(await axeSerious(page)).toEqual([]);
 
   // Sorting is announced with aria-sort.
@@ -103,6 +112,7 @@ test("ops orders: live refresh updates rows in place, a stale change is explaine
     priceMillimes: 7500,
     codMillimes: 0,
     payer: "sender",
+    amountDueMillimes: 0,
     createdAt: "2030-01-01T08:00:00Z",
     updatedAt: "2030-01-01T08:00:00Z",
   });

@@ -237,7 +237,7 @@ export function BookingFlow() {
             {step === "slot" && (
               <>
                 <h1 ref={heading} tabIndex={-1} className="text-lg font-semibold">{t.slotTitle}</h1>
-                <div className="flex gap-2 overflow-x-auto pb-1">
+                <div className="flex flex-wrap gap-2">
                   {DAYS[lang].map((d, i) => (
                     <Button key={d} size="sm" variant={i === day ? "default" : "outline"} onClick={() => setDay(i)}>{d}</Button>
                   ))}

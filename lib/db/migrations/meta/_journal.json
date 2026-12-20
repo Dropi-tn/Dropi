@@ -222,8 +222,22 @@
     {
       "idx": 31,
       "version": "7",
-      "when": 1797692700739,
-      "tag": "0031_weight_brackets",
+      "when": 1797611793116,
+      "tag": "0031_user_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797701882373,
+      "tag": "0032_order_legacy_fee_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797803519064,
+      "tag": "0033_weight_brackets",
       "breakpoints": true
     }
   ]

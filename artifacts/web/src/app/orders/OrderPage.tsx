@@ -116,8 +116,12 @@ function OrderDetail({
         </Row>
         <Row label={t("orderWeight")}>{t(WEIGHT_LABEL[order.weightBracket])}</Row>
         <Row label={t("orderPrice")}>{ltr(formatMillimes(order.priceMillimes, lang))}</Row>
-        <Row label={t("orderCod")}>
-          {order.codMillimes > 0 ? ltr(formatMillimes(order.codMillimes, lang)) : t("orderCodNone")}
+        {/* One amount per person (ADR 0025): never "delivery" and "goods" apart. */}
+        {order.pickupFeeMillimes > 0 && (
+          <Row label={t("book.pay.sender")}>{ltr(formatMillimes(order.pickupFeeMillimes, lang))}</Row>
+        )}
+        <Row label={t("book.pay.recipient")}>
+          {order.amountDueMillimes > 0 ? ltr(formatMillimes(order.amountDueMillimes, lang)) : t("book.pay.nothing")}
         </Row>
         <Row label={t("orderPickup")}>
           <Place address={order.pickup} />

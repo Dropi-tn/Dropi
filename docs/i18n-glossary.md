@@ -32,10 +32,10 @@ One concept, one word per language. **Arabic entries marked “proposed” are d
 |---|---|---|---|---|---|
 | parcel | colis | parcel (not “package”) | كولي / كوليات (native review, #149) | طرد / طرود | the landing page and the SMS still say طرد: landing in #123; landing EN currently mixes “package” and “parcel” |
 | send, shipment | envoyer, envoi | send, shipment | يبعث، بعث (current) | إرسال | |
-| pickup (courier collects from the sender) | enlèvement (UI: retrait) | pickup | الاستلام (current) — proposed | استلام الطرد من المُرسِل | ⚠ the same word appears in the MSA cash on delivery term below; reviewer to confirm whether pickup needs a distinct word (e.g. “يجي يهز الكولي”) |
+| pickup (courier collects from the sender) | enlèvement (UI: retrait) | pickup | verb يهزّ الكولي, noun هزّان الكولي (native review, #149) | استلام الطرد من المُرسِل | the verb is conjugated to fit the sentence: وقتاش يجي يهزّ الكولي؟ (question before booking), تخلّص كي يجي يهزّ الكولي, to the courier هزّيت الكولي (button), status الكولي تهزّ. The noun is for the pickup time, shown before and after the pickup: وقت هزّان الكولي, هزّان الكولي: {date}. Never الاستلام in Derja: it stays in MSA money and legal texts (cash on delivery, terms). The landing page still says الاستلام |
 | delivery | livraison | delivery | توصيل (current) | توصيل | |
-| cash on delivery (COD) | contre-remboursement (paiement à la livraison) | cash on delivery | — (money text: use MSA) | الدفع عند الاستلام — proposed | money text, so MSA; one exception, the booking flow’s yes/no question is in Derja (`app.book.cod.question`, native review, #149) |
-| courier | coursier | courier | اللي باش يوصّلك (native review, #149) | عون التوصيل — proposed | never “livreur” in French UI |
+| cash on delivery (COD) | contre-remboursement (paiement à la livraison) | cash on delivery | — (money text: use MSA) | الدفع عند الاستلام — proposed | money text, so MSA; the booking flow’s “who pays?” step is in Derja (`app.book.payer.*`, `app.book.value.*`, native review, #149) |
+| courier | coursier | courier | اللي باش يوصّلك (native review, #149) | عون التوصيل — proposed | never “livreur” in French UI. Customer screens only: staff screens and courier app: الليفرور; past: اللي جا يوصّلك |
 | sender | expéditeur | sender | اللي يبعث — proposed | المُرسِل | |
 | recipient | destinataire | recipient | اللي باش ياخذو (native review, #149) | المُرسَل إليه | before the word parcel, without the pronoun: اللي باش ياخذ الكولي; landing uses “proche” for the calculator’s recipient |
 | time slot | créneau | time slot | الوقت، الموعد (current) | موعد | |

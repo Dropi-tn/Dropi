@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getListSlotsQueryKey, listSlots, type Slot } from "@workspace/api-client-react";
 import { formatDateTime, ltr } from "@workspace/i18n";
 import { Alert, cx, Loading, Notice } from "@workspace/ui";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { apiReason } from "../../shared/api";
 import { useLang, useT } from "../../shared/i18n";
 import { dayAsDate, tunisDays } from "../book/logic";
@@ -34,28 +34,21 @@ export function SlotPicker({
     queryFn: () => listSlots(params),
     enabled: zone !== "",
   });
-  // The row of days scrolls: a day chosen beforehand must be visible, or the slots look like today's.
-  const chosenDay = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    // Braces on purpose: recent Chrome returns a promise here, which React would call as a cleanup.
-    chosenDay.current?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, []);
   const time = (iso: string) => ltr(formatDateTime(new Date(iso), lang, { timeStyle: "short" }));
 
   return (
     <>
-      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t("book.day")}>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("book.day")}>
         {days.map((d) => (
           <button
             key={d}
-            ref={d === day ? chosenDay : undefined}
             type="button"
             aria-pressed={d === day}
             onClick={() => {
               onDayChange(d);
               onChange(null);
             }}
-            className="shrink-0 cursor-pointer rounded-full border border-line px-3 py-2 text-sm font-bold aria-pressed:bg-green aria-pressed:text-paper"
+            className="cursor-pointer rounded-full border border-line px-3 py-2 text-sm font-bold aria-pressed:bg-green aria-pressed:text-paper"
           >
             {formatDateTime(dayAsDate(d), lang, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}
           </button>
