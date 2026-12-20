@@ -29,7 +29,9 @@ Arabic copy follows the [glossary](../i18n-glossary.md): Derja for UI text, MSA 
 | `booking` flag off (`/v1/config`) or 503 `booking_disabled` | **Closed state:** "La réservation ouvre bientôt" with a link to the waitlist; no form |
 | No saved address | Step 1 opens directly on "Add a pickup address" (#138) |
 
-The entry point is the **"Envoyer un colis"** button on the home screen. The flow uses wouter routes `/app/book/<step>`, so the browser and Android back buttons work. The draft lives in memory: address ids, size, slot and COD, no personal data.
+The entry point is the **"Envoyer un colis"** button on the home screen; it opens `/app/book/addresses`. Each step has its own wouter route, `/app/book/<step>` with the step ids below (#502), so the browser and Android back buttons go to the previous step with everything chosen and typed kept; *Retour* does the same.
+- A reload, or a link to a later step, lands on the first step whose data is missing.
+- The draft (pickup, recipient, size, slot, who pays, value) lives **in memory only**: never in the URL, browser storage or analytics, because it holds the recipient's name, phone and address. A reload starts over (keeping it is out of scope).
 
 ## Steps
 Progress bar: **Adresses · Taille · Créneau · Prix · Paiement · Confirmer**. The analytics events use the same step names ([dictionary](../architecture/analytics-events.md)).
