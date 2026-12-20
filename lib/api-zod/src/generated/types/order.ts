@@ -10,6 +10,7 @@ import type { OrderPayer } from './orderPayer';
 import type { OrderSlot } from './orderSlot';
 import type { OrderStatus } from './orderStatus';
 import type { ParcelSize } from './parcelSize';
+import type { WeightBracket } from './weightBracket';
 
 export interface Order {
   id: string;
@@ -24,6 +25,7 @@ export interface Order {
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** Delivery price in millimes, fixed at booking. */
   priceMillimes: number;
   codMillimes: number;

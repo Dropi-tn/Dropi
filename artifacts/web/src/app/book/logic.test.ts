@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountsFor, createKeyRing, parseDinars, quoteStale, tunisDays } from "./logic";
+import { allSizesNotServedMessage, amountsFor, createKeyRing, parseDinars, quoteStale, tunisDays } from "./logic";
 
 describe("booking helpers (#151)", () => {
   it("reuses the idempotency key for the same body, and only for it", () => {
@@ -37,5 +37,10 @@ describe("booking helpers (#151)", () => {
     const now = Date.parse("2026-12-11T10:00:00Z");
     expect(quoteStale("2026-12-11T10:30:00Z", now)).toBe(false);
     expect(quoteStale("2026-12-11T10:00:30Z", now)).toBe(true);
+  });
+
+  it("names the weight when every size is out of area above 2 kg (#467)", () => {
+    expect(allSizesNotServedMessage("w2")).toBe("book.notServed");
+    for (const bracket of ["w5", "w10", "w20"]) expect(allSizesNotServedMessage(bracket)).toBe("book.weight.notServed");
   });
 });

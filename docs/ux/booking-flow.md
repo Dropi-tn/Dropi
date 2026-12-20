@@ -32,7 +32,7 @@ Arabic copy follows the [glossary](../i18n-glossary.md): Derja for UI text, MSA 
 The entry point is the **"Envoyer un colis"** button on the home screen. The flow uses wouter routes `/app/book/<step>`, so the browser and Android back buttons work. The draft lives in memory: address ids, size, slot and COD, no personal data.
 
 ## Steps
-Progress bar: **Adresses · Taille · Créneau · Prix · Paiement · Confirmer**. The analytics events use the same step names ([dictionary](../architecture/analytics-events.md)).
+Progress bar: **Adresses · Poids et taille · Créneau · Prix · Paiement · Confirmer** (the step is still named `size`; its size cards keep the heading "Quelle taille ?", #467). The analytics events use the same step names ([dictionary](../architecture/analytics-events.md)).
 
 ### 1. Addresses: `addresses`
 Updated for ADR 0025 (#463): saved addresses are the sender's own; the recipient is typed for each booking.
@@ -46,8 +46,12 @@ Updated for ADR 0025 (#463): saved addresses are the sender's own; the recipient
 - **Errors:** the recipient's errors show on the first "Suivant", and the first one gets the focus. Errors from the API on `dropoff.*` bring the sender back here with the field marked.
 - **Out of area:** a saved address whose zone isn't served shows its card greyed out with "Zone pas encore desservie". The recipient's zone is picked from `GET /v1/zones` (the active zones). `400 out_of_area` on the quote is the safety net.
 
-### 2. Size: `size`
-Three cards with a pictogram, a plain-words limit and **the price for this route**: three `POST /v1/quotes` calls without `slotId`, run in parallel and loaded as skeletons.
+### 2. Weight and size: `size`
+**Weight first (#467, decision #461):** a required choice, "Combien pèse le colis ?", with five options: up to 2 kg, 2–5 kg, 5–10 kg, 10–20 kg (`weightBracket` `w2`, `w5`, `w10`, `w20`) and "Plus de 20 kg", which shows "not accepted yet" and keeps the size cards hidden. Until a weight is chosen the size cards are replaced by "Choisissez d’abord le poids pour voir les prix". Changing the weight re-prices the cards.
+
+Then three size cards with a pictogram, a plain-words limit and **the price for this route and weight**: three `POST /v1/quotes` calls without `slotId`, run in parallel and loaded as skeletons. If every size answers `out_of_area`: up to 2 kg the route isn't served ("Zone pas encore desservie"); from 2 kg up the alert names the weight instead ("Pas encore disponible pour ce poids sur ce trajet."), since the route may be served at a lighter weight.
+
+> **To settle with #198:** the weights in the size limits below predate decision #461, which prices weight separately up to 20 kg. Until ops confirm, the app shows the size examples without their weight caps.
 
 | Size | Pictogram | Limit (**proposed, to confirm with ops, #198**) | Everyday example |
 |---|---|---|---|
@@ -78,7 +82,7 @@ Three cards with a pictogram, a plain-words limit and **the price for this route
 - **Open question Q1:** #149 says "COD only for shops (flag)", but the API accepts COD from any customer up to the cap, and no flag exists. **Decide in #149:** either (a) everyone (as the API is today), or (b) a client-visible flag that hides this step for non-shop customers. The prototype shows the step.
 
 ### 6. Confirm: `confirm`
-- Summary card with "Modifier" links back to each step: from → to (labels and areas), **the recipient** (name, phone and landmark, so a mistyped number is seen before booking), size, slot, price total, COD amount.
+- Summary card with "Modifier" links back to each step: from → to (labels and areas), **the recipient** (name, phone and landmark, so a mistyped number is seen before booking), size, weight, slot, price total, COD amount.
 - Checkbox **"J'accepte les conditions d'utilisation"**, linking to `/terms` in a new tab. It sends `termsVersion` from `/v1/config` (#150).
 - Button **"Confirmer la réservation"**. A fresh `Idempotency-Key` is made when this screen opens and reused for every retry from it.
 - **Success screen:**
@@ -114,6 +118,8 @@ Keys are proposals for `lib/i18n/catalogs`. Arabic is **Derja (UI)** or **MSA (m
 | `app.book.cta` | Envoyer un colis | Send a parcel | ابعث كولي |
 | `app.book.step.addresses` | Adresses | Addresses | العناوين |
 | `app.book.step.size` | Taille | Size | القياس |
+| `app.book.step.weightAndSize` | Poids et taille | Weight and size | الوزن والقياس |
+| `app.book.weight.notServed` | Pas encore disponible pour ce poids sur ce trajet. | Not available for this weight on this route yet. | الوزن هذا مازال موش متوفّر في الثنية هذي. |
 | `app.book.step.slot` | Créneau | Time slot | الموعد |
 | `app.book.step.price` | Prix | Price | السعر (MSA) |
 | `app.book.step.cod` | Paiement | Payment | الدفع (MSA) |
