@@ -430,7 +430,16 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
         "select o.pickup, u.phone_e164 phone from orders o join users u on u.id = o.customer_id where o.id = $1",
         [res.body.id],
       );
+      // No name given yet: the label (#496 fallback).
       expect(rows[0].pickup).toMatchObject({ recipientName: "Maison", recipientPhoneE164: rows[0].phone });
+      // With the account holder's name (#496), the courier gets it instead of the label.
+      await q("update users set name = 'Amel Ben Salah' where id = $1", [userId.alice]);
+      const named = await book("alice", await order({ pickupAddressId: own, deliveryAddressId: undefined, dropoff }));
+      expect(named.status).toBe(201);
+      const pickup = (await q<{ pickup: Record<string, unknown> }>("select pickup from orders where id = $1", [named.body.id]))
+        .rows[0].pickup;
+      expect(pickup).toMatchObject({ recipientName: "Amel Ben Salah", recipientPhoneE164: rows[0].phone });
+      await q("update users set name = null where id = $1", [userId.alice]);
       // A contact-less address can't be the recipient (deprecated deliveryAddressId).
       const legacy = await book("alice", await order({ deliveryAddressId: own }));
       expect(legacy.status).toBe(400);

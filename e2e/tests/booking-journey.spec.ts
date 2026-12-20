@@ -5,7 +5,7 @@ import { E2E_ZONES, hasDatabase, seedBooking } from "./staff";
 
 // End-to-end booking journey (#155), nothing stubbed: phone sign-in (Auth emulator),
 // my own address through the address book, the recipient typed in the booking (#463), a server quote from the seeded price table,
-// a pickup slot, cash on delivery, terms, booking (POST /v1/orders on the throwaway
+// a pickup slot, the recipient pays (#465), terms, booking (POST /v1/orders on the throwaway
 // Postgres), the order in "My orders", then moving it to another slot and cancelling it
 // (#154). Needs DATABASE_URL (CI or local Docker).
 
@@ -46,8 +46,10 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await page.goto("/app");
   await cta.click();
   const next = page.getByRole("button", { name: t("book.next") });
+  await page.getByLabel(t("account.nameLabel")).fill("Moi E2E");
+  await page.getByRole("button", { name: t("account.nameSave") }).click();
+  await expect(page.getByText(t("book.needName"))).toHaveCount(0);
 
-  // Addresses.
   // My own address (the only one of this user).
   const own = page
     .getByRole("radiogroup", { name: t("book.from") })
@@ -82,11 +84,16 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await expect(slot).toBeChecked();
   await next.click();
 
-  // Price, then 85.500 DT cash on delivery.
-  await expect(page.getByRole("heading", { name: t("book.step.price") })).toBeFocused();
-  await next.click();
-  await page.getByRole("button", { name: t("book.cod.yes") }).click();
-  await page.getByLabel(t("book.cod.amount")).fill("85,5");
+  // Who pays: the recipient, who also pays 85.500 DT for what is sent.
+  await expect(page.getByRole("heading", { name: t("book.step.payer") })).toBeFocused();
+  await expect(next).toBeDisabled();
+  const recipientPays = page
+    .getByRole("radiogroup", { name: t("book.step.payer") })
+    .getByRole("radio")
+    .nth(1);
+  await recipientPays.locator("xpath=ancestor::label[1]").click();
+  await page.getByRole("checkbox", { name: t("book.value.on") }).check();
+  await page.getByLabel(t("book.value.amount")).fill("85,5");
   await next.click();
 
   // Confirm with the terms.
@@ -95,6 +102,8 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await expect(page).toHaveURL(/\/app\/orders\/[0-9a-f-]{36}\?booked=1$/);
   await expect(page.getByText(t("book.done.title"))).toBeVisible();
   await expect(page.getByText(t("orderStatusBooked")).first()).toBeVisible();
+  // The server's one total for the recipient: 7.500 + 85.500.
+  await expect(page.locator("dl > div").filter({ hasText: t("book.pay.recipient") })).toContainText(/93[.,]000/);
   const code = (
     await page
       .getByText(/DRP-[A-Z0-9]+/)

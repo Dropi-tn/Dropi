@@ -98,6 +98,7 @@ export async function exportAccountData(userId: string, now = new Date()) {
       id: user.id,
       phoneE164: user.phoneE164,
       lang: user.lang,
+      name: user.name,
       roles: roles.map((r) => r.role).sort(),
       createdAt: user.createdAt,
     },
@@ -223,7 +224,7 @@ export async function purgeDeletedAccounts(now = new Date()): Promise<number> {
       await tx.delete(paymentCustomersTable).where(eq(paymentCustomersTable.userId, user.id));
       await tx
         .update(usersTable)
-        .set({ phoneE164: null, lang: null, firebaseUid: anonymisedUid(user.id), updatedAt: now })
+        .set({ phoneE164: null, lang: null, name: null, firebaseUid: anonymisedUid(user.id), updatedAt: now })
         .where(eq(usersTable.id, user.id));
       await recordAuditEvent(tx, {
         actorId: null,
