@@ -7,6 +7,7 @@ import {
   listCourierJobs,
   provisionMe,
   recordCourierCashCollection,
+  recordCourierPickupFee,
   setBaseUrl,
   setClientHeader,
   setCourierJobStatus,
@@ -56,6 +57,7 @@ const send: Send = (payload, key) => {
   if (payload.kind === "shiftEnd") return endCourierShift(options);
   if (payload.kind === "cashCollection")
     return recordCourierCashCollection(payload.orderId, { amountMillimes: payload.amountMillimes }, options);
+  if (payload.kind === "pickupFee") return recordCourierPickupFee(payload.orderId, options);
   if (payload.kind === "cashClose") return declareCourierCashClose({ countedMillimes: payload.countedMillimes }, options);
   return setCourierJobStatus(payload.orderId, payload.input, options);
 };

@@ -124,6 +124,7 @@ export function JobsScreen({
                 if (collected !== undefined)
                   onAction({ kind: "cashCollection", orderId: item.id, publicCode: item.publicCode, amountMillimes: collected });
               }}
+              onPickupFee={() => onAction({ kind: "pickupFee", orderId: item.id, publicCode: item.publicCode })}
             />
           )}
         />
@@ -155,6 +156,10 @@ export function conflictMessageId(a: QueuedAction): string {
       return "courier.conflict.cashRecorded";
     case "not_delivered":
       return "courier.conflict.cashNotDelivered";
+    case "not_picked_up":
+      return "courier.conflict.cashNotPickedUp";
+    case "cash_already_recorded":
+      return "courier.conflict.feeInDeliveryCash";
     case "already_confirmed":
     case "ledger_day_closed":
       return "courier.conflict.dayClosed";
@@ -171,9 +176,11 @@ function Conflict({ action, onDismiss }: { action: QueuedAction; onDismiss: () =
       ? i18n._("courier.queue.what.status", { code: ltr(p.publicCode), status: i18n._(`courier.status.${p.input.to}`) })
       : p.kind === "cashCollection"
         ? i18n._("courier.queue.what.cashCollection", { code: ltr(p.publicCode) })
-        : p.kind === "cashClose"
-          ? i18n._("courier.queue.what.cashClose")
-          : i18n._(p.kind === "shiftStart" ? "courier.shift.start" : "courier.shift.end");
+        : p.kind === "pickupFee"
+          ? i18n._("courier.queue.what.pickupFee", { code: ltr(p.publicCode) })
+          : p.kind === "cashClose"
+            ? i18n._("courier.queue.what.cashClose")
+            : i18n._(p.kind === "shiftStart" ? "courier.shift.start" : "courier.shift.end");
   return (
     <View style={s.conflict} accessible accessibilityRole="alert">
       <Text style={s.bannerText}>{i18n._("courier.queue.refused", { what })}</Text>
@@ -192,26 +199,37 @@ function JobCard({
   canAct,
   cash,
   onMove,
+  onPickupFee,
 }: {
   job: ShownJob;
   canAct: boolean;
   cash: boolean;
   /** `collected`: the cash collected at delivery, in millimes (#451), when asked. */
   onMove: (to: CourierStatusInput["to"], extra: Extra, collected?: number) => void;
+  /** The sender paid the delivery at pickup (#465). */
+  onPickupFee: () => void;
 }) {
   const { i18n } = useLingui();
   const { lang } = useLang();
-  const [asking, setAsking] = useState<null | "deliver" | "failed_attempt" | "returned">(null);
+  const [asking, setAsking] = useState<null | "pickUp" | "pickupFee" | "deliver" | "failed_attempt" | "returned">(null);
   const [code, setCode] = useState("");
-  // Cash on delivery with the ledger on: the amount collected, prefilled with what is due.
-  const asksCash = cash && job.codMillimes > 0;
+  const active = courierMoves(job.status).length > 0;
+  // One amount at each end (ADR 0025). At pickup: what the sender pays, until it is recorded;
+  // past the pickup it only matters when cash is recorded in the app.
+  const atPickup = job.pickupFeeCollectedAt ? 0 : job.collectAtPickupMillimes;
+  const showsPickup = atPickup > 0 && (job.status === "assigned" || (cash && active));
+  // At delivery, with the ledger on: the amount collected, prefilled with what is due.
+  const atDelivery = job.collectAtDeliveryMillimes;
+  const asksCash = cash && atDelivery > 0;
   const [collected, setCollected] = useState("");
   const collectedMillimes = parseDinars(collected, MAX_COLLECTED_MILLIMES);
+  const money = (millimes: number) => ltr(formatMillimes(millimes, lang));
   const step = nextStep(job.status);
   const stop = step === "pickUp" ? job.pickup : job.delivery;
   const move = (to: CourierStatusInput["to"]) => {
+    if (to === "picked_up" && cash && atPickup > 0) return setAsking("pickUp");
     if (to === "delivered" && (job.needsDeliveryCode || asksCash)) {
-      setCollected(dinarsInput(job.codMillimes));
+      setCollected(dinarsInput(atDelivery));
       return setAsking("deliver");
     }
     if (to === "failed_attempt" || to === "returned") return setAsking(to);
@@ -241,12 +259,28 @@ function JobCard({
           })}
         </Text>
       ) : null}
-      {job.codMillimes > 0 ? (
-        <Text style={s.cod}>{i18n._("courier.jobs.cod", { amount: formatMillimes(job.codMillimes, lang) })}</Text>
+      {showsPickup ? <Text style={s.cod}>{i18n._("courier.jobs.collectAtPickup", { amount: money(atPickup) })}</Text> : null}
+      {atDelivery > 0 && active ? (
+        <Text style={s.cod}>{i18n._("courier.jobs.collectAtDelivery", { amount: money(atDelivery) })}</Text>
       ) : null}
       {job.needsDeliveryCode ? <Text style={s.text}>{i18n._("courier.jobs.codeNeeded")}</Text> : null}
 
-      {asking === "deliver" ? (
+      {asking === "pickUp" || asking === "pickupFee" ? (
+        <View style={s.ask}>
+          <Text style={s.text} accessibilityLiveRegion="polite">
+            {i18n._(asking === "pickUp" ? "courier.cash.pickupAsk" : "courier.cash.pickupRecordAsk", { amount: money(atPickup) })}
+          </Text>
+          <Button
+            label={i18n._(asking === "pickUp" ? "courier.cash.pickupConfirm" : "courier.cash.pickupRecordConfirm")}
+            onPress={() => {
+              if (asking === "pickUp") onMove("picked_up", {});
+              onPickupFee();
+              setAsking(null);
+            }}
+          />
+          <Button variant="secondary" label={i18n._("courier.action.cancel")} onPress={() => setAsking(null)} />
+        </View>
+      ) : asking === "deliver" ? (
         <View style={s.ask}>
           {job.needsDeliveryCode ? (
             <TextInput
@@ -271,10 +305,8 @@ function JobCard({
               />
               {collectedMillimes === null ? (
                 <Text style={s.waiting}>{i18n._("courier.cash.invalid")}</Text>
-              ) : collectedMillimes !== job.codMillimes ? (
-                <Text style={s.waiting}>
-                  {i18n._("courier.cash.differs", { due: ltr(formatMillimes(job.codMillimes, lang)) })}
-                </Text>
+              ) : collectedMillimes !== atDelivery ? (
+                <Text style={s.waiting}>{i18n._("courier.cash.differs", { due: money(atDelivery) })}</Text>
               ) : null}
             </>
           ) : null}
@@ -319,6 +351,10 @@ function JobCard({
               onPress={() => move(to)}
             />
           ))}
+          {/* Picked up without it, for example when ops recorded the pickup. */}
+          {showsPickup && job.status !== "assigned" ? (
+            <Button variant="secondary" label={i18n._("courier.cash.pickupRecord")} onPress={() => setAsking("pickupFee")} />
+          ) : null}
         </View>
       ) : courierMoves(job.status).length > 0 ? (
         <Text style={s.label}>{i18n._("courier.action.startShiftFirst")}</Text>

@@ -21,7 +21,7 @@ const axeSerious = async (page: Page, include?: string) => {
 
 test("cash: record, correct with a reason, pay the sender, read the day", async ({ page, lang, pageErrors: _ }, testInfo) => {
   const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
-  const { code, courier } = seedOpsOrder(`${testInfo.project.name}-cash`);
+  const { code, courier } = seedOpsOrder(`${testInfo.project.name}-cash`, "recipient");
   deliverForCash(code, courier);
   flagSetAt ||= Date.now();
   const phone = await signIn(page, lang);
@@ -38,7 +38,10 @@ test("cash: record, correct with a reason, pay the sender, read the day", async 
   await expect(row).toContainText(m("cash.state.to_record"));
   expect(await axeSerious(page)).toEqual([]);
 
-  // Record less than the 40 TND to collect: the dialog asks to confirm the difference.
+  // The recipient pays the delivery: one total to collect, goods 40 + delivery 7.5.
+  await expect(row).toContainText(/47[.,]500/);
+
+  // Record less than that: the dialog asks to confirm the difference.
   await row.getByRole("button", { name: `${m("cash.record")} ${code}` }).click();
   const record = page.getByRole("dialog", { name: m("cash.dialog.collectTitle", { code }) });
   await record.getByLabel(m("cash.dialog.amount")).fill("35");
@@ -54,7 +57,7 @@ test("cash: record, correct with a reason, pay the sender, read the day", async 
   // Correct it to the full amount: a reason is required.
   await row.getByRole("button", { name: `${m("cash.correct")} ${code}` }).click();
   const correct = page.getByRole("dialog", { name: m("cash.dialog.correctTitle", { code }) });
-  await correct.getByLabel(m("cash.dialog.amount")).fill("40");
+  await correct.getByLabel(m("cash.dialog.amount")).fill("47,5");
   await correct.getByRole("button", { name: m("cash.dialog.correctSave") }).click();
   await expect(correct.getByText(m("cash.dialog.invalid"))).toBeVisible();
   await correct.getByLabel(m("cash.dialog.reason")).selectOption({ label: m("cash.reasons.courier_miscounted") });

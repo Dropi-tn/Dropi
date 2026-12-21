@@ -32,6 +32,6 @@ export interface Order {
   payer: OrderPayer;
   /** What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. */
   amountDueMillimes: number;
-  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). */
+  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
   pickupFeeMillimes: number;
 }

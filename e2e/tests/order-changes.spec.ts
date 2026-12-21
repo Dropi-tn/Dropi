@@ -56,6 +56,9 @@ async function stubOrder(page: Page, status: string, startsIn = CURRENT, answer:
     size: "small",
     priceMillimes: 7500,
     codMillimes: 0,
+    payer: "sender",
+    amountDueMillimes: 0,
+    pickupFeeMillimes: 9000,
     createdAt: at(-1),
     updatedAt: at(-1),
   };

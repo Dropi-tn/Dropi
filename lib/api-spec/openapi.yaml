@@ -882,7 +882,8 @@ paths:
       description: >-
         For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the
         order's price, computed by the server; there is no body. Once: a repeat returns the
-        record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited
+        record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee
+        is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited
         (`order.fee_collected`); posts the `fee_collected` ledger journal with the
         `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
       security:
@@ -1528,6 +1529,12 @@ paths:
           schema:
             type: string
             pattern: "^[A-Za-z0-9_-]{1,40}$"
+        - name: payer
+          in: query
+          required: false
+          description: Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).
+          schema:
+            $ref: "#/components/schemas/OrderPayer"
         - name: date
           in: query
           required: false
@@ -2540,7 +2547,8 @@ paths:
         The courier's own order with `payer = sender` (ADR 0025): the courier collected the
         delivery price from the sender. The amount is the order's price, computed by the server;
         there is no body. Once: a repeat returns the record. Any other courier's order answers
-        404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
+        404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken
+        from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
         `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the
         `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`;
         behind the `courier_cash` setting.
@@ -4133,7 +4141,9 @@ components:
           description: What the recipient pays at delivery, as one amount (ADR 0025).
         pickupFeeMillimes:
           type: integer
-          description: What the sender pays at pickup (the delivery price when `payer` is `sender`).
+          description: >-
+            What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order
+            booked before the payer choice: its fee is taken from the delivery cash.
         pickupFeeCollectedAt:
           type: [string, "null"]
           format: date-time
@@ -4385,7 +4395,9 @@ components:
             price when the recipient pays it (ADR 0025). 0 = nothing to pay.
         pickupFeeMillimes:
           type: integer
-          description: What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).
+          description: >-
+            What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for
+            an order booked before the payer choice: its fee is taken from the delivery cash.
     OrderList:
       type: object
       additionalProperties: false
@@ -4445,7 +4457,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes]
       properties:
         id:
           type: string
@@ -4486,6 +4498,9 @@ components:
           format: date-time
         payer:
           $ref: "#/components/schemas/OrderPayer"
+        amountDueMillimes:
+          type: integer
+          description: What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone.
     OpsOrderList:
       type: object
       additionalProperties: false
@@ -5062,7 +5077,9 @@ components:
           $ref: "#/components/schemas/OrderPayer"
         collectAtPickupMillimes:
           type: integer
-          description: Cash to collect from the sender at pickup (the delivery price when the sender pays).
+          description: >-
+            Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an
+            order booked before the payer choice: its fee is taken from the delivery cash.
         collectAtDeliveryMillimes:
           type: integer
           description: Cash to collect from the recipient at delivery, as one amount (ADR 0025).

@@ -7,6 +7,7 @@ import {
   useListZones,
   type ListOpsOrdersParams,
   type OpsOrder,
+  type OrderPayer,
   type OrderStatus,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
@@ -39,17 +40,21 @@ const STATUSES: readonly OrderStatus[] = [
   "cancelled",
 ];
 
+const PAYERS: readonly OrderPayer[] = ["sender", "recipient"];
+
 /** Filters live in the URL, so a view can be shared and survives a reload. */
 function useFilters() {
   const search = new URLSearchParams(useSearch());
   const [, navigate] = useLocation();
   const status = search.get("status");
+  const payer = search.get("payer");
   const filters: ListOpsOrdersParams = {
     date: search.get("date") ?? tunisToday(),
     ...(status && (STATUSES as readonly string[]).includes(status) ? { status: status as OrderStatus } : {}),
+    ...(payer && (PAYERS as readonly string[]).includes(payer) ? { payer: payer as OrderPayer } : {}),
     ...(search.get("zone") ? { zone: search.get("zone")! } : {}),
   };
-  const set = (key: "status" | "zone" | "date", value: string) => {
+  const set = (key: "status" | "zone" | "payer" | "date", value: string) => {
     const next = new URLSearchParams(search);
     if (value) next.set(key, value);
     else next.delete(key);
@@ -197,6 +202,22 @@ export default function OrdersPage() {
             ))}
           </select>
         </div>
+        <div className="space-y-1">
+          <Label htmlFor="f-payer">{t("orders.colPayer")}</Label>
+          <select
+            id="f-payer"
+            value={filters.payer ?? ""}
+            onChange={(e) => set("payer", e.target.value)}
+            className="rounded-lg border border-line bg-white px-3 py-2"
+          >
+            <option value="">{t("orders.filterAll")}</option>
+            {PAYERS.map((p) => (
+              <option key={p} value={p}>
+                {t(`orders.payer.${p}`)}
+              </option>
+            ))}
+          </select>
+        </div>
         <label className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
           <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} className="size-5 accent-green" />
           {t("orders.live")}
@@ -240,6 +261,9 @@ export default function OrdersPage() {
                 <th scope="col" className="px-4 py-3 text-start font-bold">
                   {t("orders.colCourier")}
                 </th>
+                <th scope="col" className="px-4 py-3 text-start font-bold">
+                  {t("orders.colPayer")}
+                </th>
                 <th scope="col" className="px-4 py-3 text-end font-bold">
                   {t("orders.colCod")}
                 </th>
@@ -271,8 +295,9 @@ export default function OrdersPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3">{o.courierId ? (courierName.get(o.courierId) ?? "…") : t("orders.noCourier")}</td>
+                  <td className="px-4 py-3">{t(`orders.payer.${o.payer}`)}</td>
                   <td className="px-4 py-3 text-end whitespace-nowrap">
-                    {o.codMillimes > 0 ? ltr(formatMillimes(o.codMillimes, lang)) : "—"}
+                    {o.amountDueMillimes > 0 ? ltr(formatMillimes(o.amountDueMillimes, lang)) : "—"}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">{time(o.updatedAt)}</td>
                   <td className="px-4 py-3">

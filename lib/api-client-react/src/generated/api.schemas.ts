@@ -1114,7 +1114,7 @@ export interface OrderCash {
   payer: OrderPayer;
   /** What the recipient pays at delivery, as one amount (ADR 0025). */
   amountDueMillimes: number;
-  /** What the sender pays at pickup (the delivery price when `payer` is `sender`). */
+  /** What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
   pickupFeeMillimes: number;
   /**
      * When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).
@@ -1243,7 +1243,7 @@ export interface Order {
   payer: OrderPayer;
   /** What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. */
   amountDueMillimes: number;
-  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). */
+  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
   pickupFeeMillimes: number;
 }
 
@@ -1315,6 +1315,8 @@ export interface OpsOrder {
   createdAt: string;
   updatedAt: string;
   payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone. */
+  amountDueMillimes: number;
 }
 
 export interface OpsOrderList {
@@ -1682,7 +1684,7 @@ export interface CourierJob {
   /** Delivering needs the recipient's code. */
   needsDeliveryCode: boolean;
   payer: OrderPayer;
-  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). */
+  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
   collectAtPickupMillimes: number;
   /** Cash to collect from the recipient at delivery, as one amount (ADR 0025). */
   collectAtDeliveryMillimes: number;
@@ -1976,6 +1978,8 @@ export type ListOpsOrdersParams = {
    * @pattern ^[A-Za-z0-9_-]{1,40}$
    */
   zone?: string;
+  /** Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). */
+  payer?: OrderPayer;
   /**
    * A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
