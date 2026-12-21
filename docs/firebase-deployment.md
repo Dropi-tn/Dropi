@@ -469,7 +469,7 @@ Turning it on (once, after #117 gives a Brevo account and a verified sender):
 3. **Deployer:** run *Deploy — production*. The deploy log shows the extension instance created; then check the Cloud Run service name `ext-firestore-send-email-processqueue` matches the log exclusion (bootstrap `EMAIL_EXTENSION_SERVICE`).
 4. **Test:** with the `email` runtime flag still off, write one test document to `mail` (`to` = a team inbox, `message.subject`/`message.text`) in the console and check it arrives and gets `delivery.state = SUCCESS`; then delete it. Turn the `email` flag on only after that (ADR 0024: low-stakes mail first).
 
-Rotating the SMTP key: add a new secret version (command above) and redeploy. **Rollback / turning it off:** set the `email` flag off first (the relay stops writing `mail`). To remove the extension, delete the `extensions` entry from `firebase.json` in a PR and deploy with `EMAIL_EXTENSION=on` once (the `--force` deploy uninstalls it), then set it to `off`. Setting `EMAIL_EXTENSION=off` alone leaves the installed instance running unchanged.
+Rotating the SMTP key: add a new secret version (command above) and redeploy. **Rollback / turning it off:** set the `email` flag off first (the relay stops writing `mail`). To remove the extension, set `"extensions": {}` in `firebase.json` in a PR (keep the key: the CLI only deploys targets whose key is present, so deleting it would skip extensions and leave Trigger Email installed) and deploy with `EMAIL_EXTENSION=on` once (the `--force` deploy then uninstalls it), then set it to `off`. Setting `EMAIL_EXTENSION=off` alone leaves the installed instance running unchanged.
 
 ### Granting staff and courier roles (#160)
 

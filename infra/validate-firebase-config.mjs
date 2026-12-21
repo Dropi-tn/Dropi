@@ -318,7 +318,8 @@ if (!firestore || Array.isArray(firestore)) {
 // firebase.json pins the extension's version; the committed params file holds only the
 // fixed settings (an allow-list). Credentials, the sender and the SMTP login come from the
 // deploy job (extensions/firestore-send-email.env.<project>), so they never appear here.
-// No extension at all is allowed too: that is how the runbook removes it (rollback).
+// An empty `"extensions": {}` is allowed too: that is how the runbook removes it (rollback). Keep the key:
+// the CLI skips extensions with no error when it is missing, and the instance would stay installed.
 {
   const extensions = config.extensions ?? {};
   const names = Object.keys(extensions);
