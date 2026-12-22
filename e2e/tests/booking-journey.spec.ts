@@ -4,8 +4,8 @@ import { message, signIn } from "./session";
 import { E2E_ZONES, hasDatabase, seedBooking } from "./staff";
 
 // End-to-end booking journey (#155), nothing stubbed: phone sign-in (Auth emulator),
-// two addresses through the address book, a server quote from the seeded price table,
-// a pickup slot, cash on delivery, terms, booking (POST /v1/orders on the throwaway
+// my own address through the address book, the recipient typed in the booking (#463), a server quote from the seeded price table,
+// a pickup slot, the recipient pays (#465), terms, booking (POST /v1/orders on the throwaway
 // Postgres), the order in "My orders", then moving it to another slot and cancelling it
 // (#154). Needs DATABASE_URL (CI or local Docker).
 
@@ -20,18 +20,12 @@ test.beforeAll(() => {
   seededAt = Date.now();
 });
 
-async function addAddress(
-  page: Page,
-  lang: Lang,
-  a: { governorate: string; area: string; name: string; phone: string; zone: string },
-) {
+async function addAddress(page: Page, lang: Lang, a: { governorate: string; area: string; zone: string }) {
   const m = (id: string) => message(lang, `app.${id}`);
   await page.goto("/app/addresses/new");
   await page.locator("#governorate").selectOption(a.governorate);
   await page.locator("#area").fill(a.area);
   await page.locator("#landmark").fill("En face de la pharmacie");
-  await page.locator("#recipientName").fill(a.name);
-  await page.locator("#recipientPhone").fill(a.phone);
   await page.locator("#zoneCode").selectOption(a.zone);
   await page.getByRole("button", { name: m("addressSave") }).click();
   await expect(page).toHaveURL(/\/app\/addresses\?done=saved$/);
@@ -47,22 +41,28 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await expect(cta).toBeVisible();
 
   const [north, south] = E2E_ZONES.map((z) => z.code);
-  await addAddress(page, lang, { governorate: "Ariana", area: "Ennasr 2", name: "Moi E2E", phone: "20 123 456", zone: north });
-  await addAddress(page, lang, { governorate: "Sousse", area: "Sahloul", name: "Amira E2E", phone: "98 765 432", zone: south });
+  await addAddress(page, lang, { governorate: "Ariana", area: "Ennasr 2", zone: north });
 
   await page.goto("/app");
   await cta.click();
   const next = page.getByRole("button", { name: t("book.next") });
+  await page.getByLabel(t("account.nameLabel")).fill("Moi E2E");
+  await page.getByRole("button", { name: t("account.nameSave") }).click();
+  await expect(page.getByText(t("book.needName"))).toHaveCount(0);
 
-  // Addresses.
-  await page
+  // My own address (the only one of this user).
+  const own = page
     .getByRole("radiogroup", { name: t("book.from") })
-    .getByText("Moi E2E")
-    .click();
-  await page
-    .getByRole("radiogroup", { name: t("book.to") })
-    .getByText("Amira E2E")
-    .click();
+    .getByRole("radio")
+    .first();
+  await own.locator("xpath=ancestor::label[1]").click();
+  await expect(own).toBeChecked();
+  await page.locator("#recipient-name").fill("Amira E2E");
+  await page.locator("#recipient-phone").fill("98 765 432");
+  await page.locator("#recipient-governorate").selectOption("Sousse");
+  await page.locator("#recipient-area").fill("Sahloul");
+  await page.locator("#recipient-landmark").fill("En face de la pharmacie");
+  await page.locator("#recipient-zoneCode").selectOption(south);
   await next.click();
 
   // Size: the seeded route only prices small parcels (7.500 DT, from the server).
@@ -84,11 +84,16 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await expect(slot).toBeChecked();
   await next.click();
 
-  // Price, then 85.500 DT cash on delivery.
-  await expect(page.getByRole("heading", { name: t("book.step.price") })).toBeFocused();
-  await next.click();
-  await page.getByRole("button", { name: t("book.cod.yes") }).click();
-  await page.getByLabel(t("book.cod.amount")).fill("85,5");
+  // Who pays: the recipient, who also pays 85.500 DT for what is sent.
+  await expect(page.getByRole("heading", { name: t("book.step.payer") })).toBeFocused();
+  await expect(next).toBeDisabled();
+  const recipientPays = page
+    .getByRole("radiogroup", { name: t("book.step.payer") })
+    .getByRole("radio")
+    .nth(1);
+  await recipientPays.locator("xpath=ancestor::label[1]").click();
+  await page.getByRole("checkbox", { name: t("book.value.on") }).check();
+  await page.getByLabel(t("book.value.amount")).fill("85,5");
   await next.click();
 
   // Confirm with the terms.
@@ -97,6 +102,8 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await expect(page).toHaveURL(/\/app\/orders\/[0-9a-f-]{36}\?booked=1$/);
   await expect(page.getByText(t("book.done.title"))).toBeVisible();
   await expect(page.getByText(t("orderStatusBooked")).first()).toBeVisible();
+  // The server's one total for the recipient: 7.500 + 85.500.
+  await expect(page.locator("dl > div").filter({ hasText: t("book.pay.recipient") })).toContainText(/93[.,]000/);
   const code = (
     await page
       .getByText(/DRP-[A-Z0-9]+/)
@@ -104,6 +111,11 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
       .textContent()
   )?.match(/DRP-[A-Z0-9]+/)?.[0];
   expect(code).toBeTruthy();
+
+  // The typed recipient was not saved: my addresses still hold only my own (#463).
+  await page.goto("/app/addresses");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByText("Sahloul")).toHaveCount(0);
 
   // My orders lists it.
   await page.goto("/app/orders");

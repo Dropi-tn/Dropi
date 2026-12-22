@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   bigserial,
+  boolean,
   check,
   index,
   integer,
@@ -111,6 +112,10 @@ export const ordersTable = pgTable(
     // deducted from the cash collected at delivery, as before ADR 0025.
     feeCollectedAt: timestamp("fee_collected_at", { withTimezone: true }),
     feeCollectedBy: uuid("fee_collected_by").references(() => usersTable.id),
+    // Orders booked before the payer choice of ADR 0025 (#465): true for every order that
+    // existed when migration 0032 ran, false for all later ones. They keep the old rule:
+    // nothing is collected at pickup, and the fee is deducted from the delivery cash.
+    legacyFeeRule: boolean("legacy_fee_rule").notNull().default(false),
     // The recipient's delivery code (#102, #103), never stored in clear: a salted slow
     // hash (the code is short, so a plain digest would be reversible from a leak).
     // Wrong attempts are counted; after the limit the code is locked until ops act.

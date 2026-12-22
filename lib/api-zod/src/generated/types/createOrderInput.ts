@@ -5,15 +5,20 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { DropoffInput } from './dropoffInput';
 import type { OrderPayer } from './orderPayer';
 
 export interface CreateOrderInput {
   /** An unexpired quote of the caller (POST /v1/quotes). */
   quoteId: string;
-  /** One of the caller's addresses, in the quote's pickup zone. */
+  /** One of the caller's own addresses, in the quote's pickup zone. */
   pickupAddressId: string;
-  /** One of the caller's addresses, in the quote's delivery zone. */
-  deliveryAddressId: string;
+  dropoff?: DropoffInput;
+  /**
+     * Deprecated (ADR 0025): send `dropoff` instead. One of the caller's addresses with a contact, in the quote's delivery zone. Give exactly one of `dropoff` and `deliveryAddressId`.
+     * @deprecated
+     */
+  deliveryAddressId?: string;
   /**
      * A future pickup slot of the pickup zone (GET /v1/slots).
      * @pattern ^[0-9]{1,15}$

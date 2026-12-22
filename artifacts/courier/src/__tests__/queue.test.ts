@@ -71,6 +71,21 @@ describe("queue state", () => {
     ...over,
   });
 
+  it("shows a queued pickup fee as collected, without changing the job's version (#465)", () => {
+    const fee = { kind: "pickupFee" as const, orderId: "o1", publicCode: "DRP-7K2Q" };
+    const a = [action({ key: "a", seq: 1 }), action({ key: "b", seq: 2, payload: fee })];
+    const [shown] = applyPending(list([job({ version: 1 })]), a).jobs;
+    expect(shown).toMatchObject({
+      status: "picked_up",
+      version: 2,
+      pickupFeeCollectedAt: "2026-12-12T08:00:00Z",
+      pendingActions: 2,
+    });
+    // Refused: the fee is to collect again.
+    const refused = [a[0]!, { ...a[1]!, state: "conflict" as const }];
+    expect(applyPending(list([job({ version: 1 })]), refused).jobs[0]!.pickupFeeCollectedAt).toBeNull();
+  });
+
   it("sends in order, skips conflicts, and waits for a backoff instead of overtaking", () => {
     const a = [action({ key: "c", seq: 1, state: "conflict" }), action({ key: "b", seq: 3 }), action({ key: "a", seq: 2 })];
     expect(nextToSend(a, now())?.key).toBe("a");

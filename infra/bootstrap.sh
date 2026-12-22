@@ -459,8 +459,8 @@ print(next((i["name"] for i in items if i.get("displayName") == sys.argv[2]), ""
   if [[ -z "$(find_named "$MON/alertPolicies" alertPolicies "$POLICY_ERRORS")" ]]; then
     create_named "$MON/alertPolicies" alertPolicies "{
       \"displayName\":\"$POLICY_ERRORS\",\"combiner\":\"OR\",\"notificationChannels\":[\"$CHANNEL\"],
-      \"conditions\":[{\"displayName\":\"severity>=ERROR in the api, smsrelay or retentionpurge functions\",\"conditionMatchedLog\":{
-        \"filter\":\"resource.type=\\\"cloud_run_revision\\\" AND resource.labels.service_name=(\\\"api\\\" OR \\\"smsrelay\\\" OR \\\"retentionpurge\\\") AND severity>=ERROR\"}}],
+      \"conditions\":[{\"displayName\":\"severity>=ERROR in the api function or a scheduled job\",\"conditionMatchedLog\":{
+        \"filter\":\"resource.type=\\\"cloud_run_revision\\\" AND resource.labels.service_name=(\\\"api\\\" OR \\\"smsrelay\\\" OR \\\"retentionpurge\\\" OR \\\"cashclosecheck\\\" OR \\\"outboxsweep\\\") AND severity>=ERROR\"}}],
       \"alertStrategy\":{\"notificationRateLimit\":{\"period\":\"300s\"},\"autoClose\":\"1800s\"}}" >/dev/null
     ok "alert policy '$POLICY_ERRORS' created (at most one e-mail per 5 min)"
   else

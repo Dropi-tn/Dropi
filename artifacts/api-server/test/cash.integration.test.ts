@@ -293,6 +293,21 @@ describe.skipIf(!hasDb)("pilot cash on delivery (#169)", () => {
       expect((await pickupFee(id)).body.details).toEqual({ reason: "cash_already_recorded" });
     });
 
+    it("an order booked before the payer choice keeps the old rule: no pickup fee, taken from the delivery cash", async () => {
+      const id = await order({ sender: "sender2", courier: ids.courierB, status: "picked_up", price: 7000, cod: 30_000 });
+      await q("update orders set legacy_fee_rule = true where id = $1", [id]);
+      const refused = await pickupFee(id);
+      expect(refused.status).toBe(409);
+      expect(refused.body.details).toEqual({ reason: "fee_at_delivery" });
+      await q("update orders set status = 'delivered' where id = $1", [id]);
+      expect((await collect(id, { amountMillimes: 30_000 })).body).toMatchObject({
+        payer: "sender",
+        pickupFeeMillimes: 0,
+        amountDueMillimes: 30_000,
+        dueToSenderMillimes: 23_000,
+      });
+    });
+
     it("refuses a pickup fee before the parcel was handed over, and for staff without the cash roles", async () => {
       const id = await order({ sender: "sender1", courier: ids.courierA, status: "booked", cod: 0 });
       expect((await pickupFee(id)).body.details).toEqual({ reason: "not_picked_up" });

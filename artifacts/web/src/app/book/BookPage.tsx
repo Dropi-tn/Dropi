@@ -1,33 +1,56 @@
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import {
+  ApiRequestError,
   createOrder,
   createQuote,
   getGetConfigQueryKey,
+  getGetMeQueryKey,
   getListAddressesQueryKey,
   getListSlotsQueryKey,
+  getListZonesQueryKey,
+  useGetMe,
   useListAddresses,
+  useListZones,
   type Address,
+  type OrderPayer,
   type ParcelSize,
   type Quote,
   type Slot,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
-import { Alert, buttonClass, cx, Input, Label, Loading, Notice, PageTitle } from "@workspace/ui";
+import { formatDateTime, formatMillimes, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
+import { Alert, buttonClass, cx, Hint, Input, inputClass, Label, Loading, Notice, PageTitle } from "@workspace/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
+import { NameSection } from "../account/NameSection";
+import { AddressForm } from "../addresses/AddressFormPage";
 import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
-import { governorateMessage } from "../addresses/governorates";
+import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, type MessageId } from "../messages";
 import { ORDERS_QUERY_KEY } from "../orders/OrdersPage";
-import { createKeyRing, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
+import { amountsFor, createKeyRing, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
+import {
+  EMPTY_RECIPIENT,
+  recipientServerErrors,
+  toDropoff,
+  validateRecipient,
+  withGovernorate,
+  withoutServerError,
+  zonesFor,
+  type RecipientErrors,
+  type RecipientField,
+  type RecipientValues,
+} from "./recipient";
 
 // Booking flow (#151), following docs/ux/booking-flow.md: addresses -> size -> slot
-// -> price -> cash on delivery -> confirm. Prices, capacity and the COD cap are the
+// -> who pays -> confirm. Prices, capacity and the COD cap are the
 // server's; every refusal of POST /v1/orders maps to a state here (spec "States").
+// The pickup is one of the sender's own addresses; the recipient is typed for this
+// order and never saved to the address book (#463, ADR 0025). The sender must say who
+// pays the delivery (no default); amounts are shown as one total per person (#465).
 
 const SIZES: ParcelSize[] = ["small", "medium", "large"];
 const SIZE_LABEL: Record<ParcelSize, MessageId> = { small: "orderSizeSmall", medium: "orderSizeMedium", large: "orderSizeLarge" };
@@ -40,10 +63,13 @@ const STEP_LABEL: Record<Step, MessageId> = {
   addresses: "book.step.addresses",
   size: "book.step.size",
   slot: "book.step.slot",
-  price: "book.step.price",
-  cod: "book.step.cod",
+  payer: "book.step.payment",
   confirm: "book.step.confirm",
 };
+
+const PAYERS: OrderPayer[] = ["sender", "recipient"];
+const PAYER_LABEL: Record<OrderPayer, MessageId> = { sender: "book.payer.sender", recipient: "book.payer.recipient" };
+const PAYER_HINT: Record<OrderPayer, MessageId> = { sender: "book.payer.senderHint", recipient: "book.payer.recipientHint" };
 
 export function BookPage() {
   const t = useT();
@@ -52,13 +78,27 @@ export function BookPage() {
   const queryClient = useQueryClient();
   const config = useClientConfigQuery().data!; // BookingGate waits for it
   const addresses = useListAddresses(LIST_PARAMS, { query: { queryKey: getListAddressesQueryKey(LIST_PARAMS) } });
+  // The courier asks for the sender by name (#496): asked once, here, if the account has none.
+  const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
+  const needsName = me.data !== undefined && !me.data.name;
 
   const [step, setStep] = useState<Step>("addresses");
   const [fromId, setFromId] = useState<string | null>(null);
-  const [toId, setToId] = useState<string | null>(null);
+  // Adding a pickup address inline keeps the booking (recipient and all) as it is (#491).
+  const [addingAddress, setAddingAddress] = useState(false);
+  const addAddressButton = useRef<HTMLButtonElement>(null);
+  const closeAddAddress = () => {
+    setAddingAddress(false);
+    requestAnimationFrame(() => addAddressButton.current?.focus());
+  };
+  const [recipient, setRecipient] = useState<RecipientValues>(EMPTY_RECIPIENT);
+  const [showRecipientErrors, setShowRecipientErrors] = useState(false);
+  const [serverRecipientErrors, setServerRecipientErrors] = useState<RecipientErrors>({});
+  const zones = useListZones({ query: { queryKey: getListZonesQueryKey() } });
   const [size, setSize] = useState<ParcelSize | null>(null);
   const [day, setDay] = useState(() => tunisDays(new Date())[0]);
   const [slot, setSlot] = useState<Slot | null>(null);
+  const [payer, setPayer] = useState<OrderPayer | null>(null); // required, no default (ADR 0025)
   const [codOn, setCodOn] = useState(false);
   const [codText, setCodText] = useState("");
   const [terms, setTerms] = useState(false);
@@ -74,15 +114,17 @@ export function BookPage() {
 
   const list = addresses.data?.items ?? [];
   const from = list.find((a) => a.id === fromId) ?? null;
-  const to = list.find((a) => a.id === toId) ?? null;
+  const recipientErrors = validateRecipient(recipient);
+  const recipientReady = Object.keys(recipientErrors).length === 0;
+  const toZone = recipient.zoneCode;
 
   // One quote per size, so the size cards show their price (spec principle 3).
-  const quoteKey = (s: ParcelSize) => ["book", "quote", fromId, toId, s] as const;
+  const quoteKey = (s: ParcelSize) => ["book", "quote", fromId, toZone, s] as const;
   const quotes = useQueries({
     queries: SIZES.map((s) => ({
       queryKey: quoteKey(s),
-      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryAddressId: toId!, size: s }),
-      enabled: Boolean(from && to && step !== "addresses"),
+      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s }),
+      enabled: Boolean(from && recipientReady && step !== "addresses"),
       staleTime: Infinity,
       retry: false,
     })),
@@ -92,14 +134,14 @@ export function BookPage() {
   const requote = (s: ParcelSize) =>
     queryClient.fetchQuery({
       queryKey: quoteKey(s),
-      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryAddressId: toId!, size: s }),
+      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s }),
       staleTime: 0,
     });
 
   // A quote close to expiry is renewed before it is shown or used (one request at a time).
   const renewing = useRef(false);
   useEffect(() => {
-    if (!size || !quote || renewing.current || (step !== "price" && step !== "confirm") || !quoteStale(quote.expiresAt)) return;
+    if (!size || !quote || renewing.current || (step !== "payer" && step !== "confirm") || !quoteStale(quote.expiresAt)) return;
     renewing.current = true;
     void requote(size).finally(() => {
       renewing.current = false;
@@ -112,10 +154,11 @@ export function BookPage() {
   const codError: MessageId | null = !codOn
     ? null
     : codMillimes === null
-      ? "book.cod.invalid"
+      ? "book.value.invalid"
       : codMillimes > config.maxCodMillimes
-        ? "book.cod.tooHigh"
+        ? "book.value.tooHigh"
         : null;
+  const amounts = payer && quote && !codError ? amountsFor(payer, quote.totalMillimes, codMillimes ?? 0) : null;
 
   const book = useMutation({
     mutationFn: (body: Parameters<typeof createOrder>[0]) => createOrder(body, { headers: { "Idempotency-Key": keyFor(body) } }),
@@ -152,9 +195,20 @@ export function BookPage() {
         await queryClient.invalidateQueries({ queryKey: getGetConfigQueryKey() });
         setNotice("book.termsChanged");
       } else if (reason === "cod_too_high") {
-        go("cod", "book.cod.tooHigh");
+        go("payer", "book.value.tooHigh");
       } else if (reason === "out_of_area") {
         go("addresses", "book.notServed");
+      } else if (reason === "validation_failed") {
+        const invalid =
+          err instanceof ApiRequestError ? (err.data as { details?: { invalid?: unknown } } | null)?.details?.invalid : undefined;
+        const fields = recipientServerErrors(invalid);
+        // A zone/governorate refusal means the zone list shown may be out of date (#490).
+        if (fields.governorate) void queryClient.invalidateQueries({ queryKey: getListZonesQueryKey() });
+        if (Object.keys(fields).length) {
+          setServerRecipientErrors(fields);
+          setShowRecipientErrors(true);
+          go("addresses");
+        }
       }
     },
   });
@@ -166,15 +220,16 @@ export function BookPage() {
     setStep(next);
   }
   function submit(q: Quote | undefined = quote) {
-    if (!q || !slot || !from || !to || codError || inFlight.current) return;
+    if (!q || !slot || !from || !recipientReady || !payer || codError || inFlight.current) return;
     inFlight.current = true;
     setPriceChange(null);
     book.mutate({
       quoteId: q.id,
       pickupAddressId: from.id,
-      deliveryAddressId: to.id,
+      dropoff: toDropoff(recipient),
       slotId: slot.id,
       termsVersion: config.termsVersion,
+      payer,
       ...(codOn && codMillimes ? { codMillimes } : {}),
     });
   }
@@ -193,20 +248,21 @@ export function BookPage() {
 
   const idx = STEPS.indexOf(step);
   const canNext =
-    (step === "addresses" && Boolean(from && to) && fromId !== toId) ||
+    // Not while the inline address form is open: its input would be lost silently (#491 review).
+    (step === "addresses" && Boolean(from) && !addingAddress && !needsName) ||
     (step === "size" && Boolean(quote)) ||
     (step === "slot" && Boolean(slot)) ||
-    (step === "price" && Boolean(quote)) ||
-    (step === "cod" && !codError);
+    (step === "payer" && Boolean(amounts));
   const title = (id: MessageId) => (
     <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none">
       {t(id)}
     </h2>
   );
-  const place = (a: Address) => {
-    const gov = governorateMessage(a.governorate);
-    return [a.area, gov ? t(gov) : a.governorate].filter(Boolean).join(", ");
+  const placeOf = (area: string | null, governorate: string) => {
+    const gov = governorateMessage(governorate);
+    return [area?.trim(), gov ? t(gov) : governorate].filter(Boolean).join(t("listSeparator"));
   };
+  const place = (a: Address) => placeOf(a.area, a.governorate);
   const money = (m: number) => ltr(formatMillimes(m, lang));
   const time = (iso: string) => ltr(formatDateTime(new Date(iso), lang, { timeStyle: "short" }));
 
@@ -227,33 +283,66 @@ export function BookPage() {
 
       {step === "addresses" && (
         <div className="space-y-4">
+          {needsName && (
+            <div className="space-y-2">
+              <Notice>{t("book.needName")}</Notice>
+              <NameSection saved={null} compact />
+            </div>
+          )}
           <div id="from-title">{title("book.from")}</div>
           {addresses.isPending ? (
             <Loading>{t("loading")}</Loading>
           ) : addresses.isError ? (
             <Alert>{t(errorMessageId(apiReason(addresses.error)))}</Alert>
-          ) : list.length < 2 ? (
-            <Notice>{t("book.needAddresses")}</Notice>
+          ) : list.length === 0 ? (
+            <Notice>{t("book.needAddress")}</Notice>
           ) : (
-            <>
-              <Choices
-                name="from"
-                value={fromId}
-                onChange={setFromId}
-                items={list}
-                label={place}
-                notServed={t("book.notServed")}
-              />
-              <h3 id="to-title" className="pt-2 text-xl font-bold">
-                {t("book.to")}
-              </h3>
-              <Choices name="to" value={toId} onChange={setToId} items={list} label={place} notServed={t("book.notServed")} />
-              {fromId && fromId === toId && <Alert>{t("book.sameAddress")}</Alert>}
-            </>
+            <Choices name="from" value={fromId} onChange={setFromId} items={list} label={place} notServed={t("book.notServed")} />
           )}
-          <Link href="/addresses/new" className={buttonClass("link")}>
-            {t("book.newAddress")}
-          </Link>
+          {addingAddress ? (
+            <div className="rounded-xl border border-line bg-white p-4">
+              <AddressForm
+                inline={{
+                  onSaved: (saved) => {
+                    closeAddAddress();
+                    // Selected at once when Dropi serves its zone; otherwise its card shows why not.
+                    if (saved.zoneCode) setFromId(saved.id);
+                  },
+                  onCancel: closeAddAddress,
+                }}
+              />
+            </div>
+          ) : (
+            <button ref={addAddressButton} type="button" onClick={() => setAddingAddress(true)} className={buttonClass("link")}>
+              {t("book.newAddress")}
+            </button>
+          )}
+          <h3 id="to-title" className="pt-2 text-xl font-bold">
+            {t("book.to")}
+          </h3>
+          <RecipientFields
+            values={recipient}
+            errors={showRecipientErrors ? { ...recipientErrors, ...serverRecipientErrors } : {}}
+            zones={zones.data?.items ?? []}
+            zonesStatus={
+              zones.isPending ? (
+                <Loading>{t("loading")}</Loading>
+              ) : zones.isError ? (
+                <div className="space-y-2">
+                  <Alert>{t(errorMessageId(apiReason(zones.error)))}</Alert>
+                  <button type="button" onClick={() => void zones.refetch()} className={buttonClass("link")}>
+                    {t("retry")}
+                  </button>
+                </div>
+              ) : null
+            }
+            onChange={(field, value) => {
+              setServerRecipientErrors((errors) => withoutServerError(errors, field));
+              setRecipient((r) =>
+                field === "governorate" ? withGovernorate(r, value, zones.data?.items ?? []) : { ...r, [field]: value },
+              );
+            }}
+          />
         </div>
       )}
 
@@ -311,49 +400,42 @@ export function BookPage() {
         </fieldset>
       )}
 
-      {step === "price" && (
-        <div className="space-y-3">
-          {title("book.step.price")}
+      {step === "payer" && (
+        <div className="space-y-4">
+          {title("book.step.payer")}
           {quote ? (
-            <>
-              <dl className="space-y-2 rounded-xl border border-line bg-white p-4">
-                <div className="flex justify-between gap-4 font-bold">
-                  <dt>{t("book.price.total")}</dt>
-                  <dd>{money(quote.totalMillimes)}</dd>
-                </div>
-              </dl>
-              <p className="text-sm text-muted">{t("book.price.until", { time: time(quote.expiresAt) })}</p>
-            </>
+            <p className="flex justify-between gap-4 font-bold">
+              <span>{t("book.price.delivery")}</span>
+              <span>{money(quote.totalMillimes)}</span>
+            </p>
           ) : (
             <Loading>{t("loading")}</Loading>
           )}
-        </div>
-      )}
-
-      {step === "cod" && (
-        <fieldset className="space-y-4">
-          <legend>{title("book.cod.question")}</legend>
-          <div className="flex gap-2" role="group">
-            <button
-              type="button"
-              aria-pressed={!codOn}
-              onClick={() => setCodOn(false)}
-              className={buttonClass(!codOn ? "primary" : "secondary")}
-            >
-              {t("book.cod.no")}
-            </button>
-            <button
-              type="button"
-              aria-pressed={codOn}
-              onClick={() => setCodOn(true)}
-              className={buttonClass(codOn ? "primary" : "secondary")}
-            >
-              {t("book.cod.yes")}
-            </button>
+          <p id="payer-same" className="text-sm text-muted">
+            {t("book.payer.samePrice")}
+          </p>
+          <div role="radiogroup" aria-label={t("book.step.payer")} aria-describedby="payer-same" className="space-y-2">
+            {PAYERS.map((p) => (
+              <label
+                key={p}
+                className={cx(
+                  "flex min-h-11 cursor-pointer flex-col rounded-xl border bg-white p-4",
+                  payer === p ? "border-green ring-2 ring-green" : "border-line",
+                )}
+              >
+                <input type="radio" name="payer" className="sr-only" checked={payer === p} onChange={() => setPayer(p)} />
+                <span className="font-bold">{t(PAYER_LABEL[p])}</span>
+                <span className="text-sm text-muted">{t(PAYER_HINT[p])}</span>
+              </label>
+            ))}
           </div>
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" checked={codOn} onChange={(e) => setCodOn(e.target.checked)} className="size-5" />
+            <span>{t("book.value.on")}</span>
+          </label>
           {codOn && (
             <div className="space-y-1">
-              <Label htmlFor="cod">{t("book.cod.amount")}</Label>
+              <Label htmlFor="cod">{t("book.value.amount")}</Label>
               <Input
                 id="cod"
                 dir="ltr"
@@ -366,36 +448,51 @@ export function BookPage() {
               />
               {codText !== "" && codError && <Alert>{t(codError, { max: money(config.maxCodMillimes) })}</Alert>}
               <p id="cod-help" className="text-sm text-muted">
-                {t("book.cod.help")} {t("book.cod.max", { max: money(config.maxCodMillimes) })}
+                {t("book.value.help")} {t("book.value.max", { max: money(config.maxCodMillimes) })}
               </p>
             </div>
           )}
-        </fieldset>
+          <div aria-live="polite">{amounts && <Amounts amounts={amounts} money={money} />}</div>
+        </div>
       )}
 
-      {step === "confirm" && from && to && size && slot && (
+      {step === "confirm" && from && recipientReady && size && slot && payer && (
         <div className="space-y-4">
           {title("book.step.confirm")}
           <dl className="space-y-3 rounded-xl border border-line bg-white p-4">
             <Summary label={t("book.step.addresses")} onEdit={() => go("addresses")} edit={t("book.edit")}>
-              {t("orderRoute", { from: from.label ?? place(from), to: to.label ?? place(to), arrow: lang === "ar" ? "←" : "→" })}
+              {t("orderRoute", {
+                from: from.label ?? place(from),
+                to: placeOf(recipient.area, recipient.governorate),
+                arrow: lang === "ar" ? "←" : "→",
+              })}
+            </Summary>
+            <Summary label={t("book.recipient.summary")} onEdit={() => go("addresses")} edit={t("book.edit")}>
+              <span className="block">
+                {recipient.name.trim()} · {ltr(formatPhone(nationalDigits(recipient.phone) ?? recipient.phone.trim()))}
+              </span>
+              <span className="block text-muted">{recipient.landmark.trim()}</span>
             </Summary>
             <Summary label={t("book.step.size")} onEdit={() => go("size")} edit={t("book.edit")}>
               {t(SIZE_LABEL[size])}
             </Summary>
             <Summary label={t("book.step.slot")} onEdit={() => go("slot")} edit={t("book.edit")}>
-              {ltr(formatDateTime(new Date(slot.startsAt), lang, { dateStyle: "medium" }))},{" "}
+              {ltr(formatDateTime(new Date(slot.startsAt), lang, { dateStyle: "medium" }))}
+              {t("listSeparator")}
               <span dir="ltr">
                 {time(slot.startsAt)} – {time(slot.endsAt)}
               </span>
             </Summary>
-            <Summary label={t("book.price.total")} onEdit={() => go("size")} edit={t("book.edit")}>
-              {quote ? money(quote.totalMillimes) : "…"}
+            <Summary label={t("book.step.payer")} onEdit={() => go("payer")} edit={t("book.edit")}>
+              {t(PAYER_LABEL[payer])}
             </Summary>
-            <Summary label={t("orderCod")} onEdit={() => go("cod")} edit={t("book.edit")}>
-              {codOn && codMillimes ? money(codMillimes) : t("orderCodNone")}
-            </Summary>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">{t("book.price.delivery")}</dt>
+              <dd>{quote ? money(quote.totalMillimes) : "…"}</dd>
+            </div>
           </dl>
+          {amounts && <Amounts amounts={amounts} money={money} />}
+          {quote && <p className="text-sm text-muted">{t("book.price.until", { time: time(quote.expiresAt) })}</p>}
           <label className="flex min-h-11 items-center gap-3">
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="size-5" />
             <span>
@@ -449,7 +546,18 @@ export function BookPage() {
           <button
             type="button"
             disabled={!canNext}
-            onClick={() => go(STEPS[idx + 1])}
+            onClick={() => {
+              // The recipient form shows its errors on the first try, then focuses the first one.
+              if (step === "addresses" && (!recipientReady || Object.values(serverRecipientErrors).some(Boolean))) {
+                setShowRecipientErrors(true);
+                const first = (Object.keys(EMPTY_RECIPIENT) as RecipientField[]).find(
+                  (f) => recipientErrors[f] || serverRecipientErrors[f],
+                );
+                if (first) document.getElementById(`recipient-${first}`)?.focus();
+                return;
+              }
+              go(STEPS[idx + 1]);
+            }}
             className={buttonClass("primary", "flex-1")}
           >
             {t("book.next")}
@@ -496,14 +604,31 @@ function Choices({
               checked={value === a.id}
               onChange={() => onChange(a.id)}
             />
-            <span className="font-bold">
-              {a.label ?? label(a)} · {a.recipientName}
-            </span>
+            <span className="font-bold">{a.label ?? label(a)}</span>
             <span className="text-sm text-muted">{served ? label(a) : notServed}</span>
           </label>
         );
       })}
     </div>
+  );
+}
+
+/** Who pays what, one amount per person: the recipient's is never split (ADR 0025). */
+function Amounts({ amounts, money }: { amounts: { sender: number; recipient: number }; money: (millimes: number) => string }) {
+  const t = useT();
+  return (
+    <dl className="space-y-2 rounded-xl border border-line bg-white p-4">
+      {amounts.sender > 0 && (
+        <div className="flex items-baseline justify-between gap-4">
+          <dt>{t("book.pay.sender")}</dt>
+          <dd className="shrink-0 text-lg font-bold">{money(amounts.sender)}</dd>
+        </div>
+      )}
+      <div className="flex items-baseline justify-between gap-4">
+        <dt>{t("book.pay.recipient")}</dt>
+        <dd className="shrink-0 text-lg font-bold">{amounts.recipient > 0 ? money(amounts.recipient) : t("book.pay.nothing")}</dd>
+      </div>
+    </dl>
   );
 }
 
@@ -518,6 +643,120 @@ function Summary({ label, children, onEdit, edit }: { label: string; children: R
           <span className="sr-only"> {label}</span>
         </button>
       </dd>
+    </div>
+  );
+}
+
+/** The recipient typed for this booking (#463): never saved to the sender's addresses. */
+function RecipientFields({
+  values,
+  errors,
+  zones,
+  zonesStatus,
+  onChange,
+}: {
+  values: RecipientValues;
+  errors: RecipientErrors;
+  zones: { code: string; name: Record<"fr" | "ar" | "en", string>; governorates: string[] }[];
+  /** Shown instead of the zone list while it loads or after it failed. */
+  zonesStatus: ReactNode;
+  onChange: (field: RecipientField, value: string) => void;
+}) {
+  const t = useT();
+  const { lang } = useLang();
+  const described = (field: RecipientField, hint?: boolean) =>
+    [hint && `recipient-${field}-hint`, errors[field] && `recipient-${field}-error`].filter(Boolean).join(" ") || undefined;
+  const error = (field: RecipientField) =>
+    errors[field] ? (
+      <p id={`recipient-${field}-error`} className="text-sm text-coral">
+        {t(errors[field]!)}
+      </p>
+    ) : null;
+  // A separate autofill section, so the browser never fills in the sender's own details.
+  const autofill: Partial<Record<RecipientField, string>> = {
+    name: "section-recipient name",
+    phone: "section-recipient tel-national",
+    street: "section-recipient address-line1",
+    governorate: "section-recipient address-level1",
+  };
+  const text = (field: RecipientField, label: MessageId, opts: { hint?: MessageId; tel?: boolean; multiline?: boolean } = {}) => {
+    const common = {
+      id: `recipient-${field}`,
+      value: values[field],
+      "aria-invalid": errors[field] ? true : undefined,
+      "aria-describedby": described(field, Boolean(opts.hint)),
+      className: inputClass,
+    };
+    return (
+      <div className="space-y-2">
+        <Label htmlFor={`recipient-${field}`}>{t(label)}</Label>
+        {opts.hint && <Hint id={`recipient-${field}-hint`}>{t(opts.hint)}</Hint>}
+        {opts.multiline ? (
+          <textarea rows={2} autoComplete="off" {...common} onChange={(e) => onChange(field, e.target.value)} />
+        ) : (
+          <input
+            type={opts.tel ? "tel" : "text"}
+            inputMode={opts.tel ? "tel" : undefined}
+            dir={opts.tel ? "ltr" : undefined}
+            autoComplete={autofill[field] ?? "off"}
+            {...common}
+            onChange={(e) => onChange(field, e.target.value)}
+          />
+        )}
+        {error(field)}
+      </div>
+    );
+  };
+  return (
+    <div className="space-y-4">
+      <Notice>{t("book.recipient.notSaved")}</Notice>
+      {text("name", "book.recipient.name")}
+      {text("phone", "book.recipient.phone", { hint: "phoneHint", tel: true })}
+      <div className="space-y-2">
+        <Label htmlFor="recipient-governorate">{t("addressGovernorate")}</Label>
+        <select
+          id="recipient-governorate"
+          autoComplete={autofill.governorate}
+          value={values.governorate}
+          aria-invalid={errors.governorate ? true : undefined}
+          aria-describedby={described("governorate")}
+          className={inputClass}
+          onChange={(e) => onChange("governorate", e.target.value)}
+        >
+          <option value="">{t("addressGovernoratePick")}</option>
+          {GOVERNORATES.map(([key, name]) => (
+            <option key={key} value={name}>
+              {t(`gov.${key}` as MessageId)}
+            </option>
+          ))}
+        </select>
+        {error("governorate")}
+      </div>
+      {text("delegation", "addressDelegation")}
+      {text("area", "addressArea")}
+      {text("street", "addressStreet")}
+      {text("landmark", "addressLandmark", { hint: "addressLandmarkHint", multiline: true })}
+      <div className="space-y-2">
+        <Label htmlFor="recipient-zoneCode">{t("addressZone")}</Label>
+        <Hint id="recipient-zoneCode-hint">{t("book.recipient.zoneHint")}</Hint>
+        {zonesStatus}
+        <select
+          id="recipient-zoneCode"
+          value={values.zoneCode}
+          aria-invalid={errors.zoneCode ? true : undefined}
+          aria-describedby={described("zoneCode", true)}
+          className={inputClass}
+          onChange={(e) => onChange("zoneCode", e.target.value)}
+        >
+          <option value="">{t("book.recipient.zonePick")}</option>
+          {zonesFor(zones, values.governorate).map((z) => (
+            <option key={z.code} value={z.code}>
+              {z.name[lang]}
+            </option>
+          ))}
+        </select>
+        {error("zoneCode")}
+      </div>
     </div>
   );
 }
