@@ -1444,6 +1444,40 @@ export interface OpsCourierList {
   items: OpsCourier[];
 }
 
+/**
+ * Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`.
+ */
+export type DeactivateCourierInputReason = typeof DeactivateCourierInputReason[keyof typeof DeactivateCourierInputReason];
+
+
+export const DeactivateCourierInputReason = {
+  left: 'left',
+  suspected_fraud: 'suspected_fraud',
+  other: 'other',
+} as const;
+
+export interface DeactivateCourierInput {
+  /** Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`. */
+  reason: DeactivateCourierInputReason;
+}
+
+export interface CourierDeactivation {
+  courierId: string;
+  /** Always `false` after this call. */
+  active: boolean;
+  /** The courier was already inactive; nothing changed. */
+  alreadyInactive: boolean;
+  /** The linked account held the `courier` role, and it was removed. */
+  roleRemoved: boolean;
+  /** The linked account's sessions were revoked. `false` when the profile has no linked account or nothing changed. */
+  sessionsRevoked: boolean;
+  /**
+     * Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.
+     * @minimum 0
+     */
+  openJobs: number;
+}
+
 export interface AssignCourierInput {
   courierId: string;
   /**
