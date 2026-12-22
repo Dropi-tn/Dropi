@@ -61,6 +61,34 @@ describe.skipIf(!hasDb)("courier offboarding (#402)", () => {
       [`${run}-${++n}`.toUpperCase(), ids.customer, ids.zone, JSON.stringify(snapshot), ids.table, status, courierId],
     );
   };
+  /** A booked order (with its first timeline row), or one already assigned to `courierId`. */
+  const jobFor = async (courierId: string | null) => {
+    const { rows } = await q<{ id: string }>(
+      `insert into orders (public_code, customer_id, pickup_zone_id, dropoff_zone_id, pickup, dropoff, size, price_table_id, price_millimes, status, courier_id)
+       values ($1, $2, $3, $3, $4, $4, 'small', $5, 7000, $6, $7) returning id`,
+      [
+        `${run}-${++n}`.toUpperCase(),
+        ids.customer,
+        ids.zone,
+        JSON.stringify(snapshot),
+        ids.table,
+        courierId ? "assigned" : "booked",
+        courierId,
+      ],
+    );
+    await q(
+      "insert into order_events (order_id, seq, to_status, actor_id, actor_role) values ($1, 1, 'booked', $2, 'customer')",
+      [rows[0].id, ids.customer],
+    );
+    return rows[0].id;
+  };
+  const assign = (orderId: string, courierId: string) =>
+    request(app)
+      .post(`/api/v1/ops/orders/${orderId}/assignment`)
+      .set("Authorization", `Bearer old-${run}-ops`)
+      .send({ courierId, version: 0 });
+  const orderCourier = async (orderId: string) =>
+    (await q<{ courier_id: string | null }>("select courier_id from orders where id = $1", [orderId])).rows[0].courier_id;
   const deactivate = (as: string, courierId: string, body: object = { reason: "left" }) =>
     request(app)
       .post(`/api/v1/ops/couriers/${courierId}/deactivation`)
@@ -149,6 +177,54 @@ describe.skipIf(!hasDb)("courier offboarding (#402)", () => {
     expect(results.map((r) => r.body.alreadyInactive).sort()).toEqual([false, true]);
     expect((await audits("courier", courierId)).map((a) => a.action)).toEqual(["courier.deactivate"]);
     expect((await audits("user", userId)).map((a) => a.action)).toEqual(["role.remove", "session.revoke"]);
+  });
+
+  // #498: the assignment reads the courier FOR SHARE, so it waits for an offboarding in
+  // progress (FOR UPDATE) and then sees the courier inactive. Both assignment paths.
+  for (const path of ["booked → assigned", "reassignment"] as const) {
+    it(`waits for an offboarding in progress, then refuses the courier (${path})`, async () => {
+      const courierId = await courier(`Ghada ${path}`, null);
+      const orderId = await jobFor(path === "reassignment" ? await courier(`Other ${path}`, null) : null);
+      const before = await orderCourier(orderId);
+      // The offboarding transaction, held open after it took the lock and set the profile inactive.
+      const offboarding = await dbModule.pool.connect();
+      try {
+        await offboarding.query("begin");
+        await offboarding.query("select id from couriers where id = $1 for update", [courierId]);
+        await offboarding.query("update couriers set active = false where id = $1", [courierId]);
+        let settled = false;
+        const assigned = assign(orderId, courierId).then((res) => {
+          settled = true;
+          return res;
+        });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(settled).toBe(false); // waiting on the courier's row
+        await offboarding.query("commit");
+        const res = await assigned;
+        expect(`${res.status}:${res.body.details?.reason}`).toBe("409:courier_unavailable");
+      } finally {
+        offboarding.release();
+      }
+      expect(await orderCourier(orderId)).toBe(before);
+    });
+  }
+
+  it("never leaves an uncounted job when an assignment and an offboarding run at the same time", async () => {
+    for (let i = 0; i < 6; i++) {
+      const courierId = await courier(`Hedi ${i}`, null);
+      const orderId = await jobFor(i % 2 ? await courier(`Other ${i}`, null) : null);
+      const [assigned, offboarded] = await Promise.all([assign(orderId, courierId), deactivate("ops", courierId)]);
+      expect(offboarded.status).toBe(200);
+      if (assigned.status === 200) {
+        // The assignment came first: the offboarding counts the job, for ops to reassign.
+        expect(offboarded.body.openJobs).toBe(1);
+        expect(await orderCourier(orderId)).toBe(courierId);
+      } else {
+        expect(`${assigned.status}:${assigned.body.details?.reason}`).toBe("409:courier_unavailable");
+        expect(offboarded.body.openJobs).toBe(0);
+        expect(await orderCourier(orderId)).not.toBe(courierId);
+      }
+    }
   });
 
   it("changes nothing when repeated", async () => {

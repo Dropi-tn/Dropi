@@ -54,10 +54,13 @@ export async function applyTransition(input: TransitionInput, req?: Pick<Request
     }
     if (to === "assigned") {
       if (!input.courierId) throw new Error("applyTransition: moving to `assigned` needs a courierId");
+      // FOR SHARE (#498): an offboarding in progress (FOR UPDATE, #402) is waited for, so a
+      // courier being taken off duty never gets a job that its `openJobs` didn't count.
       const [courier] = await tx
         .select({ active: couriersTable.active })
         .from(couriersTable)
-        .where(eq(couriersTable.id, input.courierId));
+        .where(eq(couriersTable.id, input.courierId))
+        .for("share");
       if (!courier?.active) throw conflict("courier_unavailable");
     }
 
