@@ -29,7 +29,7 @@ export interface CourierJob {
   /** Delivering needs the recipient's code. */
   needsDeliveryCode: boolean;
   payer: OrderPayer;
-  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). */
+  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
   collectAtPickupMillimes: number;
   /** Cash to collect from the recipient at delivery, as one amount (ADR 0025). */
   collectAtDeliveryMillimes: number;

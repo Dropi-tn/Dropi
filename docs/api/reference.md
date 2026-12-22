@@ -306,6 +306,70 @@ Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/slots`
+
+One day's pickup slots with capacity and places booked (#469).
+
+Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+
+- Operation: `listOpsSlots` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `date` | query | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `zone` | query | string | no | pattern `^[a-z0-9-]{1,40}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The day's slots | [OpsSlotList](#opsslotlist) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/slots/generate`
+
+Create the standard pickup slots for the coming days (#469).
+
+Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **removed** if no order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+
+- Operation: `generateSlots` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [GenerateSlotsInput](#generateslotsinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | How many slots were created, closed and adjusted | [GenerateSlotsResult](#generateslotsresult) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+
+### `PATCH /api/v1/ops/slots/{slotId}`
+
+Change a pickup slot's capacity, or close or reopen it (#469).
+
+`capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`. `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
+
+- Operation: `updateSlot` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `slotId` | path | string | yes | pattern `^[0-9]{1,15}$` |
+
+Request body (`application/json`, required): [UpdateSlotInput](#updateslotinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The slot | [OpsSlot](#opsslot) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/ops/price-tables`
 
 Price tables, newest first (#140).
@@ -440,7 +504,7 @@ Request body (`application/json`, required): [RevealContactInput](#revealcontact
 
 Record that the sender paid the delivery price at pickup (#464).
 
-For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
 
 - Operation: `recordPickupFee` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -759,6 +823,7 @@ Every customer's orders, most recently changed first (`updatedAt`, then `id`), f
 |---|---|---|---|---|
 | `status` | query | [OrderStatus](#orderstatus) | no |  |
 | `zone` | query | string | no | A zone code; matches orders picked up or delivered in that zone.; pattern `^[A-Za-z0-9_-]{1,40}$` |
+| `payer` | query | [OrderPayer](#orderpayer) | no | Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). |
 | `date` | query | string | no | A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
 | `updatedSince` | query | string (date-time) | no | Only orders changed at or after this time (the `asOf` of a previous list). |
 | `limit` | query | integer | no | Page size for cursor pagination (ADR 0006).; min `1`, max `100`, default `20` |
@@ -1351,7 +1416,7 @@ Request body (`application/json`, required): [CourierStatusInput](#courierstatus
 
 Record that the sender paid the delivery price at pickup (#464).
 
-The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
 
 - Operation: `recordCourierPickupFee` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -1809,7 +1874,7 @@ Type: map of string.
 | `codMillimes` | integer | yes | Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it. |
 | `needsDeliveryCode` | boolean | yes | Delivering needs the recipient's code. |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
-| `collectAtPickupMillimes` | integer | yes | Cash to collect from the sender at pickup (the delivery price when the sender pays). |
+| `collectAtPickupMillimes` | integer | yes | Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 | `collectAtDeliveryMillimes` | integer | yes | Cash to collect from the recipient at delivery, as one amount (ADR 0025). |
 | `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`). |
 
@@ -1937,6 +2002,23 @@ Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_
 | `updatedAt` | string (date-time) | yes |  |
 | `deletedAt` | string (date-time) \| null (date-time) | yes |  |
 
+### GenerateSlotsInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `days` | integer | yes | How many days from today (Tunis), for example 7.; min `1`, max `14` |
+
+### GenerateSlotsResult
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `created` | integer | yes |  |
+| `closed` | integer | yes | Future slots of the pilot zones whose window is no longer standard (settings changed) and that have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept. |
+| `removed` | integer | yes | Future slots of windows no longer standard that no order or quote ever used, deleted. |
+| `adjusted` | integer | yes | Future unbooked slots whose start is still standard and whose end was moved to the new end. |
+| `zones` | integer | yes |  |
+| `days` | integer | yes |  |
+
 ### HealthStatus
 
 | Field | Type | Required | Notes |
@@ -1968,6 +2050,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `id` | string (uuid) | yes |  |
 | `phoneE164` | string \| null | yes | Verified phone number in E.164 (from Firebase Authentication). |
 | `lang` | [Lang](#lang) \| null | yes |  |
+| `name` | string \| null | yes | The account holder's name, given once (#496). Copied into each new order's pickup so the courier knows whom to ask for. Null until given. |
 | `roles` | [RoleGrant](#rolegrant)[] | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `staffMfa` | `not_required`, `satisfied`, `required` | yes | Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. |
@@ -2006,6 +2089,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
+| `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone. |
 
 ### OpsOrderChange
 
@@ -2024,6 +2108,26 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `items` | [OpsOrder](#opsorder)[] | yes |  |
 | `nextCursor` | string \| null | yes |  |
 | `asOf` | string (date-time) | yes | Send as `updatedSince` on the next poll (already includes a safety overlap). |
+
+### OpsSlot
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `zoneCode` | string | yes |  |
+| `startsAt` | string (date-time) | yes |  |
+| `endsAt` | string (date-time) | yes |  |
+| `capacity` | integer | yes |  |
+| `booked` | integer | yes |  |
+| `closed` | boolean | yes | Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity. |
+| `closedAt` | string (date-time) \| null (date-time) | yes |  |
+| `full` | boolean | yes | Every place is booked (`booked >= capacity`). |
+
+### OpsSlotList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OpsSlot](#opsslot)[] | yes |  |
 
 ### OpsStatusInput
 
@@ -2053,7 +2157,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
 | `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. |
-| `pickupFeeMillimes` | integer | yes | What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). |
+| `pickupFeeMillimes` | integer | yes | What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 
 ### OrderCash
 
@@ -2071,7 +2175,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `remittanceRef` | string \| null | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
 | `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (ADR 0025). |
-| `pickupFeeMillimes` | integer | yes | What the sender pays at pickup (the delivery price when `payer` is `sender`). |
+| `pickupFeeMillimes` | integer | yes | What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 | `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`). |
 
 ### OrderEvent
@@ -2437,9 +2541,19 @@ Exactly one of `phone` or `code`.
 
 ### UpdateMeInput
 
+Give at least one of `lang` and `name`.
+
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `lang` | [Lang](#lang) | yes |  |
+| `lang` | [Lang](#lang) | no |  |
+| `name` | string \| null | no | The account holder's name (#496); null clears it. Stored trimmed: 1–120 characters, with no control characters (newlines, tabs). `maxLength` 200 leaves room for surrounding spaces, which are removed.; max length `200` |
+
+### UpdateSlotInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `capacity` | integer | no | min `0`, max `10000` |
+| `closed` | boolean | no | true closes the slot to new bookings; false reopens it. |
 
 ### WaitlistSignupInput
 

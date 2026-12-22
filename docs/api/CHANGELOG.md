@@ -16,6 +16,11 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-18
+- **Added:** `GET /api/v1/ops/orders` takes `payer` (`sender` | `recipient`), and `OpsOrder` returns `amountDueMillimes`, what the recipient pays at delivery as one amount (ADR 0025, #465). Show it instead of `codMillimes`. The support search returns the same shape.
+- **Changed:** orders booked before the payer choice (every order that existed when migration 0032 ran) keep the pre-ADR-0025 rule (#465). `CourierJob.collectAtPickupMillimes` and `pickupFeeMillimes` are 0 for them, the fee is deducted from the delivery cash, and they are not reported as an unpaid pickup fee. `POST …/pickup-fee` answers 409 `fee_at_delivery` for them.
+- **Added:** the account holder's name (#496). `Me.name` (`GET`/`POST`/`PATCH /api/v1/me`), null until given. `PATCH /api/v1/me` takes `name` (trimmed, 1–120 characters, no control characters; `null` clears it). `lang` is no longer required there, but at least one of `lang` and `name` is (otherwise 400 `validation_failed`). New orders copy the name into `pickup.recipientName`, so the courier knows whom to ask for; the address label is used only while no name is given. `AccountExport.account.name` is included in `GET /api/v1/me/export`, and the name is cleared when the account is anonymised.
+
 ## 2026-12-17
 - **Added:** `POST /api/v1/ops/couriers/{courierId}/deactivation` (ops/admin, `{ reason: left | suspected_fraud | other }`, optional `Idempotency-Key`): offboards a courier at once (#402). The profile becomes inactive, the `courier` role is removed and the account's sessions are revoked, all audited in one transaction. Answers `CourierDeactivation` (`alreadyInactive`, `roleRemoved`, `sessionsRevoked`, `openJobs`); 404 for an unknown courier. Repeating it changes nothing.
 - **Added:** `Zone.governorates` in `GET /api/v1/zones` (#490): the governorates a zone covers, by the French name addresses store. Booking clients offer only the zones that cover the typed governorate. Empty = not checked yet.
@@ -37,6 +42,12 @@ Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, *
 - **Deprecated:** `deliveryAddressId` on `POST /api/v1/orders` (ADR 0025). Send `dropoff` instead. It still works for an address that has a contact, and is removed in a later contract step.
 - **Changed:** saved addresses are the caller's own and hold no contact (ADR 0025 §3). On `POST`/`PATCH /api/v1/addresses`, `recipientName` and `recipientPhone` are no longer required, **deprecated and ignored**: they are still accepted so older clients don't get a 400, but never written. In `Address`, `recipientName` and `recipientPhoneE164` are deprecated and `null` on every address saved since; addresses saved before keep theirs. The booking uses the account holder's phone as the pickup contact when the address has none.
 - **Fixed:** `GET /api/v1/me/export`: `ExportedAddress.recipientName` and `recipientPhoneE164` are nullable, so the export no longer fails for an address saved without a contact.
+- **Added:** standard pickup slots (ADR 0025, #469), for ops and admins:
+  - `POST /api/v1/ops/slots/generate` (`{ days }`, 1–14, required) creates the missing slots of every open pilot zone from the settings `pickup_windows`, `pickup_days` and `pickup_slot_capacity`. It is idempotent and keeps a standard slot as it is. After the settings change, it also takes the future slots of removed windows out of booking: deleted when no order or quote used them, otherwise closed with their bookings kept. The answer reports `removed` and `closed` separately. Unbooked slots whose end moved get the new end (`adjusted`). `GET /api/v1/ops/slots` refuses a `date` that doesn't exist (`2026-02-31`). The `pickup_windows` setting refuses overlapping or repeated windows.
+  - `GET /api/v1/ops/slots?date=&zone=` lists a day's slots with `capacity`, `booked`, `closed`, `closedAt` and `full`.
+  - `PATCH /api/v1/ops/slots/{slotId}` (`{ capacity?, closed? }`, at least one) changes the capacity (409 `capacity_below_booked` below the places booked) and closes (`closed: true`) or reopens (`closed: false`) the slot. A closed slot takes no new booking whatever its capacity, so a cancellation doesn't reopen it. `GET /api/v1/slots` shows it with `remaining: 0`.
+  - A quote whose slot was removed by the generator in the meantime answers 400 `invalid: ["slotId"]`, not 500.
+  - All three are audited (`slots.generate`, `slot.update`).
 
 ## 2026-12-12
 - **Added:** `GET /api/v1/config` answers `courierCash` (setting `courier_cash`, off by default; #451): the courier app offers its cash steps (record the cash collected, declare the day's handover) only when it is on.

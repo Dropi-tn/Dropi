@@ -557,6 +557,120 @@ paths:
           $ref: "#/components/responses/AppVersionUnsupported"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/ops/slots:
+    get:
+      operationId: listOpsSlots
+      tags: [ops]
+      summary: One day's pickup slots with capacity and places booked (#469)
+      description: >-
+        Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for
+        new bookings (capacity reached). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        - name: zone
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: "^[a-z0-9-]{1,40}$"
+      responses:
+        "200":
+          description: The day's slots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsSlotList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/ops/slots/generate:
+    post:
+      operationId: generateSlots
+      tags: [ops]
+      summary: Create the standard pickup slots for the coming days (#469)
+      description: >-
+        Creates the missing standard slots (settings `pickup_windows`, `pickup_days`,
+        `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for
+        `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones'
+        future slots in line with the settings: a slot whose window is no longer standard is **removed** if no
+        order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still
+        standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity
+        changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`).
+        Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateSlotsInput"
+      responses:
+        "200":
+          description: How many slots were created, closed and adjusted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateSlotsResult"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/ops/slots/{slotId}:
+    parameters:
+      - name: slotId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[0-9]{1,15}$"
+    patch:
+      operationId: updateSlot
+      tags: [ops]
+      summary: Change a pickup slot's capacity, or close or reopen it (#469)
+      description: >-
+        `capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`.
+        `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation
+        doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSlotInput"
+      responses:
+        "200":
+          description: The slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsSlot"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /v1/ops/price-tables:
     get:
       operationId: listPriceTables
@@ -768,7 +882,8 @@ paths:
       description: >-
         For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the
         order's price, computed by the server; there is no body. Once: a repeat returns the
-        record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited
+        record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee
+        is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited
         (`order.fee_collected`); posts the `fee_collected` ledger journal with the
         `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
       security:
@@ -1414,6 +1529,12 @@ paths:
           schema:
             type: string
             pattern: "^[A-Za-z0-9_-]{1,40}$"
+        - name: payer
+          in: query
+          required: false
+          description: Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).
+          schema:
+            $ref: "#/components/schemas/OrderPayer"
         - name: date
           in: query
           required: false
@@ -2470,7 +2591,8 @@ paths:
         The courier's own order with `payer = sender` (ADR 0025): the courier collected the
         delivery price from the sender. The amount is the order's price, computed by the server;
         there is no body. Once: a repeat returns the record. Any other courier's order answers
-        404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
+        404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken
+        from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
         `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the
         `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`;
         behind the `courier_cash` setting.
@@ -2951,6 +3073,87 @@ components:
           type: integer
           minimum: 0
           description: Places left; 0 when full.
+    OpsSlot:
+      type: object
+      additionalProperties: false
+      required: [id, zoneCode, startsAt, endsAt, capacity, booked, closed, closedAt, full]
+      properties:
+        id:
+          type: string
+        zoneCode:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        capacity:
+          type: integer
+        booked:
+          type: integer
+        closed:
+          type: boolean
+          description: Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity.
+        closedAt:
+          type: [string, "null"]
+          format: date-time
+        full:
+          type: boolean
+          description: Every place is booked (`booked >= capacity`).
+    OpsSlotList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpsSlot"
+    GenerateSlotsInput:
+      type: object
+      additionalProperties: false
+      required: [days]
+      properties:
+        days:
+          type: integer
+          minimum: 1
+          maximum: 14
+          description: How many days from today (Tunis), for example 7.
+    GenerateSlotsResult:
+      type: object
+      additionalProperties: false
+      required: [created, closed, removed, adjusted, zones, days]
+      properties:
+        created:
+          type: integer
+        closed:
+          type: integer
+          description: >-
+            Future slots of the pilot zones whose window is no longer standard (settings changed) and that
+            have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept.
+        removed:
+          type: integer
+          description: Future slots of windows no longer standard that no order or quote ever used, deleted.
+        adjusted:
+          type: integer
+          description: Future unbooked slots whose start is still standard and whose end was moved to the new end.
+        zones:
+          type: integer
+        days:
+          type: integer
+    UpdateSlotInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        capacity:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        closed:
+          type: boolean
+          description: true closes the slot to new bookings; false reopens it.
     SlotList:
       type: object
       additionalProperties: false
@@ -3057,6 +3260,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Lang"
             - type: "null"
+        name:
+          type: [string, "null"]
+          description: >-
+            The account holder's name, given once (#496). Copied into each new order's pickup so the
+            courier knows whom to ask for. Null until given.
         roles:
           type: array
           items:
@@ -3073,7 +3281,7 @@ components:
             session signed in with a second factor (TOTP); `required` when staff routes
             answer 403 `mfa_required` until the user enrols an authenticator app and
             signs in again with it.
-      required: [id, phoneE164, lang, roles, createdAt, staffMfa]
+      required: [id, phoneE164, lang, name, roles, createdAt, staffMfa]
     ProvisionMeInput:
       type: object
       properties:
@@ -3081,10 +3289,18 @@ components:
           $ref: "#/components/schemas/Lang"
     UpdateMeInput:
       type: object
+      minProperties: 1
+      description: Give at least one of `lang` and `name`.
       properties:
         lang:
           $ref: "#/components/schemas/Lang"
-      required: [lang]
+        name:
+          type: [string, "null"]
+          maxLength: 200
+          description: >-
+            The account holder's name (#496); null clears it. Stored trimmed: 1–120 characters, with no
+            control characters (newlines, tabs). `maxLength` 200 leaves room for surrounding spaces,
+            which are removed.
     HealthStatus:
       type: object
       properties:
@@ -3969,7 +4185,9 @@ components:
           description: What the recipient pays at delivery, as one amount (ADR 0025).
         pickupFeeMillimes:
           type: integer
-          description: What the sender pays at pickup (the delivery price when `payer` is `sender`).
+          description: >-
+            What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order
+            booked before the payer choice: its fee is taken from the delivery cash.
         pickupFeeCollectedAt:
           type: [string, "null"]
           format: date-time
@@ -4221,7 +4439,9 @@ components:
             price when the recipient pays it (ADR 0025). 0 = nothing to pay.
         pickupFeeMillimes:
           type: integer
-          description: What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).
+          description: >-
+            What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for
+            an order booked before the payer choice: its fee is taken from the delivery cash.
     OrderList:
       type: object
       additionalProperties: false
@@ -4281,7 +4501,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes]
       properties:
         id:
           type: string
@@ -4322,6 +4542,9 @@ components:
           format: date-time
         payer:
           $ref: "#/components/schemas/OrderPayer"
+        amountDueMillimes:
+          type: integer
+          description: What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone.
     OpsOrderList:
       type: object
       additionalProperties: false
@@ -4722,7 +4945,7 @@ components:
         account:
           type: object
           additionalProperties: false
-          required: [id, phoneE164, lang, roles, createdAt]
+          required: [id, phoneE164, lang, name, roles, createdAt]
           properties:
             id:
               type: string
@@ -4730,6 +4953,8 @@ components:
             phoneE164:
               type: [string, "null"]
             lang:
+              type: [string, "null"]
+            name:
               type: [string, "null"]
             roles:
               type: array
@@ -4936,7 +5161,9 @@ components:
           $ref: "#/components/schemas/OrderPayer"
         collectAtPickupMillimes:
           type: integer
-          description: Cash to collect from the sender at pickup (the delivery price when the sender pays).
+          description: >-
+            Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an
+            order booked before the payer choice: its fee is taken from the delivery cash.
         collectAtDeliveryMillimes:
           type: integer
           description: Cash to collect from the recipient at delivery, as one amount (ADR 0025).
