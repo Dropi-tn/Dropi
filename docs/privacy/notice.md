@@ -4,7 +4,7 @@
 1. **Data controller review:** the team members named in the notice (#83 decision, 2026-12-08). They fill in the `[…]` placeholders.
 2. **Native Arabic review:** the Arabic text is in Modern Standard Arabic, as decided for legal texts (#135).
 
-This file is the single source text. Each published page (landing footer link, later the apps) copies it without changing the meaning. Retention periods come from the [retention register](retention.md). A change there means a change here in the same PR.
+This file is the single source text. It is published at `/privacy` (`artifacts/dropi/privacy.html`, #84), linked from the landing forms and footer, the app's sign-in and the booking confirmation; that page copies it without changing the meaning, so a change here means the same change there. Retention periods come from the [retention register](retention.md). A change there means a change here in the same PR.
 
 Scope of this version (updated 2026-12-14, #83): the waitlist, seller guide and time calculator, **and the delivery service**: accounts (phone number, sign-in), the sender's own addresses, orders with the recipient's details, tracking links and delivery codes, cash on delivery, support, and couriers (ADR 0025). Online payment (Stripe) is not part of the pilot (ADR 0024) and is left out until it is.
 

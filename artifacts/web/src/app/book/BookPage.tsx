@@ -31,6 +31,7 @@ import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, type MessageId } from "../messages";
 import { ORDERS_QUERY_KEY } from "../orders/OrdersPage";
+import { PrivacyLink } from "../components/PrivacyLink";
 import { amountsFor, createKeyRing, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
 import {
   EMPTY_RECIPIENT,
@@ -502,6 +503,9 @@ export function BookPage() {
               </a>
             </span>
           </label>
+          <p>
+            <PrivacyLink />
+          </p>
           {priceChange && (
             <Alert>
               {t("book.priceChanged", {

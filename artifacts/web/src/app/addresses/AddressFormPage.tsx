@@ -16,6 +16,7 @@ import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useT, type MessageId } from "../../shared/i18n";
 import { Alert, buttonClass, Hint, inputClass, Label, Loading, PageTitle } from "@workspace/ui";
+import { PrivacyLink } from "../components/PrivacyLink";
 import { errorMessageId } from "../messages";
 import { LIST_PARAMS, sendHome } from "./AddressesPage";
 import { EMPTY, fromAddress, serverErrors, toPayload, validate, type AddressFormValues, type FieldName } from "./form";
@@ -213,6 +214,9 @@ export function AddressForm({ address, inline }: AddressFormProps) {
         {Boolean(failure) && !Object.keys(formState.errors).length && (
           <Alert>{t(reason === "address_limit_reached" ? "addressLimit" : errorMessageId(reason))}</Alert>
         )}
+        <p>
+          <PrivacyLink />
+        </p>
         <button type="submit" disabled={saving} className={buttonClass("primary")}>
           {t("addressSave")}
         </button>

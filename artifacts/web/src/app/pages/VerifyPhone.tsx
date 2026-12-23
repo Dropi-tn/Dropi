@@ -2,6 +2,7 @@ import { Redirect, useLocation } from "wouter";
 import { useAuth } from "../../shared/auth";
 import { useT } from "../../shared/i18n";
 import { PhoneVerification } from "../components/PhoneVerification";
+import { PrivacyLink } from "../components/PrivacyLink";
 import { useFinishSignIn } from "../finish-sign-in";
 import { buttonClass, Loading, PageTitle } from "@workspace/ui";
 
@@ -31,6 +32,9 @@ export function VerifyPhonePage() {
         onVerified={finish}
         error={error}
       />
+      <p>
+        <PrivacyLink />
+      </p>
       <button
         type="button"
         className={buttonClass("link", "text-sm")}

@@ -49,6 +49,10 @@ function setLanguage(language: string | undefined) {
     const value = strings[el.dataset.i18nAria ?? ""];
     if (value) el.setAttribute("aria-label", value);
   });
+  // The privacy notice (#84) opens on the section in the chosen language.
+  document.querySelectorAll<HTMLAnchorElement>("a[data-privacy-link]").forEach((link) => {
+    link.href = `/privacy#${lang}`;
+  });
   document.querySelectorAll<HTMLElement>("[data-lang]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
   });

@@ -9,6 +9,7 @@ import { PhoneVerification } from "../components/PhoneVerification";
 import { SecondFactorForm } from "../components/SecondFactorForm";
 import { useFinishSignIn } from "../finish-sign-in";
 import { Alert, buttonClass, Divider, Loading, PageTitle, SegmentedTabs } from "@workspace/ui";
+import { PrivacyLink } from "../components/PrivacyLink";
 import { errorMessageId, firebaseCode, type MessageId } from "../messages";
 
 // /app/sign-in (#133, ADR 0016): Google, email/password or phone + SMS code,
@@ -141,6 +142,9 @@ export function SignInPage() {
           <EmailForm onStart={start} onSignedIn={finish} onSecondFactor={onSecondFactor} />
         )}
       </div>
+      <p>
+        <PrivacyLink />
+      </p>
     </section>
   );
 }
