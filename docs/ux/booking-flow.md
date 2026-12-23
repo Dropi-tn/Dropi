@@ -3,7 +3,7 @@
 The customer's core journey in `/app`: send one parcel from **one of their own addresses** to a **recipient typed for this order**, in a standard pickup slot, at a known price, with a clear answer to "who pays?".
 - **Target:** under **3 minutes** on a phone for a returning customer whose pickup address is saved.
 - **Decisions:** [ADR 0025](../adr/0025-product-decisions-2026-12.md) (#461), points 2, 3, 4 and 6.
-- **Status:** this page describes the flow the app builds, and marks what isn't built yet. On `main`: the addresses step, with the pickup from my own addresses and a recipient typed for each order (#463, #491), with the zones filtered by the governorate (#490), and who pays (#465, #488). Weight: #467 (PR #477).
+- **Status:** this page describes the flow the app builds, and marks what isn't built yet. On `main`: the addresses step, with the pickup from my own addresses and a recipient typed for each order (#463, #491), with the zones filtered by the governorate (#490), who pays (#465, #488), and one route per step, so Back keeps the draft (#502). Weight: #467 (PR #477).
 - **Step ids:** `addresses`, `size`, `slot`, `payer`, `confirm`: `STEPS` in `artifacts/web/src/app/book/logic.ts`, and the `step` of [`booking_step_viewed`](../architecture/analytics-events.md).
 - **Prototype:** `artifacts/mockup-sandbox/src/components/mockups/booking/BookingFlow.tsx`, a design canvas that is never deployed. Open it with `pnpm --filter @workspace/mockup-sandbox run dev`, then `/preview/booking/BookingFlow`.
 
@@ -32,7 +32,9 @@ Arabic copy follows the [glossary](../i18n-glossary.md): Derja for UI text; term
 | `booking` flag off (`/v1/config`) or 503 `booking_disabled` | **Closed state:** "La réservation ouvre bientôt" with a link to the waitlist; no form |
 | No saved address | Step 1 asks to add one first (`app.book.needAddress`); the form opens in place (#491), and the new address is saved and selected |
 
-The entry point is the **"Envoyer un colis"** button on the home screen. The whole flow is one route, `/app/book`, and the step is component state. **Today the browser and Android back buttons leave the flow, and the draft is lost.** One route per step, so that they go back one step and keep the draft, is #502. The draft lives in memory only. It now holds the recipient's name, phone and address, so it is **never** written to the URL, to browser storage or to analytics, and it is gone after a reload.
+The entry point is the **"Envoyer un colis"** button on the home screen; it opens `/app/book/addresses`. Each step has its own wouter route, `/app/book/<step>` with the step ids above (#502), so the browser and Android back buttons go to the previous step with everything chosen and typed kept; *Retour* does the same.
+- A reload, or a link to a later step, lands on the first step whose data is missing.
+- The draft lives in memory only. It holds the recipient's name, phone and address, so it is **never** written to the URL, to browser storage or to analytics, and it is gone after a reload (keeping it is out of scope).
 
 ## Steps
 Five steps: `addresses`, `size`, `slot`, `payer`, `confirm`. The progress bar shows one segment per step and reads "Étape 2 sur 5" (`app.book.progress`). Each step's name comes from `app.book.step.addresses`, `.size`, `.slot`, `.payment` and `.confirm`.

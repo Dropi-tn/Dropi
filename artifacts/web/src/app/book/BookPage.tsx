@@ -20,7 +20,7 @@ import {
 import { formatDateTime, formatMillimes, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Hint, Input, inputClass, Label, Loading, Notice, PageTitle } from "@workspace/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, Redirect, useLocation } from "wouter";
+import { Link, Redirect, useLocation, useRoute } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
@@ -31,7 +31,7 @@ import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, type MessageId } from "../messages";
 import { ORDERS_QUERY_KEY } from "../orders/OrdersPage";
-import { amountsFor, createKeyRing, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
+import { amountsFor, createKeyRing, parseDinars, quoteStale, reachableStep, stepOf, STEPS, tunisDays, type Step } from "./logic";
 import {
   EMPTY_RECIPIENT,
   recipientServerErrors,
@@ -51,6 +51,9 @@ import {
 // The pickup is one of the sender's own addresses; the recipient is typed for this
 // order and never saved to the address book (#463, ADR 0025). The sender must say who
 // pays the delivery (no default); amounts are shown as one total per person (#465).
+// Each step has its own route, /app/book/<step> (#502), so the browser and Android back
+// buttons go one step back. The draft is this component's state only: never in the URL,
+// browser storage or analytics (it holds the recipient's name, phone and address).
 
 const SIZES: ParcelSize[] = ["small", "medium", "large"];
 const SIZE_LABEL: Record<ParcelSize, MessageId> = { small: "orderSizeSmall", medium: "orderSizeMedium", large: "orderSizeLarge" };
@@ -82,7 +85,9 @@ export function BookPage() {
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
   const needsName = me.data !== undefined && !me.data.name;
 
-  const [step, setStep] = useState<Step>("addresses");
+  const [, params] = useRoute<{ step: string }>("/book/:step");
+  const urlStep = stepOf(params?.step);
+  const step: Step = urlStep ?? "addresses";
   const [fromId, setFromId] = useState<string | null>(null);
   // Adding a pickup address inline keeps the booking (recipient and all) as it is (#491).
   const [addingAddress, setAddingAddress] = useState(false);
@@ -102,7 +107,8 @@ export function BookPage() {
   const [codOn, setCodOn] = useState(false);
   const [codText, setCodText] = useState("");
   const [terms, setTerms] = useState(false);
-  const [notice, setNotice] = useState<MessageId | null>(null);
+  // A notice belongs to the step it was shown on; going to another step clears it.
+  const [notice, setNotice] = useState<{ step: Step; id: MessageId } | null>(null);
   const [priceChange, setPriceChange] = useState<{ old: number; now: number } | null>(null);
   const keyFor = useRef(createKeyRing()).current;
   // A double tap lands before React re-renders with isPending: this ref blocks the second one.
@@ -193,7 +199,7 @@ export function BookPage() {
       } else if (reason === "terms_outdated") {
         setTerms(false);
         await queryClient.invalidateQueries({ queryKey: getGetConfigQueryKey() });
-        setNotice("book.termsChanged");
+        setNotice({ step: "confirm", id: "book.termsChanged" });
       } else if (reason === "cod_too_high") {
         go("payer", "book.value.tooHigh");
       } else if (reason === "out_of_area") {
@@ -213,11 +219,23 @@ export function BookPage() {
     },
   });
 
-  function go(next: Step, message: MessageId | null = null) {
-    setNotice(message);
+  // Whatever moves between steps (buttons, browser Back and Forward): what was about this step goes.
+  useEffect(() => {
+    setNotice((n) => (n?.step === step ? n : null));
     setPriceChange(null);
     book.reset();
-    setStep(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on a step change only; book.reset is stable
+  }, [step]);
+
+  /** Forward, or to a step to edit: a new history entry, so Back returns here. Its state is a step id, never the draft. */
+  function go(next: Step, message: MessageId | null = null) {
+    setNotice(message && { step: next, id: message });
+    navigate(`/book/${next}`, { state: { bookFrom: step } });
+  }
+  /** "Retour" does what the browser's Back does when the entry before is the previous step. */
+  function back(prev: Step) {
+    if ((window.history.state as { bookFrom?: unknown } | null)?.bookFrom === prev) window.history.back();
+    else navigate(`/book/${prev}`, { replace: true });
   }
   function submit(q: Quote | undefined = quote) {
     if (!q || !slot || !from || !recipientReady || !payer || codError || inFlight.current) return;
@@ -245,6 +263,15 @@ export function BookPage() {
       </section>
     );
   }
+
+  // A reload or a link to a later step lands on the first step whose data is missing (#502).
+  const target = reachableStep(urlStep, {
+    addresses: Boolean(from) && recipientReady && !addingAddress && !needsName,
+    size: Boolean(size),
+    slot: Boolean(slot),
+    payer: Boolean(payer) && !codError,
+  });
+  if (target !== urlStep) return <Redirect to={`/book/${target}`} replace />;
 
   const idx = STEPS.indexOf(step);
   const canNext =
@@ -279,7 +306,7 @@ export function BookPage() {
           </li>
         ))}
       </ol>
-      {notice && <Alert>{t(notice, { max: money(config.maxCodMillimes) })}</Alert>}
+      {notice?.step === step && <Alert>{t(notice.id, { max: money(config.maxCodMillimes) })}</Alert>}
 
       {step === "addresses" && (
         <div className="space-y-4">
@@ -511,7 +538,7 @@ export function BookPage() {
               })}
             </Alert>
           )}
-          {book.isError && !priceChange && !notice && (
+          {book.isError && !priceChange && notice?.step !== step && (
             <div className="space-y-2">
               <Alert>{t(errorMessageId(apiReason(book.error)))}</Alert>
               <p className="text-sm text-muted">{t("book.offline")}</p>
@@ -522,7 +549,7 @@ export function BookPage() {
 
       <div className="flex gap-3 border-t border-line pt-4">
         {idx > 0 && (
-          <button type="button" onClick={() => go(STEPS[idx - 1])} className={buttonClass("secondary")}>
+          <button type="button" onClick={() => back(STEPS[idx - 1])} className={buttonClass("secondary")}>
             {t("book.back")}
           </button>
         )}

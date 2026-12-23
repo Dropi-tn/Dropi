@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import { expect, setBookingFlag, test } from "./fixtures";
 import { catalogs, message, signIn } from "./session";
 
@@ -167,7 +167,7 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   });
   await signIn(page, lang);
   await page.getByRole("link", { name: t("book.cta") }).click();
-  await expect(page).toHaveURL(/\/app\/book$/);
+  await expect(page).toHaveURL(/\/app\/book\/addresses$/);
   const next = page.getByRole("button", { name: t("book.next") });
 
   // Addresses: the pickup is one of my addresses (one without a zone can't be chosen);
@@ -302,7 +302,7 @@ test("booking: adding a pickup address keeps the recipient typed so far (#491)",
   });
   await signIn(page, lang);
   await page.getByRole("link", { name: t("book.cta") }).click();
-  await expect(page).toHaveURL(/\/app\/book$/);
+  await expect(page).toHaveURL(/\/app\/book\/addresses$/);
   await expect(page.getByText(t("book.needAddress"))).toBeVisible();
   await fillRecipient(page);
 
@@ -324,7 +324,7 @@ test("booking: adding a pickup address keeps the recipient typed so far (#491)",
   await page.getByRole("button", { name: t("addressSave") }).click();
 
   // Still on the booking, the new address picked, the recipient untouched.
-  await expect(page).toHaveURL(/\/app\/book$/);
+  await expect(page).toHaveURL(/\/app\/book\/addresses$/);
   const from = page.getByRole("radiogroup", { name: t("book.from") });
   await expect(from.getByRole("radio")).toHaveCount(1);
   await expect(from.getByRole("radio").first()).toBeChecked();
@@ -461,6 +461,127 @@ test("booking: an expired quote at a new price asks before booking", async ({ pa
   await expect(page).toHaveURL(new RegExp(`/app/orders/${ORDER_ID}\\?booked=1$`));
   expect(posted).toHaveLength(1);
   expect(posted[0].body).toMatchObject({ quoteId: "q-medium-2" });
+});
+
+/** Axe on the current screen: no serious or critical violation. */
+async function expectAxeClean(page: Page, testInfo: TestInfo, name: string) {
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-${name}.json`, { body: JSON.stringify(results.violations, null, 2) });
+  expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+}
+
+test("booking: Back goes one step back and keeps the draft (#502)", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await stubBooking(page);
+  await signIn(page, lang);
+  const urls: string[] = [];
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) urls.push(frame.url());
+  });
+  await page.getByRole("link", { name: t("book.cta") }).click();
+  const at = (step: string) => expect(page).toHaveURL(new RegExp(`/app/book/${step}$`));
+  const heading = (id: string) => expect(page.getByRole("heading", { name: t(id) })).toBeFocused();
+  const next = page.getByRole("button", { name: t("book.next") });
+  const from = page.getByRole("radiogroup", { name: t("book.from") }).getByRole("radio");
+  const payers = page.getByRole("radiogroup", { name: t("book.step.payer") }).getByRole("radio");
+
+  // Forward through every step, one route each.
+  await at("addresses");
+  await pick(from.nth(0));
+  await fillRecipient(page);
+  await next.click();
+  await at("size");
+  await pick(page.getByRole("radio").nth(1));
+  await next.click();
+  await at("slot");
+  await pick(page.getByRole("radio").nth(0));
+  await next.click();
+  await at("payer");
+  await pick(payers.nth(1));
+  await page.getByRole("checkbox", { name: t("book.value.on") }).check();
+  await page.getByLabel(t("book.value.amount")).fill("85,5");
+  await next.click();
+  await at("confirm");
+  await expect(page.getByText(RECIPIENT.landmark)).toBeVisible();
+
+  // The browser's Back: the previous step, its choices kept, focus on its heading.
+  await page.goBack();
+  await at("payer");
+  await heading("book.step.payer");
+  await expect(payers.nth(1)).toBeChecked();
+  await expect(page.getByLabel(t("book.value.amount"))).toHaveValue("85,5");
+  await expectAxeClean(page, testInfo, `book-back-payer-${lang}`);
+  await page.goBack();
+  await at("slot");
+  await heading("book.step.slot");
+  await expect(page.getByRole("radio").nth(0)).toBeChecked();
+  await expectAxeClean(page, testInfo, `book-back-slot-${lang}`);
+  await page.goBack();
+  await at("size");
+  await heading("book.step.size");
+  await expect(page.getByRole("radio").nth(1)).toBeChecked();
+  await expectAxeClean(page, testInfo, `book-back-size-${lang}`);
+  await page.goBack();
+  await at("addresses");
+  await heading("book.from");
+  await expect(from.nth(0)).toBeChecked();
+  await expect(page.locator("#recipient-name")).toHaveValue(RECIPIENT.name);
+  await expect(page.locator("#recipient-phone")).toHaveValue(RECIPIENT.phone);
+  await expect(page.locator("#recipient-landmark")).toHaveValue(RECIPIENT.landmark);
+  await expectAxeClean(page, testInfo, `book-back-addresses-${lang}`);
+
+  // Forward again, then the page's own "Back" button: the same history entry as the browser's.
+  await page.goForward();
+  await at("size");
+  await page.getByRole("button", { name: t("book.back") }).click();
+  await at("addresses");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/app\/?$/);
+
+  // The draft is never in the URL, the history state or browser storage.
+  expect(urls.some((url) => url.endsWith("/app/book/confirm"))).toBe(true);
+  const personal = [RECIPIENT.name, RECIPIENT.landmark, "98765432", "98 765 432"];
+  for (const url of urls) {
+    expect(new URL(url).search).toBe("");
+    expect(new URL(url).hash).toBe("");
+    for (const value of personal) expect(decodeURIComponent(url)).not.toContain(value);
+  }
+  const kept = await page.evaluate(() => JSON.stringify([history.state, { ...localStorage }, { ...sessionStorage }]));
+  for (const value of personal) expect(kept).not.toContain(value);
+});
+
+test("booking: a reload or a link to a later step lands on the first incomplete step (#502)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await stubBooking(page);
+  await signIn(page, lang);
+  // A pasted link to a later step, with no draft yet.
+  await page.goto("/app/book/confirm");
+  await expect(page).toHaveURL(/\/app\/book\/addresses$/);
+  await expect(page.getByRole("heading", { name: t("book.from") })).toBeFocused();
+  await pick(
+    page
+      .getByRole("radiogroup", { name: t("book.from") })
+      .getByRole("radio")
+      .nth(0),
+  );
+  await fillRecipient(page);
+  await page.getByRole("button", { name: t("book.next") }).click();
+  await expect(page).toHaveURL(/\/app\/book\/size$/);
+  // Jumping ahead in the app (no size yet) stops at the size.
+  await page.evaluate(() => {
+    history.pushState(null, "", "/app/book/payer");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page).toHaveURL(/\/app\/book\/size$/);
+  await expect(page.getByRole("heading", { name: t("book.step.size") })).toBeVisible();
+  // A reload keeps nothing: back to the first step, empty.
+  await page.reload();
+  await expect(page).toHaveURL(/\/app\/book\/addresses$/);
+  await expect(page.locator("#recipient-name")).toHaveValue("");
 });
 
 test("booking: hidden while the booking flag is off", async ({ page, lang, pageErrors: _ }) => {
