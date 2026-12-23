@@ -46,28 +46,28 @@ catalog:
   '@replit/vite-plugin-dev-banner': ^0.1.1
   '@replit/vite-plugin-runtime-error-modal': ^0.0.6
   '@tailwindcss/vite': ^4.3.5
-  '@tanstack/react-query': ^5.108.4
-  '@types/node': ^22.20.7 # follow the function runtime (firebase.json nodejs22), not the latest Node
+  '@tanstack/react-query': ^5.108.9
+  '@types/node': ^22.20.8 # follow the function runtime (firebase.json nodejs22), not the latest Node
   '@types/react': ^19.3.3
   '@types/react-dom': ^19.2.0
   '@vitejs/plugin-react': ^5.0.4
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
   drizzle-orm: ^0.45.2
-  firebase: ^13.4.0 # web SDK, artifacts/web only (ADR 0013)
-  '@lingui/core': ^6.12.0 # i18n runtime, artifacts/web (ADR 0013, #134)
-  '@lingui/react': ^6.12.0
-  '@lingui/message-utils': ^6.12.0 # build-time ICU compiler (lib/i18n vite plugin)
+  firebase: ^13.5.1 # web SDK, artifacts/web only (ADR 0013)
+  '@lingui/core': ^6.13.0 # i18n runtime, artifacts/web (ADR 0013, #134)
+  '@lingui/react': ^6.13.0
+  '@lingui/message-utils': ^6.13.0 # build-time ICU compiler (lib/i18n vite plugin)
   framer-motion: ^12.23.24
-  lucide-react: ^1.89.0
+  lucide-react: ^1.94.0
   # Must be this exact version because expo requires it
   react: 19.3.0
   # Must be this exact version because expo requires it
   react-dom: 19.3.0
-  react-hook-form: ^7.92.0
+  react-hook-form: ^7.94.0
   tailwind-merge: ^3.7.3
   tailwindcss: ^4.3.5
-  tsx: ^4.21.0
+  tsx: ^4.23.16
   vite: ^7.3.2
   wouter: ^3.3.5
   zod: ^4.6.7
