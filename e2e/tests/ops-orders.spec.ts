@@ -108,6 +108,7 @@ test("ops orders: live refresh updates rows in place, a stale change is explaine
     delivery: { governorate: "Sousse", delegation: null, area: null, recipientName: "A. T.", recipientPhone: "+216 ••• 456" },
     slot: { id: `${n}`, startsAt, endsAt: startsAt },
     size: "small",
+    weightBracket: "w2",
     priceMillimes: 7500,
     codMillimes: 0,
     payer: "sender",

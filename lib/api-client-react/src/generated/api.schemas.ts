@@ -624,6 +624,19 @@ export const ParcelSize = {
   large: 'large',
 } as const;
 
+/**
+ * Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.
+ */
+export type WeightBracket = typeof WeightBracket[keyof typeof WeightBracket];
+
+
+export const WeightBracket = {
+  w2: 'w2',
+  w5: 'w5',
+  w10: 'w10',
+  w20: 'w20',
+} as const;
+
 export interface PriceCell {
   /**
      * Pickup zone code.
@@ -636,6 +649,7 @@ export interface PriceCell {
      */
   to: string;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /**
      * Price in millimes (1 TND = 1000), integer.
      * @minimum 0
@@ -865,6 +879,8 @@ export interface CreateQuoteInput {
   /** @pattern ^[a-z0-9-]{1,40}$ */
   deliveryZoneCode?: string;
   size: ParcelSize;
+  /** The parcel's weight bracket (#466). Optional for one release so clients built before weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg). */
+  weightBracket?: WeightBracket;
   /**
      * A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.
      * @pattern ^[0-9]{1,15}$
@@ -1235,6 +1251,7 @@ export interface Order {
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** Delivery price in millimes, fixed at booking. */
   priceMillimes: number;
   codMillimes: number;
@@ -1310,6 +1327,7 @@ export interface OpsOrder {
   delivery: MaskedAddress;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   priceMillimes: number;
   codMillimes: number;
   createdAt: string;
@@ -1565,6 +1583,7 @@ export interface Quote {
   /** @nullable */
   deliveryAddressId: string | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** @nullable */
   slotId: string | null;
   /** Price breakdown; the lines add up to `totalMillimes`. */
@@ -1605,6 +1624,7 @@ export type AccountExportAccount = {
 export type AccountExportQuotesItem = {
   id: string;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   totalMillimes: number;
   expiresAt: string;
   createdAt: string;

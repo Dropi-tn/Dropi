@@ -129,7 +129,7 @@ export function BookPage() {
   const quotes = useQueries({
     queries: SIZES.map((s) => ({
       queryKey: quoteKey(s),
-      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s }),
+      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s, weightBracket: "w2" }),
       enabled: Boolean(from && recipientReady && step !== "addresses"),
       staleTime: Infinity,
       retry: false,
@@ -140,7 +140,7 @@ export function BookPage() {
   const requote = (s: ParcelSize) =>
     queryClient.fetchQuery({
       queryKey: quoteKey(s),
-      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s }),
+      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s, weightBracket: "w2" }),
       staleTime: 0,
     });
 

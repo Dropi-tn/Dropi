@@ -1,7 +1,17 @@
 import type { Request } from "express";
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, priceTablesTable, pricesTable, zonesTable, type ParcelSize, type PriceTableStatus } from "@workspace/db";
+import {
+  db,
+  PARCEL_SIZES,
+  priceTablesTable,
+  pricesTable,
+  WEIGHT_BRACKETS,
+  zonesTable,
+  type ParcelSize,
+  type PriceTableStatus,
+  type WeightBracket,
+} from "@workspace/db";
 import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { decodeCursor, encodeCursor } from "../pagination";
@@ -11,10 +21,13 @@ import { decodeCursor, encodeCursor } from "../pagination";
 // table is archived and the draft becomes active. Active and archived tables are
 // read-only, so an order priced from a table always matches it (orders also keep
 // their own price snapshot). Every change is audited without personal data.
+//
+// A grid must be complete to be activated (#466): every route it prices has a price
+// for every size × weight bracket, so a quote never finds half a route.
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Actor = { userId: string; role: "ops" | "admin" };
-export type PriceCellInput = { from: string; to: string; size: ParcelSize; amountMillimes: number };
+export type PriceCellInput = { from: string; to: string; size: ParcelSize; weightBracket: WeightBracket; amountMillimes: number };
 
 const conflict = (message: string, details?: Record<string, unknown>) => new ApiHttpError(409, "conflict", message, details);
 const invalid = (paths: string[]) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: paths });
@@ -37,12 +50,18 @@ export async function getPriceTable(id: string, executor: Tx | typeof db = db) {
   const fromZone = alias(zonesTable, "from_zone");
   const toZone = alias(zonesTable, "to_zone");
   const prices = await executor
-    .select({ from: fromZone.code, to: toZone.code, size: pricesTable.size, amountMillimes: pricesTable.amountMillimes })
+    .select({
+      from: fromZone.code,
+      to: toZone.code,
+      size: pricesTable.size,
+      weightBracket: pricesTable.weightBracket,
+      amountMillimes: pricesTable.amountMillimes,
+    })
     .from(pricesTable)
     .innerJoin(fromZone, eq(fromZone.id, pricesTable.fromZoneId))
     .innerJoin(toZone, eq(toZone.id, pricesTable.toZoneId))
     .where(eq(pricesTable.priceTableId, id))
-    .orderBy(fromZone.code, toZone.code, pricesTable.size);
+    .orderBy(fromZone.code, toZone.code, pricesTable.size, pricesTable.weightBracket);
   return { ...table, prices };
 }
 
@@ -86,8 +105,8 @@ export async function createPriceTable(input: { name: string; copyFrom?: string 
     let cells = 0;
     if (input.copyFrom) {
       const copied = await tx.execute(sql`
-        insert into ${pricesTable} (price_table_id, from_zone_id, to_zone_id, size, amount_millimes)
-        select ${created.id}, from_zone_id, to_zone_id, size, amount_millimes from ${pricesTable}
+        insert into ${pricesTable} (price_table_id, from_zone_id, to_zone_id, size, weight_bracket, amount_millimes)
+        select ${created.id}, from_zone_id, to_zone_id, size, weight_bracket, amount_millimes from ${pricesTable}
         where price_table_id = ${input.copyFrom}`);
       cells = copied.rowCount ?? 0;
     }
@@ -132,7 +151,7 @@ export async function replacePrices(id: string, cells: PriceCellInput[], actor: 
     cells.forEach((c, i) => {
       if (!zoneId.has(c.from)) bad.push(`prices.${i}.from`);
       if (!zoneId.has(c.to)) bad.push(`prices.${i}.to`);
-      const key = `${c.from}|${c.to}|${c.size}`;
+      const key = `${c.from}|${c.to}|${c.size}|${c.weightBracket}`;
       if (seen.has(key)) bad.push(`prices.${i}`);
       seen.add(key);
     });
@@ -144,6 +163,7 @@ export async function replacePrices(id: string, cells: PriceCellInput[], actor: 
       fromZoneId: zoneId.get(c.from)!,
       toZoneId: zoneId.get(c.to)!,
       size: c.size,
+      weightBracket: c.weightBracket,
       amountMillimes: c.amountMillimes,
     }));
     for (let i = 0; i < rows.length; i += 1000) await tx.insert(pricesTable).values(rows.slice(i, i + 1000));
@@ -163,6 +183,44 @@ export async function replacePrices(id: string, cells: PriceCellInput[], actor: 
   });
 }
 
+const textList = (values: readonly string[]) =>
+  sql.join(
+    values.map((v) => sql`${v}`),
+    sql`, `,
+  );
+
+/**
+ * The cells a table lacks to be complete (#466): for each route (pickup zone →
+ * delivery zone) it prices at all, every size × weight bracket. Returns the count and
+ * the first few missing cells (zone codes), for the ops editor to point at.
+ */
+export async function missingCells(executor: Tx | typeof db, id: string) {
+  const { rows } = await executor.execute<{ from: string; to: string; size: string; weight_bracket: string; total: number }>(sql`
+    with routes as (select distinct from_zone_id, to_zone_id from ${pricesTable} where price_table_id = ${id}),
+    wanted as (
+      select r.from_zone_id, r.to_zone_id, s.size, w.weight_bracket
+      from routes r
+      cross join unnest(array[${textList(PARCEL_SIZES)}]::text[]) as s(size)
+      cross join unnest(array[${textList(WEIGHT_BRACKETS)}]::text[]) as w(weight_bracket)
+    ),
+    gaps as (
+      select wanted.* from wanted
+      where not exists (
+        select 1 from ${pricesTable} p
+        where p.price_table_id = ${id} and p.from_zone_id = wanted.from_zone_id and p.to_zone_id = wanted.to_zone_id
+          and p.size = wanted.size and p.weight_bracket = wanted.weight_bracket
+      )
+    )
+    select fz.code as "from", tz.code as "to", g.size, g.weight_bracket, (count(*) over ())::int as total
+    from gaps g join ${zonesTable} fz on fz.id = g.from_zone_id join ${zonesTable} tz on tz.id = g.to_zone_id
+    order by fz.code, tz.code, g.size, g.weight_bracket
+    limit 10`);
+  return {
+    count: rows[0]?.total ?? 0,
+    examples: rows.map((r) => ({ from: r.from, to: r.to, size: r.size, weightBracket: r.weight_bracket })),
+  };
+}
+
 export async function activatePriceTable(id: string, actor: Actor, req?: Pick<Request, "id">) {
   return db.transaction(async (tx) => {
     // Activations run one at a time, so each sees the previous one's result (two
@@ -176,6 +234,14 @@ export async function activatePriceTable(id: string, actor: Actor, req?: Pick<Re
       .from(pricesTable)
       .where(eq(pricesTable.priceTableId, id));
     if (cells === 0) throw conflict("An empty price table cannot be activated.", { reason: "empty" });
+    const missing = await missingCells(tx, id);
+    if (missing.count > 0) {
+      throw conflict("Every route of the price table needs a price for each size and weight.", {
+        reason: "incomplete",
+        missing: missing.count,
+        examples: missing.examples,
+      });
+    }
 
     const previous = await tx
       .update(priceTablesTable)

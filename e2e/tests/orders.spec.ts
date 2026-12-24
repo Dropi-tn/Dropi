@@ -30,6 +30,7 @@ const order = (id: string, publicCode: string, status: string, extra: object = {
   delivery: snapshot("Sousse", "Amira"),
   slot: { id: "11111111-1111-4111-8111-111111111111", startsAt: "2026-12-12T08:00:00Z", endsAt: "2026-12-12T10:00:00Z" },
   size: "medium",
+  weightBracket: "w2",
   priceMillimes: 9000,
   codMillimes: 85000,
   payer: "recipient",
