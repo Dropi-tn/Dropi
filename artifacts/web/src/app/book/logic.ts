@@ -1,8 +1,23 @@
+import type { OrderPayer } from "@workspace/api-client-react";
+
 // Pure helpers of the booking flow (#151), unit-tested in logic.test.ts.
 
 /** Steps in order (docs/ux/booking-flow.md; names match the analytics dictionary, #187). */
-export const STEPS = ["addresses", "size", "slot", "price", "cod", "confirm"] as const;
+export const STEPS = ["addresses", "size", "slot", "payer", "confirm"] as const;
 export type Step = (typeof STEPS)[number];
+
+/** The step named in /app/book/<step> (#502), or null if it names none. */
+export const stepOf = (name: string | undefined): Step | null => STEPS.find((s) => s === name) ?? null;
+
+/**
+ * Where a link to a step lands (#502): that step when every step before it is done, else
+ * the first one that isn't. A reload empties the draft, so it lands on the first step.
+ */
+export function reachableStep(wanted: Step | null, done: Record<Exclude<Step, "confirm">, boolean>): Step {
+  const firstMissing = STEPS.find((s) => s !== "confirm" && !done[s]) ?? "confirm";
+  if (!wanted) return "addresses";
+  return STEPS.indexOf(wanted) <= STEPS.indexOf(firstMissing) ? wanted : firstMissing;
+}
 
 /**
  * One Idempotency-Key per distinct request body (ADR 0006): a retry of the same body
@@ -29,6 +44,15 @@ export function parseDinars(text: string): number | null {
   const millimes = Number(whole) * 1000 + Number(frac.padEnd(3, "0"));
   return millimes > 0 ? millimes : null;
 }
+
+/**
+ * Who pays what, for display before the order exists (ADR 0025): one amount per person.
+ * The server computes what is really collected (`pickupFeeMillimes`, `amountDueMillimes`).
+ */
+export const amountsFor = (payer: OrderPayer, priceMillimes: number, goodsMillimes: number) => ({
+  sender: payer === "sender" ? priceMillimes : 0,
+  recipient: goodsMillimes + (payer === "recipient" ? priceMillimes : 0),
+});
 
 /** The next `count` days in Tunis time, as YYYY-MM-DD, starting today. */
 export function tunisDays(now: Date, count = 7): string[] {

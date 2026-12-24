@@ -8,9 +8,10 @@ import {
   type OrderStatus,
   type TrackedParcel,
 } from "@workspace/api-client-react/fetch";
-import { DEFAULT_LANG, dirOf, formatDateTime, isLang, LANGS, ltr, type Lang } from "@workspace/i18n";
+import { DEFAULT_LANG, dirOf, formatDateTime, formatMillimes, isLang, LANGS, ltr, type Lang } from "@workspace/i18n";
 import { formatPhone } from "../app/phone";
 import {
+  amountToPay,
   classifyError,
   FINAL_STATUSES,
   nextDelayMs,
@@ -220,6 +221,7 @@ function contact(): HTMLElement | null {
 function parcelView(parcel: TrackedParcel): HTMLElement {
   const key = statusKey(parcel.status);
   const problem = PROBLEM_STATUSES.has(parcel.status);
+  const toPay = amountToPay(parcel);
   const refreshButton = h(
     "button",
     { type: "button", class: "cursor-pointer font-bold text-green underline underline-offset-4" },
@@ -256,6 +258,13 @@ function parcelView(parcel: TrackedParcel): HTMLElement {
       parcel.courierFirstName ? h("p", { class: "font-bold" }, t("courier", { name: parcel.courierFirstName })) : null,
       progress(parcel),
     ),
+    toPay === null
+      ? null
+      : h(
+          "p",
+          { class: "rounded-xl border border-line bg-white p-4 text-lg font-bold", "data-to-pay": true },
+          t("toPay", { amount: ltr(formatMillimes(toPay, state.lang)) }),
+        ),
     showsCodeHint(parcel.status)
       ? h(
           "section",

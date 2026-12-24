@@ -699,7 +699,7 @@ export const RevealOrderContactResponse = zod.object({
 
 
 /**
- * For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+ * For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
  * @summary Record that the sender paid the delivery price at pickup (#464)
  */
 export const RecordPickupFeeParams = zod.object({
@@ -723,7 +723,7 @@ export const RecordPickupFeeResponse = zod.object({
   "remittanceRef": zod.string().nullable(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025).'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`).'),
+  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.'),
   "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).')
 })
 
@@ -760,7 +760,7 @@ export const ReversePickupFeeResponse = zod.object({
   "remittanceRef": zod.string().nullable(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025).'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`).'),
+  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.'),
   "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).')
 })
 
@@ -801,7 +801,7 @@ export const RecordCashCollectionResponse = zod.object({
   "remittanceRef": zod.string().nullable(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025).'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`).'),
+  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.'),
   "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).')
 })
 
@@ -838,7 +838,7 @@ export const RecordCashRemittanceResponse = zod.object({
   "remittanceRef": zod.string().nullable(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025).'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`).'),
+  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.'),
   "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).')
 })
 
@@ -999,7 +999,7 @@ export const ListCashOrdersResponse = zod.object({
   "remittanceRef": zod.string().nullable(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025).'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`).'),
+  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.'),
   "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).')
 }),
   "courierId": zod.uuid().nullable(),
@@ -1170,6 +1170,7 @@ export const listOpsOrdersQueryLimitMax = 100;
 export const ListOpsOrdersQueryParams = zod.object({
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']).optional(),
   "zone": zod.coerce.string().regex(listOpsOrdersQueryZoneRegExp).optional().describe('A zone code; matches orders picked up or delivered in that zone.'),
+  "payer": zod.enum(['sender', 'recipient']).optional().describe('Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).'),
   "date": zod.coerce.string().regex(listOpsOrdersQueryDateRegExp).optional().describe('A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).'),
   "updatedSince": zod.date().optional().describe('Only orders changed at or after this time (the `asOf` of a previous list).'),
   "limit": zod.coerce.number().int().min(listOpsOrdersQueryLimitMin).max(listOpsOrdersQueryLimitMax).default(listOpsOrdersQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
@@ -1209,7 +1210,8 @@ export const ListOpsOrdersResponse = zod.object({
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
-  "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.')
+  "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
+  "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone.')
 })),
   "nextCursor": zod.string().nullable(),
   "asOf": zod.coerce.date().describe('Send as `updatedSince` on the next poll (already includes a safety overlap).')
@@ -1226,6 +1228,36 @@ export const ListOpsCouriersResponse = zod.object({
   "name": zod.string(),
   "zoneCode": zod.string().nullable().describe('The courier\'s home zone, if any.')
 }))
+})
+
+
+/**
+ * Takes the courier off duty immediately: the profile becomes inactive (no new assignment, and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed and every session of the courier's account is revoked, so the next request with an existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops must reassign, and the cash they hold is settled through the daily close (runbook §7). Repeating the call on an inactive courier changes nothing and answers the same shape with `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles `ops`, `admin`.
+ * @summary Offboard a courier at once, ending their sessions, audited (#402)
+ */
+export const DeactivateCourierParams = zod.object({
+  "courierId": zod.uuid()
+})
+
+export const DeactivateCourierHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const DeactivateCourierBody = zod.object({
+  "reason": zod.enum(['left', 'suspected_fraud', 'other']).describe('Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`.')
+})
+
+export const deactivateCourierResponseOpenJobsMin = 0;
+
+
+
+export const DeactivateCourierResponse = zod.object({
+  "courierId": zod.uuid(),
+  "active": zod.boolean().describe('Always `false` after this call.'),
+  "alreadyInactive": zod.boolean().describe('The courier was already inactive; nothing changed.'),
+  "roleRemoved": zod.boolean().describe('The linked account held the `courier` role, and it was removed.'),
+  "sessionsRevoked": zod.boolean().describe('The linked account\'s sessions were revoked. `false` when the profile has no linked account or nothing changed.'),
+  "openJobs": zod.int().min(deactivateCourierResponseOpenJobsMin).describe('Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.')
 })
 
 
@@ -1712,7 +1744,7 @@ export const ListOrdersResponse = zod.object({
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay.'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).')
+  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.')
 })),
   "nextCursor": zod.string().nullable()
 })
@@ -1821,7 +1853,7 @@ export const CreateOrderResponse = zod.object({
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay.'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).')
+  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.')
 })
 
 
@@ -1874,7 +1906,7 @@ export const GetOrderResponse = zod.object({
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay.'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).')
+  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.')
 })
 
 
@@ -1941,7 +1973,7 @@ export const CancelOrderResponse = zod.object({
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay.'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).')
+  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.')
 })
 
 
@@ -2025,7 +2057,7 @@ export const RescheduleOrderResponse = zod.object({
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay.'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).')
+  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.')
 })
 
 
@@ -2183,7 +2215,7 @@ export const ExportMyDataResponse = zod.object({
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay.'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).')
+  "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.')
 }),
   "events": zod.array(zod.object({
   "seq": zod.int(),
@@ -2302,7 +2334,7 @@ export const ListCourierJobsResponse = zod.object({
   "codMillimes": zod.int().describe('Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.'),
   "needsDeliveryCode": zod.boolean().describe('Delivering needs the recipient\'s code.'),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
-  "collectAtPickupMillimes": zod.int().describe('Cash to collect from the sender at pickup (the delivery price when the sender pays).'),
+  "collectAtPickupMillimes": zod.int().describe('Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.'),
   "collectAtDeliveryMillimes": zod.int().describe('Cash to collect from the recipient at delivery, as one amount (ADR 0025).'),
   "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).')
 }))
@@ -2346,7 +2378,7 @@ export const SetCourierJobStatusResponse = zod.object({
 
 
 /**
- * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+ * The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
  * @summary Record that the sender paid the delivery price at pickup (#464)
  */
 export const RecordCourierPickupFeeParams = zod.object({
@@ -2370,7 +2402,7 @@ export const RecordCourierPickupFeeResponse = zod.object({
   "remittanceRef": zod.string().nullable(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025).'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`).'),
+  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.'),
   "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).')
 })
 
@@ -2409,7 +2441,7 @@ export const RecordCourierCashCollectionResponse = zod.object({
   "remittanceRef": zod.string().nullable(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025).'),
-  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`).'),
+  "pickupFeeMillimes": zod.int().describe('What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.'),
   "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).')
 })
 
@@ -2495,7 +2527,8 @@ export const SearchSupportOrdersResponse = zod.object({
   "codMillimes": zod.int(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
-  "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.')
+  "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
+  "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone.')
 })).max(searchSupportOrdersResponseItemsMax)
 })
 

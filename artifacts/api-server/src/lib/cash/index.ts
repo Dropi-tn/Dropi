@@ -211,6 +211,9 @@ export async function recordPickupFee(
     const [order] = await tx.select().from(ordersTable).where(eq(ordersTable.id, orderId)).for("update");
     if (!order || (options.courierId !== undefined && order.courierId !== options.courierId)) throw notFound();
     if (order.payer !== "sender") throw conflict("recipient_pays", "The recipient pays this delivery, at delivery.");
+    if (order.legacyFeeRule) {
+      throw conflict("fee_at_delivery", "Booked before the payer choice: the fee is taken from the cash collected at delivery.");
+    }
     if (order.feeCollectedAt) return toOrderCash(order);
     if (!PICKUP_FEE_STATUSES.has(order.status)) throw conflict("not_picked_up", "The parcel has not been handed over yet.");
     if (order.cashCollectedMillimes !== null) {

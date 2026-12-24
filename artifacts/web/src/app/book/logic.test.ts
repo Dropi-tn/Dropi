@@ -1,7 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { createKeyRing, parseDinars, quoteStale, tunisDays } from "./logic";
+import { amountsFor, createKeyRing, parseDinars, quoteStale, reachableStep, stepOf, tunisDays } from "./logic";
 
 describe("booking helpers (#151)", () => {
+  it("reads the step from /app/book/<step> (#502)", () => {
+    expect(stepOf("payer")).toBe("payer");
+    expect(stepOf(undefined)).toBeNull(); // /app/book
+    expect(stepOf("pay")).toBeNull();
+    expect(stepOf("constructor")).toBeNull();
+  });
+
+  it("lands a step link on the first incomplete step (#502)", () => {
+    const none = { addresses: false, size: false, slot: false, payer: false };
+    const all = { addresses: true, size: true, slot: true, payer: true };
+    // A reload empties the draft: every later step goes back to the first one.
+    expect(reachableStep("confirm", none)).toBe("addresses");
+    expect(reachableStep("size", none)).toBe("addresses");
+    expect(reachableStep(null, all)).toBe("addresses");
+    expect(reachableStep("addresses", none)).toBe("addresses");
+    // Back to an earlier step is always allowed; ahead only as far as the draft goes.
+    expect(reachableStep("confirm", all)).toBe("confirm");
+    expect(reachableStep("size", all)).toBe("size");
+    expect(reachableStep("confirm", { ...all, slot: false })).toBe("slot");
+    expect(reachableStep("slot", { ...all, slot: false })).toBe("slot");
+    expect(reachableStep("payer", { ...all, size: false })).toBe("size");
+  });
+
   it("reuses the idempotency key for the same body, and only for it", () => {
     let n = 0;
     const keyFor = createKeyRing(() => `k${++n}`);
@@ -18,6 +41,13 @@ describe("booking helpers (#151)", () => {
     expect(parseDinars("85.250")).toBe(85_250);
     expect(parseDinars(" 1 200 ")).toBe(1_200_000);
     for (const bad of ["", "0", "0,000", "-5", "1,2345", "abc", "1e3", "12.3.4"]) expect(parseDinars(bad), bad).toBeNull();
+  });
+
+  it("gives one amount per person (ADR 0025)", () => {
+    expect(amountsFor("sender", 8000, 0)).toEqual({ sender: 8000, recipient: 0 });
+    expect(amountsFor("sender", 8000, 85_000)).toEqual({ sender: 8000, recipient: 85_000 });
+    expect(amountsFor("recipient", 8000, 0)).toEqual({ sender: 0, recipient: 8000 });
+    expect(amountsFor("recipient", 8000, 85_000)).toEqual({ sender: 0, recipient: 93_000 });
   });
 
   it("lists the next days in Tunis time", () => {

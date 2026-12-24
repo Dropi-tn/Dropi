@@ -882,7 +882,8 @@ paths:
       description: >-
         For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the
         order's price, computed by the server; there is no body. Once: a repeat returns the
-        record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited
+        record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee
+        is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited
         (`order.fee_collected`); posts the `fee_collected` ledger journal with the
         `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
       security:
@@ -1528,6 +1529,12 @@ paths:
           schema:
             type: string
             pattern: "^[A-Za-z0-9_-]{1,40}$"
+        - name: payer
+          in: query
+          required: false
+          description: Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).
+          schema:
+            $ref: "#/components/schemas/OrderPayer"
         - name: date
           in: query
           required: false
@@ -1583,6 +1590,50 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/couriers/{courierId}/deactivation:
+    parameters:
+      - $ref: "#/components/parameters/CourierId"
+    post:
+      operationId: deactivateCourier
+      tags: [ops]
+      summary: Offboard a courier at once, ending their sessions, audited (#402)
+      description: >-
+        Takes the courier off duty immediately: the profile becomes inactive (no new assignment,
+        and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed
+        and every session of the courier's account is revoked, so the next request with an
+        existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open
+        jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops
+        must reassign, and the cash they hold is settled through the daily close (runbook §7).
+        Repeating the call on an inactive courier changes nothing and answers the same shape with
+        `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles
+        `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeactivateCourierInput"
+      responses:
+        "200":
+          description: The courier is inactive and their sessions are revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierDeactivation"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
   /v1/ops/orders/{id}/assignment:
@@ -2540,7 +2591,8 @@ paths:
         The courier's own order with `payer = sender` (ADR 0025): the courier collected the
         delivery price from the sender. The amount is the order's price, computed by the server;
         there is no body. Once: a repeat returns the record. Any other courier's order answers
-        404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
+        404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken
+        from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
         `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the
         `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`;
         behind the `courier_cash` setting.
@@ -4133,7 +4185,9 @@ components:
           description: What the recipient pays at delivery, as one amount (ADR 0025).
         pickupFeeMillimes:
           type: integer
-          description: What the sender pays at pickup (the delivery price when `payer` is `sender`).
+          description: >-
+            What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order
+            booked before the payer choice: its fee is taken from the delivery cash.
         pickupFeeCollectedAt:
           type: [string, "null"]
           format: date-time
@@ -4385,7 +4439,9 @@ components:
             price when the recipient pays it (ADR 0025). 0 = nothing to pay.
         pickupFeeMillimes:
           type: integer
-          description: What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).
+          description: >-
+            What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for
+            an order booked before the payer choice: its fee is taken from the delivery cash.
     OrderList:
       type: object
       additionalProperties: false
@@ -4445,7 +4501,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes]
       properties:
         id:
           type: string
@@ -4486,6 +4542,9 @@ components:
           format: date-time
         payer:
           $ref: "#/components/schemas/OrderPayer"
+        amountDueMillimes:
+          type: integer
+          description: What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone.
     OpsOrderList:
       type: object
       additionalProperties: false
@@ -4664,6 +4723,46 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OpsCourier"
+    DeactivateCourierInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [left, suspected_fraud, other]
+          description: >-
+            Why the courier is offboarded, as a code (no free text, so the audit log holds no
+            personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or
+            `other`.
+    CourierDeactivation:
+      type: object
+      additionalProperties: false
+      required: [courierId, active, alreadyInactive, roleRemoved, sessionsRevoked, openJobs]
+      properties:
+        courierId:
+          type: string
+          format: uuid
+        active:
+          type: boolean
+          description: Always `false` after this call.
+        alreadyInactive:
+          type: boolean
+          description: The courier was already inactive; nothing changed.
+        roleRemoved:
+          type: boolean
+          description: The linked account held the `courier` role, and it was removed.
+        sessionsRevoked:
+          type: boolean
+          description: >-
+            The linked account's sessions were revoked. `false` when the profile has no linked
+            account or nothing changed.
+        openJobs:
+          type: integer
+          minimum: 0
+          description: >-
+            Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`,
+            `failed_attempt`). Ops reassign them, or take them back with their cash.
     AssignCourierInput:
       type: object
       additionalProperties: false
@@ -5062,7 +5161,9 @@ components:
           $ref: "#/components/schemas/OrderPayer"
         collectAtPickupMillimes:
           type: integer
-          description: Cash to collect from the sender at pickup (the delivery price when the sender pays).
+          description: >-
+            Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an
+            order booked before the payer choice: its fee is taken from the delivery cash.
         collectAtDeliveryMillimes:
           type: integer
           description: Cash to collect from the recipient at delivery, as one amount (ADR 0025).
@@ -5215,6 +5316,13 @@ components:
         type: string
     PriceTableId:
       name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CourierId:
+      name: courierId
       in: path
       required: true
       schema:

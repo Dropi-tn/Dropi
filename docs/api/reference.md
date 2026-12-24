@@ -504,7 +504,7 @@ Request body (`application/json`, required): [RevealContactInput](#revealcontact
 
 Record that the sender paid the delivery price at pickup (#464).
 
-For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
 
 - Operation: `recordPickupFee` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -823,6 +823,7 @@ Every customer's orders, most recently changed first (`updatedAt`, then `id`), f
 |---|---|---|---|---|
 | `status` | query | [OrderStatus](#orderstatus) | no |  |
 | `zone` | query | string | no | A zone code; matches orders picked up or delivered in that zone.; pattern `^[A-Za-z0-9_-]{1,40}$` |
+| `payer` | query | [OrderPayer](#orderpayer) | no | Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). |
 | `date` | query | string | no | A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
 | `updatedSince` | query | string (date-time) | no | Only orders changed at or after this time (the `asOf` of a previous list). |
 | `limit` | query | integer | no | Page size for cursor pagination (ADR 0006).; min `1`, max `100`, default `20` |
@@ -849,6 +850,30 @@ The active couriers of the ops-assisted pilot (#157), by name, for the assign ac
 | 200 | The active couriers, by name | [OpsCourierList](#opscourierlist) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/couriers/{courierId}/deactivation`
+
+Offboard a courier at once, ending their sessions, audited (#402).
+
+Takes the courier off duty immediately: the profile becomes inactive (no new assignment, and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed and every session of the courier's account is revoked, so the next request with an existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops must reassign, and the cash they hold is settled through the daily close (runbook §7). Repeating the call on an inactive courier changes nothing and answers the same shape with `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles `ops`, `admin`.
+
+- Operation: `deactivateCourier` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `courierId` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [DeactivateCourierInput](#deactivatecourierinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The courier is inactive and their sessions are revoked | [CourierDeactivation](#courierdeactivation) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
 ### `POST /api/v1/ops/orders/{id}/assignment`
@@ -1391,7 +1416,7 @@ Request body (`application/json`, required): [CourierStatusInput](#courierstatus
 
 Record that the sender paid the delivery price at pickup (#464).
 
-The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
 
 - Operation: `recordCourierPickupFee` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -1823,6 +1848,17 @@ Type: map of string.
 |---|---|---|---|
 | `amountMillimes` | integer | yes | Cash actually collected from the recipient, in millimes.; min `0`, max `10000000` |
 
+### CourierDeactivation
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `courierId` | string (uuid) | yes |  |
+| `active` | boolean | yes | Always `false` after this call. |
+| `alreadyInactive` | boolean | yes | The courier was already inactive; nothing changed. |
+| `roleRemoved` | boolean | yes | The linked account held the `courier` role, and it was removed. |
+| `sessionsRevoked` | boolean | yes | The linked account's sessions were revoked. `false` when the profile has no linked account or nothing changed. |
+| `openJobs` | integer | yes | Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.; min `0` |
+
 ### CourierJob
 
 | Field | Type | Required | Notes |
@@ -1838,7 +1874,7 @@ Type: map of string.
 | `codMillimes` | integer | yes | Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it. |
 | `needsDeliveryCode` | boolean | yes | Delivering needs the recipient's code. |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
-| `collectAtPickupMillimes` | integer | yes | Cash to collect from the sender at pickup (the delivery price when the sender pays). |
+| `collectAtPickupMillimes` | integer | yes | Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 | `collectAtDeliveryMillimes` | integer | yes | Cash to collect from the recipient at delivery, as one amount (ADR 0025). |
 | `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`). |
 
@@ -1919,6 +1955,12 @@ Type: map of string.
 | `deliveryZoneCode` | string | no | pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
 | `slotId` | string | no | A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.; pattern `^[0-9]{1,15}$` |
+
+### DeactivateCourierInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reason` | `left`, `suspected_fraud`, `other` | yes | Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`. |
 
 ### DropoffInput
 
@@ -2047,6 +2089,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
+| `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone. |
 
 ### OpsOrderChange
 
@@ -2114,7 +2157,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
 | `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. |
-| `pickupFeeMillimes` | integer | yes | What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). |
+| `pickupFeeMillimes` | integer | yes | What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 
 ### OrderCash
 
@@ -2132,7 +2175,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `remittanceRef` | string \| null | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
 | `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (ADR 0025). |
-| `pickupFeeMillimes` | integer | yes | What the sender pays at pickup (the delivery price when `payer` is `sender`). |
+| `pickupFeeMillimes` | integer | yes | What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 | `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`). |
 
 ### OrderEvent

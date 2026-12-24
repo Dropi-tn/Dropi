@@ -1114,7 +1114,7 @@ export interface OrderCash {
   payer: OrderPayer;
   /** What the recipient pays at delivery, as one amount (ADR 0025). */
   amountDueMillimes: number;
-  /** What the sender pays at pickup (the delivery price when `payer` is `sender`). */
+  /** What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
   pickupFeeMillimes: number;
   /**
      * When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).
@@ -1243,7 +1243,7 @@ export interface Order {
   payer: OrderPayer;
   /** What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. */
   amountDueMillimes: number;
-  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). */
+  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
   pickupFeeMillimes: number;
 }
 
@@ -1315,6 +1315,8 @@ export interface OpsOrder {
   createdAt: string;
   updatedAt: string;
   payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone. */
+  amountDueMillimes: number;
 }
 
 export interface OpsOrderList {
@@ -1440,6 +1442,40 @@ export interface OpsCourier {
 
 export interface OpsCourierList {
   items: OpsCourier[];
+}
+
+/**
+ * Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`.
+ */
+export type DeactivateCourierInputReason = typeof DeactivateCourierInputReason[keyof typeof DeactivateCourierInputReason];
+
+
+export const DeactivateCourierInputReason = {
+  left: 'left',
+  suspected_fraud: 'suspected_fraud',
+  other: 'other',
+} as const;
+
+export interface DeactivateCourierInput {
+  /** Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`. */
+  reason: DeactivateCourierInputReason;
+}
+
+export interface CourierDeactivation {
+  courierId: string;
+  /** Always `false` after this call. */
+  active: boolean;
+  /** The courier was already inactive; nothing changed. */
+  alreadyInactive: boolean;
+  /** The linked account held the `courier` role, and it was removed. */
+  roleRemoved: boolean;
+  /** The linked account's sessions were revoked. `false` when the profile has no linked account or nothing changed. */
+  sessionsRevoked: boolean;
+  /**
+     * Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.
+     * @minimum 0
+     */
+  openJobs: number;
 }
 
 export interface AssignCourierInput {
@@ -1682,7 +1718,7 @@ export interface CourierJob {
   /** Delivering needs the recipient's code. */
   needsDeliveryCode: boolean;
   payer: OrderPayer;
-  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). */
+  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
   collectAtPickupMillimes: number;
   /** Cash to collect from the recipient at delivery, as one amount (ADR 0025). */
   collectAtDeliveryMillimes: number;
@@ -1976,6 +2012,8 @@ export type ListOpsOrdersParams = {
    * @pattern ^[A-Za-z0-9_-]{1,40}$
    */
   zone?: string;
+  /** Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). */
+  payer?: OrderPayer;
   /**
    * A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$

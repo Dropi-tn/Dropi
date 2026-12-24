@@ -13,6 +13,9 @@ export type ActionPayload =
   // Cash (#451, API #180), only while `courierCash` is on. A collection is queued right
   // after its delivery, so it is sent once the order is delivered.
   | { kind: "cashCollection"; orderId: string; publicCode: string; amountMillimes: number }
+  // The sender paid the delivery at pickup (#465): queued right after the pickup. No amount:
+  // the server records the order's price.
+  | { kind: "pickupFee"; orderId: string; publicCode: string }
   | { kind: "cashClose"; countedMillimes: number };
 
 export type QueuedAction = {
@@ -104,6 +107,12 @@ export function applyPending(list: CourierJobList, actions: readonly QueuedActio
     else if (a.payload.kind === "cashCollection") {
       const job = jobs.find((j) => j.id === (a.payload as { orderId: string }).orderId);
       if (job) job.pendingActions += 1;
+    } else if (a.payload.kind === "pickupFee") {
+      const job = jobs.find((j) => j.id === (a.payload as { orderId: string }).orderId);
+      if (job) {
+        job.pickupFeeCollectedAt ??= a.createdAt;
+        job.pendingActions += 1;
+      }
     } else if (a.payload.kind === "status") {
       const { orderId, input } = a.payload;
       const job = jobs.find((j) => j.id === orderId);
