@@ -87,8 +87,6 @@ Today the step asks for the **size** only, with the price of each size for this 
 - **Over 20 kg** can be tapped, so nobody is left guessing: "Les colis de plus de 20 kg ne sont pas encore acceptés." "Continuer" stays disabled.
 - **Price:** each size card shows its price, from `POST /v1/quotes` with the pickup address, the delivery zone and the size. With the weight (#467), the quote also takes the weight bracket.
 - The card shows only the familiar object (`app.book.size.*Hint`), not the dimensions, until the limits are confirmed (#198). Each example fits its size only: a cabin suitcase fits `large` and not `medium` (#503). The Arabic wording is for native review.
-- Helper link **"Comment choisir ?"** opens a bottom sheet with the three examples.
-- **Too big for large:** "Votre colis est plus grand ? Contactez-nous". The pilot has no oversize parcels.
 
 ### 3. Time slot: `slot`
 - Date chips for **today to +6 days**, in Africa/Tunis time, wrapping onto two lines so all seven are visible without horizontal scrolling (#504).
