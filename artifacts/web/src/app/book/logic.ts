@@ -6,6 +6,19 @@ import type { OrderPayer } from "@workspace/api-client-react";
 export const STEPS = ["addresses", "size", "slot", "payer", "confirm"] as const;
 export type Step = (typeof STEPS)[number];
 
+/** The step named in /app/book/<step> (#502), or null if it names none. */
+export const stepOf = (name: string | undefined): Step | null => STEPS.find((s) => s === name) ?? null;
+
+/**
+ * Where a link to a step lands (#502): that step when every step before it is done, else
+ * the first one that isn't. A reload empties the draft, so it lands on the first step.
+ */
+export function reachableStep(wanted: Step | null, done: Record<Exclude<Step, "confirm">, boolean>): Step {
+  const firstMissing = STEPS.find((s) => s !== "confirm" && !done[s]) ?? "confirm";
+  if (!wanted) return "addresses";
+  return STEPS.indexOf(wanted) <= STEPS.indexOf(firstMissing) ? wanted : firstMissing;
+}
+
 /**
  * One Idempotency-Key per distinct request body (ADR 0006): a retry of the same body
  * (double tap, lost connection) reuses the key, so at most one order is created; a
