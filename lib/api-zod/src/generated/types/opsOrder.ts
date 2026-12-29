@@ -10,6 +10,7 @@ import type { OrderPayer } from './orderPayer';
 import type { OrderSlot } from './orderSlot';
 import type { OrderStatus } from './orderStatus';
 import type { ParcelSize } from './parcelSize';
+import type { WeightBracket } from './weightBracket';
 
 export interface OpsOrder {
   id: string;
@@ -27,6 +28,7 @@ export interface OpsOrder {
   delivery: MaskedAddress;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   priceMillimes: number;
   codMillimes: number;
   /**
@@ -53,4 +55,6 @@ export interface OpsOrder {
   createdAt: Date;
   updatedAt: Date;
   payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone. */
+  amountDueMillimes: number;
 }

@@ -12,6 +12,8 @@ export type AccountExportAccount = {
   phoneE164: string | null;
   /** @nullable */
   lang: string | null;
+  /** @nullable */
+  name: string | null;
   roles: string[];
   createdAt: Date;
 };

@@ -16,6 +16,7 @@ The pilot is **ops-assisted** (decision #52 item 1): ops assign every order in t
 
 | When | Who | What |
 |---|---|---|
+| Every Monday morning (and after changing the pickup settings) | ops lead | Create the standard pickup slots for the next two weeks: in the console, **Créneaux** (`/ops/slots`, #492) → *Générer les 14 prochains jours* (API: `POST /api/v1/ops/slots/generate` with `{ "days": 14 }`, ADR 0025, #469). Two weeks leaves a margin if a Monday is missed. It is safe to repeat. After a settings change it also takes the slots of windows that no longer exist out of booking: *removed* were never used; *closed* still hold bookings, so call the senders of those orders. Unbooked slots whose end changed are *adjusted*. Going back to the old windows recreates the removed slots, but a closed one stays closed: reopen it yourself. Senders can only book these slots. Close a slot (no driver, holiday) with **Fermer** on its row: it takes no new booking, even if an order in it is cancelled. **Rouvrir** reopens it. Change a slot's capacity on its row (never below the places booked). (API: `PATCH /api/v1/ops/slots/{id}` with `{ "closed": true/false }` or `{ "capacity": n }`.) |
 | Before the first pickup window | ops lead | Check `/api/healthz` and the console load. Check the couriers on shift today (§3) and their phones. Open **`/ops/orders`**: it shows today's pickup day; filter *Status: Booked*. |
 | Through the day, every 15 min | ops | Keep *Live updates* on (the table refreshes every 20 s, changed rows highlighted, never reordered). Assign new `booked` orders (§2). Watch `assigned`, `picked_up` and `in_transit` orders; couriers record their own steps in the app. For a courier who can't use the app, follow their orders by phone and update the status as they report it. |
 | Each courier call | ops | Record the step **at the time it happens** (pickup, in transit, delivered, failed attempt). A late status misleads the tracking page and the SMS. |
@@ -117,7 +118,11 @@ Before a courier's first shift:
 - [ ] Briefed on this runbook: delivery code, cash rules (§5), no sharing of customer data, no photos of recipients.
 - [ ] Profile activated in the console by an ops lead (two people: one checks, the other activates).
 
-Removing a courier: deactivate the profile the same day; reassign their open orders; collect any cash they hold.
+Removing a courier (#402), the same day, and at once if fraud is suspected:
+1. `POST /api/v1/ops/couriers/{courierId}/deactivation` with `{ "reason": "left" | "suspected_fraud" | "other" }` (ops or admin; no free text, it goes to the audit log). In one step the profile becomes inactive, the `courier` role is removed and the courier's sessions end: the courier app is refused on its next request, and signing in again doesn't help. Calling it twice changes nothing.
+2. The answer's `openJobs` counts the orders still assigned to them: reassign each one in the console (or take the parcel back), they aren't moved automatically.
+3. Collect any cash they hold and close their day (§5a).
+4. Their ID documents are to be deleted 90 days after offboarding (decision on #176, which implements the deletion).
 
 ## 8. Escalation
 | Situation | First | Then |

@@ -61,7 +61,7 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
   async function customer(name: string, orderStatus = "delivered", role = "customer") {
     const uid = `${run}${name}`;
     const user = (
-      await q<{ id: string }>("insert into users (firebase_uid, phone_e164, lang) values ($1, $2, 'fr') returning id", [
+      await q<{ id: string }>("insert into users (firebase_uid, phone_e164, lang, name) values ($1, $2, 'fr', $1) returning id", [
         uid,
         phone(),
       ])
@@ -125,9 +125,10 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
         firebase_uid: string;
         phone_e164: string | null;
         lang: string | null;
+        name: string | null;
         deleted_at: Date | null;
         tokens_valid_after: Date | null;
-      }>("select firebase_uid, phone_e164, lang, deleted_at, tokens_valid_after from users where id = $1", [id])
+      }>("select firebase_uid, phone_e164, lang, name, deleted_at, tokens_valid_after from users where id = $1", [id])
     ).rows[0];
   const count = async (table: string, column: string, id: string) =>
     Number((await q<{ c: string }>(`select count(*) c from ${table} where ${column} = $1`, [id])).rows[0].c);
@@ -157,7 +158,7 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
     expect(res.headers["content-disposition"]).toBe('attachment; filename="dropi-data.json"');
     expect(res.headers["cache-control"]).toBe("private, no-store");
     const body = res.body;
-    expect(body.account).toMatchObject({ id: me.user, lang: "fr", roles: ["customer"] });
+    expect(body.account).toMatchObject({ id: me.user, lang: "fr", name: me.uid, roles: ["customer"] });
     expect(body.account.phoneE164).toMatch(/^\+2162/);
     expect(body.addresses.map((a: { id: string }) => a.id).sort()).toEqual([me.live, me.gone].sort());
     expect(body.addresses.find((a: { id: string }) => a.id === me.gone)).toMatchObject({
@@ -239,7 +240,7 @@ describe.skipIf(!hasDb)("data export and account deletion (#165)", () => {
     await account.purgeDeletedAccounts();
     expect(firebase.deleted).toContain(me.uid);
     const gone = await userRow(me.user);
-    expect(gone).toMatchObject({ firebase_uid: `deleted:${me.user}`, phone_e164: null, lang: null });
+    expect(gone).toMatchObject({ firebase_uid: `deleted:${me.user}`, phone_e164: null, lang: null, name: null });
     expect(await count("addresses", "user_id", me.user)).toBe(0);
     expect(await count("quotes", "user_id", me.user)).toBe(0);
     expect(await count("user_roles", "user_id", me.user)).toBe(0);

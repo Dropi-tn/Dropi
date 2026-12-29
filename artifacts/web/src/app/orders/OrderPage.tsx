@@ -14,7 +14,7 @@ import { apiReason } from "../../shared/api";
 import { useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
 import { governorateMessage } from "../addresses/governorates";
-import { errorMessageId } from "../messages";
+import { errorMessageId, WEIGHT_LABEL } from "../messages";
 import { formatPhone } from "../phone";
 import { OrderActions } from "./OrderActions";
 import { ShareWithRecipient } from "./ShareWithRecipient";
@@ -114,6 +114,7 @@ function OrderDetail({
         <Row label={t("orderSize")}>
           {t(order.size === "small" ? "orderSizeSmall" : order.size === "medium" ? "orderSizeMedium" : "orderSizeLarge")}
         </Row>
+        <Row label={t("orderWeight")}>{t(WEIGHT_LABEL[order.weightBracket])}</Row>
         <Row label={t("orderPrice")}>{ltr(formatMillimes(order.priceMillimes, lang))}</Row>
         {order.deliveryAttempts > 0 && (
           <Row label={t("orderAttempts")}>
@@ -123,8 +124,12 @@ function OrderDetail({
         {order.returnFeeMillimes !== null && (
           <Row label={t("orderReturnFee")}>{ltr(formatMillimes(order.returnFeeMillimes, lang))}</Row>
         )}
-        <Row label={t("orderCod")}>
-          {order.codMillimes > 0 ? ltr(formatMillimes(order.codMillimes, lang)) : t("orderCodNone")}
+        {/* One amount per person (ADR 0025): never "delivery" and "goods" apart. */}
+        {order.pickupFeeMillimes > 0 && (
+          <Row label={t("book.pay.sender")}>{ltr(formatMillimes(order.pickupFeeMillimes, lang))}</Row>
+        )}
+        <Row label={t("book.pay.recipient")}>
+          {order.amountDueMillimes > 0 ? ltr(formatMillimes(order.amountDueMillimes, lang)) : t("book.pay.nothing")}
         </Row>
         <Row label={t("orderPickup")}>
           <Place address={order.pickup} />

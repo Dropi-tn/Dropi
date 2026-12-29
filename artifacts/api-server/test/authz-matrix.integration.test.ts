@@ -105,10 +105,14 @@ const MATRIX: Record<string, Rule> = {
   // Staff.
   "GET /v1/ops/price-tables": PRICE_EDITORS,
   "POST /v1/ops/price-tables": PRICE_EDITORS,
+  "GET /v1/ops/slots": PRICE_EDITORS,
+  "POST /v1/ops/slots/generate": PRICE_EDITORS,
+  "PATCH /v1/ops/slots/{slotId}": PRICE_EDITORS,
   "GET /v1/ops/price-tables/{id}": PRICE_EDITORS,
   "PUT /v1/ops/price-tables/{id}/prices": PRICE_EDITORS,
   "POST /v1/ops/price-tables/{id}/activate": PRICE_EDITORS,
   "GET /v1/ops/couriers": PRICE_EDITORS,
+  "POST /v1/ops/couriers/{courierId}/deactivation": PRICE_EDITORS, // offboarding (#402)
   "POST /v1/ops/orders/{id}/assignment": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/status": PRICE_EDITORS,
   "GET /v1/ops/orders": PRICE_EDITORS,

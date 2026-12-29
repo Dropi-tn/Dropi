@@ -24,7 +24,9 @@ artifacts/api-server/
   src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
   src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)
   src/routes/v1/ops-order-actions.ts  GET /v1/ops/couriers, POST /v1/ops/orders/{id}/assignment and /status:
-                            ops/admin act on the courier's behalf (#158)
+                            ops/admin act on the courier's behalf (#158); POST /v1/ops/couriers/{courierId}/deactivation (#402)
+  src/lib/courier/offboarding.ts deactivateCourier: profile inactive, `courier` role removed, sessions revoked,
+                            audited `courier.deactivate`, in one transaction (#402)
   src/lib/orders/ops-actions.ts assignCourier (assign via applyTransition, or reassign under the version lock,
                             audited `order.reassign`), setStatusAsOps, listActiveCouriers (#158)
   src/routes/v1/ops-orders.ts  GET /v1/ops/orders: ops/admin order list, filters, masked contacts (#156)
@@ -64,6 +66,12 @@ artifacts/api-server/
                             order:<id>:<event>:<audience>); runSmsBatch() claims due rows (SKIP LOCKED, claim committed
                             before the provider call), never resends an unknown outcome, retries refusals with backoff,
                             daily cap; templates.ts (FR/EN GSM-7, AR, no address/name); provider.ts (Twilio adapter)
+  src/lib/email/             Email queue (#226, ADR 0011): enqueueEmail() = one outbox row in the caller's transaction
+                            (template `<name>_<locale>`, minimum data); runEmailRelay() claims due rows (SKIP LOCKED,
+                            held until committed) and creates mail/<outboxId>-<createdAt ms> in Firestore (create-only,
+                            ALREADY_EXISTS = done, 10 s deadline per call), backoff on errors; producers call
+                            relayEnqueuedEmails() after their commit; scheduled `outboxSweep` every 30 min retries the rest
+                            (ADR 0011 amendment), behind the `email` flag
   src/routes/v1/support.ts  /v1/support/*: search by phone or code (masked), timeline, internal notes, SMS resend (#185)
   src/lib/support/          searchOrders (phone expression indexes, migration 0025), listNotes/addNote, resendSms (audited)
   src/routes/v1/courier.ts  /v1/courier/*: the courier app's shifts, jobs and status changes, role courier (#177)

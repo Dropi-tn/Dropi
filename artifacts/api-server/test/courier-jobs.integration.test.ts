@@ -144,6 +144,15 @@ describe.skipIf(!hasDb)("courier shifts, jobs and status changes (#177)", () => 
     expect(JSON.stringify(res.body)).not.toMatch(/deliveryCodeHash|scrypt/);
   });
 
+  it("shows no pickup fee for an order booked before the payer choice (#465)", async () => {
+    const fresh = await assignedOrder(ids.courier);
+    const legacy = await assignedOrder(ids.courier);
+    await q("update orders set legacy_fee_rule = true where id = $1", [legacy.id]);
+    const items = (await jobs("courier")).body.items as { id: string; payer: string; collectAtPickupMillimes: number }[];
+    expect(items.find((j) => j.id === fresh.id)).toMatchObject({ payer: "sender", collectAtPickupMillimes: 7000 });
+    expect(items.find((j) => j.id === legacy.id)).toMatchObject({ payer: "sender", collectAtPickupMillimes: 0 });
+  });
+
   it("runs pickup, departure and delivery with the code, and replays safely", async () => {
     const job = await assignedOrder(ids.courier);
     expect((await status("courier", job.id, { to: "picked_up", version: 1 })).body.details.reason).toBe("not_on_shift");

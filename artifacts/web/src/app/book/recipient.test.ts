@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_RECIPIENT, recipientServerErrors, toDropoff, validateRecipient } from "./recipient";
+import {
+  EMPTY_RECIPIENT,
+  recipientServerErrors,
+  toDropoff,
+  validateRecipient,
+  withGovernorate,
+  withoutServerError,
+  zonesFor,
+} from "./recipient";
 
 // The recipient typed in the booking flow (#463, ADR 0025).
 const filled = {
@@ -52,5 +60,38 @@ describe("recipient form (#463)", () => {
       landmark: "fieldInvalid",
     });
     expect(recipientServerErrors(undefined)).toEqual({});
+  });
+});
+
+describe("zone and governorate (#490)", () => {
+  const zones = [
+    { code: "tunis-centre", governorates: ["Tunis"] },
+    { code: "ariana", governorates: ["Ariana"] },
+    { code: "unlisted", governorates: [] },
+  ];
+
+  it("offers the zones covering the governorate, plus unlisted ones; all without a governorate", () => {
+    expect(zonesFor(zones, "Tunis").map((z) => z.code)).toEqual(["tunis-centre", "unlisted"]);
+    expect(zonesFor(zones, "Sfax").map((z) => z.code)).toEqual(["unlisted"]);
+    expect(zonesFor(zones, "")).toHaveLength(3);
+  });
+
+  it("clears a zone that no longer covers the governorate and picks the only covering one", () => {
+    const start = { ...EMPTY_RECIPIENT, zoneCode: "tunis-centre", governorate: "Tunis" };
+    expect(withGovernorate(start, "Ariana", zones)).toMatchObject({ governorate: "Ariana", zoneCode: "ariana" });
+    expect(withGovernorate(start, "Sfax", zones)).toMatchObject({ governorate: "Sfax", zoneCode: "" });
+    // Still offered: kept.
+    expect(withGovernorate({ ...start, zoneCode: "unlisted" }, "Ariana", zones).zoneCode).toBe("unlisted");
+  });
+
+  it("maps the API's dropoff.governorate refusal to its own message", () => {
+    expect(recipientServerErrors(["dropoff.governorate"])).toEqual({ governorate: "book.recipient.outsideZone" });
+  });
+
+  it("clears the zone/governorate refusal when either one changes, and only that field otherwise", () => {
+    const errors = recipientServerErrors(["dropoff.governorate", "dropoff.recipientPhone"]);
+    expect(withoutServerError(errors, "zoneCode")).toEqual({ phone: "addressPhoneInvalid" });
+    expect(withoutServerError(errors, "governorate")).toEqual({ phone: "addressPhoneInvalid" });
+    expect(withoutServerError(errors, "phone")).toEqual({ governorate: "book.recipient.outsideZone" });
   });
 });

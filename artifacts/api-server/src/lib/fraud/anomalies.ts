@@ -147,6 +147,7 @@ export async function anomalyReport(from: string, to: string, now: Date = new Da
           inPeriod(orderEventsTable.at),
           lt(orderEventsTable.at, uncollectedBefore),
           eq(ordersTable.payer, "sender"),
+          eq(ordersTable.legacyFeeRule, false),
           sql`${ordersTable.priceMillimes} > 0`,
           sql`(${ordersTable.status} = 'returned' or ${ordersTable.codMillimes} < ${ordersTable.priceMillimes})`,
           isNull(ordersTable.feeCollectedAt),

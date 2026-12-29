@@ -37,6 +37,10 @@ export function stepReached(parcel: Pick<TrackedParcel, "status" | "timeline">):
 export const showsCodeHint = (status: OrderStatus): boolean =>
   status === "assigned" || status === "picked_up" || status === "in_transit" || status === "failed_attempt";
 
+/** What the recipient still has to pay at delivery, as one amount (ADR 0025); null = nothing to show. */
+export const amountToPay = (parcel: Pick<TrackedParcel, "status" | "amountDueMillimes">): number | null =>
+  parcel.amountDueMillimes > 0 && !FINAL_STATUSES.has(parcel.status) ? parcel.amountDueMillimes : null;
+
 /** Timeline newest first, for display. */
 export const timelineNewestFirst = (parcel: Pick<TrackedParcel, "timeline">) => [...parcel.timeline].reverse();
 

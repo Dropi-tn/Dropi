@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   bigserial,
+  boolean,
   check,
   index,
   integer,
@@ -17,7 +18,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { couriersTable } from "./couriers";
 import { priceTablesTable } from "./price-tables";
-import type { ParcelSize } from "./prices";
+import { DEFAULT_WEIGHT_BRACKET, type ParcelSize, type WeightBracket } from "./prices";
 import { quotesTable } from "./quotes";
 import { shopsTable } from "./shops";
 import { slotsTable } from "./slots";
@@ -95,6 +96,8 @@ export const ordersTable = pgTable(
     dropoff: jsonb("dropoff").$type<AddressSnapshot>().notNull(),
     slotId: bigint("slot_id", { mode: "number" }).references(() => slotsTable.id),
     size: text("size").$type<ParcelSize>().notNull(),
+    // #466: rows created before weight brackets existed are the lightest one.
+    weightBracket: text("weight_bracket").$type<WeightBracket>().notNull().default(DEFAULT_WEIGHT_BRACKET),
     // The quote the customer accepted (#146), at most once; set to null when quotes are purged.
     quoteId: uuid("quote_id").references(() => quotesTable.id, { onDelete: "set null" }),
     priceTableId: uuid("price_table_id")
@@ -118,6 +121,10 @@ export const ordersTable = pgTable(
     // `returned`, from the delivery price and the `return_fee_percent` setting. Null
     // for every order that was not returned.
     returnFeeMillimes: integer("return_fee_millimes"),
+    // Orders booked before the payer choice of ADR 0025 (#465): true for every order that
+    // existed when migration 0032 ran, false for all later ones. They keep the old rule:
+    // nothing is collected at pickup, and the fee is deducted from the delivery cash.
+    legacyFeeRule: boolean("legacy_fee_rule").notNull().default(false),
     // The recipient's delivery code (#102, #103), never stored in clear: a salted slow
     // hash (the code is short, so a plain digest would be reversible from a leak).
     // Wrong attempts are counted; after the limit the code is locked until ops act.
@@ -166,6 +173,7 @@ export const ordersTable = pgTable(
     check("orders_status_format", sql`${table.status} ~ '^[a-z_]{1,30}$'`),
     check("orders_size_format", sql`${table.size} ~ '^[a-z0-9_]{1,20}$'`),
     check("orders_payer_format", sql`${table.payer} ~ '^[a-z_]{1,20}$'`),
+    check("orders_weight_bracket_format", sql`${table.weightBracket} ~ '^[a-z0-9_]{1,20}$'`),
     check("orders_version_non_negative", sql`${table.version} >= 0`),
     check(
       "orders_terms_version_format",

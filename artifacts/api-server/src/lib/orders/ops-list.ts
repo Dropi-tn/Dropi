@@ -1,10 +1,10 @@
 import { and, desc, eq, gte, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, ordersTable, slotsTable, zonesTable, type Order, type OrderStatus } from "@workspace/db";
+import { db, ordersTable, slotsTable, zonesTable, type Order, type OrderPayer, type OrderStatus } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
 import { flags } from "../flags";
 import { maskAddress } from "../privacy/mask";
-import { collectAtReturnMillimes } from "./amounts";
+import { amountDueMillimes, collectAtReturnMillimes } from "./amounts";
 import { MAX_DELIVERY_ATTEMPTS } from "./transitions";
 
 // The ops console's order list (#156, used by #159): every customer's orders, most
@@ -22,6 +22,8 @@ export const POLL_OVERLAP_MS = 30_000;
 export type OpsOrderFilters = {
   status?: OrderStatus;
   zone?: string;
+  /** Who pays the delivery (ADR 0025, #465). */
+  payer?: OrderPayer;
   /** A day in Tunis (UTC+1, no daylight saving), YYYY-MM-DD: the pickup slot's day. */
   date?: string;
   updatedSince?: Date;
@@ -96,9 +98,11 @@ export const toOpsOrder =
     delivery: maskAddress(order.dropoff),
     slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
     size: order.size,
+    weightBracket: order.weightBracket,
     priceMillimes: order.priceMillimes,
     codMillimes: order.codMillimes,
     payer: order.payer,
+    amountDueMillimes: amountDueMillimes(order),
     deliveryAttempts: order.deliveryAttempts,
     maxDeliveryAttempts: MAX_DELIVERY_ATTEMPTS,
     returnFeeMillimes: order.returnFeeMillimes,
@@ -116,6 +120,7 @@ export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Da
   const where: (SQL | undefined)[] = [
     filters.status ? eq(ordersTable.status, filters.status) : undefined,
     filters.zone ? or(eq(pickupZone.code, filters.zone), eq(dropoffZone.code, filters.zone)) : undefined,
+    filters.payer ? eq(ordersTable.payer, filters.payer) : undefined,
     day ? and(gte(slotsTable.startsAt, day[0]), lt(slotsTable.startsAt, day[1])) : undefined,
     filters.updatedSince ? gte(ordersTable.updatedAt, filters.updatedSince) : undefined,
     after ? sql`(${ordersTable.updatedAt}, ${ordersTable.id}) < (${after.updatedAt}::timestamptz, ${after.id}::uuid)` : undefined,

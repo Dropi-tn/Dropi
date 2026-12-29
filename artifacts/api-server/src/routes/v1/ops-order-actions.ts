@@ -3,18 +3,23 @@ import {
   AssignOrderCourierBody,
   AssignOrderCourierParams,
   AssignOrderCourierResponse,
+  DeactivateCourierBody,
+  DeactivateCourierParams,
+  DeactivateCourierResponse,
   ListOpsCouriersResponse,
   SetOrderStatusAsOpsBody,
   SetOrderStatusAsOpsResponse,
 } from "@workspace/api-zod";
 import { ApiHttpError, notFound } from "../../lib/api-error";
 import { hasRole } from "../../lib/auth/principal";
+import { deactivateCourier } from "../../lib/courier/offboarding";
 import { assignCourier, listActiveCouriers, setStatusAsOps, toOpsChange, type OpsActor } from "../../lib/orders/ops-actions";
 import { principalOf, requireRole } from "../../middlewares/auth";
 import { idempotent } from "../../middlewares/idempotency";
 
 // Ops actions for the ops-assisted pilot (#158): the couriers to assign, assign or
-// reassign an order, and change its status on someone's behalf. Mounted in
+// reassign an order, and change its status on someone's behalf. Also offboarding a
+// courier (#402, logic in lib/courier/offboarding). Mounted in
 // `userRoutes`; ops and admin only; every change audited. Logic in lib/orders/ops-actions.
 const router: IRouter = Router();
 router.use(["/ops/couriers", "/ops/orders/:id/assignment", "/ops/orders/:id/status"], requireRole("ops", "admin"));
@@ -35,6 +40,15 @@ const orderIdOf = (req: Request) => {
 
 router.get("/ops/couriers", async (_req, res) => {
   res.json(ListOpsCouriersResponse.parse(await listActiveCouriers()));
+});
+
+router.post("/ops/couriers/:courierId/deactivation", idempotent(), async (req, res) => {
+  const params = DeactivateCourierParams.safeParse(req.params);
+  if (!params.success) throw notFound(); // a malformed id cannot exist
+  const body = DeactivateCourierBody.safeParse(req.body ?? {});
+  if (!body.success) throw invalid(body.error);
+  const result = await deactivateCourier(params.data.courierId, body.data.reason, actorOf(req), req);
+  res.json(DeactivateCourierResponse.parse(result));
 });
 
 router.post("/ops/orders/:id/assignment", idempotent(), async (req, res) => {

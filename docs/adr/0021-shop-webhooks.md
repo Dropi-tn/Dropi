@@ -63,6 +63,8 @@ One event type to start, `order.status_changed`:
 - #368's scheduled `smsRelay` (still a draft, never deployed) becomes **`outboxRelay`**: every 2 minutes, `maxInstances 1`, handling `sms` and `webhook` rows in separate batches.
 - Since it was never deployed, renaming it now has no rollback cost (#200). It also avoids a third function.
 
+> **Amendment (2026-12-17, #226, PR #443; agreed with @Bouchiba43 in its review).** The single outbox job is **`outboxSweep`**, every **30 minutes**, added by #443 for email (ADR 0011 amendment). It replaces `outboxRelay` every 2 minutes. SMS (`runSmsBatch`, delivery-report polling) and webhooks (`runWebhookBatch`) join that same job when #368 lands, instead of adding their own. Why the change: each run reads the settings in Postgres, and Neon only suspends after about 5 idle minutes (ADR 0003). So a job every 2 minutes would keep the compute awake around the clock, which conflicts with the zero-cost pilot (ADR 0024). It would also take a fourth Cloud Scheduler job, past the three free ones. Latency stays low because producers hand their rows over right after their commit (ADR 0011 amendment), so the sweep only retries.
+
 ### 7. Retries
 - **Success:** a 2xx within 10 s (`safeDeliver` timeout, 64 kB response cap).
 - **Retried:** a timeout, a connection error, 429 or any other non-2xx. Backoff after 1 min, 5 min, 30 min, 2 h, 6 h, 12 h, then 24 h, for **8 attempts over about 2 days**; after that the row is `failed`.
@@ -82,7 +84,7 @@ One event type to start, `order.status_changed`:
 
 ## Consequences
 - **Owner action before go-live:** bootstrap run for `WEBHOOK_SIGNING_KEY`, then a deploy that syncs it, the same path as #368's Twilio secrets.
-- **#368 changes:** the function is renamed `outboxRelay` and also delivers webhooks.
+- **#368 changes:** the function is renamed `outboxRelay` and also delivers webhooks. *Amended 2026-12-17: it runs inside `outboxSweep` (every 30 minutes) instead, see §6.*
 - **In practice:** shops get events only for orders with a `shop_id`. Shop-created orders come with #190 or future shop-API order endpoints, so until then webhooks are only testable with seeded orders.
 - **New ErrorCode values:** none. Delivery failures are recorded, never returned.
 

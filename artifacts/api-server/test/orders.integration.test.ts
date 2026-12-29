@@ -48,7 +48,7 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     const res = await request(app)
       .post("/api/v1/quotes")
       .set("Authorization", as(who))
-      .send({ pickupZoneCode: zone("a"), deliveryZoneCode: zone("b"), size: "small", ...body });
+      .send({ pickupZoneCode: zone("a"), deliveryZoneCode: zone("b"), size: "small", weightBracket: "w2", ...body });
     expect(res.status).toBe(201);
     return res.body.id as string;
   };
@@ -97,6 +97,10 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
         [tableId, zoneId[from], zoneId[to]],
       );
     }
+    await q(
+      "insert into prices (price_table_id, from_zone_id, to_zone_id, size, weight_bracket, amount_millimes) values ($1, $2, $3, 'small', 'w10', 10000)",
+      [tableId, zoneId.a, zoneId.b],
+    );
     const future = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
     for (const [name, z, starts, capacity] of [
       ["open", "a", future(24), 50],
@@ -149,6 +153,7 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
       pickupZoneCode: zone("a"),
       deliveryZoneCode: zone("b"),
       size: "small",
+      weightBracket: "w2",
       priceMillimes: 7000, // from the quote: the client's `priceMillimes` is not even accepted
       codMillimes: 45000,
       slot: { id: slot.open },
@@ -174,6 +179,18 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     const stored = await q<{ dropoff: { landmark: string } }>("select dropoff from orders where id = $1", [res.body.id]);
     expect(stored.rows[0].dropoff.landmark).toBe("En face de la mosquée");
     await q("update addresses set landmark = 'En face de la mosquée' where id = $1", [address.aliceB]);
+  });
+
+  it("keeps the quote's weight bracket and price on the order (#466)", async () => {
+    const res = await book("alice", await order({ quoteId: await newQuote("alice", { weightBracket: "w10" }) }));
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ size: "small", weightBracket: "w10", priceMillimes: 10000 });
+    const { rows } = await q("select weight_bracket, price_millimes from orders where id = $1", [res.body.id]);
+    expect(rows[0]).toEqual({ weight_bracket: "w10", price_millimes: 10000 });
+    // A weight sent with the booking is ignored: it comes from the quote, like the price.
+    const sent = await book("alice", { ...(await order()), weightBracket: "w20" });
+    expect(sent.status).toBe(201);
+    expect(sent.body).toMatchObject({ weightBracket: "w2", priceMillimes: 7000 });
   });
 
   it("returns the same order for a retry with the same Idempotency-Key, and books a quote only once", async () => {
@@ -263,6 +280,10 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     const wrongSlot = await book("alice", await order({ slotId: slot.otherZone }));
     expect(wrongSlot.status).toBe(400);
     expect(wrongSlot.body.details).toEqual({ invalid: ["slotId"] });
+    // Only generated slots can be booked (#469): an id no slot has is refused the same way.
+    const notGenerated = await book("alice", await order({ slotId: "999999999" }));
+    expect(notGenerated.status).toBe(400);
+    expect(notGenerated.body.details).toEqual({ invalid: ["slotId"] });
   });
 
   it("refuses an expired quote", async () => {
@@ -379,6 +400,22 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
       }
     });
 
+    it("refuses a recipient outside the governorates the quoted zone covers (#490)", async () => {
+      try {
+        await q("update zones set governorates = '{Tunis,Manouba}' where id = $1", [zoneId.b]);
+        const outside = await book("alice", await order({ deliveryAddressId: undefined, dropoff }));
+        expect(outside.status).toBe(400);
+        expect(outside.body.details).toEqual({ invalid: ["dropoff.governorate"] });
+        const inside = await book(
+          "alice",
+          await order({ deliveryAddressId: undefined, dropoff: { ...dropoff, governorate: "Manouba" } }),
+        );
+        expect(inside.status, JSON.stringify(inside.body)).toBe(201);
+      } finally {
+        await q("update zones set governorates = '{}' where id = $1", [zoneId.b]);
+      }
+    });
+
     it("uses the account holder's phone for a pickup address without a contact", async () => {
       await q("update users set phone_e164 = $2 where id = $1", [userId.alice, `+2162${String(Date.now()).slice(-7)}`]);
       const own = (
@@ -393,7 +430,16 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
         "select o.pickup, u.phone_e164 phone from orders o join users u on u.id = o.customer_id where o.id = $1",
         [res.body.id],
       );
+      // No name given yet: the label (#496 fallback).
       expect(rows[0].pickup).toMatchObject({ recipientName: "Maison", recipientPhoneE164: rows[0].phone });
+      // With the account holder's name (#496), the courier gets it instead of the label.
+      await q("update users set name = 'Amel Ben Salah' where id = $1", [userId.alice]);
+      const named = await book("alice", await order({ pickupAddressId: own, deliveryAddressId: undefined, dropoff }));
+      expect(named.status).toBe(201);
+      const pickup = (await q<{ pickup: Record<string, unknown> }>("select pickup from orders where id = $1", [named.body.id]))
+        .rows[0].pickup;
+      expect(pickup).toMatchObject({ recipientName: "Amel Ben Salah", recipientPhoneE164: rows[0].phone });
+      await q("update users set name = null where id = $1", [userId.alice]);
       // A contact-less address can't be the recipient (deprecated deliveryAddressId).
       const legacy = await book("alice", await order({ deliveryAddressId: own }));
       expect(legacy.status).toBe(400);
