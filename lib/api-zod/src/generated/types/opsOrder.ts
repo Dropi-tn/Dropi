@@ -10,6 +10,7 @@ import type { OrderPayer } from './orderPayer';
 import type { OrderSlot } from './orderSlot';
 import type { OrderStatus } from './orderStatus';
 import type { ParcelSize } from './parcelSize';
+import type { WeightBracket } from './weightBracket';
 
 export interface OpsOrder {
   id: string;
@@ -27,6 +28,7 @@ export interface OpsOrder {
   delivery: MaskedAddress;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   priceMillimes: number;
   codMillimes: number;
   createdAt: Date;

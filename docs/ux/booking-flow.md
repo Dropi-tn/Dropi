@@ -3,7 +3,7 @@
 The customer's core journey in `/app`: send one parcel from **one of their own addresses** to a **recipient typed for this order**, in a standard pickup slot, at a known price, with a clear answer to "who pays?".
 - **Target:** under **3 minutes** on a phone for a returning customer whose pickup address is saved.
 - **Decisions:** [ADR 0025](../adr/0025-product-decisions-2026-12.md) (#461), points 2, 3, 4 and 6.
-- **Status:** this page describes the flow the app builds, and marks what isn't built yet. On `main`: the addresses step, with the pickup from my own addresses and a recipient typed for each order (#463, #491), with the zones filtered by the governorate (#490), who pays (#465, #488), and one route per step, so Back keeps the draft (#502). Weight: #467 (PR #477).
+- **Status:** this page describes the flow the app builds, and marks what isn't built yet. On `main`: the addresses step, with the pickup from my own addresses and a recipient typed for each order (#463, #491), with the zones filtered by the governorate (#490), who pays (#465, #488), one route per step, so Back keeps the draft (#502), and the weight before the size (#467).
 - **Step ids:** `addresses`, `size`, `slot`, `payer`, `confirm`: `STEPS` in `artifacts/web/src/app/book/logic.ts`, and the `step` of [`booking_step_viewed`](../architecture/analytics-events.md).
 - **Prototype:** `artifacts/mockup-sandbox/src/components/mockups/booking/BookingFlow.tsx`, a design canvas that is never deployed. Open it with `pnpm --filter @workspace/mockup-sandbox run dev`, then `/preview/booking/BookingFlow`.
 
@@ -11,7 +11,7 @@ Arabic copy follows the [glossary](../i18n-glossary.md): Derja for UI text; term
 
 ## Principles
 1. **One decision per screen, one primary button**, fixed at the bottom within thumb reach. The flow's own "Retour" button never loses what was chosen.
-2. **The price is visible before the customer commits:** on the size step (for each size, and for the weight once #467 adds it), then on the payer and confirm steps. No surprises at the end.
+2. **The price is visible before the customer commits:** on the size step (for each size at the chosen weight), then on the payer and confirm steps. No surprises at the end.
 3. **One amount per person.** The recipient's amount is one total, never split into "delivery" and "goods" (ADR 0025 §2).
 4. **The server decides:**
    - prices, capacity and the cap on the goods value come from the API (`/v1/config` → `maxCodMillimes`);
@@ -37,7 +37,7 @@ The entry point is the **"Envoyer un colis"** button on the home screen; it open
 - The draft lives in memory only. It holds the recipient's name, phone and address, so it is **never** written to the URL, to browser storage or to analytics, and it is gone after a reload (keeping it is out of scope).
 
 ## Steps
-Five steps: `addresses`, `size`, `slot`, `payer`, `confirm`. The progress bar shows one segment per step and reads "Étape 2 sur 5" (`app.book.progress`). Each step's name comes from `app.book.step.addresses`, `.size`, `.slot`, `.payment` and `.confirm`.
+Five steps: `addresses`, `size`, `slot`, `payer`, `confirm`. The progress bar shows one segment per step and reads "Étape 2 sur 5" (`app.book.progress`). Each step's name comes from `app.book.step.addresses`, `.weightAndSize`, `.slot`, `.payment` and `.confirm`.
 
 ### 1. Addresses: `addresses`
 Pickup and recipient are on **one screen** (#463), under the heading "Adresses".
@@ -65,8 +65,12 @@ Pickup and recipient are on **one screen** (#463), under the heading "Adresses".
 - **Zone mismatch:** the API refuses a zone that doesn't cover the governorate, as an error on `dropoff.governorate`, shown on the governorate field as "Cette adresse n’est pas dans la zone choisie" (`app.book.recipient.outsideZone`).
 - **Out of area:** `400 out_of_area` on the quote is the safety net.
 
-### 2. Size: `size`
-Today the step asks for the **size** only, with the price of each size for this route. #467 (PR #477) adds the **weight** on the same step: both are required and neither has a default.
+### 2. Weight and size: `size`
+**Weight first (#467, decision #461):** a required choice, "Combien pèse le colis ?", with five options: up to 2 kg, 2–5 kg, 5–10 kg, 10–20 kg (`weightBracket` `w2`, `w5`, `w10`, `w20`) and "Plus de 20 kg", which shows "not accepted yet" and keeps the size cards hidden. Until a weight is chosen the size cards are replaced by "Choisissez d’abord le poids pour voir les prix". Changing the weight re-prices the cards.
+
+Then three size cards with an everyday example and **the price for this route and weight**: three `POST /v1/quotes` calls without `slotId`, run in parallel and loaded as skeletons. If every size answers `out_of_area`: up to 2 kg the route isn't served ("Zone pas encore desservie"); from 2 kg up the alert names the weight instead ("Pas encore disponible pour ce poids sur ce trajet."), since the route may be served at a lighter weight.
+
+A size with no price for the chosen weight is disabled and unchecked. If the weight changes after a size was chosen, the later steps can't be reached (browser Forward included) until the chosen weight and size have a price.
 
 | Size | Pictogram | Limit (**proposed, to confirm with ops, #198**) | Everyday example |
 |---|---|---|---|
@@ -85,7 +89,7 @@ Today the step asks for the **size** only, with the price of each size for this 
 - The size no longer carries a weight limit: the weight has its own choice.
 - A parcel exactly on a limit (5 kg) belongs to the lighter bracket.
 - **Over 20 kg** can be tapped, so nobody is left guessing: "Les colis de plus de 20 kg ne sont pas encore acceptés." "Continuer" stays disabled.
-- **Price:** each size card shows its price, from `POST /v1/quotes` with the pickup address, the delivery zone and the size. With the weight (#467), the quote also takes the weight bracket.
+- **Price:** each size card shows its price, from `POST /v1/quotes` with the pickup address, the delivery zone, the size and the weight bracket (#467).
 - The card shows only the familiar object (`app.book.size.*Hint`), not the dimensions, until the limits are confirmed (#198). Each example fits its size only: a cabin suitcase fits `large` and not `medium` (#503). The Arabic wording is for native review.
 
 ### 3. Time slot: `slot`
@@ -115,7 +119,7 @@ Today the step asks for the **size** only, with the price of each size for this 
 - The tracking page and the courier app show the same single amount (#465), never its parts.
 
 ### 5. Confirm: `confirm`
-- Summary with "Modifier" back to each step: the route (my address → the recipient's area), the recipient (name, phone and landmark, so a mistyped number is seen before booking), size (and weight with #467), slot, who pays. Then the delivery price and the same amounts as step 4.
+- Summary with "Modifier" back to each step: the route (my address → the recipient's area), the recipient (name, phone and landmark, so a mistyped number is seen before booking), size, weight, slot, who pays. Then the delivery price and the same amounts as step 4.
 - "Prix garanti jusqu'à <heure>". There's no visible countdown, since it creates pressure.
 - Checkbox **"J'accepte les conditions d'utilisation"**, linking to `/terms` in a new tab. It sends `termsVersion` from `/v1/config` (#150).
 - Button **"Confirmer la réservation"**. A fresh `Idempotency-Key` is made when this screen opens and reused for every retry from it.
@@ -167,6 +171,13 @@ The keys of `lib/i18n/catalogs`:
 | `app.book.recipient.zoneHint` | La zone Dropi la plus proche de l’adresse du destinataire. Le prix en dépend. | The Dropi zone closest to the recipient’s address. The price depends on it. | منطقة Dropi الأقرب لعنوان اللي باش ياخذو. السوم يتبدّل حسبها. | main |
 | `app.book.recipient.zonePick` | Choisir une zone | Choose a zone | اختار منطقة | main |
 | `app.book.recipient.summary` | Destinataire | Recipient | اللي باش ياخذو | main |
+| `app.book.step.weightAndSize` | Poids et taille | Weight and size | الوزن والقياس | main |
+| `app.book.weight.legend` | Combien pèse le colis ? | How much does the parcel weigh? | قدّاش يوزن الكولي؟ | main |
+| `app.book.weight.hint` | Le prix dépend de la taille et du poids. | The price depends on the size and the weight. | السوم يتحسب على القياس والوزن. | main |
+| `app.book.weight.first` | Choisissez d’abord le poids pour voir les prix. | Choose the weight first to see the prices. | اختار الوزن قبل باش تشوف الأسوام. | main |
+| `app.book.weight.over` | Plus de 20 kg | Over 20 kg | أكثر من 20 كغ | main |
+| `app.book.weight.overNotice` | Les colis de plus de 20 kg ne sont pas encore acceptés. | Parcels over 20 kg are not accepted yet. | الكولي اللي يفوت 20 كغ ما نقبلوهوش توّا. | main |
+| `app.book.weight.notServed` | Pas encore disponible pour ce poids sur ce trajet. | Not available for this weight on this route yet. | الوزن هذا مازال موش متوفّر في الثنية هذي. | main |
 | `app.book.step.size` | Quelle taille ? | What size? | قدّاش قياس الكولي؟ | main |
 | `app.orderSizeSmall` / `Medium` / `Large` | Petit / Moyen / Grand | Small / Medium / Large | صغير / متوسط / كبير | main |
 | `app.book.size.smallHint` | Téléphone, vêtements | Phone, clothes | تليفون، حوايج | main |
@@ -206,7 +217,7 @@ The keys of `lib/i18n/catalogs`:
 | `app.book.done.title` | C’est réservé ! | Booked! | تسجّل الحجز! | main |
 | `app.book.done.next` | Le coursier passe pendant le créneau. Envoyez au destinataire le lien de suivi et son code de livraison (bouton ci-dessous). | The courier comes during the slot. Send the recipient the tracking link and their delivery code (button below). | اللي باش يوصّلك يجي في الموعد. ابعث للّي باش ياخذو رابط التتبّع والكود متاع التوصيل (البوطون اللوطة). | main |
 
-**Weight (#467):** PR #477 defines the keys: `app.book.step.weightAndSize`, `app.book.weight.legend`, `.hint`, `.first`, `.over`, `.overNotice` and `.notServed`. The bracket labels reuse `ops.weightW2` … `ops.weightW20`. The everyday examples of the weight table above are **proposed** for #467.
+**Weight (#467):** the bracket labels are `app.orderWeightW2` … `app.orderWeightW20`, shared with the order page. The everyday examples of the weight table above are **proposed** for #467.
 
 **No longer used:**
 - `app.book.needAddresses` and `app.book.sameAddress` (#463).

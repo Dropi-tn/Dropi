@@ -7,6 +7,7 @@
  */
 import type { ParcelSize } from './parcelSize';
 import type { QuoteLine } from './quoteLine';
+import type { WeightBracket } from './weightBracket';
 
 export interface Quote {
   id: string;
@@ -17,6 +18,7 @@ export interface Quote {
   /** @nullable */
   deliveryAddressId: string | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** @nullable */
   slotId: string | null;
   /** Price breakdown; the lines add up to `totalMillimes`. */

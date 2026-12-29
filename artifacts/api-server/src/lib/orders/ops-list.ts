@@ -94,6 +94,7 @@ export const toOpsOrder = ({ order, pickupZoneCode, deliveryZoneCode, slot }: Ma
   delivery: maskAddress(order.dropoff),
   slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
   size: order.size,
+  weightBracket: order.weightBracket,
   priceMillimes: order.priceMillimes,
   codMillimes: order.codMillimes,
   payer: order.payer,

@@ -14,6 +14,7 @@ const o = (id: string, version: number, extra: Partial<OpsOrder> = {}): OpsOrder
   delivery: { governorate: "Sousse", delegation: null, area: null, recipientName: "A.", recipientPhone: "+216 ••• 789" },
   slot: null,
   size: "small",
+  weightBracket: "w2",
   priceMillimes: 7000,
   codMillimes: 0,
   payer: "sender",
