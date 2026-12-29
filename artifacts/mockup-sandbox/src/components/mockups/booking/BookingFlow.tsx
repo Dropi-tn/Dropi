@@ -29,7 +29,7 @@ const T = {
     area: "Quartier, rue et numéro (facultatif)", landmark: "Point de repère", landmarkHint: "Par exemple : en face de la poste, porte bleue",
     onlyGrandTunis: "Pour l’instant, nous livrons dans le Grand Tunis.", required: "Ce champ est obligatoire.", phoneInvalid: "Entrez un numéro tunisien de 8 chiffres.",
     sizeTitle: "Quelle taille ?", from: "dès",
-    sizes: { small: ["Petit", "jusqu’à 30×20×10 cm", "boîte de téléphone, vêtements"], medium: ["Moyen", "jusqu’à 40×30×20 cm", "chaussures, petit appareil"], large: ["Grand", "jusqu’à 60×40×40 cm", "couette, plusieurs articles"] },
+    sizes: { small: ["Petit", "Une boîte de téléphone"], medium: ["Moyen", "Une boîte à chaussures"], large: ["Grand", "Une valise cabine"] },
     weightTitle: "Combien pèse-t-il ?",
     weights: { w2: ["Jusqu’à 2 kg", "un livre, des vêtements"], w5: ["2 à 5 kg", "deux paires de chaussures"], w10: ["5 à 10 kg", "une petite valise"], w20: ["10 à 20 kg", "une grande valise"] },
     over: "Plus de 20 kg", notAccepted: "Pas encore accepté",
@@ -58,7 +58,7 @@ const T = {
     area: "Area, street and number (optional)", landmark: "Landmark", landmarkHint: "For example: opposite the post office, blue door",
     onlyGrandTunis: "For now, we deliver in Grand Tunis.", required: "This field is required.", phoneInvalid: "Enter an 8-digit Tunisian number.",
     sizeTitle: "What size?", from: "from",
-    sizes: { small: ["Small", "up to 30×20×10 cm", "phone box, clothes"], medium: ["Medium", "up to 40×30×20 cm", "shoes, small appliance"], large: ["Large", "up to 60×40×40 cm", "duvet, several items"] },
+    sizes: { small: ["Small", "A phone box"], medium: ["Medium", "A shoebox"], large: ["Large", "A cabin suitcase"] },
     weightTitle: "How heavy is it?",
     weights: { w2: ["Up to 2 kg", "a book, clothes"], w5: ["2 to 5 kg", "two pairs of shoes"], w10: ["5 to 10 kg", "a small suitcase"], w20: ["10 to 20 kg", "a large suitcase"] },
     over: "Over 20 kg", notAccepted: "Not accepted yet",
@@ -87,7 +87,7 @@ const T = {
     area: "الحومة، النهج والنومرو (اختياري)", landmark: "علامة قريبة", landmarkHint: "مثلا: قدّام البوسطة، الباب الأزرق",
     onlyGrandTunis: "توّا نوصّلو كان في تونس الكبرى.", required: "لازم تعمّر هذي.", phoneInvalid: "اكتب نومرو تونسي فيه 8 أرقام.",
     sizeTitle: "قدّاش قياس الكولي؟", from: "من",
-    sizes: { small: ["صغير", "حتى 30×20×10 cm", "كرذونة تليفون، حوايج"], medium: ["متوسط", "حتى 40×30×20 cm", "صبابط، ماكينة صغيرة"], large: ["كبير", "حتى 60×40×40 cm", "كوفرتة، برشا حاجات"] },
+    sizes: { small: ["صغير", "كرتونة تليفون"], medium: ["متوسط", "كرتونة صبّاط"], large: ["كبير", "فاليزة كابين"] },
     weightTitle: "قدّاش يوزن؟",
     weights: { w2: ["حتى 2 كيلو", "كتاب، حوايج"], w5: ["من 2 لـ 5 كيلو", "زوز صبابط"], w10: ["من 5 لـ 10 كيلو", "فاليزة صغيرة"], w20: ["من 10 لـ 20 كيلو", "فاليزة كبيرة"] },
     over: "أكثر من 20 كيلو", notAccepted: "مازلنا ما نقبلوهش",
@@ -404,7 +404,6 @@ export function BookingFlow() {
                       <div className="flex-1">
                         <div className="font-medium">{t.sizes[s][0]}</div>
                         <div className="text-sm text-muted-foreground">{t.sizes[s][1]}</div>
-                        <div className="text-xs text-muted-foreground">{t.sizes[s][2]}</div>
                       </div>
                       <div className="text-end font-semibold">
                         {(weight === null || weight === "over") && <span className="text-xs font-normal">{t.from} </span>}
