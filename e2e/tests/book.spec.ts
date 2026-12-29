@@ -232,6 +232,11 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await expect(sizes.nth(1)).toBeEnabled();
   await pick(weights.nth(0));
   await expect(page.getByText(/9[.,]000/)).toBeVisible(); // medium, up to 2 kg
+  // Each card leads with one familiar object, in each language (#503).
+  for (const size of ["small", "medium", "large"]) await expect(page.getByText(t(`book.size.${size}Hint`))).toBeVisible();
+  const sizeAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-book-size-${lang}.json`, { body: JSON.stringify(sizeAxe.violations, null, 2) });
+  expect(sizeAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   await pick(sizes.nth(1));
   await next.click();
 

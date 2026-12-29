@@ -96,6 +96,9 @@ overrides:
   # pins plist ^3, with no patched 3.x. plist 5 is ESM-only; simple-plist's require() of it
   # works on Node 22 (require(esm)). Build-time iOS tooling only: the courier app ships Android.
   "simple-plist>plist": "^5.0.1"
+  # GHSA-9qhm-wq3j-j774 and GHSA-q5xr-2c22-5qfr (node-forge <1.5.0), pulled in by expo > @expo/cli.
+  # Build-time tooling only: it is not in the courier app bundle.
+  "node-forge@^1": "^1.5.0"
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"

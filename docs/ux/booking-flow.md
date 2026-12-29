@@ -74,9 +74,9 @@ A size with no price for the chosen weight is disabled and unchecked. If the wei
 
 | Size | Pictogram | Limit (**proposed, to confirm with ops, #198**) | Everyday example |
 |---|---|---|---|
-| `small` | envelope or small box | up to 30 × 20 × 10 cm | phone box, clothes in a bag |
-| `medium` | shoebox | up to 40 × 30 × 20 cm | shoes, small appliance |
-| `large` | moving box | up to 60 × 40 × 40 cm | duvet, several items |
+| `small` | envelope or small box | up to 30 × 20 × 10 cm | a phone box (shown on the card) |
+| `medium` | shoebox | up to 40 × 30 × 20 cm | a shoebox (shown on the card) |
+| `large` | moving box | up to 60 × 40 × 40 cm | a cabin suitcase, about 55 × 40 × 20 cm (shown on the card) |
 
 | Weight (#467) | Label | Everyday example |
 |---|---|---|
@@ -90,6 +90,7 @@ A size with no price for the chosen weight is disabled and unchecked. If the wei
 - A parcel exactly on a limit (5 kg) belongs to the lighter bracket.
 - **Over 20 kg** can be tapped, so nobody is left guessing: "Les colis de plus de 20 kg ne sont pas encore acceptés." "Continuer" stays disabled.
 - **Price:** each size card shows its price, from `POST /v1/quotes` with the pickup address, the delivery zone, the size and the weight bracket (#467).
+- The card shows only the familiar object (`app.book.size.*Hint`), not the dimensions, until the limits are confirmed (#198). Each example fits its size only: a cabin suitcase fits `large` and not `medium` (#503). The Arabic wording is for native review.
 
 ### 3. Time slot: `slot`
 - Date chips for **today to +6 days**, in Africa/Tunis time, wrapping onto two lines so all seven are visible without horizontal scrolling (#504).
