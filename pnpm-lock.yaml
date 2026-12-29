@@ -229,11 +229,11 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0
       firebase-admin:
-        specifier: 14.6.0
-        version: 14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
+        specifier: 14.7.0
+        version: 14.7.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
       firebase-functions:
-        specifier: 7.4.0
-        version: 7.4.0(firebase-admin@14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7))
+        specifier: 7.4.1
+        version: 7.4.1(firebase-admin@14.7.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7))
       pino:
         specifier: ^9.14.0
         version: 9.14.0
@@ -5534,12 +5534,12 @@ packages:
     resolution: {integrity: sha512-78/PXT1wlLLDgTzDs7sjq9hzz0vXD+zn+7wypEe4fXQxCmdmqfGsEPQxmiCSQI3ajFV91bVSsvNtrJRiW6nGng==}
     engines: {node: '>=10'}
 
-  firebase-admin@14.6.0:
-    resolution: {integrity: sha512-ebV0K7ElEqfFzFylxLKOmWSW+a6uf/pw2nFApMn0rBt3UepC2sQ+HK+WDkkHk78kW8p2gdTa8DtEWSNgHMGebQ==}
+  firebase-admin@14.7.0:
+    resolution: {integrity: sha512-DRBwkLPCNl+mTzRH+GDnifFbFCC55qK/zI3du+ysjRjxahGPFTokHUcsCk47yxwBct4H85WdF9DaNQMqYn75LQ==}
     engines: {node: '>=22'}
 
-  firebase-functions@7.4.0:
-    resolution: {integrity: sha512-jR+c16q1E07dPVqU/sdbIEVEQJYSxjY6BFI+QR5/AvrnII8C6UkJv6fR8LJ+GKmcGUBe7SjO/MnEWLAeOiHWMw==}
+  firebase-functions@7.4.1:
+    resolution: {integrity: sha512-WHe78ZxPHBxxGZ2X9Q8F2G9BVGtnfiGPXe5uas3XQBWpcRp7hGS0KceGYnoXn0Um2aqX1PLXOIy/XWOMlCyG0g==}
     engines: {node: '>=18.0.0'}
     hasBin: true
     peerDependencies:
@@ -14073,7 +14073,7 @@ snapshots:
       locate-path: 6.0.0
       path-exists: 4.0.0
 
-  firebase-admin@14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7):
+  firebase-admin@14.7.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7):
     dependencies:
       '@fastify/busboy': 3.2.7
       '@firebase/database-compat': 2.1.8(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
@@ -14090,13 +14090,13 @@ snapshots:
       - '@firebase/app-compat'
       - supports-color
 
-  firebase-functions@7.4.0(firebase-admin@14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)):
+  firebase-functions@7.4.1(firebase-admin@14.7.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)):
     dependencies:
       '@types/cors': 2.8.19
       '@types/express': 5.0.6
       cors: 2.8.6
       express: 5.3.0
-      firebase-admin: 14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
+      firebase-admin: 14.7.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
       protobufjs: 7.6.6
     transitivePeerDependencies:
       - supports-color
