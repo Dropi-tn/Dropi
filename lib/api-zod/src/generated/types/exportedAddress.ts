@@ -22,8 +22,16 @@ export interface ExportedAddress {
   lat: number | null;
   /** @nullable */
   lng: number | null;
-  recipientName: string;
-  recipientPhoneE164: string;
+  /**
+     * Null on addresses saved since ADR 0025 (a saved address holds no contact).
+     * @nullable
+     */
+  recipientName: string | null;
+  /**
+     * Null on addresses saved since ADR 0025.
+     * @nullable
+     */
+  recipientPhoneE164: string | null;
   createdAt: Date;
   updatedAt: Date;
   /** @nullable */

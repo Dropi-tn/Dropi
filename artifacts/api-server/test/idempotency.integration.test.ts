@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import express, { Router } from "express";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 // Idempotency-Key middleware against a migrated throwaway Postgres (#145). Never production.
 const hasDb = Boolean(process.env.DATABASE_URL);
@@ -115,8 +115,8 @@ describe.skipIf(!hasDb)("Idempotency-Key (#145)", () => {
   it("a 5xx releases the key so the client can retry", async () => {
     const key = randomUUID();
     expect((await post("/flaky", key, {})).status).toBe(500);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(await rows(key)).toHaveLength(0);
+    // The key is released after the response is sent (res "finish"): wait for it, don't guess (#459).
+    await vi.waitFor(async () => expect(await rows(key)).toHaveLength(0), { timeout: 5_000, interval: 25 });
     expect((await post("/flaky", key, {})).status).toBe(500); // retried, not 409
   });
 

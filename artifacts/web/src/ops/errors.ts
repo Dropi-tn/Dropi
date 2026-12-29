@@ -7,6 +7,7 @@ type OpsT = (id: OpsMessageId, values?: Record<string, string | number>) => stri
 /** A short, translated message for an API error (ADR 0006 `code`, `details.invalid`). */
 export function errorText(t: OpsT, error: unknown): string {
   const reason = apiReason(error);
+  if (reason === "incomplete") return t("errorIncomplete"); // activation of a grid with gaps (#466)
   if (reason === "conflict" || reason === "not_found") return t("errorConflict");
   if (reason === "mfa_required") return t("errorMfaRequired"); // staff MFA turned on mid-session (#104)
   if (reason === "validation_failed" && error instanceof ApiRequestError) {

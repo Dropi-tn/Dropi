@@ -1,7 +1,6 @@
 import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { addressesTable, db, usersTable, zonesTable } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
-import { normalizeTunisianPhone } from "../auth/phone";
 import { decodeCursor, encodeCursor } from "../pagination";
 
 // Saved addresses of the signed-in user (#136, epic #9). Every query is scoped to
@@ -9,7 +8,10 @@ import { decodeCursor, encodeCursor } from "../pagination";
 // found: 404, the same answer as for a missing id (ADR 0006, no existence leak).
 // Deleting is a soft delete (`deleted_at`); orders keep their own address copy.
 //
-// Personal data (recipient name and phone, address, pin): never logged or audited.
+// A saved address is the sender's own (ADR 0025): it holds no contact. The recipient
+// columns are only read (addresses saved before ADR 0025), never written.
+//
+// Personal data (address, pin, legacy contact): never logged or audited.
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -26,11 +28,11 @@ export type AddressFields = {
   street?: string | null;
   pin?: AddressPin | null;
   zoneCode?: string | null;
-  recipientName?: string;
-  recipientPhone?: string;
+  // Deprecated, accepted and ignored (ADR 0025): older clients still send them.
+  recipientName?: string | null;
+  recipientPhone?: string | null;
 };
-export type CreateAddressFields = AddressFields &
-  Required<Pick<AddressFields, "governorate" | "landmark" | "recipientName" | "recipientPhone">>;
+export type CreateAddressFields = AddressFields & Required<Pick<AddressFields, "governorate" | "landmark">>;
 
 const invalid = (paths: string[]) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: paths });
 
@@ -75,7 +77,7 @@ async function toColumns(fields: AddressFields, executor: Tx | typeof db) {
     const value = fields[key];
     if (value !== undefined) values[key] = value === null || !value.trim() ? null : value.trim();
   };
-  const required = (key: "governorate" | "landmark" | "recipientName") => {
+  const required = (key: "governorate" | "landmark") => {
     const value = fields[key];
     if (value === undefined) return;
     if (!value.trim()) bad.push(key);
@@ -87,13 +89,7 @@ async function toColumns(fields: AddressFields, executor: Tx | typeof db) {
   optional("street");
   required("governorate");
   required("landmark");
-  required("recipientName");
-
-  if (fields.recipientPhone !== undefined) {
-    const phone = normalizeTunisianPhone(fields.recipientPhone);
-    if (phone) values.recipientPhoneE164 = phone;
-    else bad.push("recipientPhone");
-  }
+  // recipientName / recipientPhone: ignored, never written (ADR 0025).
   if (fields.pin !== undefined) {
     values.lat = fields.pin?.lat ?? null;
     values.lng = fields.pin?.lng ?? null;
@@ -176,8 +172,6 @@ export async function createAddress(userId: string, fields: CreateAddressFields)
         userId,
         governorate: values.governorate!,
         landmark: values.landmark!,
-        recipientName: values.recipientName!,
-        recipientPhoneE164: values.recipientPhoneE164!,
       })
       .returning({ id: addressesTable.id });
     return (await getOwned(userId, created.id, tx))!;

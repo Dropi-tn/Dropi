@@ -4,6 +4,11 @@
 import { setGlobalOptions } from "firebase-functions/v2";
 import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import { eveningCloseCheck } from "./lib/cash/closes";
+import { firestoreMailQueue, runEmailRelay } from "./lib/email";
+import { flags } from "./lib/flags";
+import { runRetention } from "./lib/retention";
 import app from "./app";
 
 // Neon connection string (pooled URL), stored in Google Secret Manager and
@@ -32,3 +37,45 @@ setGlobalOptions({
 });
 
 export const api = onRequest({ invoker: "public", secrets: [databaseUrl] }, app);
+
+// Retention job (#115). Dry run unless the runtime flag `retention_apply` is on (ADR 0012,
+// default off): the first production runs only log what WOULD be deleted. Enabling deletion
+// is a decision for the owner after reading those reports (docs/runbooks/retention.md).
+// A flag rather than a Firebase param: a param with no value stops non-interactive deploys.
+
+export const retentionPurge = onSchedule(
+  { schedule: "every day 03:30", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0, timeoutSeconds: 300 },
+  async () => {
+    const report = await runRetention({ apply: (await flags.get()).retention_apply });
+    // A failed rule must turn the run red so the error alert (#61) fires.
+    if (report.failed.length > 0) throw new Error(`retention rules failed: ${report.failed.join(", ")}`);
+  },
+);
+
+// Evening cash check (#180): couriers still holding cash with no confirmed close for the
+// day. A missing close turns the run red, so the error alert (#61) fires. Only with the
+// `courier_cash` setting on.
+export const cashCloseCheck = onSchedule(
+  { schedule: "every day 21:30", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0, timeoutSeconds: 120 },
+  async () => {
+    if (!(await flags.get()).courier_cash) return;
+    const report = await eveningCloseCheck();
+    if (report.unclosed.length > 0) throw new Error(`cash not closed for ${report.unclosed.length} courier(s)`);
+  },
+);
+
+// Outbox sweep (#226, ADR 0011 amendment of 2026-12-15): every 30 minutes, retries the outbox
+// rows not handed over right after their transaction (producers relay at once with
+// `relayEnqueuedEmails`). One job for every outbox kind, so the outbox stays within the
+// three free Cloud Scheduler jobs; the SMS relay (#368) joins it here. Not every minute: each
+// run reads the settings in Postgres, and Neon only suspends after ~5 idle minutes, so a
+// per-minute job would keep the compute awake all month (ADR 0024, zero-cost pilot).
+// Does nothing unless `email` is on. Needs roles/datastore.user on the runtime account (#224).
+export const outboxSweep = onSchedule(
+  { schedule: "every 30 minutes", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0, timeoutSeconds: 60 },
+  async () => {
+    const settings = await flags.get();
+    if (!settings.email) return;
+    await runEmailRelay({ queue: firestoreMailQueue(), flags: settings });
+  },
+);

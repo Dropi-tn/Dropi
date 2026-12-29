@@ -20,6 +20,14 @@ updates:
       # Types follow the function runtime (firebase.json nodejs22); bump the major with the runtime (#285).
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # React, React Native and the Expo SDK move together, only in an Expo SDK upgrade PR
+      # (ADR 0014 §2): the React catalog is pinned to the exact version the SDK requires.
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "react-native"
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "jest-expo"
   - package-ecosystem: npm # Cloud Functions runtime lockfile (must stay equal to the workspace versions; the build checks it)
     directory: /artifacts/api-server/functions-runtime
     schedule: { interval: weekly }

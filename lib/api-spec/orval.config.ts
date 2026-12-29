@@ -33,6 +33,11 @@ export default defineConfig({
         fetch: {
           includeHttpResponseReturnType: false,
         },
+        // Pinned like zod below: orval >= 8.52 can't resolve @tanstack/react-query from
+        // lib/api-spec/package.json and would fall back to v4 hooks (Dependabot #405).
+        query: {
+          version: 5,
+        },
         mutator: {
           path: path.resolve(apiClientReactSrc, "custom-fetch.ts"),
           name: "customFetch",

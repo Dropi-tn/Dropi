@@ -69,6 +69,7 @@ Index `outbox_due_idx (status, next_attempt_at)` serves the worker poll (`WHERE 
 | `firebase_uid` | text, **unique**, not null | Firebase Auth uid (the token's `sub`) |
 | `phone_e164` | text, **unique**, nullable | from the verified token, never from a request body; CHECK E.164 format; NULL once anonymised |
 | `lang` | text, nullable | `fr`, `ar` or `en` (CHECK) |
+| `name` | text, nullable | the account holder's name, given once (#496, migration `0031_user_name`); CHECK 1–120 characters after trim; copied into each new order's `pickup.recipientName` (the label when null); NULL once anonymised |
 | `created_at`, `updated_at` | timestamptz | |
 | `deleted_at` | timestamptz, nullable | set by account deletion (#165); a deleted user is refused by the API |
 | `tokens_valid_after` | timestamptz, nullable | session revocation (#97): ID tokens with `auth_time` at or before it are refused (401 `session_revoked`); whole seconds, never moved backwards |
@@ -113,10 +114,10 @@ Reference data, no personal data. The tables ship empty; the reviewed pilot zone
 
 | Table | Columns | Rules |
 |---|---|---|
-| `zones` (`zones.ts`) | `id` uuid PK, `code`, `name_fr`, `name_ar`, `name_en`, `active`, `sort_order`, `created_at` | `code` unique, `^[a-z0-9-]{1,40}$` (the same codes as the `pilot_cities` setting) |
+| `zones` (`zones.ts`) | `id` uuid PK, `code`, `name_fr`, `name_ar`, `name_en`, `active`, `sort_order`, `governorates` text[] (default empty, migration `0029`, #490), `created_at` | `code` unique, `^[a-z0-9-]{1,40}$` (the same codes as the `pilot_cities` setting). `governorates`: the governorates the zone covers, by the French name addresses store; a typed recipient must be in one of them; empty = not checked. Check `zones_governorates_known`: only the 24 exact names (`TUNISIA_GOVERNORATES`, the same list as the web address form, checked by `test/governorates.test.ts`) |
 | `price_tables` (`price-tables.ts`) | `id` uuid PK, `name`, `status`, `activated_at`, `created_at`, `created_by` | `status` ∈ `draft`, `active`, `archived`; partial unique index `price_tables_one_active`, so **at most one active table**. Activation (`POST /v1/ops/price-tables/{id}/activate`, #140) archives the old one and activates the new one in one transaction, serialized by an advisory lock; only drafts are editable |
-| `prices` (`prices.ts`) | PK (`price_table_id` FK cascade, `from_zone_id` FK, `to_zone_id` FK, `size`), `amount_millimes` integer | `amount_millimes >= 0`; `size` from `PARCEL_SIZES` (`small`, `medium`, `large`) checked in TypeScript, and only its format in SQL, so a new size needs no contract migration |
-| `slots` (`slots.ts`) | `id` bigserial PK, `zone_id` FK, `starts_at`, `ends_at`, `capacity`, `booked`, `created_at` | `ends_at > starts_at`; unique (`zone_id`, `starts_at`); `0 <= booked <= capacity`, so **overbooking is impossible**. Book with `UPDATE slots SET booked = booked + 1 WHERE id = $1 AND booked < capacity` (0 rows = full) |
+| `prices` (`prices.ts`) | PK (`price_table_id` FK cascade, `from_zone_id` FK, `to_zone_id` FK, `size`, `weight_bracket`), `amount_millimes` integer | `amount_millimes >= 0`; `size` from `PARCEL_SIZES` (`small`, `medium`, `large`) and `weight_bracket` from `WEIGHT_BRACKETS` (`w2` up to 2 kg, `w5`, `w10`, `w20` up to 20 kg; #466) checked in TypeScript, and only their format in SQL, so a new size or bracket needs no contract migration. `weight_bracket` defaults to `w2` (rows from before #466). A table can be activated only when every route it prices has every size × weight bracket |
+| `slots` (`slots.ts`) | `id` bigserial PK, `zone_id` FK, `starts_at`, `ends_at`, `capacity`, `booked`, `closed_at` (nullable, migration `0030_slot_closed_at`, #469), `created_at` | `ends_at > starts_at`; unique (`zone_id`, `starts_at`); `0 <= booked <= capacity`, so **overbooking is impossible**. Book with `UPDATE slots SET booked = booked + 1 WHERE id = $1 AND booked < capacity AND closed_at IS NULL` (0 rows = full or closed). `closed_at` set = closed by ops or by the generator: no new booking, even after a cancellation frees a place |
 
 Orders (#101) store a snapshot of their price, so archiving or editing a price table never changes an existing order.
 
@@ -140,8 +141,8 @@ Written by `consume()` in `artifacts/api-server/src/lib/rate-limit` with one `IN
 | `landmark` | text, not null | **mandatory**, 1–200 characters after trim ("near the Total station") |
 | `lat`, `lng` | double precision, nullable | optional map pin: both or neither, within ±90 / ±180 |
 | `zone_id` | uuid, nullable, FK `zones` | served zone, set by the server; null = not served yet |
-| `recipient_name` | text, not null | 1–120 characters after trim |
-| `recipient_phone_e164` | text, not null | E.164 (`+216…`), same check as `users.phone_e164` |
+| `recipient_name` | text, nullable | **no longer written** (ADR 0025 §3, migration `0028` made it nullable): set only on addresses saved before, when an address named its recipient; dropped in a later contract step |
+| `recipient_phone_e164` | text, nullable | E.164 (`+216…`), same check as `users.phone_e164`; **no longer written**, like `recipient_name` |
 | `created_at`, `updated_at` | timestamptz | |
 | `deleted_at` | timestamptz, nullable | **soft delete**: hidden from the user, row kept |
 
@@ -170,6 +171,7 @@ The assignment endpoint (#158) must refuse inactive couriers.
 | `pickup_address_id`, `delivery_address_id` | uuid, nullable, FK `addresses` **on delete set null** | set when the client quoted from saved addresses; never blocks the address purge |
 | `slot_id` | bigint, nullable, FK `slots` | checked, not reserved |
 | `size` | text | `ParcelSize` |
+| `weight_bracket` | text, default `w2` | `WeightBracket` (#466); priced with the size and the route |
 | `delivery_fee_millimes`, `total_millimes` | integer, ≥ 0 | computed server-side; today the total is the delivery fee |
 | `expires_at` | timestamptz | `created_at` + 30 minutes (check `expires_at > created_at`) |
 | `created_at` | timestamptz | |
@@ -188,13 +190,17 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `external_ref` | text, nullable | the shop's own order id, `^[A-Za-z0-9._:/#-]{1,64}$`; only with a shop; **unique per shop** (`orders_shop_external_ref_unique`, #189) |
 | `courier_id` | uuid, nullable, FK `couriers` | assigned courier (#158) |
 | `pickup_zone_id`, `dropoff_zone_id` | uuid, FK `zones` | for ops filters and pricing |
-| `pickup`, `dropoff` | jsonb objects | `AddressSnapshot`: the address and recipient **copied** at booking |
+| `pickup`, `dropoff` | jsonb objects | `AddressSnapshot` **copied** at booking: `pickup` from the sender's own saved address (contact: the account holder's phone; an address saved before ADR 0025 keeps its old contact), `dropoff` from the recipient typed for this order (ADR 0025, #462) |
 | `slot_id` | bigint, nullable, FK `slots` | booked pickup slot |
 | `size` | text | `ParcelSize` |
+| `weight_bracket` | text, default `w2` | `WeightBracket`, copied from the quote (#466); `w2` for orders booked before it |
 | `quote_id` | uuid, nullable, FK `quotes` **on delete set null** | the accepted quote; **unique** when set (a quote books one order); the quote purge never blocks |
 | `price_table_id` | uuid, FK `price_tables` | where the price came from |
 | `price_millimes` | integer ≥ 0 | the delivery price, copied from the quote |
 | `cod_millimes` | integer 0–10 000 000, default 0 | cash to collect from the recipient |
+| `payer` | text, default `sender` | who pays the delivery (ADR 0025, #464): `sender` (at pickup) or `recipient` (at delivery, with the goods value, as one amount); migration `0027` |
+| `fee_collected_at`, `fee_collected_by` | timestamptz / uuid FK `users`, nullable | the delivery price recorded as paid by the sender at pickup (audited `order.fee_collected`, ledger journal `fee_collected`). Null = not collected at pickup: the fee is kept from the delivery cash, as before ADR 0025 |
+| `legacy_fee_rule` | boolean, default `false` | true for every order that existed when migration `0032` ran (#465): booked before the payer choice, so nothing is collected at pickup and the fee is kept from the delivery cash |
 | `cash_collected_millimes`, `cash_collected_at`, `cash_collected_by` | integer 0–10 000 000, timestamptz, FK `users`; all nullable | pilot cash on delivery (#169): what the courier actually collected, set by ops through `lib/cash`, every change audited; amount and time are set together (CHECK). Index on `cash_collected_at` (daily report) |
 | `cash_remitted_at`, `cash_remitted_by`, `cash_remittance_ref` | timestamptz, FK `users`, text `^[A-Za-z0-9._/-]{1,64}$`; nullable | Dropi paid the sender (collected minus the delivery fee); only after a collection; time and reference set together |
 | `terms_version` | text `YYYY-MM-DD`, nullable | the terms of service version the customer accepted when booking (#150, [docs/legal/terms.md](../legal/terms.md)); set by every booking since migration `0020`, null only for older orders |
@@ -203,7 +209,7 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `delivery_code_locked_at` | timestamptz, nullable | set when the attempt limit is reached; ops unlocks |
 | `created_at`, `updated_at` | timestamptz | `updated_at` drives the ops polling cursor (#156) |
 
-Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, updated_at)`, `(updated_at)`, `(courier_id, status)` where a courier is set.
+Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, updated_at)`, `(updated_at)`, `(courier_id, status)` where a courier is set, and the snapshot phones `(pickup ->> 'recipientPhoneE164')`, `(dropoff ->> 'recipientPhoneE164')` for the support search (#185, migration `0025`).
 
 ### `order_events` — same file (#101)
 | Column | Type | Notes |
@@ -219,6 +225,18 @@ Indexes: unique `quote_id` (where set), `(customer_id, created_at)`, `(status, u
 | `at` | timestamptz | |
 
 **Append-only**, as `audit_events`: `dropi_app` has INSERT and SELECT only, and triggers reject UPDATE, DELETE and TRUNCATE for every role (migration `0015_orders.sql`). An order with events therefore cannot be deleted: retention anonymises its snapshots instead (#115, #165).
+
+### `order_notes` — `lib/db/src/schema/order-notes.ts` (#185)
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial PK | |
+| `order_id` | uuid, FK `orders` | |
+| `author_id` | uuid, nullable, FK `users` **on delete set null** | |
+| `author_role` | text `^[a-z_]{1,30}$` | the staff role the note was written with; shown instead of the author's identity |
+| `body` | text, 1–1 000 characters after trimming | free text by support staff: **personal data possible** (retention register) |
+| `created_at` | timestamptz | |
+
+Index `(order_id, created_at)`. The API only adds notes (no edit or delete); the retention job removes them with the order's anonymisation (#115).
 
 ### `tracking_tokens` — `lib/db/src/schema/tracking.ts` (#102, epic #16)
 | Column | Type | Notes |
@@ -308,7 +326,24 @@ Enforced by Postgres (migration 0023), for every role:
 - no journal on a closed day;
 - a correction is a **reversal**: `reversal_of` points to the original, the entries must be its exact mirror, each journal is reversed at most once, and a reversal is never reversed (post a new journal instead).
 
-Account codes in use: `payable:shop:<shopId>` (liability, what Dropi owes a shop: credited by cash collected for it net of the fee, debited by payouts, #192) and `cash:dropi` (asset, Dropi's own cash and bank, from which shops are paid). Shop statements are read from the shop's account (`src/lib/payouts`, [runbook](../runbooks/shop-payouts.md)).
+Account codes in use:
+- `cash:courier:<courierId>` (asset): cash a courier holds. Debited by each collection, credited by the daily handover (#180).
+- `cash:dropi` (asset): Dropi's own cash and bank. It receives the handovers and pays shops.
+- `revenue:delivery` (revenue): the delivery fee kept from collected cash (#180).
+- `payable:shop:<shopId>` (liability): what Dropi owes a shop. Credited by cash collected for it net of the fee (#180), debited by payouts (#192).
+- `payable:sender:<userId>` (liability): the same for an individual sender (#180). Paid per order through the pilot remittance (#169) until payouts cover individuals.
+
+Journal kinds: `cod_collected` (one per recorded collection, key `cod_collected:<orderId>:<revision>`), `reversal`, `cash_handover` (key `cash_handover:<courierId>:<date>`), `cod_remitted` (the per-order payment to the sender, #169, key `cod_remitted:<orderId>`) and `shop_payout`. Shop statements are read from the shop's account (`src/lib/payouts`, [runbook](../runbooks/shop-payouts.md)).
+
+### `courier_cash_closes` — `lib/db/src/schema/courier-cash-closes.ts` (#180, E2)
+One row per courier and Tunis day (primary key):
+- `declared_millimes`, `declared_by`, `declared_at`: the counted handover. It can be declared again until it is confirmed.
+- `expected_millimes`, `discrepancy_millimes` (expected minus counted), `confirmed_by`, `confirmed_at` and `handover_journal_id`: set together at confirmation.
+
+Postgres enforces:
+- the confirmer is never the declarer;
+- the discrepancy arithmetic;
+- a confirmed close never changes, and no row is deleted or truncated, for every role (trigger, migration 0026). The only exception is the foreign keys' `SET NULL` when a user is purged.
 
 ### Online payments — `lib/db/src/schema/payments.ts` (#110, ADR 0009)
 Stripe ids, amounts and statuses only: card data never reaches Dropi (Payment Element, PCI SAQ A). Writing to these tables (checkout #207, webhooks and reconciliation #208, retries #209, ledger postings #210) is done by those issues.

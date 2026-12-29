@@ -18,12 +18,14 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
   await page.locator('a[href="/app/addresses"]').click();
   await expect(page.getByText(m("addressesEmpty"))).toBeVisible();
 
-  // Required fields are checked before anything is sent.
+  // Required fields are checked before anything is sent. An own address has no contact
+  // fields (ADR 0025, #462): the recipient is typed on each order.
   await page.locator('a[href="/app/addresses/new"]').click();
   await page.getByRole("button", { name: m("addressSave") }).click();
-  for (const field of ["governorate", "landmark", "recipientName", "recipientPhone"]) {
+  for (const field of ["governorate", "landmark"]) {
     await expect(page.locator(`#${field}`)).toHaveAttribute("aria-invalid", "true");
   }
+  await expect(page.locator("#recipientName, #recipientPhone")).toHaveCount(0);
   await expect(page.locator("#governorate")).toBeFocused(); // the first invalid field
 
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -36,11 +38,6 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
   await page.locator("#governorate").selectOption("Ariana");
   await page.locator("#area").fill("Ennasr 2");
   await page.locator("#landmark").fill("En face de la pharmacie");
-  await page.locator("#recipientName").fill("Amira");
-  await page.locator("#recipientPhone").fill("1234");
-  await page.getByRole("button", { name: m("addressSave") }).click();
-  await expect(page.getByText(m("addressPhoneInvalid"))).toBeVisible();
-  await page.locator("#recipientPhone").fill("20 123 456");
   await page.getByRole("button", { name: m("addressSave") }).click();
 
   await expect(page).toHaveURL(/\/app\/addresses\?done=saved$/);
@@ -48,12 +45,11 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
   const item = page.getByRole("listitem").filter({ hasText: m("addressLabelHome") });
   await expect(item).toContainText(`Ennasr 2, ${m("gov.ariana")}`);
   await expect(item).toContainText("En face de la pharmacie");
-  await expect(item).toContainText("+216 20 123 456");
 
   // Edit: the form is filled with the saved values.
   await item.getByRole("link", { name: m("addressEdit") }).click();
-  await expect(page.locator("#recipientPhone")).toHaveValue("20123456");
   await expect(page.locator("#governorate")).toHaveValue("Ariana");
+  await expect(page.locator("#area")).toHaveValue("Ennasr 2");
   await page.locator("#landmark").fill("Derrière la mosquée");
   await page.getByRole("button", { name: m("addressSave") }).click();
   await expect(page).toHaveURL(/\/app\/addresses\?done=saved$/);

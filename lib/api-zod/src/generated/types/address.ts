@@ -29,9 +29,18 @@ export interface Address {
      * @nullable
      */
   zoneCode: string | null;
-  recipientName: string;
-  /** Recipient phone in E.164 (Tunisian number). */
-  recipientPhoneE164: string;
+  /**
+     * Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order.
+     * @deprecated
+     * @nullable
+     */
+  recipientName: string | null;
+  /**
+     * E.164 phone of an address saved before ADR 0025; null on every address saved since.
+     * @deprecated
+     * @nullable
+     */
+  recipientPhoneE164: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

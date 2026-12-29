@@ -14,6 +14,8 @@ export type ZoneName = {
 export interface Zone {
   /** Stable zone code (also used by the `pilotCities` setting). */
   code: string;
+  /** The governorates the zone covers, by the French name addresses store ("Ariana"). A recipient typed on an order must be in one of them (#490); booking clients offer only the zones that cover the typed governorate. Empty = not checked yet. */
+  governorates: string[];
   name: ZoneName;
 }
 
@@ -33,6 +35,56 @@ export interface Slot {
   remaining: number;
 }
 
+export interface OpsSlot {
+  id: string;
+  zoneCode: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  booked: number;
+  /** Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity. */
+  closed: boolean;
+  /** @nullable */
+  closedAt: string | null;
+  /** Every place is booked (`booked >= capacity`). */
+  full: boolean;
+}
+
+export interface OpsSlotList {
+  items: OpsSlot[];
+}
+
+export interface GenerateSlotsInput {
+  /**
+     * How many days from today (Tunis), for example 7.
+     * @minimum 1
+     * @maximum 14
+     */
+  days: number;
+}
+
+export interface GenerateSlotsResult {
+  created: number;
+  /** Future slots of the pilot zones whose window is no longer standard (settings changed) and that have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept. */
+  closed: number;
+  /** Future slots of windows no longer standard that no order or quote ever used, deleted. */
+  removed: number;
+  /** Future unbooked slots whose start is still standard and whose end was moved to the new end. */
+  adjusted: number;
+  zones: number;
+  days: number;
+}
+
+export type UpdateSlotInput = {
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  capacity?: number;
+  /** true closes the slot to new bookings; false reopens it. */
+  closed?: boolean;
+} & ({ capacity: number; } | { closed: boolean; });
+
 export interface SlotList {
   items: Slot[];
 }
@@ -51,6 +103,10 @@ export interface ClientConfig {
   shopCod: boolean;
   /** Live courier position on the tracking page. */
   liveMap: boolean;
+  /** The courier Android app is open to couriers (#173). */
+  courierApp: boolean;
+  /** Cash is in the ledger (#180): couriers record the cash they collect and declare their daily handover in the app (#451). Off = those endpoints answer 503. */
+  courierCash: boolean;
   /** Zone or city codes open for booking. */
   pilotCities: string[];
   /**
@@ -134,6 +190,11 @@ export interface Me {
      */
   phoneE164: string | null;
   lang: Lang | null;
+  /**
+     * The account holder's name, given once (#496). Copied into each new order's pickup so the courier knows whom to ask for. Null until given.
+     * @nullable
+     */
+  name: string | null;
   roles: RoleGrant[];
   createdAt: string;
   /** Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. */
@@ -144,8 +205,17 @@ export interface ProvisionMeInput {
   lang?: Lang;
 }
 
+/**
+ * Give at least one of `lang` and `name`.
+ */
 export interface UpdateMeInput {
-  lang: Lang;
+  lang?: Lang;
+  /**
+     * The account holder's name (#496); null clears it. Stored trimmed: 1–120 characters, with no control characters (newlines, tabs). `maxLength` 200 leaves room for surrounding spaces, which are removed.
+     * @maxLength 200
+     * @nullable
+     */
+  name?: string | null;
 }
 
 export interface HealthStatus {
@@ -554,6 +624,19 @@ export const ParcelSize = {
   large: 'large',
 } as const;
 
+/**
+ * Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.
+ */
+export type WeightBracket = typeof WeightBracket[keyof typeof WeightBracket];
+
+
+export const WeightBracket = {
+  w2: 'w2',
+  w5: 'w5',
+  w10: 'w10',
+  w20: 'w20',
+} as const;
+
 export interface PriceCell {
   /**
      * Pickup zone code.
@@ -566,6 +649,7 @@ export interface PriceCell {
      */
   to: string;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /**
      * Price in millimes (1 TND = 1000), integer.
      * @minimum 0
@@ -656,9 +740,18 @@ export interface Address {
      * @nullable
      */
   zoneCode: string | null;
-  recipientName: string;
-  /** Recipient phone in E.164 (Tunisian number). */
-  recipientPhoneE164: string;
+  /**
+     * Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order.
+     * @deprecated
+     * @nullable
+     */
+  recipientName: string | null;
+  /**
+     * E.164 phone of an address saved before ADR 0025; null on every address saved since.
+     * @deprecated
+     * @nullable
+     */
+  recipientPhoneE164: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -708,16 +801,19 @@ export interface CreateAddressInput {
      */
   zoneCode?: string | null;
   /**
-     * @minLength 1
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 120
+     * @nullable
      */
-  recipientName: string;
+  recipientName?: string | null;
   /**
-     * Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.
-     * @minLength 8
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 30
+     * @nullable
      */
-  recipientPhone: string;
+  recipientPhone?: string | null;
 }
 
 export interface UpdateAddressInput {
@@ -758,15 +854,19 @@ export interface UpdateAddressInput {
      */
   zoneCode?: string | null;
   /**
-     * @minLength 1
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 120
+     * @nullable
      */
-  recipientName?: string;
+  recipientName?: string | null;
   /**
-     * @minLength 8
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 30
+     * @nullable
      */
-  recipientPhone?: string;
+  recipientPhone?: string | null;
 }
 
 export interface CreateQuoteInput {
@@ -779,6 +879,8 @@ export interface CreateQuoteInput {
   /** @pattern ^[a-z0-9-]{1,40}$ */
   deliveryZoneCode?: string;
   size: ParcelSize;
+  /** The parcel's weight bracket (#466). Optional for one release so clients built before weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg). */
+  weightBracket?: WeightBracket;
   /**
      * A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.
      * @pattern ^[0-9]{1,15}$
@@ -786,13 +888,71 @@ export interface CreateQuoteInput {
   slotId?: string;
 }
 
+/**
+ * The recipient's address, name and phone, typed for this order (ADR 0025). Copied into the order and never saved to the caller's addresses. Its zone is the quote's delivery zone (quote with `deliveryZoneCode`).
+ */
+export interface DropoffInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  governorate: string;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  delegation?: string | null;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  area?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  landmark: string;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  street?: string | null;
+  pin?: AddressPin | null;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  recipientName: string;
+  /**
+     * Tunisian number in any common form; stored as E.164.
+     * @minLength 8
+     * @maxLength 30
+     */
+  recipientPhone: string;
+}
+
+/**
+ * Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.
+ */
+export type OrderPayer = typeof OrderPayer[keyof typeof OrderPayer];
+
+
+export const OrderPayer = {
+  sender: 'sender',
+  recipient: 'recipient',
+} as const;
+
 export interface CreateOrderInput {
   /** An unexpired quote of the caller (POST /v1/quotes). */
   quoteId: string;
-  /** One of the caller's addresses, in the quote's pickup zone. */
+  /** One of the caller's own addresses, in the quote's pickup zone. */
   pickupAddressId: string;
-  /** One of the caller's addresses, in the quote's delivery zone. */
-  deliveryAddressId: string;
+  dropoff?: DropoffInput;
+  /**
+     * Deprecated (ADR 0025): send `dropoff` instead. One of the caller's addresses with a contact, in the quote's delivery zone. Give exactly one of `dropoff` and `deliveryAddressId`.
+     * @deprecated
+     */
+  deliveryAddressId?: string;
   /**
      * A future pickup slot of the pickup zone (GET /v1/slots).
      * @pattern ^[0-9]{1,15}$
@@ -809,6 +969,8 @@ export interface CreateOrderInput {
      * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
      */
   termsVersion: string;
+  /** Who pays the delivery (ADR 0025, #464). Absent = `sender`, for clients that don't ask yet. The price is the same either way. */
+  payer?: OrderPayer;
 }
 
 /**
@@ -869,6 +1031,74 @@ export interface CashCollectionInput {
   reason?: string;
 }
 
+export interface PickupFeeReversalInput {
+  /**
+     * Why the fee is reversed (a code, e.g. `recorded_by_mistake`).
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason: string;
+}
+
+export interface CourierCashCollectionInput {
+  /**
+     * Cash actually collected from the recipient, in millimes.
+     * @minimum 0
+     * @maximum 10000000
+     */
+  amountMillimes: number;
+}
+
+export interface CashCountInput {
+  /**
+     * The cash counted, in millimes.
+     * @minimum 0
+     * @maximum 100000000
+     */
+  countedMillimes: number;
+}
+
+export type CashCloseDeclaredByRole = typeof CashCloseDeclaredByRole[keyof typeof CashCloseDeclaredByRole];
+
+
+export const CashCloseDeclaredByRole = {
+  courier: 'courier',
+  staff: 'staff',
+} as const;
+
+export interface CashClose {
+  courierId: string;
+  businessDate: string;
+  declaredMillimes: number;
+  declaredAt: string;
+  declaredByRole: CashCloseDeclaredByRole;
+  confirmed: boolean;
+  /** @nullable */
+  confirmedAt: string | null;
+  /**
+     * What the ledger expected the courier to hand over; set at confirmation.
+     * @nullable
+     */
+  expectedMillimes: number | null;
+  /**
+     * Expected minus counted; positive = cash missing. Set at confirmation.
+     * @nullable
+     */
+  discrepancyMillimes: number | null;
+}
+
+export type CashCloseDayItemsItem = {
+  courierId: string;
+  courierName: string;
+  /** Cash the courier holds at the end of the day, before that day's handover. */
+  holdingMillimes: number;
+  close: CashClose | null;
+};
+
+export interface CashCloseDay {
+  date: string;
+  items: CashCloseDayItemsItem[];
+}
+
 export interface CashRemittanceInput {
   /**
      * Bank transfer or receipt reference.
@@ -897,6 +1127,30 @@ export interface OrderCash {
   remittedAt: string | null;
   /** @nullable */
   remittanceRef: string | null;
+  payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount (ADR 0025). */
+  amountDueMillimes: number;
+  /** What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
+  pickupFeeMillimes: number;
+  /**
+     * When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`).
+     * @nullable
+     */
+  pickupFeeCollectedAt: string | null;
+}
+
+export type CashOrderDayItemsItem = {
+  order: OrderCash;
+  /** @nullable */
+  courierId: string | null;
+  /** @nullable */
+  courierName: string | null;
+  deliveredAt: string;
+};
+
+export interface CashOrderDay {
+  date: string;
+  items: CashOrderDayItemsItem[];
 }
 
 export type CashReportTotals = {
@@ -970,6 +1224,18 @@ export interface TrackedParcel {
   /** Status changes, oldest first (no actors, no reasons). */
   timeline: TrackedParcelTimelineItem[];
   updatedAt: string;
+  /** What the recipient pays at delivery, as one amount (goods value plus the delivery price when the recipient pays it; ADR 0025). 0 = nothing to pay. Never split into parts. */
+  amountDueMillimes: number;
+}
+
+export interface OrderShare {
+  /** Opaque token for the tracking page `/t/{trackingToken}` (the client builds the link on its own origin). */
+  trackingToken: string;
+  /**
+     * The recipient gives it to the courier at the door. Shown once; Dropi keeps only its hash.
+     * @pattern ^[0-9]{6}$
+     */
+  deliveryCode: string;
 }
 
 export interface Order {
@@ -985,11 +1251,17 @@ export interface Order {
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** Delivery price in millimes, fixed at booking. */
   priceMillimes: number;
   codMillimes: number;
   createdAt: string;
   updatedAt: string;
+  payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. */
+  amountDueMillimes: number;
+  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
+  pickupFeeMillimes: number;
 }
 
 export interface OrderList {
@@ -1055,10 +1327,14 @@ export interface OpsOrder {
   delivery: MaskedAddress;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   priceMillimes: number;
   codMillimes: number;
   createdAt: string;
   updatedAt: string;
+  payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone. */
+  amountDueMillimes: number;
 }
 
 export interface OpsOrderList {
@@ -1186,6 +1462,40 @@ export interface OpsCourierList {
   items: OpsCourier[];
 }
 
+/**
+ * Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`.
+ */
+export type DeactivateCourierInputReason = typeof DeactivateCourierInputReason[keyof typeof DeactivateCourierInputReason];
+
+
+export const DeactivateCourierInputReason = {
+  left: 'left',
+  suspected_fraud: 'suspected_fraud',
+  other: 'other',
+} as const;
+
+export interface DeactivateCourierInput {
+  /** Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`. */
+  reason: DeactivateCourierInputReason;
+}
+
+export interface CourierDeactivation {
+  courierId: string;
+  /** Always `false` after this call. */
+  active: boolean;
+  /** The courier was already inactive; nothing changed. */
+  alreadyInactive: boolean;
+  /** The linked account held the `courier` role, and it was removed. */
+  roleRemoved: boolean;
+  /** The linked account's sessions were revoked. `false` when the profile has no linked account or nothing changed. */
+  sessionsRevoked: boolean;
+  /**
+     * Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.
+     * @minimum 0
+     */
+  openJobs: number;
+}
+
 export interface AssignCourierInput {
   courierId: string;
   /**
@@ -1273,6 +1583,7 @@ export interface Quote {
   /** @nullable */
   deliveryAddressId: string | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** @nullable */
   slotId: string | null;
   /** Price breakdown; the lines add up to `totalMillimes`. */
@@ -1304,6 +1615,8 @@ export type AccountExportAccount = {
   phoneE164: string | null;
   /** @nullable */
   lang: string | null;
+  /** @nullable */
+  name: string | null;
   roles: string[];
   createdAt: string;
 };
@@ -1311,6 +1624,7 @@ export type AccountExportAccount = {
 export type AccountExportQuotesItem = {
   id: string;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   totalMillimes: number;
   expiresAt: string;
   createdAt: string;
@@ -1371,8 +1685,16 @@ export interface ExportedAddress {
   lat: number | null;
   /** @nullable */
   lng: number | null;
-  recipientName: string;
-  recipientPhoneE164: string;
+  /**
+     * Null on addresses saved since ADR 0025 (a saved address holds no contact).
+     * @nullable
+     */
+  recipientName: string | null;
+  /**
+     * Null on addresses saved since ADR 0025.
+     * @nullable
+     */
+  recipientPhoneE164: string | null;
   createdAt: string;
   updatedAt: string;
   /** @nullable */
@@ -1389,6 +1711,152 @@ export interface AccountExport {
   paymentCustomers: AccountExportPaymentCustomersItem[];
   /** Courier applications, with the metadata of their documents (never the files). */
   courierApplications: AccountExportCourierApplicationsItem[];
+}
+
+export interface CourierShift {
+  id: string;
+  startedAt: string;
+  /** @nullable */
+  endedAt: string | null;
+}
+
+export interface CourierJob {
+  id: string;
+  publicCode: string;
+  status: OrderStatus;
+  /** @minimum 0 */
+  version: number;
+  pickup: AddressSnapshot;
+  delivery: AddressSnapshot;
+  slot: OrderSlot | null;
+  size: ParcelSize;
+  /**
+     * Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.
+     * @deprecated
+     */
+  codMillimes: number;
+  /** Delivering needs the recipient's code. */
+  needsDeliveryCode: boolean;
+  payer: OrderPayer;
+  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
+  collectAtPickupMillimes: number;
+  /** Cash to collect from the recipient at delivery, as one amount (ADR 0025). */
+  collectAtDeliveryMillimes: number;
+  /**
+     * When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).
+     * @nullable
+     */
+  pickupFeeCollectedAt: string | null;
+}
+
+export interface CourierJobChange {
+  id: string;
+  status: OrderStatus;
+  /** @minimum 0 */
+  version: number;
+}
+
+export interface CourierJobList {
+  shift: CourierShift | null;
+  items: CourierJob[];
+}
+
+export type CourierStatusInputTo = typeof CourierStatusInputTo[keyof typeof CourierStatusInputTo];
+
+
+export const CourierStatusInputTo = {
+  picked_up: 'picked_up',
+  in_transit: 'in_transit',
+  delivered: 'delivered',
+  failed_attempt: 'failed_attempt',
+  returned: 'returned',
+} as const;
+
+export interface CourierStatusInput {
+  to: CourierStatusInputTo;
+  /** @minimum 0 */
+  version: number;
+  /**
+     * The recipient's 6-digit code, for `delivered`.
+     * @pattern ^[0-9]{6}$
+     */
+  deliveryCode?: string;
+  /**
+     * A code, required for `failed_attempt` and `returned` (e.g. `recipient_absent`).
+     * @pattern ^[a-z0-9_]{1,40}$
+     */
+  reason?: string;
+}
+
+/**
+ * Exactly one of `phone` or `code`.
+ */
+export interface SupportSearchInput {
+  /** @maxLength 20 */
+  phone?: string;
+  /** @pattern ^[A-Za-z0-9-]{6,20}$ */
+  code?: string;
+}
+
+export interface SupportOrderSearch {
+  /** @maxItems 50 */
+  items: OpsOrder[];
+}
+
+export interface OrderNoteInput {
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  body: string;
+}
+
+export interface OrderNote {
+  id: string;
+  body: string;
+  /** The author's staff role (`support`, `ops`, `admin`); never their identity. */
+  authorRole: string;
+  createdAt: string;
+}
+
+export interface OrderNoteList {
+  items: OrderNote[];
+}
+
+export type SmsResendInputAudience = typeof SmsResendInputAudience[keyof typeof SmsResendInputAudience];
+
+
+export const SmsResendInputAudience = {
+  customer: 'customer',
+  recipient: 'recipient',
+} as const;
+
+export interface SmsResendInput {
+  audience: SmsResendInputAudience;
+}
+
+export type SmsResendEvent = typeof SmsResendEvent[keyof typeof SmsResendEvent];
+
+
+export const SmsResendEvent = {
+  booked: 'booked',
+  in_transit: 'in_transit',
+  delivered: 'delivered',
+  failed_attempt: 'failed_attempt',
+  returned: 'returned',
+} as const;
+
+export type SmsResendAudience = typeof SmsResendAudience[keyof typeof SmsResendAudience];
+
+
+export const SmsResendAudience = {
+  customer: 'customer',
+  recipient: 'recipient',
+} as const;
+
+export interface SmsResend {
+  event: SmsResendEvent;
+  audience: SmsResendAudience;
 }
 
 /**
@@ -1474,6 +1942,13 @@ export type ListSlotsParams = {
   date: string;
 };
 
+export type ListOpsSlotsParams = {
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  date: string;
+  /** @pattern ^[a-z0-9-]{1,40}$ */
+  zone?: string;
+};
+
 export type ListPriceTablesParams = {
   /**
    * Page size for cursor pagination (ADR 0006).
@@ -1526,9 +2001,25 @@ export type GetAnomalyReportParams = {
   to: string;
 };
 
+export type ListCashOrdersParams = {
+  /**
+   * The day in Tunis, YYYY-MM-DD.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  date: string;
+};
+
 export type GetCashReportParams = {
   /**
    * The day in Tunis, YYYY-MM-DD.
+   * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+   */
+  date: string;
+};
+
+export type ListCashClosesParams = {
+  /**
+   * The day in Tunis, YYYY-MM-DD (today or earlier).
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */
   date: string;
@@ -1541,6 +2032,8 @@ export type ListOpsOrdersParams = {
    * @pattern ^[A-Za-z0-9_-]{1,40}$
    */
   zone?: string;
+  /** Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). */
+  payer?: OrderPayer;
   /**
    * A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$

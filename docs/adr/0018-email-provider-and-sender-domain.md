@@ -1,6 +1,6 @@
 # ADR 0018: Email provider and sender domain (SPF, DKIM, DMARC)
 
-Status: Accepted
+Status: Accepted; **amended by [ADR 0024](0024-zero-cost-pilot.md)** (2026-12-12): Brevo free plan from one verified sender address until a domain is bought
 Date: 2026-12-08 (decision taken, recorded in #52 and #117; research 2026-12-07)
 Issue: #117 (decisions: #52 item 28; architecture: #223; extension: #225)
 

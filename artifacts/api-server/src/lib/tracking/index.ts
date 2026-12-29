@@ -15,6 +15,7 @@ import {
 import { ApiHttpError } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { logger } from "../logger";
+import { amountDueMillimes } from "../orders/amounts";
 import { maskName } from "../privacy/mask";
 
 // Recipient tracking links and delivery codes (#103, tables from #102).
@@ -92,6 +93,7 @@ export type TrackedParcel = {
   deliveryZoneCode: string;
   slot: { id: string; startsAt: string; endsAt: string } | null;
   timeline: { status: OrderStatus; at: string }[];
+  amountDueMillimes: number;
   updatedAt: string;
 };
 
@@ -137,6 +139,8 @@ export async function trackParcel(token: string, now = new Date()): Promise<Trac
     deliveryZoneCode: code(order.dropoffZoneId),
     slot: slot ? { id: String(slot.id), startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString() } : null,
     timeline: events.map((e) => ({ status: e.status as OrderStatus, at: e.at.toISOString() })),
+    // One amount for the recipient, never split into delivery and goods (ADR 0025).
+    amountDueMillimes: amountDueMillimes(order),
     updatedAt: order.updatedAt.toISOString(),
   };
 }

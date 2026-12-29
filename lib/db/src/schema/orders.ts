@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   bigserial,
+  boolean,
   check,
   index,
   integer,
@@ -17,7 +18,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { couriersTable } from "./couriers";
 import { priceTablesTable } from "./price-tables";
-import type { ParcelSize } from "./prices";
+import { DEFAULT_WEIGHT_BRACKET, type ParcelSize, type WeightBracket } from "./prices";
 import { quotesTable } from "./quotes";
 import { shopsTable } from "./shops";
 import { slotsTable } from "./slots";
@@ -41,6 +42,9 @@ import { zonesTable } from "./zones";
 // Personal data: the two address snapshots (names, phones, addresses). Orders are
 // kept for accounting and disputes; anonymisation replaces the snapshots instead
 // of deleting the row (retention register, #165).
+export const ORDER_PAYERS = ["sender", "recipient"] as const;
+export type OrderPayer = (typeof ORDER_PAYERS)[number];
+
 export const ORDER_STATUSES = [
   "booked",
   "assigned",
@@ -92,6 +96,8 @@ export const ordersTable = pgTable(
     dropoff: jsonb("dropoff").$type<AddressSnapshot>().notNull(),
     slotId: bigint("slot_id", { mode: "number" }).references(() => slotsTable.id),
     size: text("size").$type<ParcelSize>().notNull(),
+    // #466: rows created before weight brackets existed are the lightest one.
+    weightBracket: text("weight_bracket").$type<WeightBracket>().notNull().default(DEFAULT_WEIGHT_BRACKET),
     // The quote the customer accepted (#146), at most once; set to null when quotes are purged.
     quoteId: uuid("quote_id").references(() => quotesTable.id, { onDelete: "set null" }),
     priceTableId: uuid("price_table_id")
@@ -100,6 +106,18 @@ export const ordersTable = pgTable(
     priceMillimes: integer("price_millimes").notNull(),
     // Cash the courier collects from the recipient for the sender (0 = none).
     codMillimes: integer("cod_millimes").notNull().default(0),
+    // Who pays the delivery (ADR 0025, #464): `sender` (paid at pickup) or `recipient`
+    // (paid at delivery, with any goods value, as one amount). Older orders: `sender`.
+    payer: text("payer").$type<OrderPayer>().notNull().default("sender"),
+    // The delivery price collected from the sender at pickup (payer = sender), set
+    // through lib/cash and audited. Null = not collected at pickup: the fee is then
+    // deducted from the cash collected at delivery, as before ADR 0025.
+    feeCollectedAt: timestamp("fee_collected_at", { withTimezone: true }),
+    feeCollectedBy: uuid("fee_collected_by").references(() => usersTable.id),
+    // Orders booked before the payer choice of ADR 0025 (#465): true for every order that
+    // existed when migration 0032 ran, false for all later ones. They keep the old rule:
+    // nothing is collected at pickup, and the fee is deducted from the delivery cash.
+    legacyFeeRule: boolean("legacy_fee_rule").notNull().default(false),
     // The recipient's delivery code (#102, #103), never stored in clear: a salted slow
     // hash (the code is short, so a plain digest would be reversible from a leak).
     // Wrong attempts are counted; after the limit the code is locked until ops act.
@@ -137,6 +155,9 @@ export const ordersTable = pgTable(
     // Ops list by status, and its "changed since" polling cursor (#156).
     index("orders_status_updated_idx").on(table.status, table.updatedAt),
     index("orders_updated_idx").on(table.updatedAt),
+    // Support search by phone (#185): the sender's and the recipient's numbers in the snapshots.
+    index("orders_pickup_phone_idx").on(sql`(${table.pickup} ->> 'recipientPhoneE164')`),
+    index("orders_dropoff_phone_idx").on(sql`(${table.dropoff} ->> 'recipientPhoneE164')`),
     // A courier's current jobs.
     index("orders_courier_status_idx")
       .on(table.courierId, table.status)
@@ -144,6 +165,8 @@ export const ordersTable = pgTable(
     check("orders_public_code_format", sql`${table.publicCode} ~ '^[A-Z0-9-]{6,20}$'`),
     check("orders_status_format", sql`${table.status} ~ '^[a-z_]{1,30}$'`),
     check("orders_size_format", sql`${table.size} ~ '^[a-z0-9_]{1,20}$'`),
+    check("orders_payer_format", sql`${table.payer} ~ '^[a-z_]{1,20}$'`),
+    check("orders_weight_bracket_format", sql`${table.weightBracket} ~ '^[a-z0-9_]{1,20}$'`),
     check("orders_version_non_negative", sql`${table.version} >= 0`),
     check(
       "orders_terms_version_format",

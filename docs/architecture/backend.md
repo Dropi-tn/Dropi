@@ -24,7 +24,9 @@ artifacts/api-server/
   src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
   src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)
   src/routes/v1/ops-order-actions.ts  GET /v1/ops/couriers, POST /v1/ops/orders/{id}/assignment and /status:
-                            ops/admin act on the courier's behalf (#158)
+                            ops/admin act on the courier's behalf (#158); POST /v1/ops/couriers/{courierId}/deactivation (#402)
+  src/lib/courier/offboarding.ts deactivateCourier: profile inactive, `courier` role removed, sessions revoked,
+                            audited `courier.deactivate`, in one transaction (#402)
   src/lib/orders/ops-actions.ts assignCourier (assign via applyTransition, or reassign under the version lock,
                             audited `order.reassign`), setStatusAsOps, listActiveCouriers (#158)
   src/routes/v1/ops-orders.ts  GET /v1/ops/orders: ops/admin order list, filters, masked contacts (#156)
@@ -36,10 +38,17 @@ artifacts/api-server/
                             account.ts: exportAccountData, requestAccountDeletion (close + revoke at once),
                             purgeDeletedAccounts after a 14-day grace period (#165); CLI src/cli/purge-deleted-accounts.ts
   src/routes/v1/me-data.ts  GET /v1/me/export, POST /v1/me/deletion (#165)
-  src/routes/v1/ops-cash.ts POST /v1/ops/orders/{id}/cash-collection, /cash-remittance, GET /v1/ops/cash-report:
-                            pilot cash on delivery, ops/admin, `pilot_cash` setting (#169)
+  src/routes/v1/ops-cash.ts POST /v1/ops/orders/{id}/cash-collection, /cash-remittance, GET /v1/ops/cash-report,
+                            GET /v1/ops/cash/orders (#449): pilot cash on delivery, ops/admin, `pilot_cash` setting
+                            (#169); GET /v1/ops/cash/closes,
+                            POST /v1/ops/cash/closes/{courierId}/{date}/declaration|confirmation (#180, `courier_cash`)
   src/lib/cash/             recordCashCollection (corrections need a reason, frozen once remitted), recordRemittance,
-                            dailyCashReport (Tunis day, per courier and per sender; fee deducted from the cash); audited
+                            dailyCashReport (Tunis day, per courier and per sender; fee deducted from the cash); audited.
+                            With `courier_cash` (#180): recordCourierCollection; ledger.ts posts each collection as a
+                            `cod_collected` journal (a correction = reversal + new journal), remittances as
+                            `cod_remitted`; closes.ts: declareClose,
+                            confirmClose (a second person, same count; posts `cash_handover`; a discrepancy is audited
+                            and logged at ERROR), closesForDay, eveningCloseCheck (scheduled `cashCloseCheck`, 21:30)
   src/routes/v1/ops-shop-payouts.ts GET /v1/ops/shop-statement (+ /export CSV), POST /v1/ops/shops/{shopId}/payouts:
                             ops/admin (#192); lib/payouts: statements from `payable:shop:<id>`, payouts as ledger journals
                             (never above what is owed, advisory lock per shop, audited), `shop_payouts` setting
@@ -57,6 +66,17 @@ artifacts/api-server/
                             order:<id>:<event>:<audience>); runSmsBatch() claims due rows (SKIP LOCKED, claim committed
                             before the provider call), never resends an unknown outcome, retries refusals with backoff,
                             daily cap; templates.ts (FR/EN GSM-7, AR, no address/name); provider.ts (Twilio adapter)
+  src/lib/email/             Email queue (#226, ADR 0011): enqueueEmail() = one outbox row in the caller's transaction
+                            (template `<name>_<locale>`, minimum data); runEmailRelay() claims due rows (SKIP LOCKED,
+                            held until committed) and creates mail/<outboxId>-<createdAt ms> in Firestore (create-only,
+                            ALREADY_EXISTS = done, 10 s deadline per call), backoff on errors; producers call
+                            relayEnqueuedEmails() after their commit; scheduled `outboxSweep` every 30 min retries the rest
+                            (ADR 0011 amendment), behind the `email` flag
+  src/routes/v1/support.ts  /v1/support/*: search by phone or code (masked), timeline, internal notes, SMS resend (#185)
+  src/lib/support/          searchOrders (phone expression indexes, migration 0025), listNotes/addNote, resendSms (audited)
+  src/routes/v1/courier.ts  /v1/courier/*: the courier app's shifts, jobs and status changes, role courier (#177)
+  src/lib/courier/          courierOf (active profile), start/endShift, listJobs, setJobStatus (open shift, delivery
+                            code via lib/tracking, then applyTransition) (#177)
   src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103);
                             ETag / If-None-Match → 304 for the polling tracking page (#161)
   src/lib/tracking/         link tokens (128-bit, SHA-256 stored, expire 7 days after the final status), delivery

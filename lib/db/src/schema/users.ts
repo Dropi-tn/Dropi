@@ -23,6 +23,9 @@ export const usersTable = pgTable(
     // from the request body. Nullable so that account deletion can anonymise it.
     phoneE164: text("phone_e164").unique("users_phone_e164_unique"),
     lang: text("lang").$type<UserLang>(),
+    // The account holder's name (#496), asked once: copied into each order's pickup so the
+    // courier knows whom to ask for. Null until given; cleared when the account is anonymised.
+    name: text("name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     // Set by account deletion (#165); a deleted user can no longer call the API.
@@ -37,6 +40,7 @@ export const usersTable = pgTable(
   (table) => [
     check("users_phone_e164_format", sql`${table.phoneE164} ~ '^\\+[1-9][0-9]{6,14}$'`),
     check("users_lang_check", sql`${table.lang} in ('fr', 'ar', 'en')`),
+    check("users_name_length", sql`${table.name} is null or char_length(btrim(${table.name})) between 1 and 120`),
   ],
 );
 

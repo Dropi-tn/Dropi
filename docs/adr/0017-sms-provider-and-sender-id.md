@@ -1,6 +1,6 @@
 # ADR 0017: SMS provider and sender ID for Tunisia
 
-Status: Accepted
+Status: Accepted; **amended by [ADR 0024](0024-zero-cost-pilot.md)** (2026-12-12): no automatic SMS in the pilot, senders share link and code themselves
 Date: 2026-12-08 (decision taken, recorded in #52 and #163; research 2026-12-07)
 Issue: #163 (decisions: #52; consumer: #164; outbox: #112)
 

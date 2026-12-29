@@ -15,6 +15,7 @@ Full version: [docs/engineering/workflow.md](../../docs/engineering/workflow.md)
 
 ## Coordination between agents and developers
 - One issue = one branch = one PR. Never push to someone else's branch or to `main` directly.
+- One assignee per issue: work only on issues assigned to you (or unassigned, after assigning yourself). Never add a second assignee; reassign instead.
 - Rebase on `main` before opening the PR; resolve conflicts by keeping both intents, never by deleting the other change.
 - Generated files (`lib/api-zod/src/generated`, `lib/api-client-react/src/generated`) and migrations are conflict hot spots: regenerate after rebasing instead of hand-merging; never edit or renumber a migration that is already on `main`.
 - If two open PRs change the same contract (OpenAPI path, table, shared module), the second one waits or coordinates in the issue.

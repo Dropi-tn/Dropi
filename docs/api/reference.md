@@ -306,6 +306,70 @@ Public. Slots of an active zone that start on `date` (a day in Africa/Tunis time
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/slots`
+
+One day's pickup slots with capacity and places booked (#469).
+
+Every zone, or one with `zone`, for a Tunis calendar day. `closed` = no place left for new bookings (capacity reached). Roles `ops`, `admin`.
+
+- Operation: `listOpsSlots` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `date` | query | string | yes | pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `zone` | query | string | no | pattern `^[a-z0-9-]{1,40}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The day's slots | [OpsSlotList](#opsslotlist) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/slots/generate`
+
+Create the standard pickup slots for the coming days (#469).
+
+Creates the missing standard slots (settings `pickup_windows`, `pickup_days`, `pickup_slot_capacity`; ADR 0025) for every open pilot zone, from today (Tunis) for `days` days (1 to 14, required so an empty request changes nothing). It also brings the pilot zones' future slots in line with the settings: a slot whose window is no longer standard is **removed** if no order or quote ever used it, else **closed** to new bookings (`closedAt`; its bookings stay), and an unbooked slot whose start is still standard gets the new end (**adjusted**). A standard slot is never changed otherwise (ops capacity changes stay). Idempotent: a repeat creates, closes and adjusts nothing. Audited (`slots.generate`). Roles `ops`, `admin`.
+
+- Operation: `generateSlots` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [GenerateSlotsInput](#generateslotsinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | How many slots were created, closed and adjusted | [GenerateSlotsResult](#generateslotsresult) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+
+### `PATCH /api/v1/ops/slots/{slotId}`
+
+Change a pickup slot's capacity, or close or reopen it (#469).
+
+`capacity` (never below the places booked: 409 `capacity_below_booked`) and/or `closed`. `closed: true` closes the slot to new bookings whatever its capacity, and a cancellation doesn't reopen it; `closed: false` reopens it. Audited (`slot.update`). Roles `ops`, `admin`.
+
+- Operation: `updateSlot` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `slotId` | path | string | yes | pattern `^[0-9]{1,15}$` |
+
+Request body (`application/json`, required): [UpdateSlotInput](#updateslotinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The slot | [OpsSlot](#opsslot) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/ops/price-tables`
 
 Price tables, newest first (#140).
@@ -435,6 +499,53 @@ Request body (`application/json`, required): [RevealContactInput](#revealcontact
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 429 | More than 60 reveals in an hour by one staff member (#104). `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/orders/{id}/pickup-fee`
+
+Record that the sender paid the delivery price at pickup (#464).
+
+For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited (`order.fee_collected`); posts the `fee_collected` ledger journal with the `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+
+- Operation: `recordPickupFee` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The order's cash state | [OrderCash](#ordercash) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 503 | The `pilot_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/orders/{id}/pickup-fee/reversal`
+
+Reverse a fee recorded at pickup by mistake (#464).
+
+Ops correction (E2): needs a `reason` code. It reverses the `fee_collected` ledger journal (with `courier_cash` on) and is audited (`order.fee_reversed`). If the delivery cash is already recorded, the fee is taken from it again. 409 `no_pickup_fee` or `already_remitted`. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+
+- Operation: `reversePickupFee` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [PickupFeeReversalInput](#pickupfeereversalinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The order's cash state | [OrderCash](#ordercash) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 503 | The `pilot_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
 
 ### `POST /api/v1/ops/orders/{id}/cash-collection`
 
@@ -581,6 +692,27 @@ Signals for a human to review, never automatic sanctions: an order with repeated
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/cash/orders`
+
+Cash-on-delivery orders delivered on a day, with their cash state (#449).
+
+The orders with cash on delivery delivered on one Tunis day (their latest `delivered` event), with what was recorded and paid (`OrderCash`), the courier and the delivery time; ordered by courier, then delivery time. For the console's cash page: what is still to record (`cashCollectedMillimes` null), recorded, or paid to the sender. Roles `ops`, `admin`; behind the `pilot_cash` setting.
+
+- Operation: `listCashOrders` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `date` | query | string | yes | The day in Tunis, YYYY-MM-DD.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The day's orders | [CashOrderDay](#cashorderday) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `pilot_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/ops/cash-report`
 
 Daily cash report per courier and per sender (#169).
@@ -602,6 +734,83 @@ Collections recorded on one day in Tunis time, grouped per courier and per sende
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 503 | The `pilot_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/cash/closes`
+
+Couriers' cash closes for a day (#180).
+
+Every courier holding cash at the end of the day (from the ledger, before that day's handover) or with a close for it, with the close: declared amount, whether it is confirmed, the expected amount and the discrepancy (expected minus counted; positive = cash missing). Roles `ops`, `admin`; behind the `courier_cash` setting.
+
+- Operation: `listCashCloses` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `date` | query | string | yes | The day in Tunis, YYYY-MM-DD (today or earlier).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The day's closes | [CashCloseDay](#cashcloseday) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `courier_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/cash/closes/{courierId}/{date}/declaration`
+
+Declare a courier's handed-over cash on their behalf (#180).
+
+For couriers without the app (pilot): ops declare the counted cash for the courier's day. Until confirmed, declaring again replaces it (409 `already_confirmed` afterwards). The declarer cannot confirm. Audited (`cash.close_declared`). Roles `ops`, `admin`; behind the `courier_cash` setting.
+
+- Operation: `declareCashClose` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `courierId` | path | string (uuid) | yes |  |
+| `date` | path | string | yes | The day in Tunis, YYYY-MM-DD (today or earlier).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [CashCountInput](#cashcountinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The close | [CashClose](#cashclose) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `courier_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/cash/closes/{courierId}/{date}/confirmation`
+
+Confirm a courier's close with a second count (#180).
+
+Dual confirmation: a second person (never the declarer, 409 `same_person`) counts again and sends the same amount (409 `counts_differ` otherwise; nothing declared: 409 `not_declared`). Fixes the expected amount (the courier's ledger balance up to that day) and the discrepancy, and posts the `cash_handover` journal. Final: confirming again with the same amount returns the same close; another amount answers 409 `already_confirmed`. A discrepancy is audited as `cash.close_discrepancy` and raises the error alert. A refused ledger posting answers 409 `ledger_day_closed`. Roles `ops`, `admin`; behind the `courier_cash` setting.
+
+- Operation: `confirmCashClose` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `courierId` | path | string (uuid) | yes |  |
+| `date` | path | string | yes | The day in Tunis, YYYY-MM-DD (today or earlier).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [CashCountInput](#cashcountinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The confirmed close | [CashClose](#cashclose) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `courier_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/ops/orders`
 
 All orders for the ops console, filtered, with masked contacts (#156).
@@ -614,6 +823,7 @@ Every customer's orders, most recently changed first (`updatedAt`, then `id`), f
 |---|---|---|---|---|
 | `status` | query | [OrderStatus](#orderstatus) | no |  |
 | `zone` | query | string | no | A zone code; matches orders picked up or delivered in that zone.; pattern `^[A-Za-z0-9_-]{1,40}$` |
+| `payer` | query | [OrderPayer](#orderpayer) | no | Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). |
 | `date` | query | string | no | A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
 | `updatedSince` | query | string (date-time) | no | Only orders changed at or after this time (the `asOf` of a previous list). |
 | `limit` | query | integer | no | Page size for cursor pagination (ADR 0006).; min `1`, max `100`, default `20` |
@@ -640,6 +850,30 @@ The active couriers of the ops-assisted pilot (#157), by name, for the assign ac
 | 200 | The active couriers, by name | [OpsCourierList](#opscourierlist) (`application/json`) |
 | 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/couriers/{courierId}/deactivation`
+
+Offboard a courier at once, ending their sessions, audited (#402).
+
+Takes the courier off duty immediately: the profile becomes inactive (no new assignment, and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed and every session of the courier's account is revoked, so the next request with an existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops must reassign, and the cash they hold is settled through the daily close (runbook §7). Repeating the call on an inactive courier changes nothing and answers the same shape with `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles `ops`, `admin`.
+
+- Operation: `deactivateCourier` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `courierId` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [DeactivateCourierInput](#deactivatecourierinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The courier is inactive and their sessions are revoked | [CourierDeactivation](#courierdeactivation) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
 ### `POST /api/v1/ops/orders/{id}/assignment`
@@ -671,7 +905,7 @@ Request body (`application/json`, required): [AssignCourierInput](#assigncourier
 
 Change an order's status on a courier's or customer's behalf, audited (#158).
 
-For the pilot, where couriers have no app: ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
 
 - Operation: `setOrderStatusAsOps` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -715,7 +949,7 @@ The signed-in user's addresses, newest first (#136).
 
 Save a new address (#136).
 
-The recipient phone is normalised to E.164 and must be a Tunisian number. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
+One of the caller's own addresses (ADR 0025 §3): it holds no contact. `recipientName` and `recipientPhone` are deprecated and ignored (accepted so older clients don't get a 400, never stored); the pickup contact is the account holder, and recipients are typed on each order. `zoneCode`, if given, must be an active zone from GET /v1/zones; without it the address is saved with `zoneCode: null` (not served yet). A user keeps at most 50 addresses (409 `conflict`).
 
 - Operation: `createAddress` · Tag: addresses · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -971,6 +1205,28 @@ Request body (`application/json`, required): [CancelOrderInput](#cancelorderinpu
 | 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/orders/{id}/share`
+
+Issue the recipient's tracking link and delivery code for the sender to share (ADR 0024).
+
+Zero-cost pilot (ADR 0024): no SMS is sent, so the sender forwards these to the recipient (WhatsApp `wa.me` link or copy). Each call issues a **new** tracking token and a **new** 6-digit delivery code: the previous code stops working and its attempt counter resets; earlier tracking links keep working. Allowed while the order is `booked`, `assigned`, `picked_up`, `in_transit` or `failed_attempt`; otherwise 409 `conflict` with `details.reason = not_shareable`. A code locked after 5 wrong tries is reset only by ops: 409 with `details.reason = delivery_code_locked`. Limited to 5 calls per order per day (429 `rate_limited`). No `Idempotency-Key`: a stored replay would keep the code in clear text; a retry simply issues a newer code. The response is shown once and never cached (`Cache-Control: no-store`); the code is stored only as a hash.
+
+- Operation: `shareOrder` · Tag: orders · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The new tracking token and delivery code | [OrderShare](#ordershare) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | More than 5 shares of this order today (`rate_limited`, with `Retry-After`) | [ApiError](#apierror) (`application/json`) |
+
 ### `POST /api/v1/orders/{id}/reschedule`
 
 Move one's own order to another pickup slot (#153).
@@ -1073,6 +1329,271 @@ The account, its roles, every address (deleted ones included until they are purg
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 429 | More than 5 exports in an hour. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/courier/shift/start`
+
+Start the signed-in courier's shift (#177).
+
+Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
+
+- Operation: `startCourierShift` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | The new shift | [CourierShift](#couriershift) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/courier/shift/end`
+
+End the signed-in courier's open shift (#177).
+
+409 `conflict` with `details.reason = no_open_shift` without an open shift. Role `courier`.
+
+- Operation: `endCourierShift` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The ended shift | [CourierShift](#couriershift) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/courier/jobs`
+
+The signed-in courier's current jobs and shift (#177).
+
+Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_transit`, `failed_attempt`), by pickup slot. A courier needs the full pickup and delivery details (names, phones, landmarks) to do the job, so they are not masked; they disappear from this list once the order is finished. Role `courier`.
+
+- Operation: `listCourierJobs` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The current jobs | [CourierJobList](#courierjoblist) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/courier/jobs/{id}/status`
+
+Record a pickup, departure, delivery, failed attempt or return (#177).
+
+Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
+
+- Operation: `setCourierJobStatus` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
+
+Request body (`application/json`, required): [CourierStatusInput](#courierstatusinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The job's new status and version, without contact details (the answer is kept with the Idempotency-Key for 48 hours); refetch `GET /v1/courier/jobs` for the details. | [CourierJobChange](#courierjobchange) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | The delivery code is locked after 5 wrong tries (`details.reason = delivery_code_locked`). | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/courier/jobs/{id}/pickup-fee`
+
+Record that the sender paid the delivery price at pickup (#464).
+
+The courier's own order with `payer = sender` (ADR 0025): the courier collected the delivery price from the sender. The amount is the order's price, computed by the server; there is no body. Once: a repeat returns the record. Any other courier's order answers 404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`; behind the `courier_cash` setting.
+
+- Operation: `recordCourierPickupFee` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The order's cash state | [OrderCash](#ordercash) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `courier_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/courier/jobs/{id}/cash-collection`
+
+Record the cash the courier collected for a delivered order (#180).
+
+The courier's own delivered order with cash on delivery (any other order answers 404; 409 `not_delivered`, `no_cod`). Once: the same amount again returns the record, another amount answers 409 `already_recorded` (ops correct it). Posts the `cod_collected` ledger journal (the courier now holds the cash; the fee is Dropi's; the rest is owed to the sender). Audited (`order.cash_collected`). Role `courier`; behind the `courier_cash` setting.
+
+- Operation: `recordCourierCashCollection` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
+
+Request body (`application/json`, required): [CourierCashCollectionInput](#couriercashcollectioninput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The order's cash state | [OrderCash](#ordercash) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `courier_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/courier/cash/close`
+
+Declare the cash handed over at the end of today (#180).
+
+The courier declares the cash they hand over for today (Tunis). Until a second person confirms it, declaring again replaces the amount; after that it answers 409 `already_confirmed` (the same amount returns the close). Audited (`cash.close_declared`). Role `courier`; behind the `courier_cash` setting.
+
+- Operation: `declareCourierCashClose` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | yes | Client-generated UUID; a replay returns the stored response (the app queues actions offline, |
+
+Request body (`application/json`, required): [CashCountInput](#cashcountinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The day's close | [CashClose](#cashclose) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `courier_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/support/orders/search`
+
+Find orders by phone number or order code, contacts masked (#185).
+
+Exactly one of `phone` (a Tunisian number in any usual form, or E.164: matches the customer's account, the sender and the recipient) or `code` (`DRP-…`). The phone number travels in the body, so request logs never hold it (as for tracking tokens). At most 50 orders, newest first; older ones are not returned (search by code to reach them). Names and phones are masked; the full details come only from the audited `contact-reveal`. Every search is audited (`support.order_search`: whether by phone or code and how many results, never the number). At most 60 searches per hour per staff member. Roles `support`, `admin`.
+
+- Operation: `searchSupportOrders` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+Request body (`application/json`, required): [SupportSearchInput](#supportsearchinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The matching orders | [SupportOrderSearch](#supportordersearch) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | More than 60 searches in an hour by one staff member. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/support/orders/{id}/events`
+
+An order's status timeline, for support (#185).
+
+Roles `support`, `admin`.
+
+- Operation: `listSupportOrderEvents` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The timeline, oldest first | [OrderEventList](#ordereventlist) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/support/orders/{id}/notes`
+
+Internal notes on an order, oldest first (#185).
+
+Staff only; never shown to customers or recipients. Roles `support`, `admin`.
+
+- Operation: `listOrderNotes` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The notes | [OrderNoteList](#ordernotelist) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/support/orders/{id}/notes`
+
+Add an internal note to an order (#185).
+
+Notes cannot be edited or deleted (write a new one to correct). Write the minimum personal data. Roles `support`, `admin`.
+
+- Operation: `addOrderNote` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+Request body (`application/json`, required): [OrderNoteInput](#ordernoteinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | The new note | [OrderNote](#ordernote) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/support/orders/{id}/sms-resend`
+
+Send the SMS of the order's current status again, audited (#185).
+
+Queues the message of the current status (booked, in transit, delivered, failed attempt, returned) for the `customer` or the `recipient` again, e.g. when they lost the tracking link. 409 `conflict` with `details.reason = no_sms_for_status` for other statuses. Audited (`order.sms_resend`). At most 3 per order and 30 per staff member per hour. Send an `Idempotency-Key` so a retried request never queues a second (paid) message. Sent only while the `sms` setting is on. Roles `support`, `admin`.
+
+- Operation: `resendOrderSms` · Tag: support · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [SmsResendInput](#smsresendinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 202 | The message is queued | [SmsResend](#smsresend) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | More than 3 resends for this order, or 30 by this staff member, in an hour. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
+
 ## Schemas
 
 ### AccountDeletion
@@ -1113,8 +1634,8 @@ The account, its roles, every address (deleted ones included until they are purg
 | `street` | string \| null | yes |  |
 | `pin` | [AddressPin](#addresspin) \| null | yes |  |
 | `zoneCode` | string \| null | yes | Served zone (GET /v1/zones), or null when not served yet. |
-| `recipientName` | string | yes |  |
-| `recipientPhoneE164` | string | yes | Recipient phone in E.164 (Tunisian number). |
+| `recipientName` | string \| null | yes | Set only on addresses saved before ADR 0025, when an address named its recipient; null on every address saved since (the API no longer writes it). Recipients are typed on each order. |
+| `recipientPhoneE164` | string \| null | yes | E.164 phone of an address saved before ADR 0025; null on every address saved since. |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 
@@ -1226,12 +1747,46 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 | `version` | integer | yes | The order version you read.; min `0` |
 | `reason` | string | no | Optional code, e.g. `changed_mind` (`customer_cancelled` if omitted).; pattern `^[a-z0-9_]{1,40}$` |
 
+### CashClose
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `courierId` | string (uuid) | yes |  |
+| `businessDate` | string | yes |  |
+| `declaredMillimes` | integer | yes |  |
+| `declaredAt` | string (date-time) | yes |  |
+| `declaredByRole` | `courier`, `staff` | yes |  |
+| `confirmed` | boolean | yes |  |
+| `confirmedAt` | string (date-time) \| null (date-time) | yes |  |
+| `expectedMillimes` | integer \| null | yes | What the ledger expected the courier to hand over; set at confirmation. |
+| `discrepancyMillimes` | integer \| null | yes | Expected minus counted; positive = cash missing. Set at confirmation. |
+
+### CashCloseDay
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `date` | string | yes |  |
+| `items` | object[] | yes |  |
+
 ### CashCollectionInput
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `amountMillimes` | integer | yes | Cash actually collected from the recipient, in millimes.; min `0`, max `10000000` |
 | `reason` | string | no | Required for a correction (a code, e.g. `courier_miscounted`).; pattern `^[a-z0-9_]{1,40}$` |
+
+### CashCountInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `countedMillimes` | integer | yes | The cash counted, in millimes.; min `0`, max `100000000` |
+
+### CashOrderDay
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `date` | string | yes |  |
+| `items` | object[] | yes |  |
 
 ### CashRemittanceInput
 
@@ -1256,6 +1811,8 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 | `onlinePayment` | boolean | yes | Card payment (Stripe) is offered. |
 | `shopCod` | boolean | yes | Shop cash-on-delivery flows are open. |
 | `liveMap` | boolean | yes | Live courier position on the tracking page. |
+| `courierApp` | boolean | yes | The courier Android app is open to couriers (#173). |
+| `courierCash` | boolean | yes | Cash is in the ledger (#180): couriers record the cash they collect and declare their daily handover in the app (#451). Off = those endpoints answer 503. |
 | `pilotCities` | string[] | yes | Zone or city codes open for booking. |
 | `supportPhone` | string \| null | yes | Support contact in E.164 (+216…), or null when none is configured. |
 | `supportWhatsapp` | boolean | yes | The support number also answers on WhatsApp. |
@@ -1285,6 +1842,74 @@ Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`
 
 Type: map of string.
 
+### CourierCashCollectionInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `amountMillimes` | integer | yes | Cash actually collected from the recipient, in millimes.; min `0`, max `10000000` |
+
+### CourierDeactivation
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `courierId` | string (uuid) | yes |  |
+| `active` | boolean | yes | Always `false` after this call. |
+| `alreadyInactive` | boolean | yes | The courier was already inactive; nothing changed. |
+| `roleRemoved` | boolean | yes | The linked account held the `courier` role, and it was removed. |
+| `sessionsRevoked` | boolean | yes | The linked account's sessions were revoked. `false` when the profile has no linked account or nothing changed. |
+| `openJobs` | integer | yes | Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.; min `0` |
+
+### CourierJob
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `publicCode` | string | yes |  |
+| `status` | [OrderStatus](#orderstatus) | yes |  |
+| `version` | integer | yes | min `0` |
+| `pickup` | [AddressSnapshot](#addresssnapshot) | yes |  |
+| `delivery` | [AddressSnapshot](#addresssnapshot) | yes |  |
+| `slot` | [OrderSlot](#orderslot) \| null | yes |  |
+| `size` | [ParcelSize](#parcelsize) | yes |  |
+| `codMillimes` | integer | yes | Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it. |
+| `needsDeliveryCode` | boolean | yes | Delivering needs the recipient's code. |
+| `payer` | [OrderPayer](#orderpayer) | yes |  |
+| `collectAtPickupMillimes` | integer | yes | Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
+| `collectAtDeliveryMillimes` | integer | yes | Cash to collect from the recipient at delivery, as one amount (ADR 0025). |
+| `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`). |
+
+### CourierJobChange
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `status` | [OrderStatus](#orderstatus) | yes |  |
+| `version` | integer | yes | min `0` |
+
+### CourierJobList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `shift` | [CourierShift](#couriershift) \| null | yes |  |
+| `items` | [CourierJob](#courierjob)[] | yes |  |
+
+### CourierShift
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `startedAt` | string (date-time) | yes |  |
+| `endedAt` | string (date-time) \| null (date-time) | yes |  |
+
+### CourierStatusInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `to` | `picked_up`, `in_transit`, `delivered`, `failed_attempt`, `returned` | yes |  |
+| `version` | integer | yes | min `0` |
+| `deliveryCode` | string | no | The recipient's 6-digit code, for `delivered`.; pattern `^[0-9]{6}$` |
+| `reason` | string | no | A code, required for `failed_attempt` and `returned` (e.g. `recipient_absent`).; pattern `^[a-z0-9_]{1,40}$` |
+
 ### CreateAddressInput
 
 | Field | Type | Required | Notes |
@@ -1297,19 +1922,21 @@ Type: map of string.
 | `street` | string \| null | no | max length `200` |
 | `pin` | [AddressPin](#addresspin) \| null | no |  |
 | `zoneCode` | string \| null | no | An active zone code from GET /v1/zones.; max length `40` |
-| `recipientName` | string | yes | min length `1`, max length `120` |
-| `recipientPhone` | string | yes | Tunisian number in any common form (`20 123 456`, `+216 20 123 456`, `00216 20123456`); stored and returned as E.164.; min length `8`, max length `30` |
+| `recipientName` | string \| null | no | Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.; max length `120` |
+| `recipientPhone` | string \| null | no | Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.; max length `30` |
 
 ### CreateOrderInput
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `quoteId` | string (uuid) | yes | An unexpired quote of the caller (POST /v1/quotes). |
-| `pickupAddressId` | string (uuid) | yes | One of the caller's addresses, in the quote's pickup zone. |
-| `deliveryAddressId` | string (uuid) | yes | One of the caller's addresses, in the quote's delivery zone. |
+| `pickupAddressId` | string (uuid) | yes | One of the caller's own addresses, in the quote's pickup zone. |
+| `dropoff` | [DropoffInput](#dropoffinput) | no |  |
+| `deliveryAddressId` | string (uuid) | no | Deprecated (ADR 0025): send `dropoff` instead. One of the caller's addresses with a contact, in the quote's delivery zone. Give exactly one of `dropoff` and `deliveryAddressId`. |
 | `slotId` | string | yes | A future pickup slot of the pickup zone (GET /v1/slots).; pattern `^[0-9]{1,15}$` |
 | `codMillimes` | integer | no | Cash the courier collects from the recipient for the sender (cash on delivery). 0 or absent = none.; min `0`, max `10000000` |
 | `termsVersion` | string | yes | The terms of service version (`termsVersion` of GET /v1/config, text at /terms) the customer accepted for this booking; stored on the order (#150). Another version answers 409 `terms_outdated`.; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
+| `payer` | [OrderPayer](#orderpayer) | no | Who pays the delivery (ADR 0025, #464). Absent = `sender`, for clients that don't ask yet. The price is the same either way. |
 
 ### CreatePriceTableInput
 
@@ -1327,7 +1954,29 @@ Type: map of string.
 | `deliveryAddressId` | string (uuid) | no | One of the user's addresses. Give this or `deliveryZoneCode`. |
 | `deliveryZoneCode` | string | no | pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | no | The parcel's weight bracket (#466). Optional for one release so clients built before weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg).; default `w2` |
 | `slotId` | string | no | A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.; pattern `^[0-9]{1,15}$` |
+
+### DeactivateCourierInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reason` | `left`, `suspected_fraud`, `other` | yes | Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`. |
+
+### DropoffInput
+
+The recipient's address, name and phone, typed for this order (ADR 0025). Copied into the order and never saved to the caller's addresses. Its zone is the quote's delivery zone (quote with `deliveryZoneCode`).
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `governorate` | string | yes | min length `1`, max length `60` |
+| `delegation` | string \| null | no | max length `100` |
+| `area` | string \| null | no | max length `100` |
+| `landmark` | string | yes | min length `1`, max length `200` |
+| `street` | string \| null | no | max length `200` |
+| `pin` | [AddressPin](#addresspin) \| null | no |  |
+| `recipientName` | string | yes | min length `1`, max length `120` |
+| `recipientPhone` | string | yes | Tunisian number in any common form; stored as E.164.; min length `8`, max length `30` |
 
 ### ErrorCode
 
@@ -1348,11 +1997,28 @@ Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_
 | `street` | string \| null | yes |  |
 | `lat` | number \| null | yes |  |
 | `lng` | number \| null | yes |  |
-| `recipientName` | string | yes |  |
-| `recipientPhoneE164` | string | yes |  |
+| `recipientName` | string \| null | yes | Null on addresses saved since ADR 0025 (a saved address holds no contact). |
+| `recipientPhoneE164` | string \| null | yes | Null on addresses saved since ADR 0025. |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 | `deletedAt` | string (date-time) \| null (date-time) | yes |  |
+
+### GenerateSlotsInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `days` | integer | yes | How many days from today (Tunis), for example 7.; min `1`, max `14` |
+
+### GenerateSlotsResult
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `created` | integer | yes |  |
+| `closed` | integer | yes | Future slots of the pilot zones whose window is no longer standard (settings changed) and that have bookings or a quote: closed to new bookings (`closedAt`), their bookings kept. |
+| `removed` | integer | yes | Future slots of windows no longer standard that no order or quote ever used, deleted. |
+| `adjusted` | integer | yes | Future unbooked slots whose start is still standard and whose end was moved to the new end. |
+| `zones` | integer | yes |  |
+| `days` | integer | yes |  |
 
 ### HealthStatus
 
@@ -1385,6 +2051,7 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `id` | string (uuid) | yes |  |
 | `phoneE164` | string \| null | yes | Verified phone number in E.164 (from Firebase Authentication). |
 | `lang` | [Lang](#lang) \| null | yes |  |
+| `name` | string \| null | yes | The account holder's name, given once (#496). Copied into each new order's pickup so the courier knows whom to ask for. Null until given. |
 | `roles` | [RoleGrant](#rolegrant)[] | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `staffMfa` | `not_required`, `satisfied`, `required` | yes | Staff MFA (#104). `not_required` for users without a staff role (ops, support, admin) or while the `staff_mfa_required` flag is off; `satisfied` when this session signed in with a second factor (TOTP); `required` when staff routes answer 403 `mfa_required` until the user enrols an authenticator app and signs in again with it. |
@@ -1418,10 +2085,13 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `delivery` | [MaskedAddress](#maskedaddress) | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `priceMillimes` | integer | yes |  |
 | `codMillimes` | integer | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
+| `payer` | [OrderPayer](#orderpayer) | yes |  |
+| `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone. |
 
 ### OpsOrderChange
 
@@ -1440,6 +2110,26 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `items` | [OpsOrder](#opsorder)[] | yes |  |
 | `nextCursor` | string \| null | yes |  |
 | `asOf` | string (date-time) | yes | Send as `updatedSince` on the next poll (already includes a safety overlap). |
+
+### OpsSlot
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `zoneCode` | string | yes |  |
+| `startsAt` | string (date-time) | yes |  |
+| `endsAt` | string (date-time) | yes |  |
+| `capacity` | integer | yes |  |
+| `booked` | integer | yes |  |
+| `closed` | boolean | yes | Closed by ops or by the generator (`closedAt` set); takes no new booking whatever its capacity. |
+| `closedAt` | string (date-time) \| null (date-time) | yes |  |
+| `full` | boolean | yes | Every place is booked (`booked >= capacity`). |
+
+### OpsSlotList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OpsSlot](#opsslot)[] | yes |  |
 
 ### OpsStatusInput
 
@@ -1463,10 +2153,14 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `delivery` | [AddressSnapshot](#addresssnapshot) | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `priceMillimes` | integer | yes | Delivery price in millimes, fixed at booking. |
 | `codMillimes` | integer | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
+| `payer` | [OrderPayer](#orderpayer) | yes |  |
+| `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. |
+| `pickupFeeMillimes` | integer | yes | What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 
 ### OrderCash
 
@@ -1482,6 +2176,10 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `dueToSenderMillimes` | integer \| null | yes | Collected minus fee; negative when the sender owes Dropi. |
 | `remittedAt` | string (date-time) \| null (date-time) | yes |  |
 | `remittanceRef` | string \| null | yes |  |
+| `payer` | [OrderPayer](#orderpayer) | yes |  |
+| `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (ADR 0025). |
+| `pickupFeeMillimes` | integer | yes | What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
+| `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded. Null = not recorded: the fee is then taken from the cash collected at delivery (`dueToSenderMillimes`). |
 
 ### OrderEvent
 
@@ -1506,6 +2204,40 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 |---|---|---|---|
 | `items` | [Order](#order)[] | yes |  |
 | `nextCursor` | string \| null | yes |  |
+
+### OrderNote
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `body` | string | yes |  |
+| `authorRole` | string | yes | The author's staff role (`support`, `ops`, `admin`); never their identity. |
+| `createdAt` | string (date-time) | yes |  |
+
+### OrderNoteInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `body` | string | yes | min length `1`, max length `1000` |
+
+### OrderNoteList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OrderNote](#ordernote)[] | yes |  |
+
+### OrderPayer
+
+Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.
+
+Type: `sender`, `recipient`.
+
+### OrderShare
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `trackingToken` | string | yes | Opaque token for the tracking page `/t/{trackingToken}` (the client builds the link on its own origin). |
+| `deliveryCode` | string | yes | The recipient gives it to the courier at the door. Shown once; Dropi keeps only its hash.; pattern `^[0-9]{6}$` |
 
 ### OrderSlot
 
@@ -1535,6 +2267,12 @@ Body of an `order.status_changed` delivery (ADR 0021). No personal data: read th
 
 Type: `small`, `medium`, `large`.
 
+### PickupFeeReversalInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reason` | string | yes | Why the fee is reversed (a code, e.g. `recorded_by_mistake`).; pattern `^[a-z0-9_]{1,40}$` |
+
 ### PriceCell
 
 | Field | Type | Required | Notes |
@@ -1542,6 +2280,7 @@ Type: `small`, `medium`, `large`.
 | `from` | string | yes | Pickup zone code.; pattern `^[a-z0-9-]{1,40}$` |
 | `to` | string | yes | Delivery zone code.; pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `amountMillimes` | integer | yes | Price in millimes (1 TND = 1000), integer.; min `0`, max `10000000` |
 
 ### PriceTable
@@ -1590,6 +2329,7 @@ Type: `draft`, `active`, `archived`.
 | `pickupAddressId` | string (uuid) \| null (uuid) | yes |  |
 | `deliveryAddressId` | string (uuid) \| null (uuid) | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `slotId` | string \| null | yes |  |
 | `lines` | [QuoteLine](#quoteline)[] | yes | Price breakdown; the lines add up to `totalMillimes`. |
 | `totalMillimes` | integer | yes | Total in millimes (1 TND = 1000).; min `0`, max `9007199254740991` |
@@ -1740,6 +2480,34 @@ Type: `orders:read`, `orders:write`, `webhooks:manage`.
 |---|---|---|---|
 | `items` | [Slot](#slot)[] | yes |  |
 
+### SmsResend
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `event` | `booked`, `in_transit`, `delivered`, `failed_attempt`, `returned` | yes |  |
+| `audience` | `customer`, `recipient` | yes |  |
+
+### SmsResendInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `audience` | `customer`, `recipient` | yes |  |
+
+### SupportOrderSearch
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OpsOrder](#opsorder)[] | yes | max items `50` |
+
+### SupportSearchInput
+
+Exactly one of `phone` or `code`.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `phone` | string | no | max length `20` |
+| `code` | string | no | pattern `^[A-Za-z0-9-]{6,20}$` |
+
 ### TrackedParcel
 
 | Field | Type | Required | Notes |
@@ -1753,6 +2521,7 @@ Type: `orders:read`, `orders:write`, `webhooks:manage`.
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
 | `timeline` | object[] | yes | Status changes, oldest first (no actors, no reasons). |
 | `updatedAt` | string (date-time) | yes |  |
+| `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (goods value plus the delivery price when the recipient pays it; ADR 0025). 0 = nothing to pay. Never split into parts. |
 
 ### TrackingLookupInput
 
@@ -1772,14 +2541,24 @@ Type: `orders:read`, `orders:write`, `webhooks:manage`.
 | `street` | string \| null | no | max length `200` |
 | `pin` | [AddressPin](#addresspin) \| null | no |  |
 | `zoneCode` | string \| null | no | max length `40` |
-| `recipientName` | string | no | min length `1`, max length `120` |
-| `recipientPhone` | string | no | min length `8`, max length `30` |
+| `recipientName` | string \| null | no | Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.; max length `120` |
+| `recipientPhone` | string \| null | no | Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.; max length `30` |
 
 ### UpdateMeInput
 
+Give at least one of `lang` and `name`.
+
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `lang` | [Lang](#lang) | yes |  |
+| `lang` | [Lang](#lang) | no |  |
+| `name` | string \| null | no | The account holder's name (#496); null clears it. Stored trimmed: 1–120 characters, with no control characters (newlines, tabs). `maxLength` 200 leaves room for surrounding spaces, which are removed.; max length `200` |
+
+### UpdateSlotInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `capacity` | integer | no | min `0`, max `10000` |
+| `closed` | boolean | no | true closes the slot to new bookings; false reopens it. |
 
 ### WaitlistSignupInput
 
@@ -1861,11 +2640,18 @@ Type: `order.status_changed`.
 |---|---|---|---|
 | `items` | [WebhookSubscription](#webhooksubscription)[] | yes |  |
 
+### WeightBracket
+
+Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.
+
+Type: `w2`, `w5`, `w10`, `w20`.
+
 ### Zone
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `code` | string | yes | Stable zone code (also used by the `pilotCities` setting). |
+| `governorates` | string[] | yes | The governorates the zone covers, by the French name addresses store ("Ariana"). A recipient typed on an order must be in one of them (#490); booking clients offer only the zones that cover the typed governorate. Empty = not checked yet. |
 | `name` | object | yes |  |
 
 ### ZoneList

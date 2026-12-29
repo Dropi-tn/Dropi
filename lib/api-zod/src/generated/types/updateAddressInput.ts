@@ -45,13 +45,17 @@ export interface UpdateAddressInput {
      */
   zoneCode?: string | null;
   /**
-     * @minLength 1
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 120
+     * @nullable
      */
-  recipientName?: string;
+  recipientName?: string | null;
   /**
-     * @minLength 8
+     * Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.
+     * @deprecated
      * @maxLength 30
+     * @nullable
      */
-  recipientPhone?: string;
+  recipientPhone?: string | null;
 }

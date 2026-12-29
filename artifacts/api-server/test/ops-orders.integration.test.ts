@@ -157,6 +157,18 @@ describe.skipIf(!hasDb)("ops orders list (#156)", () => {
     ]);
   });
 
+  it("shows who pays and the one amount due at delivery, and filters by payer (ADR 0025, #465)", async () => {
+    await q("update orders set payer = 'recipient', cod_millimes = 85000 where id = $1", [order.o2]);
+    const all = await list("ops", { zone: zone.a });
+    expect(all.body.items.map((o: { payer: string; amountDueMillimes: number }) => [o.payer, o.amountDueMillimes])).toEqual([
+      ["recipient", 92_000], // goods 85 + delivery 7, one total
+      ["sender", 0],
+    ]);
+    expect(ids((await list("ops", { zone: zone.a, payer: "recipient" })).body)).toEqual([order.o2]);
+    expect(ids((await list("ops", { zone: zone.a, payer: "sender" })).body)).toEqual([order.o1]);
+    expect(ids((await list("ops", { zone: zone.a, payer: "recipient", status: "booked" })).body)).toEqual([]);
+  });
+
   it("pages with a cursor and returns asOf with the polling overlap", async () => {
     const before = Date.now();
     const first = await list("ops", { zone: zone.a, limit: 1 });
@@ -192,6 +204,7 @@ describe.skipIf(!hasDb)("ops orders list (#156)", () => {
       [{ date: "20-12-2026" }, "date"],
       [{ updatedSince: "yesterday" }, "updatedSince"],
       [{ zone: "a b" }, "zone"],
+      [{ payer: "shop" }, "payer"],
       [{ limit: 0 }, "limit"],
       [{ cursor: "nope" }, "cursor"],
     ] as const) {

@@ -6,9 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AddressSnapshot } from './addressSnapshot';
+import type { OrderPayer } from './orderPayer';
 import type { OrderSlot } from './orderSlot';
 import type { OrderStatus } from './orderStatus';
 import type { ParcelSize } from './parcelSize';
+import type { WeightBracket } from './weightBracket';
 
 export interface Order {
   id: string;
@@ -23,9 +25,15 @@ export interface Order {
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** Delivery price in millimes, fixed at booking. */
   priceMillimes: number;
   codMillimes: number;
   createdAt: Date;
   updatedAt: Date;
+  payer: OrderPayer;
+  /** What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. */
+  amountDueMillimes: number;
+  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
+  pickupFeeMillimes: number;
 }

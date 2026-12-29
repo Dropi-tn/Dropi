@@ -59,11 +59,11 @@ catalog:
   '@lingui/react': ^6.12.0
   '@lingui/message-utils': ^6.12.0 # build-time ICU compiler (lib/i18n vite plugin)
   framer-motion: ^12.23.24
-  lucide-react: ^0.545.0
+  lucide-react: ^1.89.0
   # Must be this exact version because expo requires it
-  react: 19.3.1
+  react: 19.3.0
   # Must be this exact version because expo requires it
-  react-dom: 19.3.1
+  react-dom: 19.3.0
   react-hook-form: ^7.92.0
   tailwind-merge: ^3.7.3
   tailwindcss: ^4.3.5
@@ -92,6 +92,13 @@ overrides:
   # @firebase/firestore, with no patched 1.9.x. grpc-js keeps its API within 1.x, and it is
   # Node-only: the browser bundle never includes it (the web app does not use Firestore).
   "@firebase/firestore>@grpc/grpc-js": "^1.13.7"
+  # GHSA-rwwr-mcmf-whxp (plist <5.0.1, #518): expo > @expo/config-plugins > xcode > simple-plist
+  # pins plist ^3, with no patched 3.x. plist 5 is ESM-only; simple-plist's require() of it
+  # works on Node 22 (require(esm)). Build-time iOS tooling only: the courier app ships Android.
+  "simple-plist>plist": "^5.0.1"
+  # GHSA-9qhm-wq3j-j774 and GHSA-q5xr-2c22-5qfr (node-forge <1.5.0), pulled in by expo > @expo/cli.
+  # Build-time tooling only: it is not in the courier app bundle.
+  "node-forge@^1": "^1.5.0"
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"

@@ -8,6 +8,9 @@ import { zonesTable } from "./zones";
 // CHECK makes overbooking impossible even under concurrency:
 //   UPDATE slots SET booked = booked + 1 WHERE id = $1 AND booked < capacity
 // (0 rows updated = slot full). Lowering `capacity` below `booked` is refused too.
+// `closed_at` (#469 review): set when ops close the slot or the generator takes it out
+// of the standard windows. A closed slot takes no new booking whatever its capacity, so a
+// cancellation (booked - 1) can't reopen it. Reopening clears it.
 export const slotsTable = pgTable(
   "slots",
   {
@@ -19,6 +22,7 @@ export const slotsTable = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     capacity: integer("capacity").notNull(),
     booked: integer("booked").notNull().default(0),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

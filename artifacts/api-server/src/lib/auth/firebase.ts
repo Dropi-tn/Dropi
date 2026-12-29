@@ -13,7 +13,8 @@ import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 
 let app: App | undefined;
 
-function adminApp(): App {
+/** The shared Admin SDK app (also used by the email relay for Firestore, #226). */
+export function adminApp(): App {
   app ??= getApps()[0] ?? initializeApp();
   return app;
 }
