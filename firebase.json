@@ -77,7 +77,7 @@
         ]
       },
       {
-        "source": "/terms{,.html}",
+        "source": "/{terms,privacy}{,.html}",
         "headers": [
           {
             "key": "Cache-Control",

@@ -287,6 +287,8 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   // Confirm: the recipient's name, phone and landmark are shown before booking.
   await expect(page.getByText(new RegExp(`${RECIPIENT.name} · \\W*\\+216 98 765 432`))).toBeVisible(); // the phone is an LTR isolate
   await expect(page.getByText(RECIPIENT.landmark)).toBeVisible();
+  // The privacy notice is linked next to the terms, in the app's language (#84).
+  await expect(page.getByRole("link", { name: t("privacyLink") })).toHaveAttribute("href", `/privacy#${lang}`);
   // The weight is in the summary; the recipient's one total, never split; terms required; a double tap posts once.
   await expect(page.getByText(t("orderWeightW2"))).toBeVisible();
   await expect(amount("book.pay.recipient")).toContainText(/94[.,]500/);
