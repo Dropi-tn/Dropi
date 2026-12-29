@@ -65,10 +65,18 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await page.locator("#recipient-zoneCode").selectOption(south);
   await next.click();
 
-  // Size: the seeded route only prices small parcels (7.500 DT, from the server).
-  const small = page.getByRole("radio").nth(0);
+  // Weight, then size: the seeded route prices small parcels up to 2 kg (7.500 DT, from the server).
+  // Other sizes may be priced too: the ops price-table test activates a full grid on the same
+  // E2E zones in parallel projects (#467). An unpriced size being disabled is in book.spec.ts.
+  const weight = page
+    .getByRole("group", { name: t("book.weight.legend") })
+    .getByRole("radio")
+    .nth(0);
+  await weight.locator("xpath=ancestor::label[1]").click();
+  await expect(weight).toBeChecked();
+  const sizes = page.getByRole("group", { name: t("book.step.size") }).getByRole("radio");
+  const small = sizes.nth(0);
   await expect(page.getByText(/7[.,]500/)).toBeVisible();
-  await expect(page.getByRole("radio").nth(1)).toBeDisabled();
   await small.locator("xpath=ancestor::label[1]").click();
   await expect(small).toBeChecked();
   await next.click();

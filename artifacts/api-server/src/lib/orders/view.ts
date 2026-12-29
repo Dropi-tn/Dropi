@@ -22,6 +22,7 @@ export function toOrderView(order: Order, extra: Extra) {
     delivery: order.dropoff,
     slot: extra.slot ? { id: String(extra.slot.id), startsAt: extra.slot.startsAt, endsAt: extra.slot.endsAt } : null,
     size: order.size,
+    weightBracket: order.weightBracket,
     priceMillimes: order.priceMillimes,
     codMillimes: order.codMillimes,
     payer: order.payer,

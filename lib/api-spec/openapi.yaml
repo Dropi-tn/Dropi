@@ -1592,6 +1592,50 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/couriers/{courierId}/deactivation:
+    parameters:
+      - $ref: "#/components/parameters/CourierId"
+    post:
+      operationId: deactivateCourier
+      tags: [ops]
+      summary: Offboard a courier at once, ending their sessions, audited (#402)
+      description: >-
+        Takes the courier off duty immediately: the profile becomes inactive (no new assignment,
+        and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed
+        and every session of the courier's account is revoked, so the next request with an
+        existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open
+        jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops
+        must reassign, and the cash they hold is settled through the daily close (runbook §7).
+        Repeating the call on an inactive courier changes nothing and answers the same shape with
+        `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles
+        `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeactivateCourierInput"
+      responses:
+        "200":
+          description: The courier is inactive and their sessions are revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierDeactivation"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/ops/orders/{id}/assignment:
     parameters:
       - $ref: "#/components/parameters/OrderId"
@@ -3614,10 +3658,17 @@ components:
     ParcelSize:
       type: string
       enum: [small, medium, large]
+    WeightBracket:
+      type: string
+      enum: [w2, w5, w10, w20]
+      description: >-
+        Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to
+        10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and
+        quotes made before weight brackets existed read `w2`.
     PriceCell:
       type: object
       additionalProperties: false
-      required: [from, to, size, amountMillimes]
+      required: [from, to, size, weightBracket, amountMillimes]
       properties:
         from:
           type: string
@@ -3629,6 +3680,8 @@ components:
           pattern: "^[a-z0-9-]{1,40}$"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         amountMillimes:
           type: integer
           minimum: 0
@@ -3889,6 +3942,13 @@ components:
           pattern: "^[a-z0-9-]{1,40}$"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          allOf:
+            - $ref: "#/components/schemas/WeightBracket"
+          default: w2
+          description: >-
+            The parcel's weight bracket (#466). Optional for one release so clients built before
+            weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg).
         slotId:
           type: string
           pattern: "^[0-9]{1,15}$"
@@ -4348,7 +4408,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes, pickupFeeMillimes]
+        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, weightBracket, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes, pickupFeeMillimes]
       properties:
         id:
           type: string
@@ -4375,6 +4435,8 @@ components:
             - type: "null"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         priceMillimes:
           type: integer
           description: Delivery price in millimes, fixed at booking.
@@ -4457,7 +4519,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, weightBracket, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes]
       properties:
         id:
           type: string
@@ -4486,6 +4548,8 @@ components:
             - type: "null"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         priceMillimes:
           type: integer
         codMillimes:
@@ -4679,6 +4743,46 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OpsCourier"
+    DeactivateCourierInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [left, suspected_fraud, other]
+          description: >-
+            Why the courier is offboarded, as a code (no free text, so the audit log holds no
+            personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or
+            `other`.
+    CourierDeactivation:
+      type: object
+      additionalProperties: false
+      required: [courierId, active, alreadyInactive, roleRemoved, sessionsRevoked, openJobs]
+      properties:
+        courierId:
+          type: string
+          format: uuid
+        active:
+          type: boolean
+          description: Always `false` after this call.
+        alreadyInactive:
+          type: boolean
+          description: The courier was already inactive; nothing changed.
+        roleRemoved:
+          type: boolean
+          description: The linked account held the `courier` role, and it was removed.
+        sessionsRevoked:
+          type: boolean
+          description: >-
+            The linked account's sessions were revoked. `false` when the profile has no linked
+            account or nothing changed.
+        openJobs:
+          type: integer
+          minimum: 0
+          description: >-
+            Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`,
+            `failed_attempt`). Ops reassign them, or take them back with their cash.
     AssignCourierInput:
       type: object
       additionalProperties: false
@@ -4776,7 +4880,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, pickupZoneCode, deliveryZoneCode, pickupAddressId, deliveryAddressId, size, slotId, lines, totalMillimes, expiresAt, createdAt]
+        [id, pickupZoneCode, deliveryZoneCode, pickupAddressId, deliveryAddressId, size, weightBracket, slotId, lines, totalMillimes, expiresAt, createdAt]
       properties:
         id:
           type: string
@@ -4793,6 +4897,8 @@ components:
           format: uuid
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         slotId:
           type: [string, "null"]
         lines:
@@ -4888,13 +4994,15 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, size, totalMillimes, expiresAt, createdAt]
+            required: [id, size, weightBracket, totalMillimes, expiresAt, createdAt]
             properties:
               id:
                 type: string
                 format: uuid
               size:
                 $ref: "#/components/schemas/ParcelSize"
+              weightBracket:
+                $ref: "#/components/schemas/WeightBracket"
               totalMillimes:
                 type: integer
               expiresAt:
@@ -5232,6 +5340,13 @@ components:
         type: string
     PriceTableId:
       name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CourierId:
+      name: courierId
       in: path
       required: true
       schema:

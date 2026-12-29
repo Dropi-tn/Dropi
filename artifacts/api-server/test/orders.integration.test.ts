@@ -48,7 +48,7 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     const res = await request(app)
       .post("/api/v1/quotes")
       .set("Authorization", as(who))
-      .send({ pickupZoneCode: zone("a"), deliveryZoneCode: zone("b"), size: "small", ...body });
+      .send({ pickupZoneCode: zone("a"), deliveryZoneCode: zone("b"), size: "small", weightBracket: "w2", ...body });
     expect(res.status).toBe(201);
     return res.body.id as string;
   };
@@ -97,6 +97,10 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
         [tableId, zoneId[from], zoneId[to]],
       );
     }
+    await q(
+      "insert into prices (price_table_id, from_zone_id, to_zone_id, size, weight_bracket, amount_millimes) values ($1, $2, $3, 'small', 'w10', 10000)",
+      [tableId, zoneId.a, zoneId.b],
+    );
     const future = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
     for (const [name, z, starts, capacity] of [
       ["open", "a", future(24), 50],
@@ -149,6 +153,7 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
       pickupZoneCode: zone("a"),
       deliveryZoneCode: zone("b"),
       size: "small",
+      weightBracket: "w2",
       priceMillimes: 7000, // from the quote: the client's `priceMillimes` is not even accepted
       codMillimes: 45000,
       slot: { id: slot.open },
@@ -174,6 +179,18 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
     const stored = await q<{ dropoff: { landmark: string } }>("select dropoff from orders where id = $1", [res.body.id]);
     expect(stored.rows[0].dropoff.landmark).toBe("En face de la mosquée");
     await q("update addresses set landmark = 'En face de la mosquée' where id = $1", [address.aliceB]);
+  });
+
+  it("keeps the quote's weight bracket and price on the order (#466)", async () => {
+    const res = await book("alice", await order({ quoteId: await newQuote("alice", { weightBracket: "w10" }) }));
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ size: "small", weightBracket: "w10", priceMillimes: 10000 });
+    const { rows } = await q("select weight_bracket, price_millimes from orders where id = $1", [res.body.id]);
+    expect(rows[0]).toEqual({ weight_bracket: "w10", price_millimes: 10000 });
+    // A weight sent with the booking is ignored: it comes from the quote, like the price.
+    const sent = await book("alice", { ...(await order()), weightBracket: "w20" });
+    expect(sent.status).toBe(201);
+    expect(sent.body).toMatchObject({ weightBracket: "w2", priceMillimes: 7000 });
   });
 
   it("returns the same order for a retry with the same Idempotency-Key, and books a quote only once", async () => {

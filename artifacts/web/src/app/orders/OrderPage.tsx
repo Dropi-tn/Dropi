@@ -14,7 +14,7 @@ import { apiReason } from "../../shared/api";
 import { useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
 import { governorateMessage } from "../addresses/governorates";
-import { errorMessageId } from "../messages";
+import { errorMessageId, WEIGHT_LABEL } from "../messages";
 import { formatPhone } from "../phone";
 import { OrderActions } from "./OrderActions";
 import { ShareWithRecipient } from "./ShareWithRecipient";
@@ -114,6 +114,7 @@ function OrderDetail({
         <Row label={t("orderSize")}>
           {t(order.size === "small" ? "orderSizeSmall" : order.size === "medium" ? "orderSizeMedium" : "orderSizeLarge")}
         </Row>
+        <Row label={t("orderWeight")}>{t(WEIGHT_LABEL[order.weightBracket])}</Row>
         <Row label={t("orderPrice")}>{ltr(formatMillimes(order.priceMillimes, lang))}</Row>
         {/* One amount per person (ADR 0025): never "delivery" and "goods" apart. */}
         {order.pickupFeeMillimes > 0 && (
