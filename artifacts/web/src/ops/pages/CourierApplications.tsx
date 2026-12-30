@@ -104,7 +104,7 @@ export default function CourierApplicationsPage() {
                       <td className="px-4 py-3 text-end">
                         <Link
                           href={`/couriers/${a.id}`}
-                          className={buttonClass("secondary", "w-auto! px-4 py-2 whitespace-nowrap")}
+                          className={buttonClass("secondary", "w-auto px-4 py-2 whitespace-nowrap")}
                         >
                           {t(a.status === "submitted" ? "couriers.review" : "couriers.open")}
                           <span className="sr-only">, {a.nameMasked}</span>
