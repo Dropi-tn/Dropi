@@ -159,7 +159,10 @@ test("ops orders: live refresh updates rows in place, a stale change is explaine
   await expect(
     page.getByRole("row", { name: new RegExp(B.publicCode) }).getByText(m("orders.status.assigned"), { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("status")).toContainText(m("orders.changedCount", { n: 2 }));
+  // A plural message (#589): the app picks the form; Arabic uses its dual, with no digit.
+  await expect(page.getByRole("status")).toContainText(
+    { fr: "2 commandes modifiées", en: "2 orders changed", ar: "طلبين تبدّلو" }[lang],
+  );
 
   // Turning live off stops refreshing.
   await page.getByRole("checkbox", { name: m("orders.live") }).uncheck();

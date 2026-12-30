@@ -55,6 +55,11 @@ test("support: find an order by phone or code, read its history, reveal and note
   await expect(panel.getByRole("heading", { name: m("support.timeline") })).toBeVisible();
   await expect(panel.getByText(m("orders.status.booked"), { exact: true }).last()).toBeVisible();
   await expect(panel.getByText(m("support.shareHint"))).toBeVisible();
+  // One result in words, not "commande(s)"; the slot's end shows its time only (#589).
+  await expect(
+    page.getByText({ fr: "1 commande trouvée", en: "1 order found", ar: "لقينا طلب واحد" }[lang], { exact: true }),
+  ).toBeVisible();
+  await expect(panel.getByText(/\d{1,2}:\d{2} – \d{1,2}:\d{2}/)).toBeVisible();
 
   // Reveal the full contact, with a reason.
   await panel.getByRole("button", { name: m("support.reveal") }).click();
