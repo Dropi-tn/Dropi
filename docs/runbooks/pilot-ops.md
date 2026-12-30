@@ -36,7 +36,7 @@ The pilot is **ops-assisted** (decision #52 item 1): ops assign every order in t
 
 ## 3a. At pickup: size and weight check
 The sender chose the size and the weight bracket at booking, and the price follows them (ADR 0025 §4). The limits are on the cards (#508): small up to 30 × 20 × 10 cm, medium 40 × 30 × 20 cm, large 60 × 40 × 40 cm; weight up to 20 kg.
-1. Before taking the parcel, the courier asks the sender to open the order in the Dropi app and checks the parcel roughly against the size and weight shown there. The courier app and the console don't show the booked weight yet (#540); until they do, the sender's order page is the reference.
+1. Before taking the parcel, the courier checks it roughly against the booked size and weight bracket shown in the job (courier app, since #540; the console's order list shows them too). If in doubt, the sender's order page in the Dropi app shows the same booking.
 2. **It fits:** pick it up as usual.
 3. **Bigger or heavier than booked, still within `large` and 20 kg:** the courier doesn't pick it up and calls ops. Ops call the sender. The sender cancels and books again at the right size and weight (the price changes). Ops can also cancel before pickup from the console (*Actions*, with a reason). The courier waits only if the new booking is for the same window; otherwise the order goes to its new slot.
 4. **Above `large` or over 20 kg:** not accepted in the pilot. The courier doesn't pick it up; ops cancel the order with a reason and tell the sender.
