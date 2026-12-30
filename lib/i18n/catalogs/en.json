@@ -831,6 +831,7 @@
   "courier.detail.then": "Then deliver to",
   "courier.detail.attempts": "Delivery attempts: {made} of {max}",
   "courier.detail.collect.pickup": "Collect from the sender",
+  "courier.detail.call": "Call {phone}",
   "courier.detail.collect.delivery": "Collect from the recipient",
   "courier.detail.collect.return": "At hand-back, collect from the sender",
   "courier.detail.collect.ifReturned": "If returned, collect from the sender",

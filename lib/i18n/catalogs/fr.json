@@ -831,6 +831,7 @@
   "courier.detail.then": "Ensuite, livrer à",
   "courier.detail.attempts": "Tentatives de livraison : {made} sur {max}",
   "courier.detail.collect.pickup": "À encaisser auprès de l’expéditeur",
+  "courier.detail.call": "Appeler le {phone}",
   "courier.detail.collect.delivery": "À encaisser auprès du destinataire",
   "courier.detail.collect.return": "À la remise, à encaisser auprès de l’expéditeur",
   "courier.detail.collect.ifReturned": "En cas de retour, à encaisser auprès de l’expéditeur",

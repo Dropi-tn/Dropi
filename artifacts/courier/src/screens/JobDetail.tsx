@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react";
 import { useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { CourierStatusInput } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
+import { formatDateTime, formatMillimes, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
 import { useLang } from "../i18n";
 import { amountsFor, areaOf, nextMove, nextStep, SIZE_DIMS, type Collect } from "../jobs/logic";
 import {
@@ -110,6 +110,9 @@ export function JobDetail({
     size: i18n._(`courier.parcel.${job.size}`, { dims: ltr(SIZE_DIMS[job.size]) }),
     weight: i18n._(`courier.parcel.${job.weightBracket}`),
   });
+  // Readable, and one tap opens the dialer: couriers call from the road (#582).
+  const digits = nationalDigits(stop.recipientPhoneE164);
+  const phoneShown = digits ? formatPhone(digits) : stop.recipientPhoneE164;
   const address = [stop.landmark, stop.street, stop.area, stop.delegation, stop.governorate].filter(Boolean).join(", ");
   const attempts =
     job.maxDeliveryAttempts != null && (job.deliveryAttempts ?? 0) > 0
@@ -157,7 +160,11 @@ export function JobDetail({
         <Card>
           <Text style={s.label}>{i18n._(step === "pickUp" ? "courier.jobs.pickup" : "courier.jobs.delivery")}</Text>
           <Text style={s.name}>{stop.recipientName}</Text>
-          <Text style={s.text}>{ltr(stop.recipientPhoneE164)}</Text>
+          <Button
+            variant="secondary"
+            label={i18n._("courier.detail.call", { phone: ltr(phoneShown) })}
+            onPress={() => void Linking.openURL(`tel:${stop.recipientPhoneE164}`)}
+          />
           <Text style={s.text}>{address}</Text>
           {job.slot ? (
             <Text style={s.text}>
