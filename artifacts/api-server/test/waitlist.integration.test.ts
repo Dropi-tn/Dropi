@@ -44,6 +44,17 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
     expect(await rows()).toEqual([{ email: "sami@exemple.tn", tag: "waitlist", first_name: null, monthly_orders: "over-100" }]);
   });
 
+  it("never replaces a first name already given, but fills an empty one (#118)", async () => {
+    await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist" }).expect(201);
+    await request(app).post("/api/waitlist").send({ email: "sami@exemple.tn", tag: "waitlist", firstName: "Sami" }).expect(201);
+    // Anyone can submit any address: a later request with another name answers the same, changes nothing.
+    await request(app)
+      .post("/api/waitlist")
+      .send({ email: "sami@exemple.tn", tag: "waitlist", firstName: "Mallory" })
+      .expect(201);
+    expect((await rows()).map((r) => r.first_name)).toEqual(["Sami"]);
+  });
+
   it("keeps separate rows for the same email under different tags", async () => {
     await request(app).post("/api/waitlist").send({ email: "lina@exemple.tn", tag: "waitlist" }).expect(201);
     await request(app)
