@@ -109,10 +109,11 @@ describe.skipIf(!hasDb)("shop statements and payouts (#192)", () => {
       // The same amount the payout check uses.
       expect(await payouts.owedToShop(dbModule.db, owedShop)).toBe(7_000);
     }
-    const names = (await request(app).get("/api/v1/ops/shops").set("Authorization", as("ops"))).body.items.map(
-      (s: { name: string }) => s.name,
+    // By name in the database's collation (not JavaScript's), then id.
+    const ids = (await request(app).get("/api/v1/ops/shops").set("Authorization", as("ops"))).body.items.map(
+      (s: { id: string }) => s.id,
     );
-    expect(names).toEqual([...names].sort((x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0)));
+    expect(ids).toEqual((await q<{ id: string }>("select id from shops order by name, id")).rows.map((r) => r.id));
     expect((await request(app).get("/api/v1/ops/shops").set("Authorization", as("sender"))).status).toBe(403);
     expect((await request(app).get("/api/v1/ops/shops")).status).toBe(401);
   });
