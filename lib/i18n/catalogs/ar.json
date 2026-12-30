@@ -106,6 +106,7 @@
   "app.book.recipient.summary": "اللي باش ياخذو",
   "app.book.recipient.zoneHint": "منطقة Dropi الأقرب لعنوان اللي باش ياخذو. السوم يتبدّل حسبها.",
   "app.book.recipient.zonePick": "اختار منطقة",
+  "app.book.size.dims": "لين {dims} سم",
   "app.book.size.largeHint": "فاليزة كابين",
   "app.book.size.mediumHint": "كرتونة صبّاط",
   "app.book.size.smallHint": "كرتونة تليفون",

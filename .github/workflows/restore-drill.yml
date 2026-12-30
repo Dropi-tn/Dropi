@@ -1,0 +1,98 @@
+name: Quarterly restore drill
+
+# Measures a real recovery into Neon (#184), once a quarter and after any major Postgres
+# upgrade: infra/restore-drill.sh restores production (A) at a point in time and (B) from
+# the newest nightly dump into two new Neon branches named restore-drill-*, checks them,
+# writes RTO/RPO to the run summary and always deletes both branches. Production data is
+# only read. Record the result in docs/runbooks/backup.md (Quarterly restore drill).
+#
+# Least privilege: its own GitHub Environment `restore-drill` (main only) holds a
+# **project-scoped** Neon API key, and impersonates the read-only `dropi-db-restore-check`
+# service account to download the dump (roles/storage.objectViewer on the backup bucket).
+# The dump holds personal data: never uploaded as an artifact or logged; only counts are
+# printed. Run by hand: Actions -> Quarterly restore drill -> Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      target_time:
+        description: "Point in time to restore (UTC, e.g. 2026-12-12T09:00:00Z). Empty: one hour ago."
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: db-restore-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    name: Restore into Neon branches
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: restore-drill
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BUCKET: ${{ vars.BACKUP_BUCKET }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      NEON_PARENT_BRANCH: ${{ vars.NEON_PARENT_BRANCH }}
+      NEON_DATABASE: ${{ vars.NEON_DATABASE }}
+      NEON_ROLE: ${{ vars.NEON_ROLE }}
+    steps:
+      - name: Check configuration
+        env:
+          HAS_KEY: ${{ secrets.NEON_API_KEY != '' }}
+        run: |
+          [[ -n "$BUCKET" && -n "$NEON_PROJECT_ID" && "$HAS_KEY" == "true" ]] \
+            || { echo "::error::The restore-drill Environment needs BACKUP_BUCKET, NEON_PROJECT_ID and the NEON_API_KEY secret (docs/runbooks/backup.md)"; exit 1; }
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_RESTORE_CHECK_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+
+      # Same download as restore-check.yml (kept inline: each workflow runs on its own).
+      - name: Download the newest dump
+        id: dump
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/drill"
+          curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" \
+            "https://storage.googleapis.com/storage/v1/b/$BUCKET/o?maxResults=1000&fields=items(name,timeCreated,size)" \
+            > "$RUNNER_TEMP/drill/list.json"
+          read -r name created < <(jq -r '[.items // [] | .[] | select(.name | endswith(".dump"))] | max_by(.timeCreated) // empty | "\(.name) \(.timeCreated)"' "$RUNNER_TEMP/drill/list.json")
+          [[ -n "${name:-}" ]] || { echo "::error::No dump in gs://$BUCKET"; exit 1; }
+          curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" -o "$RUNNER_TEMP/drill/dropi.dump" \
+            "https://storage.googleapis.com/storage/v1/b/$BUCKET/o/$(jq -rn --arg n "$name" '$n|@uri')?alt=media"
+          echo "created=$created" >> "$GITHUB_OUTPUT"
+          echo "Newest dump: gs://$BUCKET/$name (created $created, $(stat -c %s "$RUNNER_TEMP/drill/dropi.dump") bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Restore drill
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          TARGET_TIME: ${{ inputs.target_time }}
+          DUMP_CREATED: ${{ steps.dump.outputs.created }}
+        run: |
+          [[ -n "$TARGET_TIME" ]] || unset TARGET_TIME
+          [[ -n "$NEON_PARENT_BRANCH" ]] || unset NEON_PARENT_BRANCH
+          [[ -n "$NEON_DATABASE" ]] || unset NEON_DATABASE
+          [[ -n "$NEON_ROLE" ]] || unset NEON_ROLE
+          DUMP="$RUNNER_TEMP/drill/dropi.dump" bash infra/restore-drill.sh
+
+      - name: Remove the local dump
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/drill"
