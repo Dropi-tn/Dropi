@@ -6,7 +6,9 @@ import { db, emailUnsubscribeTokensTable, waitlistSignupsTable } from "@workspac
 // 256-bit token, the credential (no sign-in). `email_unsubscribe_tokens` keeps only its
 // SHA-256. The token itself is in the outbox payload (link and headers) until the relay hands
 // the email over, which then removes it; the Firestore `mail` document keeps it until its
-// 7-day TTL, since it is what the provider sends.
+// 7-day TTL, since it is what the provider sends. An email never handed over (suppressed,
+// unsubscribed, invalid payload, out of attempts) keeps it in its outbox row until that row is
+// deleted (outbox retention); such a link only unsubscribes.
 //
 // Two URLs carry it:
 // - the page `/u/<token>`, in the email body. It shows a button and calls

@@ -25,7 +25,14 @@ export {
   type EmailDeliverySyncOptions,
   type EmailDeliverySyncResult,
 } from "./delivery";
-export { unsubscribe, unsubscribeStatus, publicOrigin, UNSUBSCRIBE_TOKEN, type UnsubscribeStatus } from "./unsubscribe";
+export {
+  unsubscribe,
+  unsubscribeStatus,
+  publicOrigin,
+  tokenSha256,
+  UNSUBSCRIBE_TOKEN,
+  type UnsubscribeStatus,
+} from "./unsubscribe";
 
 // Email enqueue (#226, ADR 0011). A producer calls `enqueueEmail()` inside the
 // transaction of the business change, so the email exists if and only if the change
