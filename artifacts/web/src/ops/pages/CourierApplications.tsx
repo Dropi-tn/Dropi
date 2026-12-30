@@ -14,6 +14,9 @@ import { errorText } from "../errors";
 // /ops/couriers (#176, ADR 0019): the queue of courier applications, oldest first, with the
 // applicant masked (#104). Opening one shows the full details and documents (audited).
 
+// `relative`: keeps the sr-only texts inside the scroll box (as on the orders page, #569).
+const TABLE_BOX = "relative overflow-x-auto rounded-xl border border-line bg-white";
+
 export default function CourierApplicationsPage() {
   const t = useOpsT();
   const { lang } = useLang();
@@ -51,8 +54,7 @@ export default function CourierApplicationsPage() {
         ) : items.length === 0 ? (
           <EmptyState>{t(status === "submitted" ? "couriers.emptyQueue" : "couriers.empty")}</EmptyState>
         ) : (
-          {/* `relative`: keeps the sr-only texts inside the scroll box (as on the orders page, #569). */}
-          <div className="relative overflow-x-auto rounded-xl border border-line bg-white">
+          <div className={TABLE_BOX}>
             <table className="w-full min-w-[46rem] text-sm">
               <thead className="text-muted">
                 <tr>
@@ -83,10 +85,10 @@ export default function CourierApplicationsPage() {
                     <tr key={a.id} className="border-t border-line align-middle">
                       <th scope="row" className="px-4 py-3 text-start font-bold">
                         {a.nameMasked}
-                        <span className="block font-normal text-muted">{ltr(a.phoneMasked)}</span>
+                        <span className="block font-normal whitespace-nowrap text-muted">{ltr(a.phoneMasked)}</span>
                       </th>
                       <td className="px-4 py-3">{t(`couriers.vehicles.${a.vehicle}`)}</td>
-                      <td className="px-4 py-3">{a.zoneCode ? ltr(a.zoneCode) : t("couriers.noZone")}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">{a.zoneCode ? ltr(a.zoneCode) : t("couriers.noZone")}</td>
                       <td className="px-4 py-3">
                         {missing.length === 0 ? (
                           t("couriers.documentsComplete")
