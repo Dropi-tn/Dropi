@@ -272,6 +272,7 @@
   "app.orderNotFound": "We can’t find this order.",
   "app.orderPickup": "From",
   "app.orderPrice": "Delivery fee",
+  "app.orderRecipient": "For {name}",
   "app.orderReturnFee": "Return fee (paid when the parcel comes back)",
   "app.orderRoute": "{from} {arrow} {to}",
   "app.orderSize": "Size",

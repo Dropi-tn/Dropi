@@ -272,6 +272,7 @@
   "app.orderNotFound": "الطلب هذا ما لقيناهوش.",
   "app.orderPickup": "منين",
   "app.orderPrice": "معلوم التوصيل",
+  "app.orderRecipient": "لـ {name}",
   "app.orderReturnFee": "معلوم الرجوع (يتخلّص كي يرجعلك الكولي)",
   "app.orderRoute": "{from} {arrow} {to}",
   "app.orderSize": "القياس",

@@ -272,6 +272,7 @@
   "app.orderNotFound": "Cette commande est introuvable.",
   "app.orderPickup": "Départ",
   "app.orderPrice": "Frais de livraison",
+  "app.orderRecipient": "Pour {name}",
   "app.orderReturnFee": "Frais de retour (à payer au retour du colis)",
   "app.orderRoute": "{from} {arrow} {to}",
   "app.orderSize": "Taille",

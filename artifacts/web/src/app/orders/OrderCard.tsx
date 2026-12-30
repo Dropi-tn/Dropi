@@ -1,12 +1,12 @@
 import type { Order } from "@workspace/api-client-react";
-import { formatDateTime, ltr } from "@workspace/i18n";
+import { formatDateTime, isolate, ltr } from "@workspace/i18n";
 import { cardClass, ChevronIcon } from "@workspace/ui";
 import { Link } from "wouter";
 import { useLang, useT } from "../../shared/i18n";
 import { useRouteLabel } from "./list";
 import { StatusChip } from "./StatusChip";
 
-/** One order as a tappable card (a list item): code, status, route and pickup slot. */
+/** One order as a tappable card (a list item): code, status, recipient, route and pickup slot. */
 export function OrderCard({ order, headingLevel = 2 }: { order: Order; headingLevel?: 2 | 3 }) {
   const t = useT();
   const { lang } = useLang();
@@ -22,6 +22,8 @@ export function OrderCard({ order, headingLevel = 2 }: { order: Order; headingLe
             </Heading>
             <StatusChip status={order.status} />
           </div>
+          {/* Who it is for: orders on the same route and slot differ only by a random code (#620). */}
+          <p className="font-bold wrap-anywhere">{t("orderRecipient", { name: isolate(order.delivery.recipientName) })}</p>
           <p>{useRouteLabel(order)}</p>
           <p className="text-sm text-muted">
             {order.slot
