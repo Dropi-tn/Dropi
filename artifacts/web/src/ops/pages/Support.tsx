@@ -183,7 +183,9 @@ function OrderPanel({ order }: { order: OpsOrder }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []); // keyboard and screen-reader users land on the order
 
-  const when = (iso: string) => ltr(formatDateTime(new Date(iso), lang, { dateStyle: "short", timeStyle: "short" }));
+  const whenRaw = (iso: string) => formatDateTime(new Date(iso), lang, { dateStyle: "short", timeStyle: "short" });
+  const timeRaw = (iso: string) => formatDateTime(new Date(iso), lang, { timeStyle: "short" });
+  const when = (iso: string) => ltr(whenRaw(iso));
   return (
     <section aria-labelledby="support-order" className="space-y-6 rounded-2xl border border-line bg-white p-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -202,7 +204,10 @@ function OrderPanel({ order }: { order: OpsOrder }) {
           {order.delivery.recipientName} · {ltr(order.delivery.recipientPhone)}
           <span className="block text-muted">{[order.delivery.area, order.delivery.governorate].filter(Boolean).join(", ")}</span>
         </Field>
-        <Field label={t("support.slot")}>{order.slot ? `${when(order.slot.startsAt)} – ${when(order.slot.endsAt)}` : "—"}</Field>
+        {/* A slot never spans days: the end shows its time only (#589). */}
+        <Field label={t("support.slot")}>
+          {order.slot ? ltr(`${whenRaw(order.slot.startsAt)} – ${timeRaw(order.slot.endsAt)}`) : "—"}
+        </Field>
         <Field label={t("support.cod")}>
           {order.amountDueMillimes > 0 ? ltr(formatMillimes(order.amountDueMillimes, lang)) : "—"}
         </Field>
