@@ -6,12 +6,15 @@ import { cx } from "./cx";
 // from theme.css. Add a component here only when an app needs it.
 
 type ButtonVariant = "primary" | "secondary" | "link";
+// Tailwind's order in the stylesheet, not the order in `class`, decides between two classes for the
+// same property. `[:where(&)]:` gives a base class no specificity, so a caller's `w-auto`, `px-6` or
+// `text-coral` always wins, without `!` (#600).
+const FILLED =
+  "inline-flex min-h-11 [:where(&)]:w-full cursor-pointer items-center justify-center gap-3 rounded-full [:where(&)]:px-5 [:where(&)]:py-3.5 font-bold transition disabled:cursor-wait disabled:opacity-70";
 const BUTTON: Record<ButtonVariant, string> = {
-  primary:
-    "inline-flex w-full cursor-pointer items-center justify-center gap-3 rounded-full bg-green px-5 py-3.5 font-bold text-paper transition hover:bg-green-dark disabled:cursor-wait disabled:opacity-70",
-  secondary:
-    "inline-flex w-full cursor-pointer items-center justify-center gap-3 rounded-full border border-line bg-white px-5 py-3.5 font-bold text-ink transition hover:border-green disabled:cursor-wait disabled:opacity-70",
-  link: "cursor-pointer font-bold text-green underline underline-offset-4 disabled:cursor-default disabled:text-muted disabled:no-underline",
+  primary: `${FILLED} bg-green [:where(&)]:text-paper hover:bg-green-dark`,
+  secondary: `${FILLED} border [:where(&)]:border-line bg-white [:where(&)]:text-ink hover:border-green`,
+  link: "cursor-pointer font-bold [:where(&)]:text-green underline underline-offset-4 disabled:cursor-default disabled:text-muted disabled:no-underline",
 };
 
 export function buttonClass(variant: ButtonVariant = "primary", className?: string): string {
