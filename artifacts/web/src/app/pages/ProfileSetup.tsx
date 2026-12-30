@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useT } from "../../shared/i18n";
 import { NameSection } from "../account/NameSection";
 import { AddressForm } from "../addresses/AddressFormPage";
+import { formatPhone, ltr } from "../phone";
 
 /**
  * Once, at first sign-in while booking is open (#562): the courier needs the sender's name and
@@ -10,7 +11,16 @@ import { AddressForm } from "../addresses/AddressFormPage";
  * home. The name first, then the address; each step saves on its own, and the home replaces
  * this screen as soon as both exist (the queries it reads are refreshed by the saves).
  */
-export function ProfileSetup({ needsName, needsAddress }: { needsName: boolean; needsAddress: boolean }) {
+export function ProfileSetup({
+  needsName,
+  needsAddress,
+  phone,
+}: {
+  needsName: boolean;
+  needsAddress: boolean;
+  /** The verified number, so the new user sees which account they just created. */
+  phone?: string | null;
+}) {
   const t = useT();
   // The step count is fixed when the screen opens, so "Step 2 of 2" stays right after step 1.
   const [total] = useState(() => Number(needsName) + Number(needsAddress));
@@ -20,6 +30,9 @@ export function ProfileSetup({ needsName, needsAddress }: { needsName: boolean; 
       <header className="space-y-2">
         <PageTitle>{t("setup.title")}</PageTitle>
         <p className="text-muted">{t("setup.intro")}</p>
+        {phone && (
+          <p className="text-sm text-muted">{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>
+        )}
       </header>
       {total > 1 && (
         <div className="space-y-2">

@@ -110,7 +110,7 @@ function SignedIn() {
       if (needsName || needsAddress) {
         return (
           <Suspense fallback={<Loading>{t("loading")}</Loading>}>
-            <ProfileSetup needsName={needsName} needsAddress={needsAddress} />
+            <ProfileSetup needsName={needsName} needsAddress={needsAddress} phone={phone} />
           </Suspense>
         );
       }
