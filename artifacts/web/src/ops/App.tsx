@@ -21,6 +21,7 @@ const SupportPage = lazy(() => import("./pages/Support"));
 const CashPage = lazy(() => import("./pages/Cash"));
 const SlotsPage = lazy(() => import("./pages/Slots"));
 const CourierApplicationsPage = lazy(() => import("./pages/CourierApplications"));
+const AnomaliesPage = lazy(() => import("./pages/Anomalies"));
 const CourierApplicationPage = lazy(() => import("./pages/CourierApplication"));
 const TodayPage = lazy(() => import("./pages/Today"));
 
@@ -44,6 +45,7 @@ export function OpsApp() {
                     <Route path="/slots" component={SlotsPage} />
                     <Route path="/couriers" component={CourierApplicationsPage} />
                     <Route path="/couriers/:id" component={CourierApplicationPage} />
+                    <Route path="/anomalies" component={AnomaliesPage} />
                     <Route component={NotFound} />
                   </Switch>
                 </Suspense>

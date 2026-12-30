@@ -168,7 +168,7 @@ export function OrderActions({ order }: { order: Order }) {
                   disabled={!changes[kind]}
                   aria-describedby="order-change-why"
                   onClick={() => start(kind)}
-                  className={buttonClass("secondary", cx("disabled:cursor-not-allowed!", kind === "cancel" && "text-coral!"))}
+                  className={buttonClass("secondary", cx("disabled:cursor-not-allowed!", kind === "cancel" && "text-coral"))}
                 >
                   {t(`orderChange.${kind}`)}
                 </button>
@@ -192,7 +192,7 @@ export function OrderActions({ order }: { order: Order }) {
               disabled={change.isPending}
               aria-busy={change.isPending}
               onClick={() => submit({ kind: "cancel" })}
-              className={buttonClass("secondary", "text-coral!")}
+              className={buttonClass("secondary", "text-coral")}
             >
               {t(change.isPending ? "orderChange.cancelling" : "orderChange.cancelConfirm")}
             </button>

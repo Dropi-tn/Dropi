@@ -654,13 +654,9 @@ export function BookPage() {
 
       <div className="flex gap-3 border-t border-line pt-4">
         {idx > 0 && (
-          // Back takes its own width, the main action the rest: with `w-full` on both (`cx` doesn't merge, hence `w-auto!`), Back won the
+          // Back takes its own width, the main action the rest: with `w-full` on both, Back won the
           // flex row and squeezed Confirm onto two lines (#572).
-          <button
-            type="button"
-            onClick={() => back(STEPS[idx - 1])}
-            className={buttonClass("secondary", "w-auto! shrink-0 px-6")}
-          >
+          <button type="button" onClick={() => back(STEPS[idx - 1])} className={buttonClass("secondary", "w-auto shrink-0 px-6")}>
             {t("book.back")}
           </button>
         )}
