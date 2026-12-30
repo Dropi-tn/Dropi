@@ -10,6 +10,7 @@ import {
   BackIcon,
   CashIcon,
   CloseIcon,
+  CouriersIcon,
   MenuIcon,
   OrdersIcon,
   PriceTablesIcon,
@@ -28,6 +29,7 @@ const PAGES: Record<ConsolePage, { href: string; label: OpsMessageId; Icon: Comp
   orders: { href: "/orders", label: "navOrders", Icon: OrdersIcon },
   slots: { href: "/slots", label: "navSlots", Icon: SlotsIcon },
   cash: { href: "/cash", label: "navCash", Icon: CashIcon },
+  couriers: { href: "/couriers", label: "navCouriers", Icon: CouriersIcon },
   support: { href: "/support", label: "navSupport", Icon: SupportIcon },
   priceTables: { href: "/price-tables", label: "navPriceTables", Icon: PriceTablesIcon },
 };
