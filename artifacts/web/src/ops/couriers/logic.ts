@@ -1,5 +1,6 @@
 import type {
   CourierApplicationRejectionReason,
+  DeactivateCourierInputReason,
   CourierApplicationStatus,
   CourierDocument,
   CourierDocumentType,
@@ -38,3 +39,6 @@ export function statusFromSearch(search: string): CourierApplicationStatus {
   const value = new URLSearchParams(search).get("status");
   return (APPLICATION_STATUSES as readonly string[]).includes(value ?? "") ? (value as CourierApplicationStatus) : "submitted";
 }
+
+/** Why a courier is offboarded (#601): the API's codes, never free text (audit log). */
+export const DEACTIVATION_REASONS: readonly DeactivateCourierInputReason[] = ["left", "suspected_fraud", "other"];
