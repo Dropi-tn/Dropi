@@ -198,7 +198,6 @@
     .proof-head{display:flex;align-items:end;justify-content:space-between;gap:28px}
     .quote-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:46px}
     .quote-card{background:#f7f4ec;border-radius:3px 22px 22px 22px;padding:30px;min-height:190px;display:flex;flex-direction:column;justify-content:flex-start;gap:12px}
-    .quote-mark{font-family:var(--serif);font-size:58px;line-height:.7;color:var(--coral)}
     .quote-placeholder{font-size:16px;font-weight:600;line-height:1.55;letter-spacing:0;color:var(--green);margin:0}
     .quote-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
     .waitlist{background:var(--lime);padding:100px clamp(24px,8.3vw,132px);position:relative;overflow:hidden}
@@ -368,7 +367,7 @@
       <div class="steps-grid">
         <article class="step"><div class="step-top"><span class="step-number">01</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5h16v13H4zM8 6.5V4h8v2.5M7.5 11h9m-9 4h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><h3 data-i18n="step1Title">Préparez votre envoi</h3><p data-i18n="step1Text">Indiquez les adresses de retrait et de livraison, puis choisissez le créneau qui vous convient.</p></article>
         <article class="step"><div class="step-top"><span class="step-number">02</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 15h11V6H3v9Zm11-5h4l3 3v2h-7v-5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7" cy="17" r="2" fill="#f4f0e7" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="17" r="2" fill="#f4f0e7" stroke="currentColor" stroke-width="1.6"/></svg></span></div><h3 data-i18n="step2Title">Remettez-le à votre porte</h3><p data-i18n="step2Text">Un coursier passe à l’adresse prévue. Vous lui confiez votre colis, tout simplement.</p></article>
-        <article class="step"><div class="step-top"><span class="step-number">03</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 7h17v12h-17zM3.5 11h17M7 15h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3.5v4m-2-2 2 2 2-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><h3 data-i18n="step3Title">Réglez et suivez comme vous voulez</h3><p data-i18n="step3Text">Payez dans l’application ou en espèces, puis suivez la livraison en direct.</p></article>
+        <article class="step"><div class="step-top"><span class="step-number">03</span><span class="step-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 7h17v12h-17zM3.5 11h17M7 15h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3.5v4m-2-2 2 2 2-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><h3 data-i18n="step3Title">Réglez en espèces, suivez chaque étape</h3><p data-i18n="step3Text">Payez en espèces, au retrait ou à la livraison, puis suivez chaque étape de votre colis.</p></article>
       </div>
     </section>
     <!-- The three [data-calculator-entry] elements stay hidden in the markup: src/calculator.ts reveals them once
@@ -401,8 +400,8 @@
     <section class="proof" aria-labelledby="proof-title">
       <div class="proof-head"><div><p class="section-kicker" data-i18n="proofKicker">Avant le lancement</p><h2 class="section-title" id="proof-title" data-i18n="proofTitle">On construit Dropi avec vous.</h2></div></div>
       <div class="quote-grid">
-        <article class="quote-card"><span class="quote-mark" aria-hidden="true">“</span><p class="quote-placeholder" data-i18n="quoteAhmed">« Pouvoir choisir l’heure du retrait depuis chez moi, ça simplifierait vraiment mes envois. »</p><span class="quote-label">Ahmed Seddik Bouchiba</span></article>
-        <article class="quote-card"><span class="quote-mark" aria-hidden="true">“</span><p class="quote-placeholder" data-i18n="quoteKais">« Pour mes commandes, un retrait prévu à l’avance et un prix clair changeraient tout. »</p><span class="quote-label">Kais Oueriemmi</span></article>
+        <article class="quote-card"><span class="quote-label" data-i18n="promiseLabel">Ce que nous construisons</span><p class="quote-placeholder" data-i18n="promise1">Choisir l’heure du retrait depuis chez vous, sans vous déplacer.</p></article>
+        <article class="quote-card"><span class="quote-label" data-i18n="promiseLabel">Ce que nous construisons</span><p class="quote-placeholder" data-i18n="promise2">Un retrait prévu à l’avance, et le prix affiché avant de réserver.</p></article>
       </div>
     </section>
     <section class="waitlist" id="waitlist" aria-labelledby="waitlist-title">
