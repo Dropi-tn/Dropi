@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
+import { openConsolePage } from "./console";
 import { catalogs, message, signIn, uidOf } from "./session";
 import { E2E_ZONES, grantRole, hasDatabase, seedZones } from "./staff";
 
@@ -26,11 +27,9 @@ test("ops console: edit and activate a price table", async ({ page, lang, pageEr
   // The customer home links staff to the console (roles are read from the API on each request).
   await page.reload();
   await page.getByRole("link", { name: catalogs[lang]["app.opsConsole"] }).click();
-  await expect(page).toHaveURL(/\/ops\/orders/); // the console opens on orders (#159)
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: m("navPriceTables") })
-    .click();
+  await expect(page).toHaveURL(/\/ops\/$/); // the console opens on Today
+  await expect(page.getByRole("heading", { level: 1, name: m("today.title") })).toBeVisible();
+  await openConsolePage(page, lang, "navPriceTables");
   await expect(page).toHaveURL(/\/ops\/price-tables$/);
   await expect(page.getByRole("heading", { level: 1, name: m("priceTablesTitle") })).toBeVisible();
 

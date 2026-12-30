@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { openConsolePage } from "./console";
 import { message, signIn, uidOf } from "./session";
 import { deliverForCash, grantRole, hasDatabase, seedOpsOrder } from "./staff";
 
@@ -30,7 +31,7 @@ test("cash: record, correct with a reason, pay the sender, read the day", async 
   await page.waitForTimeout(Math.max(0, flagSetAt + FLAGS_TTL_MS + 2_000 - Date.now()));
 
   await page.goto("/ops/orders");
-  await page.getByRole("link", { name: m("navCash") }).click();
+  await openConsolePage(page, lang, "navCash");
   await expect(page).toHaveURL(/\/ops\/cash/);
   await expect(page.getByRole("heading", { level: 1, name: m("cash.title") })).toBeVisible();
   const row = page.getByRole("listitem", { name: code });

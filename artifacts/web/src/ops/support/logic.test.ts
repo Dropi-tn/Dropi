@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { consoleAreas, canOpenOpsConsole } from "../../shared/roles";
-import { readSupportSearch } from "./logic";
+import { readSupportHandoff, readSupportSearch, supportHandoff } from "./logic";
 
 describe("readSupportSearch (#186)", () => {
   it("sends codes (they have letters) upper-cased", () => {
@@ -23,5 +23,18 @@ describe("console areas by role", () => {
     expect(consoleAreas(me("ops"))).toEqual({ ops: true, support: false });
     expect(consoleAreas(me("admin"))).toEqual({ ops: true, support: true });
     expect(canOpenOpsConsole(me("customer", "courier"))).toBe(false);
+  });
+});
+
+describe("support handoff (Today search box)", () => {
+  it("round-trips the text through history state, trimmed", () => {
+    expect(readSupportHandoff(supportHandoff("  DRP-7K3M9Q "))).toBe("DRP-7K3M9Q");
+  });
+  it("ignores anything else", () => {
+    expect(readSupportHandoff(null)).toBeNull();
+    expect(readSupportHandoff("DRP-7K3M9Q")).toBeNull();
+    expect(readSupportHandoff({ supportQuery: 42 })).toBeNull();
+    expect(readSupportHandoff({ supportQuery: "   " })).toBeNull();
+    expect(readSupportHandoff({ supportQuery: "x".repeat(65) })).toBeNull();
   });
 });
