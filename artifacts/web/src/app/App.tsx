@@ -1,3 +1,4 @@
+import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
@@ -85,7 +86,12 @@ const NAV: ReadonlyArray<{ href: string; label: MessageId; Icon: typeof HomeIcon
 function useShowNav(): boolean {
   const { user } = useAuth();
   const config = useClientConfig();
-  return Boolean(user?.phoneNumber) && config?.booking === true;
+  const verified = Boolean(user?.phoneNumber);
+  // Only once /v1/me answered: no tab bar flashing while the account is provisioned, or
+  // for a suspended or revoked account that is about to be signed out (review #532).
+  // Same query key as Home, so this adds no request there.
+  const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), enabled: verified } });
+  return verified && Boolean(me.data) && config?.booking === true;
 }
 
 function Shell({ children }: { children: ReactNode }) {
@@ -96,7 +102,7 @@ function Shell({ children }: { children: ReactNode }) {
   // The booking flow keeps its own bottom button in thumb reach: no tab bar there.
   const showTabBar = showNav && !path.startsWith("/book");
   // Lists read better wider on tablets and desktops; forms keep a reading width.
-  const wide = path === "/" || path.startsWith("/orders");
+  const wide = path === "/" || path === "/orders"; // the order detail keeps the reading width
   const width = cx("mx-auto w-full max-w-md", wide && "md:max-w-2xl");
   return (
     <>
