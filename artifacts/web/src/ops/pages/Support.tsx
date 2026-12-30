@@ -18,7 +18,7 @@ import { useLang, useOpsT, type OpsMessageId } from "../../shared/i18n";
 import { errorText } from "../errors";
 import { OrderStatusBadge, STATUS_LABEL } from "../orders/StatusBadge";
 import { RevealContactDialog } from "../support/RevealContactDialog";
-import { readSupportSearch } from "../support/logic";
+import { readSupportHandoff, readSupportSearch } from "../support/logic";
 
 // Support console (#186, epic #25): a caller gives an order code or a phone number; the
 // agent finds the order, reads its timeline, reveals a contact only when needed (audited,
@@ -56,9 +56,8 @@ export default function SupportPage() {
   const search = useMutation({ mutationFn: (input: SupportSearchInput) => searchSupportOrders(input) });
   const results = search.data?.items;
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const input = readSupportSearch(text);
+  function run(query: string) {
+    const input = readSupportSearch(query);
     setInvalid(input === null);
     if (!input) return;
     setSelected(null);
@@ -68,6 +67,26 @@ export default function SupportPage() {
       },
     });
   }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    run(text);
+  }
+
+  // A search started on the Today page arrives in history state (never in the URL): fill
+  // the box and run it once, then forget it so a reload does not search again.
+  const handedOff = useRef(false);
+  useEffect(() => {
+    if (handedOff.current) return;
+    handedOff.current = true;
+    const query = readSupportHandoff(window.history.state);
+    if (!query) return;
+    window.history.replaceState(null, "");
+    setText(query);
+    run(query);
+    // Runs once on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="space-y-6">

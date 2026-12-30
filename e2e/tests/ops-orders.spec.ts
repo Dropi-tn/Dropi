@@ -23,9 +23,9 @@ test("ops orders: find, assign, then record pickup to delivery", async ({ page, 
   const phone = await signIn(page, lang);
   grantRole(await uidOf(phone), "ops");
 
-  // The console opens on orders; filter on the seeded day and zone through the URL.
+  // The console opens on Today; filter orders on the seeded day and zone through the URL.
   await page.goto("/ops/");
-  await expect(page).toHaveURL(/\/ops\/orders/);
+  await expect(page.getByRole("heading", { level: 1, name: m("today.title") })).toBeVisible();
   await page.goto(`/ops/orders?date=${day}&zone=e2e-nord`);
   await expect(page.getByRole("heading", { level: 1, name: m("orders.title") })).toBeVisible();
   const row = page.getByRole("row", { name: new RegExp(code) });
