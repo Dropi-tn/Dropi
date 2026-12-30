@@ -16,6 +16,7 @@ import {
   FINAL_STATUSES,
   nextDelayMs,
   PROBLEM_STATUSES,
+  showsPickupSlot,
   showsCodeHint,
   statusKey,
   stepReached,
@@ -280,10 +281,10 @@ function parcelView(parcel: TrackedParcel): HTMLElement {
           h("p", {}, t("codeBody")),
         )
       : null,
-    parcel.slot
+    parcel.slot && showsPickupSlot(parcel.status)
       ? h(
           "p",
-          {},
+          { "data-pickup-slot": "" },
           h("span", { class: "font-bold" }, t("slot")),
           " ",
           t("slotRange", {

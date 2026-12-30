@@ -80,6 +80,8 @@ test("tracking: status, progress, code hint, contact; token in the body; polling
   // The initials are isolated: in Arabic their final period stays with them (#570).
   await expect(page.getByText("DRP-7K2M9Q").locator("..")).toContainText("\u2068A. B.\u2069");
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.inTransit"));
+  // The parcel has left: no pickup time, which would read like a delivery time (#576).
+  await expect(page.locator("[data-pickup-slot]")).toHaveCount(0);
   await expect(page.getByText(message(lang, "t.courier", { name: "Sami" }))).toBeVisible();
   await expect(page.getByRole("heading", { name: message(lang, "t.codeTitle") })).toBeVisible();
   // One line, one amount (ADR 0025): goods and delivery are never shown apart.
@@ -131,6 +133,13 @@ test("tracking: no amount when the recipient has nothing to pay", async ({ page,
   await chooseLang(page, lang);
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.inTransit"));
   await expect(page.locator("[data-to-pay]")).toHaveCount(0);
+});
+
+test("tracking: before pickup, the pickup time is shown (#576)", async ({ page, lang, pageErrors: _ }) => {
+  await stubTracking(page, [{ status: 200, body: parcel("booked") }]);
+  await page.goto(`/t/${TOKEN}`);
+  await chooseLang(page, lang);
+  await expect(page.locator("[data-pickup-slot]")).toContainText(message(lang, "t.slot"));
 });
 
 test("tracking: unknown or expired link", async ({ page, lang, pageErrors: _ }) => {
