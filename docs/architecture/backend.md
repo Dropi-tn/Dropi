@@ -71,7 +71,11 @@ artifacts/api-server/
                             held until committed) and creates mail/<outboxId>-<createdAt ms> in Firestore (create-only,
                             ALREADY_EXISTS = done, 10 s deadline per call), backoff on errors; producers call
                             relayEnqueuedEmails() after their commit; scheduled `outboxSweep` every 30 min retries the rest
-                            (ADR 0011 amendment), behind the `email` flag
+                            (ADR 0011 amendment), behind the `email` flag. templates.ts reads the template folder
+                            `email-templates/` (#227) into `mail_templates` documents (subject, html, text, partial);
+                            render.ts renders them as Trigger Email does (tests and sync only, Handlebars is a dev dep)
+  src/cli/sync-email-templates.ts  copies `email-templates/` into Firestore `mail_templates` from the deploy job when
+                            EMAIL_EXTENSION=on (#227): create or update by name, never delete, no write when unchanged
   src/routes/v1/support.ts  /v1/support/*: search by phone or code (masked), timeline, internal notes, SMS resend (#185)
   src/lib/support/          searchOrders (phone expression indexes, migration 0025), listNotes/addNote, resendSms (audited)
   src/routes/v1/courier.ts  /v1/courier/*: the courier app's shifts, jobs and status changes, role courier (#177)

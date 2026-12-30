@@ -284,7 +284,7 @@ Console steps for the Owner, once the courier app ships to testers ([artifacts/c
 | | | `roles/cloudfunctions.admin` | create/update functions; the CLI checks `cloudfunctions.functions.setIamPolicy` for HTTPS functions |
 | | | `roles/run.admin` | 2nd-gen functions are Cloud Run services; making `api` publicly invokable sets Run IAM |
 | | | `roles/artifactregistry.admin` | function images; `--force` sets the image cleanup policy |
-| | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules`, #224). Storage rules are not deployed: no Firebase Storage bucket exists (ADR 0019 §5 amendment). No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
+| | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules`, #224). Storage rules are not deployed: no Firebase Storage bucket exists (ADR 0019 §5 amendment). No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role. The email template sync (#227) will need `roles/datastore.user`: not granted yet, see [Email templates](#email-templates-227) |
 | | | `roles/cloudscheduler.admin` | create, update and delete the Cloud Scheduler job of each scheduled function (`onSchedule`, #114). The job calls the function with an OIDC token of `dropi-api-runtime`, which the deployer may already act as |
 | | | `roles/secretmanager.admin` **on secret `DATABASE_URL` only** | the CLI verifies/grants the runtime SA's access on every deploy |
 | | | `roles/firebaseextensions.admin` | install, update and remove the Trigger Email instance listed in `firebase.json` (`--only …,extensions`, #225). The extension's own service account, function and role (`datastore.user`) are created by the Firebase Extensions service agent, not by the deployer |
@@ -418,7 +418,9 @@ API and data. See §10 to enable them safely with a dev project.
    9. **smoke test the live URL** (read-only): page, SPA fallback, `/api/healthz`,
       `/api/readyz` (a real `SELECT 1` on Neon), validation of `POST /api/waitlist` (400),
       and the PDF endpoint
-   10. job summary: environment, project, commit, URL, status, rollback hint
+   10. when `EMAIL_EXTENSION=on`: **sync the email templates** (`src/cli/sync-email-templates.ts`, #227) into
+       Firestore `mail_templates` ([below](#email-templates-227))
+   11. job summary: environment, project, commit, URL, status, rollback hint
    10. **if the smoke test failed** (#70): a separate job, the only one with `issues: write`,
        opens an issue *"Smoke test failed after deploying production <sha>"* with the run URL,
        commit, failing checks and the rollback command (`infra/report-smoke-failure.sh`). A rerun
@@ -470,6 +472,11 @@ Turning it on (once, after #117 gives a Brevo account and a verified sender):
 2. **Repository admin:** in Environment `production`, set `EMAIL_SMTP_LOGIN`, `EMAIL_FROM`, optionally `EMAIL_REPLY_TO`, then `EMAIL_EXTENSION=on` (§5).
 3. **Deployer:** run *Deploy — production*. The deploy log shows the extension instance created; then check the Cloud Run service name `ext-firestore-send-email-processqueue` matches the log exclusion (bootstrap `EMAIL_EXTENSION_SERVICE`).
 4. **Test:** with the `email` runtime flag still off, write one test document to `mail` (`to` = a team inbox, `message.subject`/`message.text`) in the console and check it arrives and gets `delivery.state = SUCCESS`; then delete it. Turn the `email` flag on only after that (ADR 0024: low-stakes mail first).
+
+#### Email templates (#227)
+The templates Trigger Email renders live in [`artifacts/api-server/email-templates/`](../artifacts/api-server/email-templates/README.md) (Handlebars, one per locale: `waitlist_confirm_fr`, `_ar`, `_en`, plus the `layout` partial). When `EMAIL_EXTENSION=on`, the deploy job runs `src/cli/sync-email-templates.ts` after the smoke test: it renders every template with its sample data (a broken template fails the step), then creates or updates each `mail_templates/<name>` document. It **never deletes** a document (queued mail may still name a template the repo dropped) and doesn't write a document that is already identical, so re-running a deploy is a no-op. A rollback deploy syncs the older commit's templates (older commits without the script are skipped). The step prints template names and counts only. Preview locally with `--dry-run` (needs ADC for the project; it writes nothing).
+
+**Permission (follow-up, not yet granted):** writing documents needs a Firestore data role on the deployer, `roles/datastore.user`, which it doesn't have today (§4: its only Firestore role is `firebaserules.admin`). Until an Owner adds it to `DEPLOYER_PROJECT_ROLES` in `infra/bootstrap.sh` and re-runs bootstrap, the sync step fails with *Permission denied on Firestore mail_templates* once `EMAIL_EXTENSION=on`. Do this before step 2 of *Turning it on*. Least-privilege note: `datastore.user` lets the deployer read and write every Firestore document, which today means only the email queue (`mail`, 7-day TTL, personal data) and `mail_templates`; IAM conditions can't narrow it to one collection.
 
 Rotating the SMTP key: add a new secret version (command above) and redeploy. **Rollback / turning it off:** set the `email` flag off first (the relay stops writing `mail`). To remove the extension, set `"extensions": {}` in `firebase.json` in a PR (keep the key: the CLI only deploys targets whose key is present, so deleting it would skip extensions and leave Trigger Email installed) and deploy with `EMAIL_EXTENSION=on` once (the `--force` deploy then uninstalls it), then set it to `off`. Setting `EMAIL_EXTENSION=off` alone leaves the installed instance running unchanged.
 

@@ -295,6 +295,7 @@ jobs:
                 if [[ -n "$EMAIL_REPLY_TO" ]]; then printf 'DEFAULT_REPLY_TO=%s\n' "$EMAIL_REPLY_TO"; fi
               } >"$params"
               only="$only,extensions"
+              echo "email=on" >>"$GITHUB_OUTPUT"
               echo "Trigger Email is deployed with this release ($params written)."
               ;;
             *)
@@ -328,6 +329,23 @@ jobs:
         env:
           URL: ${{ steps.meta.outputs.url }}
         run: bash infra/smoke-test.sh "$URL" 240 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+
+      - name: Sync email templates to Firestore mail_templates (#227)
+        # Copies artifacts/api-server/email-templates/ into `mail_templates`, which Trigger Email
+        # renders (ADR 0011 §3): create or update by template name, never delete (queued mail
+        # may still name an old template), no write when unchanged. Only with EMAIL_EXTENSION=on,
+        # and after the smoke test so a sync failure never hides the release's own result.
+        # Credentials: the deployer's ADC from the WIF step; it needs a Firestore data role
+        # (docs/firebase-deployment.md §4). Prints template names and counts only.
+        if: steps.targets.outputs.email == 'on'
+        env:
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          if [[ ! -f artifacts/api-server/src/cli/sync-email-templates.ts ]]; then
+            echo "::notice::This commit predates email templates as code (#227); mail_templates left unchanged."
+            exit 0
+          fi
+          pnpm --filter @workspace/api-server exec tsx src/cli/sync-email-templates.ts
 
       # For the smoke-failure-issue job (#70): outcome and the failing checks only
       # (the smoke log holds URLs and statuses, never secrets).
