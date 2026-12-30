@@ -102,7 +102,7 @@ The relay that already writes `mail/<id>` sends the email through Brevo's SMTP r
 - Email has one fewer moving part, and one pattern (outbox → provider adapter) for SMS, email and webhooks.
 - The `api` function opens SMTP connections, so request latency grows by the send time when a producer sends email (about 1–2 seconds, bounded by the deadline above).
 - After C, Firestore has no use. Its database, rules, TTL policy and the runtime account's `roles/datastore.user` stay until a follow-up issue removes them (expand, then contract). They cost nothing while idle.
-- ADR 0011 would be amended: §1 (flow, delivery outcome), §2 (Firestore minimisation, TTL, log exclusion), §3 (template storage), §4 (Firestore IAM) and §5 (migration) no longer apply. ADR 0018 stays: same provider, sender and domain plan. Its consequence "the SMTP credential becomes the extension's secret parameter" becomes "a function secret".
+- ADR 0011 would be amended: §1 (flow, delivery outcome), §2 (Firestore minimisation, TTL, log exclusion), §3 (template storage: templates live in `artifacts/api-server/src/lib/email/templates/` and are rendered in process, #227 / PR #551; no `mail_templates` sync), §4 (Firestore IAM) and §5 (migration) no longer apply. ADR 0018 stays: same provider, sender and domain plan. Its consequence "the SMTP credential becomes the extension's secret parameter" becomes "a function secret".
 - The retention register (#85) loses the Firestore `mail` entry and the extension error logs.
 - Asynchronous bounces (Brevo webhooks after acceptance) stay out of scope, as in #509; they remain #231.
 - If C is rejected, B keeps all of ADR 0011 and the work of #509 and #510 as they are.
