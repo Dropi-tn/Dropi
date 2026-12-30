@@ -4353,9 +4353,10 @@ export const listOpsCourierApplications = async (params?: ListOpsCourierApplicat
 
 
 export const getListOpsCourierApplicationsQueryKey = (params?: ListOpsCourierApplicationsParams,) => {
-    return [
+    const queryKey = [
     `/api/v1/ops/courier-applications`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>;
     }
 
 
@@ -4374,7 +4375,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpsCourierApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpsCourierApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> }
 }
 
 export type ListOpsCourierApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listOpsCourierApplications>>>
@@ -4394,7 +4395,7 @@ export function useListOpsCourierApplications<TData = Awaited<ReturnType<typeof 
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> }
 /**
  * The review queue: applications oldest first (default `status=submitted`), with the name and phone masked (#104) and the document types uploaded so far. The full details are in GET …/{id} (audited). Roles `ops`, `admin`.
  * @summary Courier applications to review, oldest first (#176)
@@ -4408,7 +4409,7 @@ export function useListOpsCourierApplications<TData = Awaited<ReturnType<typeof 
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> }
 /**
  * The review queue: applications oldest first (default `status=submitted`), with the name and phone masked (#104) and the document types uploaded so far. The full details are in GET …/{id} (audited). Roles `ops`, `admin`.
  * @summary Courier applications to review, oldest first (#176)
@@ -4416,7 +4417,7 @@ export function useListOpsCourierApplications<TData = Awaited<ReturnType<typeof 
 export function useListOpsCourierApplications<TData = Awaited<ReturnType<typeof listOpsCourierApplications>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
  params?: ListOpsCourierApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCourierApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> }
 /**
  * The review queue: applications oldest first (default `status=submitted`), with the name and phone masked (#104) and the document types uploaded so far. The full details are in GET …/{id} (audited). Roles `ops`, `admin`.
  * @summary Courier applications to review, oldest first (#176)
@@ -4424,11 +4425,11 @@ export function useListOpsCourierApplications<TData = Awaited<ReturnType<typeof 
 export function useListOpsCourierApplications<TData = Awaited<ReturnType<typeof listOpsCourierApplications>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
  params?: ListOpsCourierApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCourierApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> } {
 
   const queryOptions = getListOpsCourierApplicationsQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -4467,9 +4468,10 @@ export const getOpsCourierApplication = async (id: string, options?: Parameters<
 
 
 export const getGetOpsCourierApplicationQueryKey = (id: string,) => {
-    return [
+    const queryKey = [
     `/api/v1/ops/courier-applications/${id}`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>;
     }
 
 
@@ -4488,7 +4490,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierApplication>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierApplication>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> }
 }
 
 export type GetOpsCourierApplicationQueryResult = NonNullable<Awaited<ReturnType<typeof getOpsCourierApplication>>>
@@ -4508,7 +4510,7 @@ export function useGetOpsCourierApplication<TData = Awaited<ReturnType<typeof ge
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> }
 /**
  * The applicant's full name and phone (to call them during vetting) and every document, replaced ones included. A personal-data reveal: audited (`courier_application.view`). Roles `ops`, `admin`.
  * @summary One courier application with the applicant's details and every document, audited (#176)
@@ -4522,7 +4524,7 @@ export function useGetOpsCourierApplication<TData = Awaited<ReturnType<typeof ge
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> }
 /**
  * The applicant's full name and phone (to call them during vetting) and every document, replaced ones included. A personal-data reveal: audited (`courier_application.view`). Roles `ops`, `admin`.
  * @summary One courier application with the applicant's details and every document, audited (#176)
@@ -4530,7 +4532,7 @@ export function useGetOpsCourierApplication<TData = Awaited<ReturnType<typeof ge
 export function useGetOpsCourierApplication<TData = Awaited<ReturnType<typeof getOpsCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> }
 /**
  * The applicant's full name and phone (to call them during vetting) and every document, replaced ones included. A personal-data reveal: audited (`courier_application.view`). Roles `ops`, `admin`.
  * @summary One courier application with the applicant's details and every document, audited (#176)
@@ -4538,11 +4540,11 @@ export function useGetOpsCourierApplication<TData = Awaited<ReturnType<typeof ge
 export function useGetOpsCourierApplication<TData = Awaited<ReturnType<typeof getOpsCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> } {
 
   const queryOptions = getGetOpsCourierApplicationQueryOptions(id,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -4584,9 +4586,10 @@ export const getOpsCourierDocument = async (id: string,
 
 export const getGetOpsCourierDocumentQueryKey = (id: string,
     documentId: string,) => {
-    return [
+    const queryKey = [
     `/api/v1/ops/courier-applications/${id}/documents/${documentId}`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>>;
     }
 
 
@@ -4606,7 +4609,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> }
 }
 
 export type GetOpsCourierDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof getOpsCourierDocument>>>
@@ -4627,7 +4630,7 @@ export function useGetOpsCourierDocument<TData = Awaited<ReturnType<typeof getOp
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> }
 /**
  * Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour per staff member. 404 for a document of another application, or one already deleted by the retention purge. Roles `ops`, `admin`.
  * @summary The image of one courier document, streamed and audited (#176, ADR 0019 §2)
@@ -4642,7 +4645,7 @@ export function useGetOpsCourierDocument<TData = Awaited<ReturnType<typeof getOp
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> }
 /**
  * Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour per staff member. 404 for a document of another application, or one already deleted by the retention purge. Roles `ops`, `admin`.
  * @summary The image of one courier document, streamed and audited (#176, ADR 0019 §2)
@@ -4651,7 +4654,7 @@ export function useGetOpsCourierDocument<TData = Awaited<ReturnType<typeof getOp
  id: string,
     documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> }
 /**
  * Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour per staff member. 404 for a document of another application, or one already deleted by the retention purge. Roles `ops`, `admin`.
  * @summary The image of one courier document, streamed and audited (#176, ADR 0019 §2)
@@ -4660,11 +4663,11 @@ export function useGetOpsCourierDocument<TData = Awaited<ReturnType<typeof getOp
  id: string,
     documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> } {
 
   const queryOptions = getGetOpsCourierDocumentQueryOptions(id,documentId,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -6695,9 +6698,10 @@ export const getMyCourierApplication = async ( options?: Parameters<typeof custo
 
 
 export const getGetMyCourierApplicationQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/courier-applications/me`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>;
     }
 
 
@@ -6716,7 +6720,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyCourierApplication>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyCourierApplication>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> }
 }
 
 export type GetMyCourierApplicationQueryResult = NonNullable<Awaited<ReturnType<typeof getMyCourierApplication>>>
@@ -6736,7 +6740,7 @@ export function useGetMyCourierApplication<TData = Awaited<ReturnType<typeof get
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> }
 /**
  * The most recent application of the caller, whatever its status, with the current document of each type (metadata only; the images are never sent back to the applicant). 404 when the caller never applied.
  * @summary The signed-in user's latest courier application and its current documents (#176)
@@ -6750,7 +6754,7 @@ export function useGetMyCourierApplication<TData = Awaited<ReturnType<typeof get
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> }
 /**
  * The most recent application of the caller, whatever its status, with the current document of each type (metadata only; the images are never sent back to the applicant). 404 when the caller never applied.
  * @summary The signed-in user's latest courier application and its current documents (#176)
@@ -6758,7 +6762,7 @@ export function useGetMyCourierApplication<TData = Awaited<ReturnType<typeof get
 export function useGetMyCourierApplication<TData = Awaited<ReturnType<typeof getMyCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyCourierApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> }
 /**
  * The most recent application of the caller, whatever its status, with the current document of each type (metadata only; the images are never sent back to the applicant). 404 when the caller never applied.
  * @summary The signed-in user's latest courier application and its current documents (#176)
@@ -6766,11 +6770,11 @@ export function useGetMyCourierApplication<TData = Awaited<ReturnType<typeof get
 export function useGetMyCourierApplication<TData = Awaited<ReturnType<typeof getMyCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyCourierApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> } {
 
   const queryOptions = getGetMyCourierApplicationQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
