@@ -162,3 +162,28 @@ export function Dialog({
     </dialog>
   );
 }
+
+/** A white panel (give it a display); `interactive` adds the hover state of a tappable card (a link). */
+export function cardClass(interactive = false, className?: string): string {
+  return cx(
+    "rounded-2xl border border-line bg-white text-ink no-underline",
+    interactive && "transition hover:border-green hover:shadow-sm",
+    className,
+  );
+}
+
+/** A grey placeholder block while content loads; give it a size. Hidden from assistive tech. */
+export function Skeleton({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={cx("block animate-pulse rounded-lg bg-paper-deep", className)} />;
+}
+
+/** Nothing to show yet: an icon, a short sentence and, when useful, the next step. */
+export function EmptyState({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line px-5 py-8 text-center">
+      {icon && <span className="grid size-12 place-items-center rounded-full bg-paper-deep text-green">{icon}</span>}
+      <p className="font-bold">{title}</p>
+      {children}
+    </div>
+  );
+}
