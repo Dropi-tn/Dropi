@@ -9,6 +9,9 @@ export function clientHeader(version: string | null | undefined, build: string |
   return build && BUILD.test(build) ? `courier/${version}+${build}` : `courier/${version}`;
 }
 
+/** The web page where someone applies to become a courier (#588, #612): same origin as the API. */
+export const applyUrl = (base: string): string => `${base}/app/courier`;
+
 /** The API base URL: the deployed site (same-origin /api there) or the emulators. */
 export function apiBaseUrl(value: string | undefined, { allowHttp = false } = {}): string {
   const url = (value ?? "").trim().replace(/\/+$/, "");

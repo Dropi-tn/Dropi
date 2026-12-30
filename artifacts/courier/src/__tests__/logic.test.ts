@@ -1,4 +1,4 @@
-import { clientHeader, apiBaseUrl } from "../client";
+import { applyUrl, clientHeader, apiBaseUrl } from "../client";
 import { amountsFor, areaOf, fromCache, groupJobs, groupOf, nextMove, nextStep, sortJobs, toCache } from "../jobs/logic";
 import { job, list } from "./fixtures";
 
@@ -111,6 +111,11 @@ describe("clientHeader (#181)", () => {
   it("drops a build number with characters the header doesn't allow", () => {
     expect(clientHeader("1.0.0", "a b")).toBe("courier/1.0.0");
   });
+});
+
+describe("applyUrl", () => {
+  it("is the web app's courier application page on the same site (#612)", () =>
+    expect(applyUrl(apiBaseUrl("https://dropi-tn.web.app/"))).toBe("https://dropi-tn.web.app/app/courier"));
 });
 
 describe("apiBaseUrl", () => {
