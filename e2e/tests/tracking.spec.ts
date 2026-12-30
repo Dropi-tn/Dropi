@@ -77,6 +77,8 @@ test("tracking: status, progress, code hint, contact; token in the body; polling
 
   await expect(page.getByRole("heading", { level: 1, name: message(lang, "t.title") })).toBeVisible();
   await expect(page.getByText("DRP-7K2M9Q")).toBeVisible();
+  // The initials are isolated: in Arabic their final period stays with them (#570).
+  await expect(page.getByText("DRP-7K2M9Q").locator("..")).toContainText("\u2068A. B.\u2069");
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.inTransit"));
   await expect(page.getByText(message(lang, "t.courier", { name: "Sami" }))).toBeVisible();
   await expect(page.getByRole("heading", { name: message(lang, "t.codeTitle") })).toBeVisible();
