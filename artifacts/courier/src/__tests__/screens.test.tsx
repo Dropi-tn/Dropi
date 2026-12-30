@@ -96,6 +96,7 @@ describe("JobsScreen", () => {
     await openJob();
     expect(screen.getByText("Colis")).toBeTruthy();
     expect(screen.getByText("Moyen, jusqu’à \u206640 × 30 × 20\u2069 cm · 2 à 5 kg")).toBeTruthy();
+  });
 
   it("shows the contact's number readably, and one tap opens the dialer (#582)", async () => {
     const dial = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
