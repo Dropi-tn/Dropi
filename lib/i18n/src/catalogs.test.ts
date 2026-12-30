@@ -84,6 +84,12 @@ describe("formatting", () => {
     expect(ltr("A. B.")).not.toBe(isolate("A. B."));
   });
 
+  it("Arabic messages isolate spaced numbers, whose groups would otherwise be laid out right to left (#595)", () => {
+    for (const [id, message] of Object.entries(catalog("ar"))) {
+      expect(message.replace(/\u2066[^\u2069]*\u2069/g, ""), id).not.toMatch(/\d+(?: \d{3})+/);
+    }
+  });
+
   it("direction and helpers", () => {
     expect(dirOf("ar")).toBe("rtl");
     expect(dirOf("fr")).toBe("ltr");
