@@ -538,6 +538,7 @@ export const CreatePriceTableResponse = zod.object({
   "from": zod.string().regex(createPriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(createPriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "amountMillimes": zod.int().min(createPriceTableResponseTwoPricesItemAmountMillimesMin).max(createPriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -569,6 +570,7 @@ export const GetPriceTableResponse = zod.object({
   "from": zod.string().regex(getPriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(getPriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "amountMillimes": zod.int().min(getPriceTableResponseTwoPricesItemAmountMillimesMin).max(getPriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -596,6 +598,7 @@ export const ReplacePriceTablePricesBody = zod.object({
   "from": zod.string().regex(replacePriceTablePricesBodyPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(replacePriceTablePricesBodyPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "amountMillimes": zod.int().min(replacePriceTablePricesBodyPricesItemAmountMillimesMin).max(replacePriceTablePricesBodyPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 })).max(replacePriceTablePricesBodyPricesMax)
 })
@@ -619,6 +622,7 @@ export const ReplacePriceTablePricesResponse = zod.object({
   "from": zod.string().regex(replacePriceTablePricesResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(replacePriceTablePricesResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "amountMillimes": zod.int().min(replacePriceTablePricesResponseTwoPricesItemAmountMillimesMin).max(replacePriceTablePricesResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -655,6 +659,7 @@ export const ActivatePriceTableResponse = zod.object({
   "from": zod.string().regex(activatePriceTableResponseTwoPricesItemFromRegExp).describe('Pickup zone code.'),
   "to": zod.string().regex(activatePriceTableResponseTwoPricesItemToRegExp).describe('Delivery zone code.'),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "amountMillimes": zod.int().min(activatePriceTableResponseTwoPricesItemAmountMillimesMin).max(activatePriceTableResponseTwoPricesItemAmountMillimesMax).describe('Price in millimes (1 TND = 1000), integer.')
 }))
 }))
@@ -1177,6 +1182,16 @@ export const ListOpsOrdersQueryParams = zod.object({
   "cursor": zod.coerce.string().optional().describe('Opaque cursor from a previous page\'s `nextCursor`.')
 })
 
+export const listOpsOrdersResponseItemsItemDeliveryAttemptsMin = 0;
+
+export const listOpsOrdersResponseItemsItemMaxDeliveryAttemptsMin = 1;
+
+export const listOpsOrdersResponseItemsItemReturnFeeMillimesMin = 0;
+
+export const listOpsOrdersResponseItemsItemCollectAtReturnMillimesMin = 0;
+
+
+
 export const ListOpsOrdersResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid(),
@@ -1206,8 +1221,13 @@ export const ListOpsOrdersResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int(),
   "codMillimes": zod.int(),
+  "deliveryAttempts": zod.int().min(listOpsOrdersResponseItemsItemDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
+  "maxDeliveryAttempts": zod.int().min(listOpsOrdersResponseItemsItemMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
+  "returnFeeMillimes": zod.int().min(listOpsOrdersResponseItemsItemReturnFeeMillimesMin).nullable().describe('Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.'),
+  "collectAtReturnMillimes": zod.int().min(listOpsOrdersResponseItemsItemCollectAtReturnMillimesMin).describe('Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
@@ -1228,6 +1248,36 @@ export const ListOpsCouriersResponse = zod.object({
   "name": zod.string(),
   "zoneCode": zod.string().nullable().describe('The courier\'s home zone, if any.')
 }))
+})
+
+
+/**
+ * Takes the courier off duty immediately: the profile becomes inactive (no new assignment, and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed and every session of the courier's account is revoked, so the next request with an existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops must reassign, and the cash they hold is settled through the daily close (runbook §7). Repeating the call on an inactive courier changes nothing and answers the same shape with `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles `ops`, `admin`.
+ * @summary Offboard a courier at once, ending their sessions, audited (#402)
+ */
+export const DeactivateCourierParams = zod.object({
+  "courierId": zod.uuid()
+})
+
+export const DeactivateCourierHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const DeactivateCourierBody = zod.object({
+  "reason": zod.enum(['left', 'suspected_fraud', 'other']).describe('Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`.')
+})
+
+export const deactivateCourierResponseOpenJobsMin = 0;
+
+
+
+export const DeactivateCourierResponse = zod.object({
+  "courierId": zod.uuid(),
+  "active": zod.boolean().describe('Always `false` after this call.'),
+  "alreadyInactive": zod.boolean().describe('The courier was already inactive; nothing changed.'),
+  "roleRemoved": zod.boolean().describe('The linked account held the `courier` role, and it was removed.'),
+  "sessionsRevoked": zod.boolean().describe('The linked account\'s sessions were revoked. `false` when the profile has no linked account or nothing changed.'),
+  "openJobs": zod.int().min(deactivateCourierResponseOpenJobsMin).describe('Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.')
 })
 
 
@@ -1264,7 +1314,7 @@ export const AssignOrderCourierResponse = zod.object({
 
 
 /**
- * When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+ * When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move, 409 `attempts_exhausted` (with `deliveryAttempts` and `maxDeliveryAttempts`) for another delivery after the last failed attempt (#468): the order can then only be returned. `returned` sets `returnFeeMillimes` (audited as `order.return_fee`). Roles `ops`, `admin`.
  * @summary Change an order's status on a courier's or customer's behalf, audited (#158)
  */
 export const SetOrderStatusAsOpsParams = zod.object({
@@ -1620,6 +1670,7 @@ export const RevokeShopApiKeyResponse = zod.void()
  */
 export const createQuoteBodyPickupZoneCodeRegExp = new RegExp('^[a-z0-9-]{1,40}$');
 export const createQuoteBodyDeliveryZoneCodeRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+export const createQuoteBodyWeightBracketDefault = `w2`;
 export const createQuoteBodySlotIdRegExp = new RegExp('^[0-9]{1,15}$');
 
 
@@ -1629,6 +1680,7 @@ export const CreateQuoteBody = zod.object({
   "deliveryAddressId": zod.uuid().optional().describe('One of the user\'s addresses. Give this or `deliveryZoneCode`.'),
   "deliveryZoneCode": zod.string().regex(createQuoteBodyDeliveryZoneCodeRegExp).optional(),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.').default(createQuoteBodyWeightBracketDefault).describe('The parcel\'s weight bracket (#466). Optional for one release so clients built before weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg).'),
   "slotId": zod.string().regex(createQuoteBodySlotIdRegExp).optional().describe('A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.')
 })
 
@@ -1647,6 +1699,7 @@ export const CreateQuoteResponse = zod.object({
   "pickupAddressId": zod.uuid().nullable(),
   "deliveryAddressId": zod.uuid().nullable(),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "slotId": zod.string().nullable(),
   "lines": zod.array(zod.object({
   "kind": zod.string().describe('What the line is for: `delivery_fee` (more kinds may be added).'),
@@ -1671,6 +1724,14 @@ export const ListOrdersQueryParams = zod.object({
   "limit": zod.coerce.number().int().min(listOrdersQueryLimitMin).max(listOrdersQueryLimitMax).default(listOrdersQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
   "cursor": zod.coerce.string().optional().describe('Opaque cursor from a previous page\'s `nextCursor`.')
 })
+
+export const listOrdersResponseItemsItemDeliveryAttemptsMin = 0;
+
+export const listOrdersResponseItemsItemMaxDeliveryAttemptsMin = 1;
+
+export const listOrdersResponseItemsItemReturnFeeMillimesMin = 0;
+
+
 
 export const ListOrdersResponse = zod.object({
   "items": zod.array(zod.object({
@@ -1708,8 +1769,12 @@ export const ListOrdersResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
+  "deliveryAttempts": zod.int().min(listOrdersResponseItemsItemDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
+  "maxDeliveryAttempts": zod.int().min(listOrdersResponseItemsItemMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
+  "returnFeeMillimes": zod.int().min(listOrdersResponseItemsItemReturnFeeMillimesMin).nullable().describe('Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
@@ -1782,6 +1847,14 @@ export const CreateOrderBody = zod.object({
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.').optional().describe('Who pays the delivery (ADR 0025, #464). Absent = `sender`, for clients that don\'t ask yet. The price is the same either way.')
 })
 
+export const createOrderResponseDeliveryAttemptsMin = 0;
+
+export const createOrderResponseMaxDeliveryAttemptsMin = 1;
+
+export const createOrderResponseReturnFeeMillimesMin = 0;
+
+
+
 export const CreateOrderResponse = zod.object({
   "id": zod.uuid(),
   "publicCode": zod.string().describe('Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`).'),
@@ -1817,8 +1890,12 @@ export const CreateOrderResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
+  "deliveryAttempts": zod.int().min(createOrderResponseDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
+  "maxDeliveryAttempts": zod.int().min(createOrderResponseMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
+  "returnFeeMillimes": zod.int().min(createOrderResponseReturnFeeMillimesMin).nullable().describe('Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
@@ -1834,6 +1911,14 @@ export const CreateOrderResponse = zod.object({
 export const GetOrderParams = zod.object({
   "id": zod.uuid()
 })
+
+export const getOrderResponseDeliveryAttemptsMin = 0;
+
+export const getOrderResponseMaxDeliveryAttemptsMin = 1;
+
+export const getOrderResponseReturnFeeMillimesMin = 0;
+
+
 
 export const GetOrderResponse = zod.object({
   "id": zod.uuid(),
@@ -1870,8 +1955,12 @@ export const GetOrderResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
+  "deliveryAttempts": zod.int().min(getOrderResponseDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
+  "maxDeliveryAttempts": zod.int().min(getOrderResponseMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
+  "returnFeeMillimes": zod.int().min(getOrderResponseReturnFeeMillimesMin).nullable().describe('Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
@@ -1901,6 +1990,14 @@ export const CancelOrderBody = zod.object({
   "version": zod.int().min(cancelOrderBodyVersionMin).describe('The order version you read.'),
   "reason": zod.string().regex(cancelOrderBodyReasonRegExp).optional().describe('Optional code, e.g. `changed_mind` (`customer_cancelled` if omitted).')
 })
+
+export const cancelOrderResponseDeliveryAttemptsMin = 0;
+
+export const cancelOrderResponseMaxDeliveryAttemptsMin = 1;
+
+export const cancelOrderResponseReturnFeeMillimesMin = 0;
+
+
 
 export const CancelOrderResponse = zod.object({
   "id": zod.uuid(),
@@ -1937,8 +2034,12 @@ export const CancelOrderResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
+  "deliveryAttempts": zod.int().min(cancelOrderResponseDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
+  "maxDeliveryAttempts": zod.int().min(cancelOrderResponseMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
+  "returnFeeMillimes": zod.int().min(cancelOrderResponseReturnFeeMillimesMin).nullable().describe('Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
@@ -1986,6 +2087,14 @@ export const RescheduleOrderBody = zod.object({
   "slotId": zod.string().regex(rescheduleOrderBodySlotIdRegExp).describe('The new pickup slot, in the pickup zone (from `GET /v1/slots`).')
 })
 
+export const rescheduleOrderResponseDeliveryAttemptsMin = 0;
+
+export const rescheduleOrderResponseMaxDeliveryAttemptsMin = 1;
+
+export const rescheduleOrderResponseReturnFeeMillimesMin = 0;
+
+
+
 export const RescheduleOrderResponse = zod.object({
   "id": zod.uuid(),
   "publicCode": zod.string().describe('Short code to read on the phone and print on the parcel (e.g. `DRP-7K3M9Q`).'),
@@ -2021,8 +2130,12 @@ export const RescheduleOrderResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
+  "deliveryAttempts": zod.int().min(rescheduleOrderResponseDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
+  "maxDeliveryAttempts": zod.int().min(rescheduleOrderResponseMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
+  "returnFeeMillimes": zod.int().min(rescheduleOrderResponseReturnFeeMillimesMin).nullable().describe('Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
@@ -2071,6 +2184,12 @@ export const TrackParcelBody = zod.object({
   "token": zod.string().min(trackParcelBodyTokenMin).max(trackParcelBodyTokenMax).describe('The token from the tracking link (22 characters, base64url).')
 })
 
+export const trackParcelResponseDeliveryAttemptsMin = 0;
+
+export const trackParcelResponseMaxDeliveryAttemptsMin = 1;
+
+
+
 export const TrackParcelResponse = zod.object({
   "publicCode": zod.string(),
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
@@ -2083,6 +2202,8 @@ export const TrackParcelResponse = zod.object({
   "startsAt": zod.coerce.date(),
   "endsAt": zod.coerce.date()
 }),zod.null()]),
+  "deliveryAttempts": zod.int().min(trackParcelResponseDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
+  "maxDeliveryAttempts": zod.int().min(trackParcelResponseMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
   "timeline": zod.array(zod.object({
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']),
   "at": zod.coerce.date()
@@ -2110,6 +2231,14 @@ export const DeleteMeResponse = zod.object({
  * The account, its roles, every address (deleted ones included until they are purged), quotes, every order with its timeline, the payment provider customer id and courier applications with their documents' metadata (never the files), as JSON. At most 5 exports per hour.
  * @summary Download everything Dropi stores about the signed-in user (#165)
  */
+export const exportMyDataResponseOrdersItemOrderDeliveryAttemptsMin = 0;
+
+export const exportMyDataResponseOrdersItemOrderMaxDeliveryAttemptsMin = 1;
+
+export const exportMyDataResponseOrdersItemOrderReturnFeeMillimesMin = 0;
+
+
+
 export const ExportMyDataResponse = zod.object({
   "exportedAt": zod.coerce.date(),
   "account": zod.object({
@@ -2139,6 +2268,7 @@ export const ExportMyDataResponse = zod.object({
   "quotes": zod.array(zod.object({
   "id": zod.uuid(),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "totalMillimes": zod.int(),
   "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date()
@@ -2179,8 +2309,12 @@ export const ExportMyDataResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int().describe('Delivery price in millimes, fixed at booking.'),
   "codMillimes": zod.int(),
+  "deliveryAttempts": zod.int().min(exportMyDataResponseOrdersItemOrderDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
+  "maxDeliveryAttempts": zod.int().min(exportMyDataResponseOrdersItemOrderMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
+  "returnFeeMillimes": zod.int().min(exportMyDataResponseOrdersItemOrderReturnFeeMillimesMin).nullable().describe('Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
@@ -2260,6 +2394,12 @@ export const EndCourierShiftResponse = zod.object({
  */
 export const listCourierJobsResponseItemsItemVersionMin = 0;
 
+export const listCourierJobsResponseItemsItemDeliveryAttemptsMin = 0;
+
+export const listCourierJobsResponseItemsItemMaxDeliveryAttemptsMin = 1;
+
+export const listCourierJobsResponseItemsItemCollectAtReturnMillimesMin = 0;
+
 
 
 export const ListCourierJobsResponse = zod.object({
@@ -2306,13 +2446,16 @@ export const ListCourierJobsResponse = zod.object({
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "collectAtPickupMillimes": zod.int().describe('Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.'),
   "collectAtDeliveryMillimes": zod.int().describe('Cash to collect from the recipient at delivery, as one amount (ADR 0025).'),
-  "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).')
+  "pickupFeeCollectedAt": zod.coerce.date().nullable().describe('When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).'),
+  "deliveryAttempts": zod.int().min(listCourierJobsResponseItemsItemDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
+  "maxDeliveryAttempts": zod.int().min(listCourierJobsResponseItemsItemMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
+  "collectAtReturnMillimes": zod.int().min(listCourierJobsResponseItemsItemCollectAtReturnMillimesMin).describe('Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.')
 }))
 })
 
 
 /**
- * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
+ * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. After the 3rd failed attempt only `returned` is possible (409 `attempts_exhausted`, #468). Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
  * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
  */
 export const SetCourierJobStatusParams = zod.object({
@@ -2460,6 +2603,14 @@ export const SearchSupportOrdersBody = zod.object({
   "code": zod.string().regex(searchSupportOrdersBodyCodeRegExp).optional()
 }).describe('Exactly one of `phone` or `code`.')
 
+export const searchSupportOrdersResponseItemsItemDeliveryAttemptsMin = 0;
+
+export const searchSupportOrdersResponseItemsItemMaxDeliveryAttemptsMin = 1;
+
+export const searchSupportOrdersResponseItemsItemReturnFeeMillimesMin = 0;
+
+export const searchSupportOrdersResponseItemsItemCollectAtReturnMillimesMin = 0;
+
 export const searchSupportOrdersResponseItemsMax = 50;
 
 
@@ -2493,8 +2644,13 @@ export const SearchSupportOrdersResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "priceMillimes": zod.int(),
   "codMillimes": zod.int(),
+  "deliveryAttempts": zod.int().min(searchSupportOrdersResponseItemsItemDeliveryAttemptsMin).describe('Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".'),
+  "maxDeliveryAttempts": zod.int().min(searchSupportOrdersResponseItemsItemMaxDeliveryAttemptsMin).describe('Attempts allowed before the parcel goes back to the sender (3, decision'),
+  "returnFeeMillimes": zod.int().min(searchSupportOrdersResponseItemsItemReturnFeeMillimesMin).nullable().describe('Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.'),
+  "collectAtReturnMillimes": zod.int().min(searchSupportOrdersResponseItemsItemCollectAtReturnMillimesMin).describe('Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),

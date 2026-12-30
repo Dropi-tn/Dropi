@@ -852,6 +852,30 @@ The active couriers of the ops-assisted pilot (#157), by name, for the assign ac
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `POST /api/v1/ops/couriers/{courierId}/deactivation`
+
+Offboard a courier at once, ending their sessions, audited (#402).
+
+Takes the courier off duty immediately: the profile becomes inactive (no new assignment, and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed and every session of the courier's account is revoked, so the next request with an existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops must reassign, and the cash they hold is settled through the daily close (runbook §7). Repeating the call on an inactive courier changes nothing and answers the same shape with `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles `ops`, `admin`.
+
+- Operation: `deactivateCourier` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `courierId` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [DeactivateCourierInput](#deactivatecourierinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The courier is inactive and their sessions are revoked | [CourierDeactivation](#courierdeactivation) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
 ### `POST /api/v1/ops/orders/{id}/assignment`
 
 Assign or reassign an order's courier, audited (#158).
@@ -881,7 +905,7 @@ Request body (`application/json`, required): [AssignCourierInput](#assigncourier
 
 Change an order's status on a courier's or customer's behalf, audited (#158).
 
-When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move, 409 `attempts_exhausted` (with `deliveryAttempts` and `maxDeliveryAttempts`) for another delivery after the last failed attempt (#468): the order can then only be returned. `returned` sets `returnFeeMillimes` (audited as `order.return_fee`). Roles `ops`, `admin`.
 
 - Operation: `setOrderStatusAsOps` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -1366,7 +1390,7 @@ Orders assigned to the courier and not finished (`assigned`, `picked_up`, `in_tr
 
 Record a pickup, departure, delivery, failed attempt or return (#177).
 
-Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
+Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. After the 3rd failed attempt only `returned` is possible (409 `attempts_exhausted`, #468). Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
 
 - Operation: `setCourierJobStatus` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
 
@@ -1824,6 +1848,17 @@ Type: map of string.
 |---|---|---|---|
 | `amountMillimes` | integer | yes | Cash actually collected from the recipient, in millimes.; min `0`, max `10000000` |
 
+### CourierDeactivation
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `courierId` | string (uuid) | yes |  |
+| `active` | boolean | yes | Always `false` after this call. |
+| `alreadyInactive` | boolean | yes | The courier was already inactive; nothing changed. |
+| `roleRemoved` | boolean | yes | The linked account held the `courier` role, and it was removed. |
+| `sessionsRevoked` | boolean | yes | The linked account's sessions were revoked. `false` when the profile has no linked account or nothing changed. |
+| `openJobs` | integer | yes | Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.; min `0` |
+
 ### CourierJob
 
 | Field | Type | Required | Notes |
@@ -1842,6 +1877,9 @@ Type: map of string.
 | `collectAtPickupMillimes` | integer | yes | Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. |
 | `collectAtDeliveryMillimes` | integer | yes | Cash to collect from the recipient at delivery, as one amount (ADR 0025). |
 | `pickupFeeCollectedAt` | string (date-time) \| null (date-time) | yes | When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`). |
+| `deliveryAttempts` | integer | yes | Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".; min `0` |
+| `maxDeliveryAttempts` | integer | yes | Attempts allowed before the parcel goes back to the sender (3, decision; min `1` |
+| `collectAtReturnMillimes` | integer | yes | Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.; min `0` |
 
 ### CourierJobChange
 
@@ -1919,7 +1957,14 @@ Type: map of string.
 | `deliveryAddressId` | string (uuid) | no | One of the user's addresses. Give this or `deliveryZoneCode`. |
 | `deliveryZoneCode` | string | no | pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | no | The parcel's weight bracket (#466). Optional for one release so clients built before weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg).; default `w2` |
 | `slotId` | string | no | A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.; pattern `^[0-9]{1,15}$` |
+
+### DeactivateCourierInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reason` | `left`, `suspected_fraud`, `other` | yes | Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`. |
 
 ### DropoffInput
 
@@ -2043,8 +2088,13 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `delivery` | [MaskedAddress](#maskedaddress) | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `priceMillimes` | integer | yes |  |
 | `codMillimes` | integer | yes |  |
+| `deliveryAttempts` | integer | yes | Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".; min `0` |
+| `maxDeliveryAttempts` | integer | yes | Attempts allowed before the parcel goes back to the sender (3, decision; min `1` |
+| `returnFeeMillimes` | integer \| null | yes | Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.; min `0` |
+| `collectAtReturnMillimes` | integer | yes | Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.; min `0` |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
@@ -2110,8 +2160,12 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `delivery` | [AddressSnapshot](#addresssnapshot) | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `priceMillimes` | integer | yes | Delivery price in millimes, fixed at booking. |
 | `codMillimes` | integer | yes |  |
+| `deliveryAttempts` | integer | yes | Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".; min `0` |
+| `maxDeliveryAttempts` | integer | yes | Attempts allowed before the parcel goes back to the sender (3, decision; min `1` |
+| `returnFeeMillimes` | integer \| null | yes | Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.; min `0` |
 | `createdAt` | string (date-time) | yes |  |
 | `updatedAt` | string (date-time) | yes |  |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |
@@ -2236,6 +2290,7 @@ Type: `small`, `medium`, `large`.
 | `from` | string | yes | Pickup zone code.; pattern `^[a-z0-9-]{1,40}$` |
 | `to` | string | yes | Delivery zone code.; pattern `^[a-z0-9-]{1,40}$` |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `amountMillimes` | integer | yes | Price in millimes (1 TND = 1000), integer.; min `0`, max `10000000` |
 
 ### PriceTable
@@ -2284,6 +2339,7 @@ Type: `draft`, `active`, `archived`.
 | `pickupAddressId` | string (uuid) \| null (uuid) | yes |  |
 | `deliveryAddressId` | string (uuid) \| null (uuid) | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `slotId` | string \| null | yes |  |
 | `lines` | [QuoteLine](#quoteline)[] | yes | Price breakdown; the lines add up to `totalMillimes`. |
 | `totalMillimes` | integer | yes | Total in millimes (1 TND = 1000).; min `0`, max `9007199254740991` |
@@ -2473,6 +2529,8 @@ Exactly one of `phone` or `code`.
 | `pickupZoneCode` | string | yes |  |
 | `deliveryZoneCode` | string | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
+| `deliveryAttempts` | integer | yes | Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".; min `0` |
+| `maxDeliveryAttempts` | integer | yes | Attempts allowed before the parcel goes back to the sender (3, decision; min `1` |
 | `timeline` | object[] | yes | Status changes, oldest first (no actors, no reasons). |
 | `updatedAt` | string (date-time) | yes |  |
 | `amountDueMillimes` | integer | yes | What the recipient pays at delivery, as one amount (goods value plus the delivery price when the recipient pays it; ADR 0025). 0 = nothing to pay. Never split into parts. |
@@ -2593,6 +2651,12 @@ Type: `order.status_changed`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `items` | [WebhookSubscription](#webhooksubscription)[] | yes |  |
+
+### WeightBracket
+
+Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.
+
+Type: `w2`, `w5`, `w10`, `w20`.
 
 ### Zone
 

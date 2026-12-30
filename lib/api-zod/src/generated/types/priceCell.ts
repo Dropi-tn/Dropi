@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ParcelSize } from './parcelSize';
+import type { WeightBracket } from './weightBracket';
 
 export interface PriceCell {
   /**
@@ -19,6 +20,7 @@ export interface PriceCell {
      */
   to: string;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /**
      * Price in millimes (1 TND = 1000), integer.
      * @minimum 0

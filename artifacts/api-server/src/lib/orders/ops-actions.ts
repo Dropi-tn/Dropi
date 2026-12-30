@@ -66,10 +66,13 @@ async function reassign(input: AssignInput, actor: OpsActor, req?: Pick<Request,
     // The status may have moved between the first read and this transaction.
     if (order.status !== "assigned") throw conflict("stale_version", { version: order.version });
     if (order.courierId === input.courierId) throw conflict("already_assigned");
+    // FOR SHARE (#498): waits for an offboarding that holds the courier (FOR UPDATE, #402)
+    // and then sees `active = false`; an offboarding that starts later counts this job.
     const [courier] = await tx
       .select({ active: couriersTable.active })
       .from(couriersTable)
-      .where(eq(couriersTable.id, input.courierId));
+      .where(eq(couriersTable.id, input.courierId))
+      .for("share");
     if (!courier?.active) throw conflict("courier_unavailable");
 
     const [updated] = await tx
