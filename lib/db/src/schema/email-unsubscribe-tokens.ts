@@ -4,8 +4,9 @@ import { waitlistSignupsTable } from "./waitlist-signups";
 
 // Unsubscribe links of optional emails (#229). Each optional email carries its own random
 // 256-bit token; this table keeps only its SHA-256. The token itself is in the email's outbox
-// payload until the relay hands it to the mail queue, then removed there; the Firestore
-// `mail` document keeps it until its 7-day TTL. After that, a database copy gives no working
+// payload until the relay hands it to the mail queue, then removed there (an email never
+// handed over keeps it until its outbox row is deleted); the Firestore `mail` document keeps
+// it until its 7-day TTL. After that, a database copy gives no working
 // link. The token is the whole credential: the link works without signing in and can't be forged.
 //
 // Who it unsubscribes: a waitlist signup today. Users join when they have a verified email

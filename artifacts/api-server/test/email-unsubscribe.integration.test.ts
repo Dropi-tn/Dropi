@@ -153,7 +153,8 @@ describe.skipIf(!hasDb)("optional-email unsubscribe (#229)", () => {
   it("unsubscribes without signing in, from the page, every waitlist row of the address", async () => {
     const to = address("page");
     const id = await signup(to);
-    await signup(to.toUpperCase(), "calculator");
+    // Same address from another form (main stores emails trimmed and lower-cased since #528).
+    await signup(to, "calculator");
     await enqueueOptional(`${run}:page:1`, to, id);
     await enqueueOptional(`${run}:page:2`, to, id);
     const token = await tokenOf(`${run}:page:1`);
@@ -296,6 +297,63 @@ describe.skipIf(!hasDb)("optional-email unsubscribe (#229)", () => {
         "List-Unsubscribe": `<https://dropi.test/api/email/unsubscribe?t=${token}>`,
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       },
+    });
+  });
+
+  describe("rate limits of the unsubscribe POST (#510 review)", () => {
+    const routes = () => import("../src/routes/email");
+    const guess = async () => (await import("node:crypto")).randomBytes(32).toString("base64url");
+    // supertest connects from loopback, a trusted proxy, so X-Forwarded-For sets req.ip.
+    const oneClick = (token: string, ip: string) =>
+      request(app)
+        .post(`/api/email/unsubscribe?t=${token}`)
+        .set("X-Forwarded-For", ip)
+        .type("form")
+        .send("List-Unsubscribe=One-Click");
+
+    it("accepts one-click POSTs for many recipients from one mail provider server", async () => {
+      const { UNSUBSCRIBE_LIMIT } = await routes();
+      const ip = "203.0.113.50";
+      // More than the per-IP limit of the page's status check: none is refused.
+      for (let i = 0; i <= UNSUBSCRIBE_LIMIT.limit + 5; i++) expect((await oneClick(await guess(), ip)).status).toBe(404);
+      const to = address("provider");
+      const id = await signup(to);
+      await enqueueOptional(`${run}:provider`, to, id);
+      expect((await oneClick(await tokenOf(`${run}:provider`), ip)).status).toBe(200);
+      expect(await signupsOf(to)).toBe(0);
+    });
+
+    it("limits repeated POSTs of one token, whatever the IP", async () => {
+      const { UNSUBSCRIBE_TOKEN_LIMIT } = await routes();
+      const token = await guess();
+      for (let i = 0; i < UNSUBSCRIBE_TOKEN_LIMIT.limit; i++)
+        expect((await oneClick(token, `203.0.113.${100 + i}`)).status).toBe(404);
+      const limited = await oneClick(token, "203.0.113.200");
+      expect(limited.status).toBe(429);
+      expect(limited.body).toMatchObject({ code: "rate_limited" });
+      expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
+      // Another token from the same IP still goes through.
+      expect((await oneClick(await guess(), "203.0.113.200")).status).toBe(404);
+    });
+
+    it("keeps a per-IP backstop against floods of guessed tokens", async () => {
+      const { UNSUBSCRIBE_IP_BACKSTOP } = await routes();
+      const ip = "198.51.100.77";
+      const tokens = await Promise.all(Array.from({ length: UNSUBSCRIBE_IP_BACKSTOP.limit }, guess));
+      for (let i = 0; i < tokens.length; i += 50) {
+        const answers = await Promise.all(tokens.slice(i, i + 50).map((t) => oneClick(t, ip)));
+        expect(answers.map((r) => r.status)).toEqual(answers.map(() => 404));
+      }
+      expect((await oneClick(await guess(), ip)).status).toBe(429);
+      // The page's status check has its own per-IP limit, untouched by the POSTs.
+      expect(
+        (
+          await request(app)
+            .post("/api/email/unsubscribe/status")
+            .set("X-Forwarded-For", ip)
+            .send({ token: await guess() })
+        ).status,
+      ).toBe(404);
     });
   });
 });
