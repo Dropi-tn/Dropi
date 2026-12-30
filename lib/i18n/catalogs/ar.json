@@ -64,6 +64,7 @@
   "app.addressStreet": "النهج والنومرو (اختياري)",
   "app.addressZone": "منطقة Dropi",
   "app.addressZoneHint": "لازمة باش تحجز. اختار المنطقة الأقرب.",
+  "app.addressZoneChoose": "اختار المنطقة متاعك",
   "app.addressZoneNone": "ما نعرفش",
   "app.addresses": "العناوين متاعي",
   "app.addressesEmpty": "ما عندك حتى عنوان توا. زيد واحد باش تحجز أسرع.",
