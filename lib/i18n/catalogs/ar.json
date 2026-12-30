@@ -30,7 +30,7 @@
   "app.courier.status.rejected": "مرفوض",
   "app.courier.status.withdrawn": "تنحّى",
   "app.courier.sentOn": "نهار {date}",
-  "app.courier.waitDocuments": "مازالت تصويرة ناقصة: ابعث الزوز وثايق هوني باش الفريق ينجم يدرس المطلب متاعك.",
+  "app.courier.waitDocuments": "ابعث الزوز وثايق هوني باش الفريق ينجم يدرس المطلب متاعك.",
   "app.courier.waitReview": "يعيشك! فريق Dropi يدرس في المطلب متاعك وباش يعيّطلك.",
   "app.courier.approvedNext": "مرحبا بيك في Dropi! الفريق باش يعيّطلك باش تركّب أبليكاسيون الليفرور وتبدا.",
   "app.courier.rejectedBecause": "المطلب متاعك ما تقبلش: {reason}",

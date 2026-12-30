@@ -30,7 +30,7 @@
   "app.courier.status.rejected": "Refusée",
   "app.courier.status.withdrawn": "Retirée",
   "app.courier.sentOn": "le {date}",
-  "app.courier.waitDocuments": "Il manque une photo : envoyez vos deux documents ci-dessous pour que l’équipe puisse étudier votre candidature.",
+  "app.courier.waitDocuments": "Envoyez vos deux documents ci-dessous pour que l’équipe puisse étudier votre candidature.",
   "app.courier.waitReview": "Merci ! L’équipe Dropi étudie votre candidature et vous appelle.",
   "app.courier.approvedNext": "Bienvenue chez Dropi ! L’équipe vous appelle pour installer l’application livreur et commencer.",
   "app.courier.rejectedBecause": "Votre candidature n’a pas été retenue : {reason}",

@@ -30,7 +30,7 @@
   "app.courier.status.rejected": "Not accepted",
   "app.courier.status.withdrawn": "Withdrawn",
   "app.courier.sentOn": "on {date}",
-  "app.courier.waitDocuments": "A photo is missing: send both documents below so the team can review your application.",
+  "app.courier.waitDocuments": "Send both documents below so the team can review your application.",
   "app.courier.waitReview": "Thank you! The Dropi team is reviewing your application and will call you.",
   "app.courier.approvedNext": "Welcome to Dropi! The team will call you to install the courier app and get started.",
   "app.courier.rejectedBecause": "Your application wasn’t accepted: {reason}",
