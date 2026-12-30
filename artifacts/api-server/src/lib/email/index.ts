@@ -20,6 +20,7 @@ export {
   classifySmtpError,
   decideOutcome,
   MAX_SMTP_ATTEMPTS,
+  SWEEP_BUDGET_MS,
   type EmailDeliverySyncOptions,
   type EmailDeliverySyncResult,
 } from "./delivery";

@@ -268,6 +268,121 @@ describe.skipIf(!hasDb)("email delivery status, retries and suppression (#228)",
     expect(await delivery(key)).toMatchObject({ state: "unknown", error_class: "missing", final: true });
   });
 
+  describe("time budget of the sweep (#509 review)", () => {
+    const transient = "Error: Message failed: 451 4.7.1 Try again later";
+    /** Hands over `n` emails under one prefix, each failed with a transient error. */
+    const handOverFailed = async (mail: ReturnType<typeof memoryMail>, key: string, n: number) => {
+      for (let i = 0; i < n; i++)
+        mail.send(await handOver(mail, `${key}:${i}`, address(`${key.split(":").pop()}-${i}`)), transient);
+    };
+    const states = async (key: string) =>
+      (
+        await dbModule.pool.query<{ state: string }>(
+          `select d.state from outbox o left join email_deliveries d on d.outbox_id = o.id
+           where o.dedupe_key like $1 order by o.id`,
+          [`${key}:%`],
+        )
+      ).rows.map((r) => r.state);
+
+    it("stops before a row once the budget, counted from the start of the sweep, is spent", async () => {
+      const mail = memoryMail();
+      const key = `${run}:budget-rows`;
+      await handOverFailed(mail, key, 3);
+      // Each retry takes 30 s of a fake clock. Row 1 at 0 s, row 2 at 30 s (a whole 10 s call
+      // still fits in 50 s), row 3 at 60 s: over budget, left for the next sweep.
+      let t = 1_000_000;
+      const requestRetry = mail.queue.requestRetry.bind(mail.queue);
+      mail.queue.requestRetry = async (id, version) => {
+        t += 30_000;
+        return requestRetry(id, version);
+      };
+      const result = await email.runEmailDeliverySync({
+        reader: mail.queue,
+        flags: on,
+        dedupeKeyPrefix: `${key}:`,
+        clock: () => t,
+        startedAt: t,
+      });
+      expect(result).toMatchObject({ checked: 2, retried: 2 });
+      expect(await states(key)).toEqual(["retrying", "retrying", null]);
+    });
+
+    it("doesn't ask for a retry when a whole call no longer fits, and reads nothing once the relay used the budget", async () => {
+      const mail = memoryMail();
+      const key = `${run}:budget-late`;
+      await handOverFailed(mail, key, 1);
+      const t = 1_000_000;
+      // The relay took the whole budget: nothing is read.
+      expect(
+        await email.runEmailDeliverySync({
+          reader: mail.queue,
+          flags: on,
+          dedupeKeyPrefix: `${key}:`,
+          clock: () => t,
+          startedAt: t - 45_000,
+        }),
+      ).toMatchObject({ checked: 0 });
+      expect(await states(key)).toEqual([null]);
+      // A read fits (10 s left) but the read itself takes 5 s: the row is recorded, no retry asked.
+      let now = t;
+      const read = mail.queue.read.bind(mail.queue);
+      mail.queue.read = async (ids) => {
+        now += 5_000;
+        return read(ids);
+      };
+      expect(
+        await email.runEmailDeliverySync({
+          reader: mail.queue,
+          flags: on,
+          dedupeKeyPrefix: `${key}:`,
+          clock: () => now,
+          startedAt: t - 40_000,
+        }),
+      ).toMatchObject({ checked: 1, retried: 0, pending: 1 });
+      expect(mail.retries()).toBe(0);
+      expect(await states(key)).toEqual(["pending"]);
+    });
+
+    it("asks for no more retries in the run after one retry request times out", async () => {
+      const mail = memoryMail();
+      const key = `${run}:budget-timeout`;
+      await handOverFailed(mail, key, 3);
+      let calls = 0;
+      mail.queue.requestRetry = () => {
+        calls++;
+        return new Promise<boolean>(() => {}); // Firestore hangs.
+      };
+      const result = await email.runEmailDeliverySync({
+        reader: mail.queue,
+        flags: on,
+        dedupeKeyPrefix: `${key}:`,
+        callTimeoutMs: 20,
+      });
+      expect(calls).toBe(1);
+      expect(result).toMatchObject({ checked: 3, retried: 0, pending: 3 });
+      expect(await states(key)).toEqual(["pending", "pending", "pending"]);
+    });
+
+    it("reads never-checked rows first, then the least recently checked", async () => {
+      const mail = memoryMail();
+      const key = `${run}:order`;
+      // Two old emails still pending (checked once), then a new one never checked.
+      const old1 = await handOver(mail, `${key}:0`, address("order-0"));
+      const old2 = await handOver(mail, `${key}:1`, address("order-1"));
+      await email.runEmailDeliverySync({ reader: mail.queue, flags: on, dedupeKeyPrefix: `${key}:` });
+      const fresh = await handOver(mail, `${key}:2`, address("order-2"));
+      const seen: string[] = [];
+      const read = mail.queue.read.bind(mail.queue);
+      mail.queue.read = async (ids) => {
+        seen.push(...ids);
+        return read(ids);
+      };
+      await email.runEmailDeliverySync({ reader: mail.queue, flags: on, dedupeKeyPrefix: `${key}:`, limit: 2 });
+      expect(seen).toEqual([fresh, old1]);
+      expect(seen).not.toContain(old2);
+    });
+  });
+
   it("does nothing while the email flag is off", async () => {
     const mail = memoryMail();
     const key = `${run}:off`;

@@ -38,8 +38,13 @@ const SYNC_WINDOW_MS = 8 * 24 * 60 * 60 * 1000;
 const READ_CHUNK = 100;
 /** Deadline of one Firestore read or update. */
 const CALL_TIMEOUT_MS = 10_000;
-/** Stops starting new chunks after this long, so the sweep keeps time for itself. */
-const RUN_BUDGET_MS = 20_000;
+/**
+ * Time budget of the sync, counted from the start of the whole sweep (the relay runs first,
+ * up to its 30 s budget plus one 10 s create). The sync checks it before each chunk and each
+ * row, and only starts a Firestore call when a full CALL_TIMEOUT_MS still fits, so the sweep
+ * ends by about this time plus one Postgres transaction: inside the function's 60 s.
+ */
+export const SWEEP_BUDGET_MS = 50_000;
 /** Above this share of failed outcomes (at least ERROR_RATE_MIN of them in a run), log an error. */
 const ERROR_RATE = 0.2;
 const ERROR_RATE_MIN = 5;
@@ -105,8 +110,8 @@ type Outcome = {
   suppress: boolean;
 };
 
-/** What to do with a document's delivery, before any Firestore write. */
 /**
+ * What to do with a document's delivery, before any Firestore write.
  * `retriesRequested`: how many times the sync already wrote RETRY. The cap holds on both
  * counts, so it stays bounded even if the extension didn't count its attempts as expected.
  */
@@ -153,6 +158,14 @@ export type EmailDeliverySyncOptions = {
   limit?: number;
   /** Only rows whose dedupe key starts with this (tests and manual runs). */
   dedupeKeyPrefix?: string;
+  /** When the sweep started (`clock()` value); the budget counts from there. Default: now. */
+  startedAt?: number;
+  /** Default SWEEP_BUDGET_MS. */
+  budgetMs?: number;
+  /** Deadline of one Firestore call. Default CALL_TIMEOUT_MS. */
+  callTimeoutMs?: number;
+  /** Milliseconds clock (tests). Default Date.now. */
+  clock?: () => number;
 };
 
 export type EmailDeliverySyncResult = {
@@ -194,10 +207,18 @@ export async function runEmailDeliverySync(options: EmailDeliverySyncOptions): P
   };
   if (!options.flags.email) return { ...result, disabled: true };
   const now = options.now ?? new Date();
-  const started = Date.now();
+  const clock = options.clock ?? Date.now;
+  const started = options.startedAt ?? clock();
+  const budgetMs = options.budgetMs ?? SWEEP_BUDGET_MS;
+  const callTimeoutMs = options.callTimeoutMs ?? CALL_TIMEOUT_MS;
+  const timeLeft = () => budgetMs - (clock() - started);
+  // After one retry request times out, Firestore is slow: ask for no more retries this run.
+  let retriesOff = false;
 
   // Handed over in the last 8 days, outcome not final yet. The recipient comes from the
   // outbox payload (Postgres), never from Firestore, and is only used to suppress it.
+  // Never-checked rows first, then the least recently checked, so a backlog of emails still
+  // pending (Trigger Email down) doesn't hold newer outcomes back for days.
   const rows = await db
     .select({
       id: outboxTable.id,
@@ -216,7 +237,7 @@ export async function runEmailDeliverySync(options: EmailDeliverySyncOptions): P
         options.dedupeKeyPrefix ? sql`${outboxTable.dedupeKey} like ${`${escapeLike(options.dedupeKeyPrefix)}%`}` : undefined,
       ),
     )
-    .orderBy(asc(outboxTable.sentAt), asc(outboxTable.id))
+    .orderBy(sql`${emailDeliveriesTable.checkedAt} asc nulls first`, asc(outboxTable.sentAt), asc(outboxTable.id))
     .limit(options.limit ?? 200);
 
   const failedIds: number[] = [];
@@ -224,12 +245,13 @@ export async function runEmailDeliverySync(options: EmailDeliverySyncOptions): P
   const unknownIds: number[] = [];
 
   for (let i = 0; i < rows.length; i += READ_CHUNK) {
-    if (Date.now() - started > RUN_BUDGET_MS) break;
+    // Not started unless a whole read fits in the budget; the next sweep reads the rest.
+    if (timeLeft() < callTimeoutMs) break;
     const chunk = rows.slice(i, i + READ_CHUNK);
     const docIds = chunk.map((r) => mailDocumentId(r.id, r.createdAt));
     let deliveries: Map<string, MailDelivery | null>;
     try {
-      deliveries = await withDeadline(options.reader.read(docIds), CALL_TIMEOUT_MS);
+      deliveries = await withDeadline(options.reader.read(docIds), callTimeoutMs);
     } catch (err) {
       // Nothing is written: the next sweep reads these rows again.
       logger.warn({ err: (err as Error)?.name ?? "unknown_error" }, "email delivery sync: read failed");
@@ -237,6 +259,7 @@ export async function runEmailDeliverySync(options: EmailDeliverySyncOptions): P
     }
 
     for (const [index, row] of chunk.entries()) {
+      if (timeLeft() <= 0) break;
       const docId = docIds[index]!;
       // A document missing from the answer is treated as not read, not as deleted.
       if (!deliveries.has(docId)) continue;
@@ -247,12 +270,18 @@ export async function runEmailDeliverySync(options: EmailDeliverySyncOptions): P
 
       if (decided.retry && delivery) {
         let asked = false;
-        try {
-          asked = await withDeadline(options.reader.requestRetry(docId, delivery.version), CALL_TIMEOUT_MS);
-        } catch (err) {
-          logger.warn({ err: (err as Error)?.name ?? "unknown_error", outboxId: row.id }, "email delivery sync: retry failed");
+        // Only asked when a whole call still fits: a RETRY written after a timeout would not
+        // be counted in retries_requested.
+        if (!retriesOff && timeLeft() >= callTimeoutMs) {
+          try {
+            asked = await withDeadline(options.reader.requestRetry(docId, delivery.version), callTimeoutMs);
+          } catch (err) {
+            if (err instanceof CallTimeout) retriesOff = true;
+            logger.warn({ err: (err as Error)?.name ?? "unknown_error", outboxId: row.id }, "email delivery sync: retry failed");
+          }
         }
-        // Not asked (the document changed, or the call failed): record what was read; the next run decides again.
+        // Not asked (the document changed, the call failed, or no time left): record what was
+        // read; the next run decides again.
         if (asked) {
           retriesRequested++;
           result.retried++;
