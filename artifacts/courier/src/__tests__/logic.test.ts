@@ -1,5 +1,5 @@
 import { clientHeader, apiBaseUrl } from "../client";
-import { fromCache, nextStep, sortJobs, toCache } from "../jobs/logic";
+import { amountsFor, areaOf, fromCache, groupJobs, groupOf, nextMove, nextStep, sortJobs, toCache } from "../jobs/logic";
 import { job, list } from "./fixtures";
 
 describe("sortJobs", () => {
@@ -24,6 +24,70 @@ describe("nextStep", () => {
     ["returned", null],
     ["cancelled", null],
   ] as const)("%s → %s", (status, step) => expect(nextStep(status)).toBe(step));
+});
+
+describe("groupJobs", () => {
+  it("groups by what comes next, in working order, finished last, each by slot start; empty groups left out", () => {
+    const items = [
+      job({ id: "done", status: "returned" }),
+      job({ id: "late", slot: { id: "a", startsAt: "2026-12-12T12:00:00Z", endsAt: "2026-12-12T14:00:00Z" } }),
+      job({ id: "early" }),
+      job({ id: "failed", status: "failed_attempt" }),
+    ];
+    expect(groupJobs(items).map((g) => [g.group, g.data.map((j) => j.id)])).toEqual([
+      ["pickUp", ["early", "late"]],
+      ["attempts", ["failed"]],
+      ["done", ["done"]],
+    ]);
+    expect(groupOf("in_transit")).toBe("deliver");
+    expect(groupOf("cancelled")).toBe("done");
+  });
+});
+
+describe("areaOf", () => {
+  it("names the area (else the delegation) and the governorate, never the street", () => {
+    expect(areaOf(job().delivery)).toBe("Ennasr, Ariana");
+    expect(areaOf(job().pickup)).toBe("La Marsa, Tunis");
+    expect(areaOf({ area: null, delegation: null, governorate: "Sfax" })).toBe("Sfax");
+  });
+});
+
+describe("amountsFor", () => {
+  it("puts the next amount first and only shows the server's amounts", () => {
+    const j = job({ collectAtPickupMillimes: 7000, collectAtDeliveryMillimes: 85_000 });
+    expect(amountsFor(j, false)).toEqual([
+      { at: "pickup", millimes: 7000 },
+      { at: "delivery", millimes: 85_000 },
+    ]);
+    // Past the pickup with cash on and the fee unrecorded: the delivery comes first.
+    expect(amountsFor({ ...j, status: "in_transit" }, true).map((a) => a.at)).toEqual(["delivery", "pickup"]);
+    expect(amountsFor({ ...j, status: "in_transit" }, false).map((a) => a.at)).toEqual(["delivery"]);
+  });
+
+  it("after the last attempt, the return fee is the one amount (#468)", () => {
+    const j = job({
+      status: "failed_attempt",
+      collectAtPickupMillimes: 0,
+      collectAtDeliveryMillimes: 92_000,
+      collectAtReturnMillimes: 3500,
+    });
+    expect(amountsFor({ ...j, deliveryAttempts: 1 }, false)).toEqual([
+      { at: "delivery", millimes: 92_000 },
+      { at: "ifReturned", millimes: 3500 },
+    ]);
+    expect(amountsFor({ ...j, deliveryAttempts: 3 }, false)).toEqual([{ at: "return", millimes: 3500 }]);
+  });
+});
+
+describe("nextMove", () => {
+  it.each([
+    [{ status: "assigned" }, "picked_up"],
+    [{ status: "picked_up" }, "in_transit"],
+    [{ status: "in_transit" }, "delivered"],
+    [{ status: "failed_attempt", deliveryAttempts: 1, maxDeliveryAttempts: 3 }, "retry"],
+    [{ status: "failed_attempt", deliveryAttempts: 3, maxDeliveryAttempts: 3 }, "returned"],
+    [{ status: "delivered" }, null],
+  ] as const)("%o → %s", (j, move) => expect(nextMove(j)).toBe(move));
 });
 
 describe("job cache serialisation", () => {

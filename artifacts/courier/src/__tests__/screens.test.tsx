@@ -43,6 +43,31 @@ describe("SignInScreen", () => {
 describe("JobsScreen", () => {
   const noQueue = { actions: [], sending: false, sendNow: jest.fn(), dismiss: jest.fn() };
   const props = { refreshing: false, onRefresh: jest.fn(), onSignOut: jest.fn(), queue: noQueue, onAction: jest.fn() };
+  /** Opens a job from the list (its card is a button labelled with the job's code). */
+  const openJob = (code = "DRP-7K2Q") => fireEvent.press(screen.getByRole("button", { name: new RegExp(code) }));
+
+  it("groups the list by what comes next, with the area only and the next amount (#177)", async () => {
+    const jobs = {
+      list: list([
+        job({ id: "a", publicCode: "DRP-AAAA", status: "delivered" }),
+        job({ id: "b", publicCode: "DRP-BBBB", status: "failed_attempt", deliveryAttempts: 1 }),
+        job({ id: "c", publicCode: "DRP-CCCC", status: "in_transit", collectAtDeliveryMillimes: 30_000 }),
+        job({ id: "d", publicCode: "DRP-DDDD" }),
+      ]),
+      fetchedAt: "2026-12-12T09:00:00Z",
+    };
+    await withLang(<JobsScreen jobs={jobs} offline={false} {...props} />, "en");
+    const order = screen.getAllByText(/^(To pick up|To deliver|Retry or return|Finished)$/).map((n) => n.props.children);
+    expect(order).toEqual(["To pick up", "To deliver", "Retry or return", "Finished"]); // in tree order
+    expect(screen.getByText("Pick up the parcel")).toBeTruthy();
+    expect(screen.getByText("Deliver the parcel")).toBeTruthy();
+    expect(screen.getByText("Try again or return the parcel")).toBeTruthy();
+    expect(screen.getByText("Pickup · La Marsa, Tunis")).toBeTruthy();
+    expect(screen.getAllByText("Delivery · Ennasr, Ariana").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Pharmacy corner|Rue 10/)).toBeNull(); // no street on the list
+    expect(screen.getByText(/Collect .*7\.000.* at pickup/)).toBeTruthy();
+    expect(screen.getByText(/Collect .*30\.000.* at delivery/)).toBeTruthy();
+  });
 
   it("shows a job with its next step, cash to collect and the code requirement", async () => {
     const jobs = {
@@ -52,14 +77,19 @@ describe("JobsScreen", () => {
     await withLang(<JobsScreen jobs={jobs} offline={false} {...props} />);
     expect(screen.getByText("Mes courses du jour")).toBeTruthy();
     expect(screen.getByText("À livrer")).toBeTruthy();
-    expect(screen.getByText(/Pharmacy corner/)).toBeTruthy();
+    expect(screen.getByText("Partir vers le destinataire")).toBeTruthy();
     expect(screen.getByText(/À encaisser à la livraison : .*7[.,]500/)).toBeTruthy();
     expect(screen.queryByText(/à l’enlèvement/)).toBeNull(); // cash off: past the pickup, nothing to record
-    expect(screen.getByText("Code du destinataire requis")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+    await openJob();
+    expect(screen.getByText(/Pharmacy corner/)).toBeTruthy();
+    expect(screen.getByText("Karim")).toBeTruthy();
+    expect(screen.getByText("À encaisser auprès du destinataire")).toBeTruthy();
+    expect(screen.getByText(/7[.,]500/)).toBeTruthy();
+    expect(screen.getByText("Code du destinataire requis")).toBeTruthy();
   });
 
-  it("queues a pickup with the job's version", async () => {
+  it("queues a pickup with the job's version, with one tap on the big button", async () => {
     const onAction = jest.fn();
     await withLang(
       <JobsScreen
@@ -70,6 +100,7 @@ describe("JobsScreen", () => {
       />,
       "en",
     );
+    await openJob();
     await fireEvent.press(screen.getByRole("button", { name: "Parcel picked up" }));
     expect(onAction).toHaveBeenCalledWith({
       kind: "status",
@@ -79,6 +110,55 @@ describe("JobsScreen", () => {
     });
   });
 
+  it("closes an open job that leaves the list, says so, and never reopens it by itself (review #538)", async () => {
+    const at = "2026-12-12T09:00:00Z";
+    const view = await withLang(<JobsScreen jobs={{ list: list(), fetchedAt: at }} offline={false} {...props} />, "en");
+    await openJob();
+    expect(screen.queryByText("Today’s jobs")).toBeNull();
+    // Ops reassign the job while it's open: the next refresh no longer lists it.
+    await view.rerender(
+      <LangProvider initial="en">
+        <JobsScreen jobs={{ list: list([]), fetchedAt: at }} offline={false} {...props} />
+      </LangProvider>,
+    );
+    expect(screen.getByText("Today’s jobs")).toBeTruthy();
+    expect(screen.getByText(/This job changed/)).toBeTruthy();
+    // It comes back later: the list shows it, the job view doesn't open on its own.
+    await view.rerender(
+      <LangProvider initial="en">
+        <JobsScreen jobs={{ list: list(), fetchedAt: at }} offline={false} {...props} />
+      </LangProvider>,
+    );
+    expect(screen.getByText("Today’s jobs")).toBeTruthy();
+  });
+
+  it("closes a delivered job quietly once the API accepted it (review #538)", async () => {
+    const at = "2026-12-12T09:00:00Z";
+    const coded = list([job({ status: "in_transit", version: 4, needsDeliveryCode: true })]);
+    const view = await withLang(<JobsScreen jobs={{ list: coded, fetchedAt: at }} offline={false} {...props} />, "en");
+    await openJob();
+    await fireEvent.press(screen.getByRole("button", { name: "Delivered" }));
+    await fireEvent.changeText(screen.getByLabelText("Recipient’s delivery code (6 digits)"), "482915");
+    await fireEvent.press(screen.getByRole("button", { name: "Confirm delivery" }));
+    expect(screen.queryByText("Today’s jobs")).toBeNull();
+    // Accepted: the next list no longer has the job. Back to the list, without "This job changed".
+    await view.rerender(
+      <LangProvider initial="en">
+        <JobsScreen jobs={{ list: list([]), fetchedAt: at }} offline={false} {...props} />
+      </LangProvider>,
+    );
+    expect(screen.getByText("Today’s jobs")).toBeTruthy();
+    expect(screen.queryByText(/This job changed/)).toBeNull();
+  });
+
+  it("goes back to the list with the back button", async () => {
+    await withLang(<JobsScreen jobs={{ list: list(), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />, "en");
+    await openJob();
+    expect(screen.queryByText("Today’s jobs")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Back to the list" }));
+    expect(screen.getByText("Today’s jobs")).toBeTruthy();
+  });
+
   it("asks for the recipient's code before delivering, and a reason for a failed attempt", async () => {
     const onAction = jest.fn();
     const jobs = {
@@ -86,14 +166,20 @@ describe("JobsScreen", () => {
       fetchedAt: "2026-12-12T09:00:00Z",
     };
     await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
+    await openJob();
     await fireEvent.press(screen.getByRole("button", { name: "Delivered" }));
     expect(onAction).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Confirm delivery" })).toBeDisabled();
     await fireEvent.changeText(screen.getByLabelText("Recipient’s delivery code (6 digits)"), "48 29 15");
     await fireEvent.press(screen.getByRole("button", { name: "Confirm delivery" }));
     expect(onAction).toHaveBeenLastCalledWith(
       expect.objectContaining({ input: { to: "delivered", version: 4, deliveryCode: "482915" } }),
     );
+    // With a code, the job stays open until the API accepts it: a wrong code shows here (review #538).
+    expect(screen.queryByText("Today’s jobs")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Back to the list" }));
 
+    await openJob();
     await fireEvent.press(screen.getByRole("button", { name: "Couldn’t deliver" }));
     await fireEvent.press(screen.getByRole("button", { name: "Recipient absent" }));
     expect(onAction).toHaveBeenLastCalledWith(
@@ -109,6 +195,7 @@ describe("JobsScreen", () => {
       courierCash: true,
     };
     await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
+    await openJob();
     await fireEvent.press(screen.getByRole("button", { name: "Delivered" }));
     expect(onAction).not.toHaveBeenCalled();
     const amount = screen.getByLabelText("Cash collected (TND)");
@@ -133,6 +220,8 @@ describe("JobsScreen", () => {
     };
     await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
     expect(screen.getByText(/Collect .*7\.000.* at pickup/)).toBeTruthy();
+    await openJob();
+    expect(screen.getByText("Collect from the sender")).toBeTruthy(); // the next amount, large
     expect(screen.getByText(/Collect .*85\.000.* at delivery/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Parcel picked up" }));
     expect(onAction).not.toHaveBeenCalled();
@@ -151,6 +240,7 @@ describe("JobsScreen", () => {
     await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
     expect(screen.queryByText(/at pickup/)).toBeNull();
     expect(screen.getByText(/Collect .*92\.000.* at delivery/)).toBeTruthy();
+    await openJob();
     await fireEvent.press(screen.getByRole("button", { name: "Parcel picked up" }));
     expect(onAction).toHaveBeenCalledTimes(1);
   });
@@ -161,8 +251,9 @@ describe("JobsScreen", () => {
     const jobs = { list: list([legacy]), fetchedAt: "2026-12-12T09:00:00Z", courierCash: true };
     await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
     expect(screen.queryByText(/at pickup/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Record the pickup cash" })).toBeNull();
     expect(screen.getByText(/Collect .*30\.000.* at delivery/)).toBeTruthy();
+    await openJob();
+    expect(screen.queryByRole("button", { name: "Record the pickup cash" })).toBeNull();
   });
 
   it("records the pickup cash later when ops recorded the pickup, once (#465)", async () => {
@@ -173,16 +264,19 @@ describe("JobsScreen", () => {
       courierCash: true,
     });
     const view = await withLang(<JobsScreen jobs={jobs({})} offline={false} {...props} onAction={onAction} />, "en");
+    await openJob();
     await fireEvent.press(screen.getByRole("button", { name: "Record the pickup cash" }));
     await fireEvent.press(screen.getByRole("button", { name: "Yes, cash collected" }));
     expect(onAction.mock.calls.map(([a]) => a)).toEqual([{ kind: "pickupFee", orderId: "o1", publicCode: "DRP-7K2Q" }]);
     await view.unmount();
     await withLang(<JobsScreen jobs={jobs({ pickupFeeCollectedAt: "2026-12-12T08:00:00Z" })} offline={false} {...props} />, "en");
+    expect(screen.queryByText(/at pickup/)).toBeNull();
+    await openJob();
     expect(screen.queryByRole("button", { name: "Record the pickup cash" })).toBeNull();
     expect(screen.queryByText(/at pickup/)).toBeNull();
   });
 
-  it("keeps the plain delivery when cash is off (#451)", async () => {
+  it("confirms a plain delivery in a second step when cash is off, reminding the amount (#451)", async () => {
     const onAction = jest.fn();
     const off = {
       list: list([job({ status: "in_transit", version: 4, collectAtDeliveryMillimes: 35_000 })]),
@@ -190,9 +284,25 @@ describe("JobsScreen", () => {
     };
     await withLang(<JobsScreen jobs={off} offline={false} {...props} onAction={onAction} />, "en");
     expect(screen.queryByText("Today’s cash")).toBeNull();
+    await openJob();
     await fireEvent.press(screen.getByRole("button", { name: "Delivered" }));
+    expect(onAction).not.toHaveBeenCalled();
+    expect(screen.getByText(/Collect .*35\.000.* from the recipient, then confirm\./)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Confirm delivery" }));
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "status" }));
+  });
+
+  it("can cancel a delivery confirmation without queuing anything", async () => {
+    const onAction = jest.fn();
+    const jobs = { list: list([job({ status: "in_transit" })]), fetchedAt: "2026-12-12T09:00:00Z" };
+    await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
+    await openJob();
+    await fireEvent.press(screen.getByRole("button", { name: "Delivered" }));
+    expect(screen.getByText("Confirm only once the recipient has the parcel in hand.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Delivered" })).toBeTruthy();
+    expect(onAction).not.toHaveBeenCalled();
   });
 
   it("declares the day's handover with a fresh count when cash is on (#451)", async () => {
@@ -241,7 +351,7 @@ describe("JobsScreen", () => {
     await withLang(
       <JobsScreen
         jobs={{ list: list(), fetchedAt: "2026-12-12T09:00:00Z" }}
-        offline
+        offline={false}
         {...props}
         queue={{ actions: [queued, refused], sending: false, sendNow, dismiss }}
       />,
@@ -249,23 +359,45 @@ describe("JobsScreen", () => {
     );
     expect(screen.getByText("Picked up")).toBeTruthy(); // status after the queued pickup
     expect(screen.getByText("Waiting to be sent")).toBeTruthy();
+    expect(screen.getByText("To send: 1")).toBeTruthy(); // in the top bar
     expect(screen.getByText("Actions waiting to be sent: 1")).toBeTruthy();
     expect(screen.getByText(/Wrong code\. Ask the recipient for the code again \(3 tries left\)/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Send now" }));
     expect(sendNow).toHaveBeenCalled();
     await fireEvent.press(screen.getByRole("button", { name: "Got it, remove" }));
     expect(dismiss).toHaveBeenCalledWith("k2");
+
+    // The refusal shows on the job too, where the courier acts again.
+    await openJob();
+    expect(screen.getByText(/Wrong code\. Ask the recipient for the code again/)).toBeTruthy();
+    expect(screen.getByText("To send: 1")).toBeTruthy();
   });
 
   it("after the 3rd failed attempt offers only the return, with the fee to collect at hand-back (#468)", async () => {
-    const exhausted = job({ status: "failed_attempt", deliveryAttempts: 3, collectAtReturnMillimes: 3500 });
+    const onAction = jest.fn();
+    const exhausted = job({ status: "failed_attempt", version: 6, deliveryAttempts: 3, collectAtReturnMillimes: 3500 });
     await withLang(
-      <JobsScreen jobs={{ list: list([exhausted]), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />,
+      <JobsScreen
+        jobs={{ list: list([exhausted]), fetchedAt: "2026-12-12T09:00:00Z" }}
+        offline={false}
+        {...props}
+        onAction={onAction}
+      />,
       "en",
     );
-    expect(screen.queryByRole("button", { name: "Try delivering again" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Returned to sender" })).toBeTruthy();
     expect(screen.getByText(/At hand-back, collect from the sender: .*3[.,]500/)).toBeTruthy();
+    expect(screen.getByText("Hand the parcel back to the sender")).toBeTruthy();
+    await openJob();
+    expect(screen.queryByRole("button", { name: "Try delivering again" })).toBeNull();
+    expect(screen.getByText("Delivery attempts: 3 of 3")).toBeTruthy();
+    // Returning asks for an explicit confirmation.
+    await fireEvent.press(screen.getByRole("button", { name: "Returned to sender" }));
+    expect(onAction).not.toHaveBeenCalled();
+    expect(screen.getByText(/The parcel goes back to the sender/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Handed back to the sender" }));
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({ input: { to: "returned", version: 6, reason: "returned_to_sender" } }),
+    );
   });
 
   it("shows the amount due at delivery only while a delivery is still possible (#465, #468)", async () => {
@@ -283,7 +415,7 @@ describe("JobsScreen", () => {
         jobs={{
           list: list([
             { ...failed(2), id: "o1" },
-            { ...failed(3), id: "o2" },
+            { ...failed(3), id: "o2", publicCode: "DRP-9X9X" },
           ]),
           fetchedAt: "2026-12-12T09:00:00Z",
         }}
@@ -293,8 +425,10 @@ describe("JobsScreen", () => {
       "en",
     );
     expect(screen.getAllByText(/at delivery/)).toHaveLength(1);
-    expect(screen.getByText(/If returned, collect from the sender/)).toBeTruthy();
     expect(screen.getByText(/At hand-back, collect from the sender/)).toBeTruthy();
+    await openJob();
+    expect(screen.getByText("Collect from the recipient")).toBeTruthy();
+    expect(screen.getByText(/If returned, collect from the sender/)).toBeTruthy();
   });
 
   it("still offers a retry before the last attempt, with no amount at hand-back when there is none", async () => {
@@ -303,7 +437,10 @@ describe("JobsScreen", () => {
       <JobsScreen jobs={{ list: list([second]), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />,
       "en",
     );
+    await openJob();
     expect(screen.getByRole("button", { name: "Try delivering again" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Returned to sender" })).toBeTruthy();
+    expect(screen.getByText("Delivery attempts: 2 of 3")).toBeTruthy();
     expect(screen.queryByText(/At hand-back/)).toBeNull();
   });
 
@@ -313,8 +450,10 @@ describe("JobsScreen", () => {
       <JobsScreen jobs={{ list: list([first]), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />,
       "en",
     );
-    expect(screen.getByRole("button", { name: "Try delivering again" })).toBeTruthy();
     expect(screen.getByText(/If returned, collect from the sender: .*3[.,]500/)).toBeTruthy();
+    await openJob();
+    expect(screen.getByRole("button", { name: "Try delivering again" })).toBeTruthy();
+    expect(screen.getByText("If returned, collect from the sender")).toBeTruthy();
     expect(screen.queryByText(/At hand-back/)).toBeNull();
   });
 
@@ -346,27 +485,52 @@ describe("JobsScreen", () => {
     expect(screen.getByText(/All 3 delivery attempts are used: hand the parcel back to the sender\./)).toBeTruthy();
   });
 
-  it("asks to start the shift before acting", async () => {
+  it("puts the shift toggle first, and asks to start the shift before acting on a job", async () => {
     const onAction = jest.fn();
     const off = { ...list(), shift: null };
     await withLang(
       <JobsScreen jobs={{ list: off, fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} onAction={onAction} />,
       "en",
     );
+    expect(screen.getByText("Off shift")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Start my shift" }));
+    expect(onAction).toHaveBeenLastCalledWith({ kind: "shiftStart" });
+    await openJob();
     expect(screen.queryByRole("button", { name: "Parcel picked up" })).toBeNull();
     expect(screen.getByText("Start your shift to act on this job.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Start my shift" }));
-    expect(onAction).toHaveBeenCalledWith({ kind: "shiftStart" });
+    expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends the shift with one tap when on shift", async () => {
+    const onAction = jest.fn();
+    await withLang(
+      <JobsScreen jobs={{ list: list(), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} onAction={onAction} />,
+      "en",
+    );
+    expect(screen.getByText(/On shift since/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "End my shift" }));
+    expect(onAction).toHaveBeenCalledWith({ kind: "shiftEnd" });
+  });
+
+  it("says what to do when there are no jobs yet", async () => {
+    await withLang(<JobsScreen jobs={{ list: list([]), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />, "en");
+    expect(screen.getByText("No jobs yet")).toBeTruthy();
+    expect(screen.getByText(/Stay on shift: new jobs show up here/)).toBeTruthy();
   });
 
   it("marks the list as offline with its age", async () => {
     await withLang(<JobsScreen jobs={{ list: list(), fetchedAt: "2026-12-11T18:00:00Z" }} offline {...props} />, "ar");
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(screen.getByText(/ما فماش كونكسيون/)).toBeTruthy();
+    expect(screen.getByText("بلا كونكسيون")).toBeTruthy(); // the top bar
   });
 
-  it("explains an empty cache when offline on first start", async () => {
-    await withLang(<JobsScreen jobs={null} offline {...props} />, "en");
+  it("explains an empty cache when offline on first start, with a way to try again", async () => {
+    const onRefresh = jest.fn();
+    await withLang(<JobsScreen jobs={null} offline {...props} onRefresh={onRefresh} />, "en");
     expect(screen.getByText(/No connection and no saved list/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(onRefresh).toHaveBeenCalled();
   });
 });
