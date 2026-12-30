@@ -106,6 +106,15 @@ function errorCode(err: unknown): string {
   return (err as Error)?.name ?? "unknown_error";
 }
 
+/**
+ * Set with the row's final state (`sent`, or `failed` before handover): an optional email's
+ * unsubscribe token (link and headers) leaves the outbox payload, so Postgres keeps only its
+ * hash (#229). Handed over, the mail document keeps it until its 7-day TTL.
+ */
+function withoutToken(payload: { category?: unknown }) {
+  return payload.category === "optional" ? { payload: sql`(${outboxTable.payload} #- '{data,unsubscribeUrl}') - 'headers'` } : {};
+}
+
 export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRelayResult> {
   const result: EmailRelayResult = { disabled: false, relayed: 0, retried: 0, failed: 0, suppressed: 0, unsubscribed: 0 };
   if (!options.flags.email) return { ...result, disabled: true };
@@ -178,7 +187,7 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
       if (hash && suppressed.has(hash)) {
         await tx
           .update(outboxTable)
-          .set({ status: "failed", attempts, lastError: "suppressed" })
+          .set({ status: "failed", attempts, lastError: "suppressed", ...withoutToken(row.payload) })
           .where(eq(outboxTable.id, row.id));
         result.suppressed++;
         continue;
@@ -189,7 +198,12 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
         if (signupId === null || !subscribed.has(signupId)) {
           await tx
             .update(outboxTable)
-            .set({ status: "failed", attempts, lastError: signupId === null ? "invalid_payload" : "unsubscribed" })
+            .set({
+              status: "failed",
+              attempts,
+              lastError: signupId === null ? "invalid_payload" : "unsubscribed",
+              ...withoutToken(row.payload),
+            })
             .where(eq(outboxTable.id, row.id));
           if (signupId === null) {
             result.failed++;
@@ -202,7 +216,7 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
       if (!doc) {
         await tx
           .update(outboxTable)
-          .set({ status: "failed", attempts, lastError: "invalid_payload" })
+          .set({ status: "failed", attempts, lastError: "invalid_payload", ...withoutToken(row.payload) })
           .where(eq(outboxTable.id, row.id));
         result.failed++;
         failedIds.push(row.id);
@@ -220,11 +234,7 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
             attempts,
             sentAt: now,
             lastError: null,
-            // Handed over: the unsubscribe token (link and headers) leaves Postgres, where only its
-            // hash stays (#229). The mail document keeps it until its 7-day TTL.
-            ...(row.payload.category === "optional"
-              ? { payload: sql`(${outboxTable.payload} #- '{data,unsubscribeUrl}') - 'headers'` }
-              : {}),
+            ...withoutToken(row.payload),
           })
           .where(eq(outboxTable.id, row.id));
         result.relayed++;
@@ -238,7 +248,10 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
             .where(eq(outboxTable.id, row.id));
           result.retried++;
         } else {
-          await tx.update(outboxTable).set({ status: "failed", attempts, lastError }).where(eq(outboxTable.id, row.id));
+          await tx
+            .update(outboxTable)
+            .set({ status: "failed", attempts, lastError, ...withoutToken(row.payload) })
+            .where(eq(outboxTable.id, row.id));
           result.failed++;
           failedIds.push(row.id);
         }

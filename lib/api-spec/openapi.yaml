@@ -157,7 +157,7 @@ paths:
       summary: Stop optional emails, with the token from an email's unsubscribe link
       description: >-
         No sign-in: the random 256-bit token from the link is the credential (#229). Postgres
-        keeps its SHA-256; the token itself only until the email is handed to the mail queue (an email never handed over keeps it until its outbox row is deleted). Outside `/v1` on purpose, like `/client-errors`: mail
+        keeps its SHA-256; the token itself only until the email is handed to the mail queue or the row ends (failed before handover). Outside `/v1` on purpose, like `/client-errors`: mail
         providers send the one-click unsubscribe themselves (RFC 8058, from the email's
         `List-Unsubscribe` header) and can't carry an App Check token. Two callers. The
         unsubscribe page `/u/<token>` sends the token in the JSON body, so request logs never

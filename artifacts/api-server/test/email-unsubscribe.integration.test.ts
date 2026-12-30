@@ -258,6 +258,52 @@ describe.skipIf(!hasDb)("optional-email unsubscribe (#229)", () => {
       { dedupe_key: `${run}:relay:b`, status: "failed", last_error: "unsubscribed" },
       { dedupe_key: `${run}:relay:c`, status: "sent", last_error: null },
     ]);
+    // Never handed over: the token leaves the payload all the same, with the final state.
+    for (const key of [`${run}:relay:a`, `${run}:relay:b`]) {
+      const stored = await payload(key);
+      expect(stored.data.unsubscribeUrl).toBeUndefined();
+      expect(stored.headers).toBeUndefined();
+    }
+  });
+
+  it("removes the token from an optional email that fails before handover (suppressed, out of attempts)", async () => {
+    const suppressedTo = address("strip-suppressed");
+    const exhaustedTo = address("strip-exhausted");
+    await enqueueOptional(`${run}:strip:suppressed`, suppressedTo, await signup(suppressedTo));
+    await enqueueOptional(`${run}:strip:exhausted`, exhaustedTo, await signup(exhaustedTo));
+    const tokens = [await tokenOf(`${run}:strip:suppressed`), await tokenOf(`${run}:strip:exhausted`)];
+    const hash = email.addressSha256(suppressedTo);
+    await dbModule.pool.query("insert into email_suppressions (address_sha256, reason) values ($1, 'bounce')", [hash]);
+    await dbModule.pool.query("update outbox set attempts = $1 where dedupe_key = $2", [
+      email.MAX_EMAIL_ATTEMPTS - 1,
+      `${run}:strip:exhausted`,
+    ]);
+    const failing: MailQueue = {
+      async create() {
+        throw Object.assign(new Error("unavailable"), { code: 14 });
+      },
+    };
+    try {
+      expect(await email.runEmailRelay({ queue: failing, flags: on, dedupeKeyPrefix: `${run}:strip:` })).toMatchObject({
+        suppressed: 1,
+        failed: 1,
+      });
+      const { rows } = await dbModule.pool.query(
+        "select dedupe_key, status, last_error, payload::text as p from outbox where dedupe_key like $1 order by dedupe_key",
+        [`${run}:strip:%`],
+      );
+      expect(rows.map((r) => [r.dedupe_key, r.status, r.last_error])).toEqual([
+        [`${run}:strip:exhausted`, "failed", "firestore_14"],
+        [`${run}:strip:suppressed`, "failed", "suppressed"],
+      ]);
+      for (const [i, row] of rows.entries()) {
+        expect(row.p).not.toContain(tokens[1 - i]);
+        expect(row.p).not.toContain("unsubscribeUrl");
+        expect(row.p).not.toContain("List-Unsubscribe");
+      }
+    } finally {
+      await dbModule.pool.query("delete from email_suppressions where address_sha256 = $1", [hash]);
+    }
   });
 
   it("redirects a GET of the one-click URL to the page, which asks first", async () => {
