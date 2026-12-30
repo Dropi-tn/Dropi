@@ -139,7 +139,9 @@ test("my orders: list, timeline, polling only while visible", async ({ page, lan
   await expect(page.getByText("Amira")).toBeVisible();
   await expect(page.getByText("+216 20 123 456").first()).toBeVisible();
   // The recipient's one total (9 + 85), never the parts.
-  await expect(page.getByText(/94[.,]000/)).toBeVisible();
+  // Shown in the order details and in the "what happens next" card (#544).
+  await expect(page.locator("dd", { hasText: /94[.,]000/ })).toBeVisible();
+  await expect(page.getByText(/94[.,]000/)).toHaveCount(2);
   await expect(page.getByText(/85[.,]000/)).toHaveCount(0);
   const detailCalls = calls.moving;
   await page.clock.runFor(31_000);
