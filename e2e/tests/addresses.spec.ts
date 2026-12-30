@@ -62,7 +62,11 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
   await item.getByRole("button", { name: m("addressCancel") }).click();
   await expect(item).toBeVisible();
   await item.getByRole("button", { name: m("addressDelete") }).click();
-  await item.getByRole("button", { name: m("addressDeleteConfirm") }).click();
+  // The destructive step doesn't look like the harmless link next to it (#600).
+  const color = (el: Element) => getComputedStyle(el).color;
+  const confirm = item.getByRole("button", { name: m("addressDeleteConfirm") });
+  expect(await confirm.evaluate(color)).not.toBe(await item.getByRole("link", { name: m("addressEdit") }).evaluate(color));
+  await confirm.click();
   await expect(page.getByRole("status")).toHaveText(m("addressDeleted"));
   await expect(page.getByText(m("addressesEmpty"))).toBeVisible();
 });
