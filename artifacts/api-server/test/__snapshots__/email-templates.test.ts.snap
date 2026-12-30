@@ -1,0 +1,127 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`snapshots > waitlist_confirm_ar 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>أكّد تسجيلك في Dropi</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f0e7;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">نقرة وحدة باش تأكّد بلاصتك في قائمة الانتظار متاع Dropi.</div>
+<div role="article" aria-roledescription="email" aria-label="أكّد تسجيلك في Dropi" lang="ar" dir="rtl" style="max-width:560px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#183b36;">
+<p style="margin:0 0 20px;font-size:26px;font-weight:700;letter-spacing:0.5px;color:#1d554a;">Dropi</p>
+<div style="background-color:#ffffff;border-radius:12px;padding:24px;">
+<h1 style="margin:0 0 16px;font-size:22px;line-height:1.4;">عسلامة Amira،</h1>
+<p style="margin:0 0 16px;">يعيشك على تسجيلك في قائمة الانتظار متاع Dropi! بقات خطوة صغيرة: أكّد الإيميل متاعك.</p>
+<p style="margin:0 0 24px;"><a href="https://example.com/waitlist/confirm?token=sample-token-123" style="display:inline-block;padding:12px 24px;border-radius:8px;background-color:#1d554a;color:#ffffff;font-weight:700;text-decoration:none;">نأكّد تسجيلي</a></p>
+<p style="margin:0 0 16px;font-size:14px;">الزر ما يخدمش؟ انسخ الرابط هذا وحطّو في المتصفّح:<br><a href="https://example.com/waitlist/confirm?token=sample-token-123" dir="ltr" style="color:#1d554a;word-break:break-all;">https://example.com/waitlist/confirm?token&#x3D;sample-token-123</a></p>
+<p style="margin:0;font-size:14px;">ما سجّلتش إنت؟ ما تعمل شي وخلّي الإيميل هذا: كان ما أكّدتش، ما تتسجّلش.</p>
+</div>
+<p style="margin:20px 0 0;font-size:14px;line-height:1.5;color:#52645c;">Dropi · هزّان وتوصيل الكوليات في تونس</p>
+</div>
+</body>
+</html>",
+  "subject": "أكّد تسجيلك في قائمة الانتظار متاع Dropi",
+  "text": "Dropi
+
+عسلامة Amira،
+
+يعيشك على تسجيلك في قائمة الانتظار متاع Dropi! بقات خطوة صغيرة: أكّد الإيميل متاعك كي تحلّ الرابط هذا:
+
+https://example.com/waitlist/confirm?token=sample-token-123
+
+ما سجّلتش إنت؟ ما تعمل شي وخلّي الإيميل هذا: كان ما أكّدتش، ما تتسجّلش.
+
+--
+Dropi · هزّان وتوصيل الكوليات في تونس",
+}
+`;
+
+exports[`snapshots > waitlist_confirm_en 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Confirm your Dropi signup</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f0e7;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">One click to confirm your spot on the Dropi waitlist.</div>
+<div role="article" aria-roledescription="email" aria-label="Confirm your Dropi signup" lang="en" dir="ltr" style="max-width:560px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#183b36;">
+<p style="margin:0 0 20px;font-size:26px;font-weight:700;letter-spacing:0.5px;color:#1d554a;">Dropi</p>
+<div style="background-color:#ffffff;border-radius:12px;padding:24px;">
+<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;">Hi Amira,</h1>
+<p style="margin:0 0 16px;">Thanks for joining the Dropi waitlist! One last step: please confirm your email address.</p>
+<p style="margin:0 0 24px;"><a href="https://example.com/waitlist/confirm?token=sample-token-123" style="display:inline-block;padding:12px 24px;border-radius:8px;background-color:#1d554a;color:#ffffff;font-weight:700;text-decoration:none;">Confirm my signup</a></p>
+<p style="margin:0 0 16px;font-size:14px;">Button not working? Copy this link into your browser:<br><a href="https://example.com/waitlist/confirm?token=sample-token-123" style="color:#1d554a;word-break:break-all;">https://example.com/waitlist/confirm?token&#x3D;sample-token-123</a></p>
+<p style="margin:0;font-size:14px;">Didn’t sign up? Just ignore this email: without confirmation, you won’t be added.</p>
+</div>
+<p style="margin:20px 0 0;font-size:14px;line-height:1.5;color:#52645c;">Dropi · Parcel pickup and delivery in Tunisia</p>
+</div>
+</body>
+</html>",
+  "subject": "Confirm your spot on the Dropi waitlist",
+  "text": "Dropi
+
+Hi Amira,
+
+Thanks for joining the Dropi waitlist! One last step: please confirm your email address by opening this link:
+
+https://example.com/waitlist/confirm?token=sample-token-123
+
+Didn’t sign up? Just ignore this email: without confirmation, you won’t be added.
+
+--
+Dropi · Parcel pickup and delivery in Tunisia",
+}
+`;
+
+exports[`snapshots > waitlist_confirm_fr 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Confirmez votre inscription à Dropi</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f0e7;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Un clic pour confirmer votre place sur la liste d’attente Dropi.</div>
+<div role="article" aria-roledescription="email" aria-label="Confirmez votre inscription à Dropi" lang="fr" dir="ltr" style="max-width:560px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#183b36;">
+<p style="margin:0 0 20px;font-size:26px;font-weight:700;letter-spacing:0.5px;color:#1d554a;">Dropi</p>
+<div style="background-color:#ffffff;border-radius:12px;padding:24px;">
+<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;">Bonjour Amira,</h1>
+<p style="margin:0 0 16px;">Merci de vouloir rejoindre la liste d’attente Dropi ! Il reste une petite étape : confirmez votre adresse e-mail.</p>
+<p style="margin:0 0 24px;"><a href="https://example.com/waitlist/confirm?token=sample-token-123" style="display:inline-block;padding:12px 24px;border-radius:8px;background-color:#1d554a;color:#ffffff;font-weight:700;text-decoration:none;">Confirmer mon inscription</a></p>
+<p style="margin:0 0 16px;font-size:14px;">Le bouton ne fonctionne pas ? Copiez ce lien dans votre navigateur :<br><a href="https://example.com/waitlist/confirm?token=sample-token-123" style="color:#1d554a;word-break:break-all;">https://example.com/waitlist/confirm?token&#x3D;sample-token-123</a></p>
+<p style="margin:0;font-size:14px;">Vous n’avez rien demandé ? Ignorez simplement cet e-mail : sans confirmation, vous ne serez pas inscrit.</p>
+</div>
+<p style="margin:20px 0 0;font-size:14px;line-height:1.5;color:#52645c;">Dropi · Envoi et livraison de colis en Tunisie</p>
+</div>
+</body>
+</html>",
+  "subject": "Confirmez votre inscription à la liste d’attente Dropi",
+  "text": "Dropi
+
+Bonjour Amira,
+
+Merci de vouloir rejoindre la liste d’attente Dropi ! Il reste une petite étape : confirmez votre adresse e-mail en ouvrant ce lien :
+
+https://example.com/waitlist/confirm?token=sample-token-123
+
+Vous n’avez rien demandé ? Ignorez simplement cet e-mail : sans confirmation, vous ne serez pas inscrit.
+
+--
+Dropi · Envoi et livraison de colis en Tunisie",
+}
+`;
