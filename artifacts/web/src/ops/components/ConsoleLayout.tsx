@@ -189,9 +189,10 @@ export function ConsoleLayout({ me, children }: { me: Me | null; children: React
           <nav aria-label={t("navLabel")} className="flex-1 space-y-5 px-3 py-4">
             {groups.map((group) => (
               <div key={group.id} className="space-y-1">
-                <h2 id={`nav-${group.id}`} className="px-3 text-xs font-bold tracking-wide text-muted uppercase">
+                {/* Not a heading: the page's h1 comes later in the DOM (review #530). */}
+                <p id={`nav-${group.id}`} className="px-3 text-xs font-bold tracking-wide text-muted uppercase">
                   {t(GROUP_LABEL[group.id])}
-                </h2>
+                </p>
                 <ul aria-labelledby={`nav-${group.id}`} className="space-y-0.5">
                   {group.pages.map((page) => {
                     const { href, label, Icon } = PAGES[page];

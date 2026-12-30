@@ -1,3 +1,4 @@
+import { ltr } from "@workspace/i18n";
 import type { OpsOrder, OrderStatus } from "@workspace/api-client-react";
 import { describe, expect, it } from "vitest";
 import {
@@ -6,6 +7,7 @@ import {
   maskPhone,
   slotUsage,
   staffIdentity,
+  collectPages,
   summarizeOrders,
   usagePercent,
   waitingForCourier,
@@ -104,7 +106,7 @@ describe("identity", () => {
   });
   it("shows the name first, then the masked phone, never the full number", () => {
     expect(staffIdentity({ name: " Amira ", phoneE164: "+21698765432" })).toBe("Amira");
-    expect(staffIdentity({ name: null, phoneE164: "+21698765432" })).toBe("+216 •• ••• 432");
+    expect(staffIdentity({ name: null, phoneE164: "+21698765432" })).toBe(ltr("+216 •• ••• 432"));
     expect(staffIdentity({ name: "", phoneE164: null })).toBeNull();
   });
 });
@@ -117,5 +119,21 @@ describe("isCurrentPath", () => {
     expect(isCurrentPath("/price-tables/abc", "/price-tables")).toBe(true);
     expect(isCurrentPath("/price-tablesx", "/price-tables")).toBe(false);
     expect(isCurrentPath("/support/", "/support")).toBe(true);
+  });
+});
+
+describe("collectPages (review #530)", () => {
+  const pages = (n: number) => async (cursor: string | undefined) => {
+    const i = cursor ? Number(cursor) : 0;
+    return { items: [i], nextCursor: i + 1 < n ? String(i + 1) : null };
+  };
+  it("follows the cursor to the end", async () => {
+    expect(await collectPages(pages(3))).toEqual({ items: [0, 1, 2], truncated: false });
+  });
+  it("stops at the page cap and says the counts are partial", async () => {
+    expect(await collectPages(pages(5), 2)).toEqual({ items: [0, 1], truncated: true });
+  });
+  it("one page without a cursor is complete", async () => {
+    expect(await collectPages(pages(1))).toEqual({ items: [0], truncated: false });
   });
 });

@@ -1,4 +1,5 @@
 import type { Me, OpsOrder, OpsSlot, OrderCash } from "@workspace/api-client-react";
+import { ltr } from "@workspace/i18n";
 import { cashState } from "../cash/logic";
 
 // Pure helpers of the console's "Today" page and layout, unit-tested in logic.test.ts.
@@ -79,7 +80,8 @@ export function maskPhone(e164: string): string {
 export function staffIdentity(me: Pick<Me, "name" | "phoneE164">): string | null {
   const name = me.name?.trim();
   if (name) return name;
-  return me.phoneE164 ? maskPhone(me.phoneE164) : null;
+  // Digits only: isolated left-to-right so the groups keep their order in Arabic (review #530).
+  return me.phoneE164 ? ltr(maskPhone(me.phoneE164)) : null;
 }
 
 /** Whether a nav item is the current page: "/" exactly, others also for their sub-pages. */
@@ -87,4 +89,26 @@ export function isCurrentPath(location: string, href: string): boolean {
   const path = location.split(/[?#]/)[0]!.replace(/\/+$/, "") || "/";
   if (href === "/") return path === "/";
   return path === href || path.startsWith(`${href}/`);
+}
+
+export const ORDERS_PAGE = 100; // the API's maximum page size
+export const MAX_ORDER_PAGES = 10; // counts cover at most 1 000 orders a day (far above the pilot)
+
+/**
+ * Follows a cursor-paginated list for at most `maxPages` pages. `truncated` says the list
+ * went on, so the page can say its counts are partial instead of silently undercounting.
+ */
+export async function collectPages<T>(
+  fetchPage: (cursor: string | undefined) => Promise<{ items: T[]; nextCursor?: string | null }>,
+  maxPages = MAX_ORDER_PAGES,
+): Promise<{ items: T[]; truncated: boolean }> {
+  const items: T[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const result = await fetchPage(cursor);
+    items.push(...result.items);
+    if (!result.nextCursor) return { items, truncated: false };
+    cursor = result.nextCursor;
+  }
+  return { items, truncated: true };
 }

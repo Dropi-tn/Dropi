@@ -35,7 +35,16 @@ import {
 import { errorText } from "../errors";
 import { tunisToday } from "../orders/logic";
 import { readSupportSearch, supportHandoff } from "../support/logic";
-import { cashToRecord, slotUsage, summarizeOrders, usagePercent, waitingForCourier } from "../today/logic";
+import {
+  cashToRecord,
+  collectPages,
+  MAX_ORDER_PAGES,
+  ORDERS_PAGE,
+  slotUsage,
+  summarizeOrders,
+  usagePercent,
+  waitingForCourier,
+} from "../today/logic";
 
 // /ops/ — "Today": the console's start page, by role. Ops and admin see the day's
 // figures (from the same list endpoints as the pages, so contacts stay masked) and the
@@ -43,22 +52,10 @@ import { cashToRecord, slotUsage, summarizeOrders, usagePercent, waitingForCouri
 // loads, fails and retries on its own: one failing endpoint never blanks the page.
 
 const REFRESH_MS = 60_000; // modest: the orders page itself refreshes every 20 s
-const PAGE = 100; // the API's maximum page size
-const MAX_PAGES = 10; // counts cover at most 1 000 orders a day (far above the pilot)
 const live = { refetchInterval: REFRESH_MS, refetchIntervalInBackground: false } as const;
-
-/** Every order whose pickup slot starts on `date`, up to MAX_PAGES pages. */
-async function ordersOfDay(date: string): Promise<{ items: OpsOrder[]; truncated: boolean }> {
-  const items: OpsOrder[] = [];
-  let cursor: string | undefined;
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const result = await listOpsOrders({ date, limit: PAGE, ...(cursor ? { cursor } : {}) });
-    items.push(...result.items);
-    if (!result.nextCursor) return { items, truncated: false };
-    cursor = result.nextCursor;
-  }
-  return { items, truncated: true };
-}
+/** Every order whose pickup slot starts on `date`, as far as `collectPages` goes. */
+const ordersOfDay = (date: string) =>
+  collectPages<OpsOrder>((cursor) => listOpsOrders({ date, limit: ORDERS_PAGE, ...(cursor ? { cursor } : {}) }));
 
 export default function TodayPage() {
   const t = useOpsT();
@@ -124,12 +121,7 @@ function OpsToday() {
                 hint={t("today.tile.assignedHint")}
                 href="/orders?status=assigned"
               />
-              <StatTile
-                label={t("today.tile.onTheRoad")}
-                value={summary.onTheRoad}
-                hint={t("today.tile.onTheRoadHint")}
-                href="/orders"
-              />
+              <StatTile label={t("today.tile.onTheRoad")} value={summary.onTheRoad} hint={t("today.tile.onTheRoadHint")} />
               <StatTile
                 label={t("today.tile.failed")}
                 value={summary.failed}
@@ -146,7 +138,9 @@ function OpsToday() {
             </>
           )}
         </div>
-        {orders.data?.truncated && <p className="text-sm text-muted">{t("today.ordersTruncated", { n: PAGE * MAX_PAGES })}</p>}
+        {orders.data?.truncated && (
+          <p className="text-sm text-muted">{t("today.ordersTruncated", { n: ORDERS_PAGE * MAX_ORDER_PAGES })}</p>
+        )}
       </Section>
 
       <Section id="today-capacity" title={t("today.capacityTitle")}>
@@ -186,7 +180,9 @@ function OpsToday() {
                 <span className="order-last text-sm text-muted sm:order-none">
                   {o.slot ? ltr(`${time(o.slot.startsAt)} – ${time(o.slot.endsAt)}`) : t("today.noSlot")}
                 </span>
-                <span className="text-end text-sm">{t("today.route", { from: o.pickupZoneCode, to: o.deliveryZoneCode })}</span>
+                <span className="text-end text-sm">
+                  {t("today.route", { from: ltr(o.pickupZoneCode), to: ltr(o.deliveryZoneCode) })}
+                </span>
               </li>
             ))}
           </ol>
