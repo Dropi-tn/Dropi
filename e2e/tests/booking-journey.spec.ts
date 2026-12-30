@@ -105,7 +105,17 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
 
   // Confirm with the terms.
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: t("book.confirm") }).click();
+  // On a phone: the main action keeps the room beside Back, on one line, and the recipient's number
+  // doesn't break between its digit groups (#572).
+  await page.setViewportSize({ width: 390, height: 844 });
+  const confirm = page.getByRole("button", { name: t("book.confirm") });
+  const backBox = (await page.getByRole("button", { name: t("book.back") }).boundingBox())!;
+  const confirmBox = (await confirm.boundingBox())!;
+  expect(confirmBox.width).toBeGreaterThan(backBox.width);
+  expect(confirmBox.height).toBeLessThanOrEqual(backBox.height + 1);
+  const number = page.getByText(/98 765 432/);
+  expect((await number.boundingBox())!.height).toBeLessThan(30);
+  await confirm.click();
   await expect(page).toHaveURL(/\/app\/orders\/[0-9a-f-]{36}\?booked=1$/);
   await expect(page.getByText(t("book.done.title"))).toBeVisible();
   await expect(page.getByText(t("orderStatusBooked")).first()).toBeVisible();

@@ -92,6 +92,17 @@ test("home: a new account sets up its name and pickup address once, and booking 
   await expect(page.getByText(message(lang, "app.setup.step", { n: 2, total: 2 }))).toBeVisible();
   await expect(page.getByRole("button", { name: m("addressCancel") })).toHaveCount(0);
   await axeClean("setup-address");
+
+  // The zone is required here, or the booking couldn't use this address (#574).
+  const zone = page.locator("#zoneCode");
+  await expect(zone.locator("option").first()).toHaveText(m("addressZoneChoose"));
+  await page.getByRole("button", { name: m("addressLabelHome") }).click();
+  await page.locator("#governorate").selectOption("Ariana");
+  await page.locator("#landmark").fill("Près de la poste");
+  await page.getByRole("button", { name: m("addressSave"), exact: true }).click();
+  await expect(zone).toBeFocused();
+  await expect(zone).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#zoneCode-error")).toHaveText(m("fieldRequired"));
   await completeSetup(page, lang, { zone: E2E_ZONES[0].code });
 
   // The home, greeting by name; a reload doesn't bring the setup back.

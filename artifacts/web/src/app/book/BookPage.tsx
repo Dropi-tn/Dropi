@@ -592,7 +592,10 @@ export function BookPage() {
             </Summary>
             <Summary label={t("book.recipient.summary")} onEdit={() => go("addresses")} edit={t("book.edit")}>
               <span className="block">
-                {recipient.name.trim()} · {ltr(formatPhone(nationalDigits(recipient.phone) ?? recipient.phone.trim()))}
+                {recipient.name.trim()} ·{" "}
+                <span className="whitespace-nowrap">
+                  {ltr(formatPhone(nationalDigits(recipient.phone) ?? recipient.phone.trim()))}
+                </span>
               </span>
               <span className="block text-muted">{recipient.landmark.trim()}</span>
             </Summary>
@@ -653,7 +656,13 @@ export function BookPage() {
 
       <div className="flex gap-3 border-t border-line pt-4">
         {idx > 0 && (
-          <button type="button" onClick={() => back(STEPS[idx - 1])} className={buttonClass("secondary")}>
+          // Back takes its own width, the main action the rest: with `w-full` on both (`cx` doesn't merge, hence `w-auto!`), Back won the
+          // flex row and squeezed Confirm onto two lines (#572).
+          <button
+            type="button"
+            onClick={() => back(STEPS[idx - 1])}
+            className={buttonClass("secondary", "w-auto! shrink-0 px-6")}
+          >
             {t("book.back")}
           </button>
         )}
@@ -663,7 +672,7 @@ export function BookPage() {
             disabled={!terms || !quote || book.isPending}
             aria-busy={book.isPending}
             onClick={() => submit()}
-            className={buttonClass("primary", "flex-1")}
+            className={buttonClass("primary", "min-w-0 flex-1 text-center")}
           >
             {book.isPending
               ? t("book.confirming")
@@ -689,7 +698,7 @@ export function BookPage() {
               }
               go(STEPS[idx + 1]);
             }}
-            className={buttonClass("primary", "flex-1")}
+            className={buttonClass("primary", "min-w-0 flex-1 text-center")}
           >
             {t("book.next")}
           </button>
