@@ -56,7 +56,7 @@ const copy: Record<string, Record<string, string>> = {
     join: "انضم إلى قائمة الانتظار",
     free: "الانضمام مجاني · لا حاجة إلى بطاقة بنكية",
     parcelArtLabel: "رسم توضيحي لطرد في طريقه إلى وجهته",
-    routeLabel: "من دارك → إلى وجهته",
+    routeLabel: "من دارك ← إلى وجهته", // ← : Arabic reads right to left (#593)
     routeFoot: "على راحتك",
     floatNote: "الموصل يجي لعندك",
     problemKicker: "نعرفوا الحكاية",

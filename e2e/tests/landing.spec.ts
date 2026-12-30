@@ -34,6 +34,13 @@ test.describe("with JavaScript", () => {
     expect(copy).toContain(STORED[lang]);
     expect(copy).not.toMatch(FALSE_COPY);
     expect(await cspViolations(page)).toEqual([]);
+    // Arrows point the way the language reads (#593): mirrored in Arabic only.
+    const arrow = await page
+      .locator(".button-primary svg")
+      .first()
+      .evaluate((svg) => getComputedStyle(svg).transform);
+    expect(arrow).toBe(lang === "ar" ? "matrix(-1, 0, 0, 1, 0, 0)" : "none");
+    await expect(page.locator('[data-i18n="routeLabel"]')).toContainText(lang === "ar" ? "←" : "→");
   });
 
   test("links to the privacy notice next to the waitlist form and in the footer, in the chosen language (#84)", async ({
