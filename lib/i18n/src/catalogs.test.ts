@@ -62,6 +62,16 @@ describe("formatting", () => {
     expect(formatDateTime(new Date("2026-12-14T07:00:00Z"), "ar", { dateStyle: "medium" })).not.toContain(":");
   });
 
+  it("writes French and English times on the 24-hour clock too (#554)", () => {
+    for (const lang of ["fr", "en"] as const) {
+      const at = (iso: string) => formatDateTime(new Date(iso), lang, { timeStyle: "short" });
+      expect(at("2026-12-14T07:00:00Z"), lang).toBe("08:00");
+      expect(at("2026-12-14T13:30:00Z"), lang).toBe("14:30");
+      expect(at("2026-12-13T23:00:00Z"), lang).toBe("00:00");
+      expect(formatDateTime(new Date("2026-12-14T13:30:00Z"), lang), lang).not.toMatch(/AM|PM/i);
+    }
+  });
+
   it("direction and helpers", () => {
     expect(dirOf("ar")).toBe("rtl");
     expect(dirOf("fr")).toBe("ltr");
