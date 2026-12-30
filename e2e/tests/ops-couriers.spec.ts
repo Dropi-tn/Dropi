@@ -189,7 +189,7 @@ test("active couriers: deactivating one asks for a reason, then says how many or
 
   // The reason is required; the dialog says what happens.
   await page.getByRole("row").filter({ hasText: KARIM.name }).getByRole("button").click();
-  const dialog = page.getByRole("dialog", { name: m("couriers.deactivateTitle", { name: KARIM.name }) });
+  const dialog = page.getByRole("dialog", { name: m("couriers.deactivateTitle", { name: `\u2068${KARIM.name}\u2069` }) });
   await expect(dialog).toContainText(m("couriers.deactivateEffectSignedOut"));
   await dialog.getByRole("button", { name: m("couriers.deactivateConfirm") }).click();
   await expect(dialog.getByLabel(m("couriers.reasonLabel"))).toHaveAttribute("aria-invalid", "true");
@@ -199,12 +199,13 @@ test("active couriers: deactivating one asks for a reason, then says how many or
   await expect(dialog).toHaveCount(0);
   expect(calls).toEqual([{ key: expect.stringMatching(/^[0-9a-f-]{36}$/), body: { reason: "left" } }]);
 
-  // Gone from the list; the two open orders are named. (ICU plural: the text per language.)
+  // Gone from the list; the two open orders are named. (ICU plural: the text per language;
+  // the name is isolated, U+2068…U+2069.)
   await expect(page.getByRole("row").filter({ hasText: KARIM.name })).toHaveCount(0);
   const reassign = {
-    fr: "Karim Ben Ali est désactivé. 2 commandes lui sont encore assignées : réassignez-les.",
-    en: "Karim Ben Ali is deactivated. 2 orders are still assigned to them: reassign them.",
-    ar: "حساب Karim Ben Ali تسكّر. مازال عندو طلبين: عاود عطيهم لغيرو.",
+    fr: "\u2068Karim Ben Ali\u2069 est désactivé. 2 commandes lui sont encore assignées : réassignez-les.",
+    en: "\u2068Karim Ben Ali\u2069 is deactivated. 2 orders are still assigned to them: reassign them.",
+    ar: "حساب \u2068Karim Ben Ali\u2069 تسكّر. مازال عندو طلبين: عاود عطيهم لغيرو.",
   }[lang];
   await expect(page.getByRole("status").filter({ hasText: KARIM.name })).toHaveText(reassign);
 });

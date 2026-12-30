@@ -7,7 +7,7 @@ import {
   type DeactivateCourierInputReason,
   type OpsCourier,
 } from "@workspace/api-client-react";
-import { ltr } from "@workspace/i18n";
+import { isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, Dialog, Label } from "@workspace/ui";
 import { useState } from "react";
 import { useOpsT } from "../../shared/i18n";
@@ -18,7 +18,8 @@ import { errorText } from "../errors";
 
 // /ops/couriers/active (#601): the active couriers, and offboarding one (API #497, #402):
 // inactive at once, courier role removed, sessions revoked, the reason code audited. Their
-// open orders stay assigned: the confirmation says how many are left to reassign.
+// open orders stay assigned: the confirmation says how many are left to reassign. Names are
+// isolated in sentences, so a Latin name keeps its punctuation in Arabic.
 
 // `relative`: keeps sr-only texts inside the scroll box (as on the orders page, #569).
 const TABLE_BOX = "relative overflow-x-auto rounded-xl border border-line bg-white";
@@ -58,8 +59,8 @@ export default function ActiveCouriersPage() {
       <div role="status" className="font-bold">
         {done &&
           (done.result.openJobs > 0
-            ? t("couriers.deactivatedWithJobs", { name: done.name, n: done.result.openJobs })
-            : t("couriers.deactivated", { name: done.name }))}
+            ? t("couriers.deactivatedWithJobs", { name: isolate(done.name), n: done.result.openJobs })
+            : t("couriers.deactivated", { name: isolate(done.name) }))}
       </div>
 
       {couriers.isPending ? (
@@ -73,7 +74,7 @@ export default function ActiveCouriersPage() {
         <EmptyState>{t("couriers.activeEmpty")}</EmptyState>
       ) : (
         <div className={TABLE_BOX}>
-          <table className="w-full min-w-[28rem] text-sm">
+          <table className="w-full text-sm">
             <thead className="text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 text-start">
@@ -93,7 +94,7 @@ export default function ActiveCouriersPage() {
                   <th scope="row" className="px-4 py-3 text-start font-bold">
                     {c.name}
                   </th>
-                  <td className="px-4 py-3 whitespace-nowrap">{c.zoneCode ? ltr(c.zoneCode) : t("couriers.noZone")}</td>
+                  <td className="px-4 py-3">{c.zoneCode ? ltr(c.zoneCode) : t("couriers.noZone")}</td>
                   <td className="px-4 py-3 text-end">
                     <button
                       type="button"
@@ -113,7 +114,7 @@ export default function ActiveCouriersPage() {
 
       {asking && (
         <Dialog
-          title={t("couriers.deactivateTitle", { name: asking.name })}
+          title={t("couriers.deactivateTitle", { name: isolate(asking.name) })}
           busy={deactivate.isPending}
           onClose={() => setAsking(null)}
         >
