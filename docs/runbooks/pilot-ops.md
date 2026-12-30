@@ -34,6 +34,14 @@ The pilot is **ops-assisted** (decision #52 item 1): ops assign every order in t
 - The courier calls ops when starting and ending the shift; ops open and close the shift (`shifts`, #175; the console action follows the courier endpoints of #177).
 - A courier who has not checked in 30 minutes before their first window is replaced.
 
+## 3a. At pickup: size and weight check
+The sender chose the size and the weight bracket at booking, and the price follows them (ADR 0025 §4). The limits are on the cards (#508): small up to 30 × 20 × 10 cm, medium 40 × 30 × 20 cm, large 60 × 40 × 40 cm; weight up to 20 kg.
+1. Before taking the parcel, the courier checks it roughly against the booked size and weight shown in the job.
+2. **It fits:** pick it up as usual.
+3. **Bigger or heavier than booked, still within `large` and 20 kg:** the courier doesn't pick it up and calls ops. Ops call the sender. The sender cancels and books again at the right size and weight (the price changes). Ops can also cancel before pickup from the console (*Actions*, with a reason). The courier waits only if the new booking is for the same window; otherwise the order goes to its new slot.
+4. **Above `large` or over 20 kg:** not accepted in the pilot. The courier doesn't pick it up; ops cancel the order with a reason and tell the sender.
+5. Never pick up a parcel "for now" at the booked price: a wrong size changes the price, and the courier's cash at the daily close follows the booked price.
+
 ## 4. Failed attempts and returns
 
 Lifecycle: `in_transit` → `failed_attempt` → `in_transit` (retry) or `returned` (final).
