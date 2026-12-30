@@ -831,6 +831,7 @@
   "courier.detail.then": "من بعد، وصّل لـ",
   "courier.detail.attempts": "محاولات التوصيل: {made} من {max}",
   "courier.detail.collect.pickup": "اقبض من اللي بعثو",
+  "courier.detail.call": "عيّط لـ {phone}",
   "courier.detail.collect.delivery": "اقبض من اللي باش ياخذو",
   "courier.detail.collect.return": "كي ترجّع الكولي، اقبض من اللي بعثو",
   "courier.detail.collect.ifReturned": "إذا ترجّع الكولي، اقبض من اللي بعثو",

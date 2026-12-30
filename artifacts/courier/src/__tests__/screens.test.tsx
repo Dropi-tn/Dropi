@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactElement } from "react";
+import { Linking } from "react-native";
 import { LangProvider } from "../i18n";
 import { JobsScreen } from "../screens/JobsScreen";
 import { SignInScreen } from "../screens/SignInScreen";
@@ -95,6 +96,17 @@ describe("JobsScreen", () => {
     await openJob();
     expect(screen.getByText("Colis")).toBeTruthy();
     expect(screen.getByText("Moyen, jusqu’à \u206640 × 30 × 20\u2069 cm · 2 à 5 kg")).toBeTruthy();
+  });
+
+  it("shows the contact's number readably, and one tap opens the dialer (#582)", async () => {
+    const dial = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    const jobs = { list: list([job({ status: "picked_up" })]), fetchedAt: "2026-12-12T09:00:00Z" };
+    await withLang(<JobsScreen jobs={jobs} offline={false} {...props} />);
+    await openJob();
+    fireEvent.press(screen.getByRole("button", { name: "Appeler le \u2066+216 98 765 432\u2069" }));
+    expect(dial).toHaveBeenCalledWith("tel:+21698765432");
+    expect(screen.queryByText(/\+21698765432/)).toBeNull(); // no raw E.164 left on screen
+    dial.mockRestore();
   });
 
   it("queues a pickup with the job's version, with one tap on the big button", async () => {
