@@ -72,7 +72,7 @@ Then three size cards with an everyday example and **the price for this route an
 
 A size with no price for the chosen weight is disabled and unchecked. If the weight changes after a size was chosen, the later steps can't be reached (browser Forward included) until the chosen weight and size have a price.
 
-| Size | Pictogram | Limit (**proposed, to confirm with ops, #198**) | Everyday example |
+| Size | Pictogram | Limit (confirmed 2026-12-30, #198) | Everyday example |
 |---|---|---|---|
 | `small` | envelope or small box | up to 30 × 20 × 10 cm | a phone box (shown on the card) |
 | `medium` | shoebox | up to 40 × 30 × 20 cm | a shoebox (shown on the card) |
@@ -90,7 +90,7 @@ A size with no price for the chosen weight is disabled and unchecked. If the wei
 - A parcel exactly on a limit (5 kg) belongs to the lighter bracket.
 - **Over 20 kg** can be tapped, so nobody is left guessing: "Les colis de plus de 20 kg ne sont pas encore acceptés." "Continuer" stays disabled.
 - **Price:** each size card shows its price, from `POST /v1/quotes` with the pickup address, the delivery zone, the size and the weight bracket (#467).
-- The card shows only the familiar object (`app.book.size.*Hint`), not the dimensions, until the limits are confirmed (#198). Each example fits its size only: a cabin suitcase fits `large` and not `medium` (#503). The Arabic wording is for native review.
+- The card shows the familiar object (`app.book.size.*Hint`) first, then the limit as a small hint, "Jusqu’à 30 × 20 × 10 cm" (`app.book.size.dims`, #508). The limits in the table above were confirmed on 2026-12-30 (#198). The dimensions sit in a left-to-right isolate, so they read the same in Arabic. Each example fits its size only: a cabin suitcase fits `large` and not `medium` (#503). The Arabic wording is for native review.
 
 ### 3. Time slot: `slot`
 - Date chips for **today to +6 days**, in Africa/Tunis time, wrapping onto two lines so all seven are visible without horizontal scrolling (#504).
@@ -248,6 +248,6 @@ Quotes worth keeping:
 
 ## Open questions
 - **Q1 (closed by ADR 0025 §2):** every customer may ask the recipient to pay for what they send, up to the cap.
-- **Q2:** the size limits in the size table (ops, #198).
+- **Q2 (closed 2026-12-30, #198):** the size limits are the ones in the size table; they are shown on the cards (#508).
 - **Q3:** whether pickup notes ("Sonner au 2e étage") belong in this flow or in the address form (#138). Proposed: the address form, since the API has no order note field.
 - **Q4:** where the sender learns about the return fee (half the delivery price after three failed attempts, ADR 0025 §5). Proposed: one line on the confirm step, with a link to the terms. Not in the prototype; to decide with #468.

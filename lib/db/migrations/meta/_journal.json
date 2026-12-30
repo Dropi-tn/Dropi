@@ -239,6 +239,20 @@
       "when": 1797803519064,
       "tag": "0033_weight_brackets",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798549698834,
+      "tag": "0034_delivery_attempts_return_fee",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798589591684,
+      "tag": "0035_waitlist_email_normalized",
+      "breakpoints": true
     }
   ]
 }

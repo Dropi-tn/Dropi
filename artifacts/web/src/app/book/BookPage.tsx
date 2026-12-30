@@ -75,6 +75,9 @@ const SIZE_HINT: Record<ParcelSize, MessageId> = {
   medium: "book.size.mediumHint",
   large: "book.size.largeHint",
 };
+// The size limits (#198, decided 2026-12-30), shown under the familiar object (#508). Each
+// familiar object fits its own limit only (a cabin suitcase, about 55 × 40 × 20 cm, is `large`).
+const SIZE_DIMS: Record<ParcelSize, string> = { small: "30 × 20 × 10", medium: "40 × 30 × 20", large: "60 × 40 × 40" };
 // Weight brackets (#466): the price depends on size, weight and route. Over 20 kg is
 // a choice too, so the sender learns it is not accepted instead of guessing a bracket.
 const WEIGHTS: WeightBracket[] = ["w2", "w5", "w10", "w20"];
@@ -452,6 +455,7 @@ export function BookPage() {
                       <span className="flex-1">
                         <span className="block font-bold">{t(SIZE_LABEL[s])}</span>
                         <span className="block text-sm text-muted">{t(SIZE_HINT[s])}</span>
+                        <span className="block text-xs text-muted">{t("book.size.dims", { dims: ltr(SIZE_DIMS[s]) })}</span>
                       </span>
                       <span className="font-bold">
                         {q.isPending ? (

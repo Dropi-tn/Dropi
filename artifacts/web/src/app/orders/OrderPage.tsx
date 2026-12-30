@@ -116,6 +116,14 @@ function OrderDetail({
         </Row>
         <Row label={t("orderWeight")}>{t(WEIGHT_LABEL[order.weightBracket])}</Row>
         <Row label={t("orderPrice")}>{ltr(formatMillimes(order.priceMillimes, lang))}</Row>
+        {order.deliveryAttempts > 0 && (
+          <Row label={t("orderAttempts")}>
+            {t("orderAttemptsValue", { n: order.deliveryAttempts, max: order.maxDeliveryAttempts })}
+          </Row>
+        )}
+        {order.returnFeeMillimes !== null && (
+          <Row label={t("orderReturnFee")}>{ltr(formatMillimes(order.returnFeeMillimes, lang))}</Row>
+        )}
         {/* One amount per person (ADR 0025): never "delivery" and "goods" apart. */}
         {order.pickupFeeMillimes > 0 && (
           <Row label={t("book.pay.sender")}>{ltr(formatMillimes(order.pickupFeeMillimes, lang))}</Row>
@@ -166,7 +174,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
       <dt className="text-muted">{label}</dt>
-      <dd className="text-end">{children}</dd>
+      <dd className="ms-auto text-end">{children}</dd>
     </div>
   );
 }
