@@ -68,8 +68,14 @@ describe.skipIf(!hasDb)("support tools (#185)", () => {
   };
 
   beforeAll(async () => {
+    // #628: this hook sometimes passes vitest's 10 s on CI. Log where the time goes (imports vs
+    // database setup) so CI runs name the slow part before anything is changed.
+    const started = performance.now();
     dbModule = await import("@workspace/db");
     app = (await import("../src/app")).default;
+    const imported = performance.now();
+    await q("select 1");
+    const connected = performance.now();
     for (const who of ["support", "admin", "ops", "customer"] as const) {
       const { rows } = await q<{ id: string }>("insert into users (firebase_uid, phone_e164) values ($1, $2) returning id", [
         `${run}-${who}`,
@@ -93,6 +99,10 @@ describe.skipIf(!hasDb)("support tools (#185)", () => {
     ids.other = (
       await order(userId.admin!, snapshot("Nobody", "+21622999999"), snapshot("Someone", phones.recipient), "cancelled")
     ).id;
+    const ms = (from: number, to: number) => Math.round(to - from);
+    console.info(
+      `[#628] support beforeAll: imports ${ms(started, imported)} ms, first query ${ms(imported, connected)} ms, inserts ${ms(connected, performance.now())} ms`,
+    );
   });
 
   afterAll(async () => {
