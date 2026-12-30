@@ -18,6 +18,16 @@ export const OPS_MOVES: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = 
   cancelled: [],
 };
 
+/**
+ * The moves offered for this order: after the last delivery attempt (#468), going back in
+ * transit is refused by the API (409 `attempts_exhausted`), so only the return is offered.
+ */
+export function movesFor(order: Pick<OpsOrder, "status" | "deliveryAttempts" | "maxDeliveryAttempts">): readonly OrderStatus[] {
+  const moves = OPS_MOVES[order.status];
+  if (order.status !== "failed_attempt" || order.deliveryAttempts < order.maxDeliveryAttempts) return moves;
+  return moves.filter((to) => to !== "in_transit");
+}
+
 /** A courier can be (re)assigned before pickup. */
 export const canAssign = (status: OrderStatus) => status === "booked" || status === "assigned";
 

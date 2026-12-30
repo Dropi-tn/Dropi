@@ -8,9 +8,10 @@ import {
   type OrderStatus,
   type TrackedParcel,
 } from "@workspace/api-client-react/fetch";
-import { DEFAULT_LANG, dirOf, formatDateTime, isLang, LANGS, ltr, type Lang } from "@workspace/i18n";
+import { DEFAULT_LANG, dirOf, formatDateTime, formatMillimes, isLang, LANGS, ltr, type Lang } from "@workspace/i18n";
 import { formatPhone } from "../app/phone";
 import {
+  amountToPay,
   classifyError,
   FINAL_STATUSES,
   nextDelayMs,
@@ -41,6 +42,9 @@ const LANG_NAMES: Record<Lang, string> = { fr: "Français", ar: "العربية"
 const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 const APP_CHECK_SITE_KEY: string = import.meta.env.VITE_APP_CHECK_SITE_KEY ?? "";
 const FIREBASE_APP_ID: string = import.meta.env.VITE_FIREBASE_APP_ID ?? "";
+
+/** Statuses where the attempt number helps the recipient (#468): a delivery failed, another may come. */
+const ATTEMPT_SHOWN: readonly OrderStatus[] = ["failed_attempt", "in_transit"];
 
 type State = {
   lang: Lang;
@@ -202,6 +206,7 @@ function contact(): HTMLElement | null {
 function parcelView(parcel: TrackedParcel): HTMLElement {
   const key = statusKey(parcel.status);
   const problem = PROBLEM_STATUSES.has(parcel.status);
+  const toPay = amountToPay(parcel);
   const refreshButton = h(
     "button",
     { type: "button", class: "cursor-pointer font-bold text-green underline underline-offset-4" },
@@ -236,8 +241,19 @@ function parcelView(parcel: TrackedParcel): HTMLElement {
       h("p", { class: "font-serif text-2xl font-bold", "data-status": parcel.status }, t(`status.${key}`)),
       h("p", {}, t(`hint.${key}`)),
       parcel.courierFirstName ? h("p", { class: "font-bold" }, t("courier", { name: parcel.courierFirstName })) : null,
+      // #468: "attempt 2 of 3" once a delivery failed, while the parcel can still come.
+      parcel.deliveryAttempts > 0 && ATTEMPT_SHOWN.includes(parcel.status)
+        ? h("p", { class: "font-bold" }, t("attempt", { n: parcel.deliveryAttempts, max: parcel.maxDeliveryAttempts }))
+        : null,
       progress(parcel),
     ),
+    toPay === null
+      ? null
+      : h(
+          "p",
+          { class: "rounded-xl border border-line bg-white p-4 text-lg font-bold", "data-to-pay": true },
+          t("toPay", { amount: ltr(formatMillimes(toPay, state.lang)) }),
+        ),
     showsCodeHint(parcel.status)
       ? h(
           "section",

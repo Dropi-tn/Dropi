@@ -1,8 +1,23 @@
+import type { OrderPayer } from "@workspace/api-client-react";
+
 // Pure helpers of the booking flow (#151), unit-tested in logic.test.ts.
 
 /** Steps in order (docs/ux/booking-flow.md; names match the analytics dictionary, #187). */
-export const STEPS = ["addresses", "size", "slot", "price", "cod", "confirm"] as const;
+export const STEPS = ["addresses", "size", "slot", "payer", "confirm"] as const;
 export type Step = (typeof STEPS)[number];
+
+/** The step named in /app/book/<step> (#502), or null if it names none. */
+export const stepOf = (name: string | undefined): Step | null => STEPS.find((s) => s === name) ?? null;
+
+/**
+ * Where a link to a step lands (#502): that step when every step before it is done, else
+ * the first one that isn't. A reload empties the draft, so it lands on the first step.
+ */
+export function reachableStep(wanted: Step | null, done: Record<Exclude<Step, "confirm">, boolean>): Step {
+  const firstMissing = STEPS.find((s) => s !== "confirm" && !done[s]) ?? "confirm";
+  if (!wanted) return "addresses";
+  return STEPS.indexOf(wanted) <= STEPS.indexOf(firstMissing) ? wanted : firstMissing;
+}
 
 /**
  * One Idempotency-Key per distinct request body (ADR 0006): a retry of the same body
@@ -30,6 +45,15 @@ export function parseDinars(text: string): number | null {
   return millimes > 0 ? millimes : null;
 }
 
+/**
+ * Who pays what, for display before the order exists (ADR 0025): one amount per person.
+ * The server computes what is really collected (`pickupFeeMillimes`, `amountDueMillimes`).
+ */
+export const amountsFor = (payer: OrderPayer, priceMillimes: number, goodsMillimes: number) => ({
+  sender: payer === "sender" ? priceMillimes : 0,
+  recipient: goodsMillimes + (payer === "recipient" ? priceMillimes : 0),
+});
+
 /** The next `count` days in Tunis time, as YYYY-MM-DD, starting today. */
 export function tunisDays(now: Date, count = 7): string[] {
   const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -46,3 +70,12 @@ export const dayAsDate = (day: string) => new Date(`${day}T12:00:00Z`);
 
 /** The quote can't be used any more (the server allows 30 minutes); a minute of margin. */
 export const quoteStale = (expiresAt: string, now = Date.now()) => new Date(expiresAt).getTime() - 60_000 <= now;
+
+/**
+ * The alert when every size answers `out_of_area` (#467 review). From 2 kg up, the
+ * route may be served while this weight isn't priced (an active table with `w2` cells
+ * only, or a route left out), so the alert names the weight instead of saying the
+ * route isn't served.
+ */
+export const allSizesNotServedMessage = (bracket: string) =>
+  bracket === "w2" ? ("book.notServed" as const) : ("book.weight.notServed" as const);

@@ -1,6 +1,7 @@
 import { ApiError } from "@workspace/api-client-react/fetch";
 import { describe, expect, it } from "vitest";
 import {
+  amountToPay,
   classifyError,
   nextDelayMs,
   POLL_MS,
@@ -23,6 +24,14 @@ describe("tracking page logic (#162)", () => {
     expect(tokenFromPath("/t/a/b")).toBeNull();
     expect(tokenFromPath("/t/a%20b")).toBeNull();
     expect(tokenFromPath(`/t/${"a".repeat(65)}`)).toBeNull();
+  });
+
+  it("shows the one amount to pay until the parcel is delivered, returned or cancelled (ADR 0025)", () => {
+    for (const status of ["booked", "assigned", "picked_up", "in_transit", "failed_attempt"] as const)
+      expect(amountToPay({ status, amountDueMillimes: 93_000 }), status).toBe(93_000);
+    for (const status of ["delivered", "returned", "cancelled"] as const)
+      expect(amountToPay({ status, amountDueMillimes: 93_000 }), status).toBeNull();
+    expect(amountToPay({ status: "in_transit", amountDueMillimes: 0 })).toBeNull();
   });
 
   it("maps statuses to catalog keys", () => {

@@ -10,6 +10,7 @@ import type { OrderPayer } from './orderPayer';
 import type { OrderSlot } from './orderSlot';
 import type { OrderStatus } from './orderStatus';
 import type { ParcelSize } from './parcelSize';
+import type { WeightBracket } from './weightBracket';
 
 export interface Order {
   id: string;
@@ -24,14 +25,31 @@ export interface Order {
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** Delivery price in millimes, fixed at booking. */
   priceMillimes: number;
   codMillimes: number;
+  /**
+     * Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+     * @minimum 0
+     */
+  deliveryAttempts: number;
+  /**
+     * Attempts allowed before the parcel goes back to the sender (3, decision
+     * @minimum 1
+     */
+  maxDeliveryAttempts: number;
+  /**
+     * Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.
+     * @minimum 0
+     * @nullable
+     */
+  returnFeeMillimes: number | null;
   createdAt: Date;
   updatedAt: Date;
   payer: OrderPayer;
   /** What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay. */
   amountDueMillimes: number;
-  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). */
+  /** What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
   pickupFeeMillimes: number;
 }

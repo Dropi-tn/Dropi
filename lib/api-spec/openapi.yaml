@@ -997,7 +997,8 @@ paths:
       description: >-
         For an order with `payer = sender` (ADR 0025), on the courier's behalf. The amount is the
         order's price, computed by the server; there is no body. Once: a repeat returns the
-        record. 409 `recipient_pays`, `not_picked_up` or `cash_already_recorded`. Audited
+        record. 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee
+        is taken from the delivery cash), `not_picked_up` or `cash_already_recorded`. Audited
         (`order.fee_collected`); posts the `fee_collected` ledger journal with the
         `courier_cash` setting on. Roles `ops`, `admin`; behind the `pilot_cash` setting.
       security:
@@ -1643,6 +1644,12 @@ paths:
           schema:
             type: string
             pattern: "^[A-Za-z0-9_-]{1,40}$"
+        - name: payer
+          in: query
+          required: false
+          description: Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).
+          schema:
+            $ref: "#/components/schemas/OrderPayer"
         - name: date
           in: query
           required: false
@@ -1698,6 +1705,50 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/couriers/{courierId}/deactivation:
+    parameters:
+      - $ref: "#/components/parameters/CourierId"
+    post:
+      operationId: deactivateCourier
+      tags: [ops]
+      summary: Offboard a courier at once, ending their sessions, audited (#402)
+      description: >-
+        Takes the courier off duty immediately: the profile becomes inactive (no new assignment,
+        and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed
+        and every session of the courier's account is revoked, so the next request with an
+        existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open
+        jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops
+        must reassign, and the cash they hold is settled through the daily close (runbook §7).
+        Repeating the call on an inactive courier changes nothing and answers the same shape with
+        `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles
+        `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeactivateCourierInput"
+      responses:
+        "200":
+          description: The courier is inactive and their sessions are revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierDeactivation"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
   /v1/ops/orders/{id}/assignment:
@@ -1756,7 +1807,10 @@ paths:
         lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g.
         `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit
         event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409
-        `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+        `transition_not_allowed` if the lifecycle forbids the move, 409 `attempts_exhausted` (with
+        `deliveryAttempts` and `maxDeliveryAttempts`) for another delivery after the last failed
+        attempt (#468): the order can then only be returned. `returned` sets `returnFeeMillimes`
+        (audited as `order.return_fee`). Roles `ops`, `admin`.
       security:
         - bearerAuth: []
       parameters:
@@ -2596,7 +2650,8 @@ paths:
         `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code`
         with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try
         answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one.
-        `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409
+        `failed_attempt` and `returned` need a `reason` code. After the 3rd failed attempt only
+        `returned` is possible (409 `attempts_exhausted`, #468). Send the `version` you read (409
         `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is
         stored with its key, 4xx included, so after a 4xx the app must send the corrected
         request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code
@@ -2655,7 +2710,8 @@ paths:
         The courier's own order with `payer = sender` (ADR 0025): the courier collected the
         delivery price from the sender. The amount is the order's price, computed by the server;
         there is no body. Once: a repeat returns the record. Any other courier's order answers
-        404; 409 `recipient_pays`, `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
+        404; 409 `recipient_pays`, `fee_at_delivery` (booked before the payer choice: the fee is taken
+        from the delivery cash), `not_picked_up` (not picked up yet: booked, assigned or cancelled) or
         `cash_already_recorded` (the fee was already taken from the delivery cash). Posts the
         `fee_collected` ledger journal and is audited (`order.fee_collected`). Role `courier`;
         behind the `courier_cash` setting.
@@ -3721,10 +3777,17 @@ components:
     ParcelSize:
       type: string
       enum: [small, medium, large]
+    WeightBracket:
+      type: string
+      enum: [w2, w5, w10, w20]
+      description: >-
+        Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to
+        10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and
+        quotes made before weight brackets existed read `w2`.
     PriceCell:
       type: object
       additionalProperties: false
-      required: [from, to, size, amountMillimes]
+      required: [from, to, size, weightBracket, amountMillimes]
       properties:
         from:
           type: string
@@ -3736,6 +3799,8 @@ components:
           pattern: "^[a-z0-9-]{1,40}$"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         amountMillimes:
           type: integer
           minimum: 0
@@ -3996,6 +4061,13 @@ components:
           pattern: "^[a-z0-9-]{1,40}$"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          allOf:
+            - $ref: "#/components/schemas/WeightBracket"
+          default: w2
+          description: >-
+            The parcel's weight bracket (#466). Optional for one release so clients built before
+            weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg).
         slotId:
           type: string
           pattern: "^[0-9]{1,15}$"
@@ -4248,7 +4320,9 @@ components:
           description: What the recipient pays at delivery, as one amount (ADR 0025).
         pickupFeeMillimes:
           type: integer
-          description: What the sender pays at pickup (the delivery price when `payer` is `sender`).
+          description: >-
+            What the sender pays at pickup (the delivery price when `payer` is `sender`). 0 for an order
+            booked before the payer choice: its fee is taken from the delivery cash.
         pickupFeeCollectedAt:
           type: [string, "null"]
           format: date-time
@@ -4402,7 +4476,7 @@ components:
     TrackedParcel:
       type: object
       additionalProperties: false
-      required: [publicCode, status, courierFirstName, recipientInitials, pickupZoneCode, deliveryZoneCode, slot, timeline, updatedAt, amountDueMillimes]
+      required: [publicCode, status, courierFirstName, recipientInitials, pickupZoneCode, deliveryZoneCode, slot, deliveryAttempts, maxDeliveryAttempts, timeline, updatedAt, amountDueMillimes]
       properties:
         publicCode:
           type: string
@@ -4422,6 +4496,14 @@ components:
           oneOf:
             - $ref: "#/components/schemas/OrderSlot"
             - type: "null"
+        deliveryAttempts:
+          type: integer
+          minimum: 0
+          description: Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+        maxDeliveryAttempts:
+          type: integer
+          minimum: 1
+          description: Attempts allowed before the parcel goes back to the sender (3, decision #461).
         timeline:
           type: array
           description: Status changes, oldest first (no actors, no reasons).
@@ -4472,7 +4554,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer, amountDueMillimes, pickupFeeMillimes]
+        [id, publicCode, status, version, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, weightBracket, priceMillimes, codMillimes, deliveryAttempts, maxDeliveryAttempts, returnFeeMillimes, createdAt, updatedAt, payer, amountDueMillimes, pickupFeeMillimes]
       properties:
         id:
           type: string
@@ -4499,11 +4581,27 @@ components:
             - type: "null"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         priceMillimes:
           type: integer
           description: Delivery price in millimes, fixed at booking.
         codMillimes:
           type: integer
+        deliveryAttempts:
+          type: integer
+          minimum: 0
+          description: Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+        maxDeliveryAttempts:
+          type: integer
+          minimum: 1
+          description: Attempts allowed before the parcel goes back to the sender (3, decision #461).
+        returnFeeMillimes:
+          type: [integer, "null"]
+          minimum: 0
+          description: >-
+            Return fee the sender pays (#468), set once when the order is returned: half the
+            delivery price by default, rounded up to the next 500 millimes. Null otherwise.
         createdAt:
           type: string
           format: date-time
@@ -4519,7 +4617,9 @@ components:
             price when the recipient pays it (ADR 0025). 0 = nothing to pay.
         pickupFeeMillimes:
           type: integer
-          description: What the sender pays the courier at pickup (the delivery price when `payer` is `sender`).
+          description: >-
+            What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for
+            an order booked before the payer choice: its fee is taken from the delivery cash.
     OrderList:
       type: object
       additionalProperties: false
@@ -4579,7 +4679,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, priceMillimes, codMillimes, createdAt, updatedAt, payer]
+        [id, publicCode, status, version, courierId, pickupZoneCode, deliveryZoneCode, pickup, delivery, slot, size, weightBracket, priceMillimes, codMillimes, deliveryAttempts, maxDeliveryAttempts, returnFeeMillimes, collectAtReturnMillimes, createdAt, updatedAt, payer, amountDueMillimes]
       properties:
         id:
           type: string
@@ -4608,10 +4708,34 @@ components:
             - type: "null"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         priceMillimes:
           type: integer
         codMillimes:
           type: integer
+        deliveryAttempts:
+          type: integer
+          minimum: 0
+          description: Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+        maxDeliveryAttempts:
+          type: integer
+          minimum: 1
+          description: Attempts allowed before the parcel goes back to the sender (3, decision #461).
+        returnFeeMillimes:
+          type: [integer, "null"]
+          minimum: 0
+          description: >-
+            Return fee the sender pays (#468), set once when the order is returned: half the
+            delivery price by default, rounded up to the next 500 millimes. Null otherwise.
+        collectAtReturnMillimes:
+          type: integer
+          minimum: 0
+          description: >-
+            Cash to collect from the sender when the parcel is handed back (#468): the return
+            fee, for an individual sender only (a shop pays it on its statement). While the
+            order is in `failed_attempt`, the fee recording `returned` would set now; once
+            returned, the fee that was set; 0 otherwise.
         createdAt:
           type: string
           format: date-time
@@ -4620,6 +4744,9 @@ components:
           format: date-time
         payer:
           $ref: "#/components/schemas/OrderPayer"
+        amountDueMillimes:
+          type: integer
+          description: What the recipient pays at delivery, as one amount (ADR 0025). Show this, never `codMillimes` alone.
     OpsOrderList:
       type: object
       additionalProperties: false
@@ -4798,6 +4925,46 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OpsCourier"
+    DeactivateCourierInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [left, suspected_fraud, other]
+          description: >-
+            Why the courier is offboarded, as a code (no free text, so the audit log holds no
+            personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or
+            `other`.
+    CourierDeactivation:
+      type: object
+      additionalProperties: false
+      required: [courierId, active, alreadyInactive, roleRemoved, sessionsRevoked, openJobs]
+      properties:
+        courierId:
+          type: string
+          format: uuid
+        active:
+          type: boolean
+          description: Always `false` after this call.
+        alreadyInactive:
+          type: boolean
+          description: The courier was already inactive; nothing changed.
+        roleRemoved:
+          type: boolean
+          description: The linked account held the `courier` role, and it was removed.
+        sessionsRevoked:
+          type: boolean
+          description: >-
+            The linked account's sessions were revoked. `false` when the profile has no linked
+            account or nothing changed.
+        openJobs:
+          type: integer
+          minimum: 0
+          description: >-
+            Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`,
+            `failed_attempt`). Ops reassign them, or take them back with their cash.
     AssignCourierInput:
       type: object
       additionalProperties: false
@@ -4895,7 +5062,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, pickupZoneCode, deliveryZoneCode, pickupAddressId, deliveryAddressId, size, slotId, lines, totalMillimes, expiresAt, createdAt]
+        [id, pickupZoneCode, deliveryZoneCode, pickupAddressId, deliveryAddressId, size, weightBracket, slotId, lines, totalMillimes, expiresAt, createdAt]
       properties:
         id:
           type: string
@@ -4912,6 +5079,8 @@ components:
           format: uuid
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         slotId:
           type: [string, "null"]
         lines:
@@ -5007,13 +5176,15 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, size, totalMillimes, expiresAt, createdAt]
+            required: [id, size, weightBracket, totalMillimes, expiresAt, createdAt]
             properties:
               id:
                 type: string
                 format: uuid
               size:
                 $ref: "#/components/schemas/ParcelSize"
+              weightBracket:
+                $ref: "#/components/schemas/WeightBracket"
               totalMillimes:
                 type: integer
               expiresAt:
@@ -5161,7 +5332,7 @@ components:
     CourierJob:
       type: object
       additionalProperties: false
-      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt]
+      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, deliveryAttempts, maxDeliveryAttempts, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt, collectAtReturnMillimes]
       properties:
         id:
           type: string
@@ -5196,7 +5367,9 @@ components:
           $ref: "#/components/schemas/OrderPayer"
         collectAtPickupMillimes:
           type: integer
-          description: Cash to collect from the sender at pickup (the delivery price when the sender pays).
+          description: >-
+            Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an
+            order booked before the payer choice: its fee is taken from the delivery cash.
         collectAtDeliveryMillimes:
           type: integer
           description: Cash to collect from the recipient at delivery, as one amount (ADR 0025).
@@ -5204,6 +5377,22 @@ components:
           type: [string, "null"]
           format: date-time
           description: When the fee paid at pickup was recorded; null = still to collect (`collectAtPickupMillimes`).
+        deliveryAttempts:
+          type: integer
+          minimum: 0
+          description: Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+        maxDeliveryAttempts:
+          type: integer
+          minimum: 1
+          description: Attempts allowed before the parcel goes back to the sender (3, decision #461).
+        collectAtReturnMillimes:
+          type: integer
+          minimum: 0
+          description: >-
+            Cash to collect from the sender when the parcel is handed back (#468): the return
+            fee, for an individual sender only (a shop pays it on its statement). While the
+            order is in `failed_attempt`, the fee recording `returned` would set now; once
+            returned, the fee that was set; 0 otherwise.
     CourierJobChange:
       type: object
       additionalProperties: false
@@ -5349,6 +5538,13 @@ components:
         type: string
     PriceTableId:
       name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CourierId:
+      name: courierId
       in: path
       required: true
       schema:

@@ -43,6 +43,11 @@ export function App() {
                     <BookRoutes />
                   </Lazy>
                 </Route>
+                <Route path="/book/*">
+                  <Lazy>
+                    <BookRoutes />
+                  </Lazy>
+                </Route>
                 <Route path="/account">
                   <Lazy>
                     <AccountRoute />

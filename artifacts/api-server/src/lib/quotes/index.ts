@@ -8,13 +8,14 @@ import {
   slotsTable,
   zonesTable,
   type ParcelSize,
+  type WeightBracket,
 } from "@workspace/db";
 import { ApiHttpError } from "../api-error";
 import { isForeignKeyViolation } from "../db-errors";
 import type { Flags } from "../flags";
 
 // Price quotes (#146, epic #11). The price is computed here, from the active price
-// table, never taken from the client; the quote is stored with an expiry so booking
+// table (route × size × weight bracket, #466), never taken from the client; the quote is stored with an expiry so booking
 // (#147) can check that the customer books the price they saw (getValidQuote).
 // Nothing is reserved: the slot is only checked, booking re-checks capacity.
 //
@@ -24,7 +25,7 @@ import type { Flags } from "../flags";
 export const QUOTE_TTL_MS = 30 * 60_000;
 
 export type Side = { addressId?: string; zoneCode?: string };
-export type CreateQuoteFields = { pickup: Side; delivery: Side; size: ParcelSize; slotId?: string };
+export type CreateQuoteFields = { pickup: Side; delivery: Side; size: ParcelSize; weightBracket: WeightBracket; slotId?: string };
 
 const invalid = (paths: string[]) => new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: paths });
 const outOfArea = (side: "pickup" | "delivery" | "route") =>
@@ -90,6 +91,7 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
         eq(pricesTable.fromZoneId, from.id),
         eq(pricesTable.toZoneId, to.id),
         eq(pricesTable.size, input.size),
+        eq(pricesTable.weightBracket, input.weightBracket),
       ),
     );
   if (!price) throw outOfArea("route");
@@ -109,6 +111,7 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
       deliveryAddressId: input.delivery.addressId ?? null,
       slotId: input.slotId === undefined ? null : Number(input.slotId),
       size: input.size,
+      weightBracket: input.weightBracket,
       deliveryFeeMillimes: deliveryFee,
       totalMillimes: deliveryFee,
       createdAt: now,
@@ -126,6 +129,7 @@ export async function createQuote(userId: string, input: CreateQuoteFields, flag
     pickupAddressId: quote.pickupAddressId,
     deliveryAddressId: quote.deliveryAddressId,
     size: quote.size,
+    weightBracket: quote.weightBracket,
     slotId: quote.slotId === null ? null : String(quote.slotId),
     lines: [{ kind: "delivery_fee", amountMillimes: quote.deliveryFeeMillimes }],
     totalMillimes: quote.totalMillimes,

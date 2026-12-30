@@ -23,7 +23,10 @@ const parcel = (status: string, extra: object = {}) => ({
     ...(status === "in_transit" || status === "delivered" ? [{ status: "in_transit", at: "2026-12-12T09:00:00Z" }] : []),
     ...(status === "delivered" ? [{ status: "delivered", at: "2026-12-12T11:00:00Z" }] : []),
   ],
+  deliveryAttempts: 0,
+  maxDeliveryAttempts: 3,
   updatedAt: "2026-12-12T09:00:00Z",
+  amountDueMillimes: 93000,
   ...extra,
 });
 
@@ -77,6 +80,8 @@ test("tracking: status, progress, code hint, contact; token in the body; polling
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.inTransit"));
   await expect(page.getByText(message(lang, "t.courier", { name: "Sami" }))).toBeVisible();
   await expect(page.getByRole("heading", { name: message(lang, "t.codeTitle") })).toBeVisible();
+  // One line, one amount (ADR 0025): goods and delivery are never shown apart.
+  await expect(page.locator("[data-to-pay]")).toHaveText(/93[.,]000/);
   await expect(page.getByRole("link", { name: message(lang, "t.contactWhatsapp") })).toHaveAttribute(
     "href",
     "https://wa.me/21671000000",
@@ -102,11 +107,28 @@ test("tracking: status, progress, code hint, contact; token in the body; polling
   await page.clock.runFor(30_000);
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.delivered"));
   await expect(page.getByRole("heading", { name: message(lang, "t.codeTitle") })).toHaveCount(0);
+  await expect(page.locator("[data-to-pay]")).toHaveCount(0); // nothing left to pay
   const final = lookups.length;
   await page.clock.runFor(120_000);
   expect(lookups.length).toBe(final);
 
   expect(await cspViolations(page)).toEqual([]);
+});
+
+test("tracking: after a failed delivery, the attempt number is shown (#468)", async ({ page, lang, pageErrors: _ }) => {
+  await stubTracking(page, [{ status: 200, body: parcel("failed_attempt", { deliveryAttempts: 2 }) }]);
+  await page.goto(`/t/${TOKEN}`);
+  await chooseLang(page, lang);
+  await expect(page.getByText(message(lang, "t.attempt", { n: 2, max: 3 }))).toBeVisible();
+  expect(await cspViolations(page)).toEqual([]);
+});
+
+test("tracking: no amount when the recipient has nothing to pay", async ({ page, lang, pageErrors: _ }) => {
+  await stubTracking(page, [{ status: 200, body: parcel("in_transit", { amountDueMillimes: 0 }) }]);
+  await page.goto(`/t/${TOKEN}`);
+  await chooseLang(page, lang);
+  await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.inTransit"));
+  await expect(page.locator("[data-to-pay]")).toHaveCount(0);
 });
 
 test("tracking: unknown or expired link", async ({ page, lang, pageErrors: _ }) => {

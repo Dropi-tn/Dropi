@@ -31,7 +31,7 @@ export function CashDialog({
   const t = useOpsT();
   const { lang } = useLang();
   const order = line.order;
-  const [amount, setAmount] = useState(formatTnd(order.cashCollectedMillimes ?? order.codMillimes));
+  const [amount, setAmount] = useState(formatTnd(order.cashCollectedMillimes ?? order.amountDueMillimes));
   const [reason, setReason] = useState("");
   const [reference, setReference] = useState("");
   const [differenceOk, setDifferenceOk] = useState(false);
@@ -40,7 +40,7 @@ export function CashDialog({
   const money = (m: number) => ltr(formatMillimes(m, lang));
 
   const parsed = parseCollected(amount);
-  const differs = parsed !== null && parsed !== order.codMillimes;
+  const differs = parsed !== null && parsed !== order.amountDueMillimes;
   const save = useMutation({
     mutationFn: async () => {
       if (action === "remit") {
@@ -73,7 +73,7 @@ export function CashDialog({
         <h2 className="text-xl font-extrabold">{title}</h2>
         <dl className="grid grid-cols-2 gap-2 text-sm">
           <dt className="text-muted">{t("cash.toCollect")}</dt>
-          <dd className="font-bold">{money(order.codMillimes)}</dd>
+          <dd className="font-bold">{money(order.amountDueMillimes)}</dd>
           {order.cashCollectedMillimes !== null && (
             <>
               <dt className="text-muted">{t("cash.collected")}</dt>
@@ -131,7 +131,7 @@ export function CashDialog({
                   onChange={(e) => setDifferenceOk(e.target.checked)}
                   className="mt-1"
                 />
-                <span>{t("cash.dialog.differs", { diff: money(Math.abs(order.codMillimes - parsed!)) })}</span>
+                <span>{t("cash.dialog.differs", { diff: money(Math.abs(order.amountDueMillimes - parsed!)) })}</span>
               </label>
             )}
             {action === "correct" && (

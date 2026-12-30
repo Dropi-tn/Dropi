@@ -48,7 +48,7 @@ Implementation is a separate issue; until then this file is the contract. An eve
 | `phone_verified` | the one-time phone check succeeded (ADR 0016) | – |
 | `address_saved` | an address was created | `has_pin`: boolean (map pin set) |
 | `booking_started` | the booking flow opened | `addresses`: number of saved addresses, capped at 5 |
-| `booking_step_viewed` | each step of the flow (#149) | `step`: `addresses`, `size`, `slot`, `price`, `cod`, `confirm` |
+| `booking_step_viewed` | each step of the flow (#149) | `step`: `addresses`, `size`, `slot`, `payer`, `confirm` |
 | `quote_shown` | a price was displayed | `size`: `small`, `medium`, `large`; `same_zone`: boolean; `price_band`: `lt5`, `5to8`, `8to12`, `ge12` (dinars) |
 | `quote_failed` | the quote request was refused | `reason`: the API error `code` (e.g. `out_of_area`, `slot_full`, `booking_disabled`, `rate_limited`) |
 | `booking_submitted` | `POST /v1/orders` answered | `result`: `ok` or the API error `code`; `cod`: boolean |
