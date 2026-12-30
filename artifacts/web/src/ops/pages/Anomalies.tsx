@@ -134,7 +134,8 @@ export default function AnomaliesPage() {
                 </p>
               )}
             </div>
-            <div className={TABLE_BOX}>
+            {/* Focusable, so a keyboard can scroll a table with no link in it (axe scrollable-region-focusable). */}
+            <div className={TABLE_BOX} tabIndex={0} aria-labelledby={`anomaly-${type}`}>
               <table className="w-full min-w-[36rem] text-sm">
                 <thead className="text-muted">
                   <tr>
