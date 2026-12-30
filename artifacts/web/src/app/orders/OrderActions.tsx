@@ -38,7 +38,7 @@ function useNow(everyMs = 15_000): number {
 
 /**
  * Cancel or move one's own order before pickup (#154): the deadline is always shown, each
- * action asks for confirmation, and a disabled action says why. The server decides (#153);
+ * action asks for confirmation, and a disabled action says why (shown only while the other is possible, #566). The server decides (#153);
  * every refusal refreshes the order, so the screen explains the new state.
  */
 export function OrderActions({ order }: { order: Order }) {
@@ -157,20 +157,24 @@ export function OrderActions({ order }: { order: Order }) {
               <p>{t(changes.reschedule ? "orderChange.until" : "orderChange.cancelUntil", { date })}</p>
             )}
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            {(["reschedule", "cancel"] as const).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                disabled={!changes[kind]}
-                aria-describedby="order-change-why"
-                onClick={() => start(kind)}
-                className={buttonClass("secondary", cx("disabled:cursor-not-allowed!", kind === "cancel" && "text-coral!"))}
-              >
-                {t(`orderChange.${kind}`)}
-              </button>
-            ))}
-          </div>
+          {/* A disabled action says why while the other one is still possible; with neither, the
+              reason alone stands: two buttons that do nothing are noise (#566). */}
+          {(changes.reschedule || changes.cancel) && (
+            <div className="flex flex-col gap-3 sm:flex-row">
+              {(["reschedule", "cancel"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={!changes[kind]}
+                  aria-describedby="order-change-why"
+                  onClick={() => start(kind)}
+                  className={buttonClass("secondary", cx("disabled:cursor-not-allowed!", kind === "cancel" && "text-coral!"))}
+                >
+                  {t(`orderChange.${kind}`)}
+                </button>
+              ))}
+            </div>
+          )}
         </>
       )}
 
