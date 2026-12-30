@@ -4,11 +4,13 @@ import {
   getGetMeQueryKey,
   getListCashOrdersQueryKey,
   getListOpsSlotsQueryKey,
+  getListZonesQueryKey,
   listOpsOrders,
   useGetCashReport,
   useGetMe,
   useListCashOrders,
   useListOpsSlots,
+  useListZones,
   type CashOrderDay,
   type CashReport,
   type OpsOrder,
@@ -82,6 +84,11 @@ function OpsToday() {
   const slots = useListOpsSlots({ date }, { query: { queryKey: getListOpsSlotsQueryKey({ date }), ...live } });
   const cashOrders = useListCashOrders({ date }, { query: { queryKey: getListCashOrdersQueryKey({ date }), ...live } });
   const report = useGetCashReport({ date }, { query: { queryKey: getGetCashReportQueryKey({ date }), ...live } });
+  // Zone names in the console's language for the waiting list (review #530); the code,
+  // isolated left-to-right, while the list loads or for a zone no longer listed.
+  const zones = useListZones({ query: { queryKey: getListZonesQueryKey() } });
+  const zoneNames = new Map((zones.data?.items ?? []).map((z) => [z.code, z.name[lang]]));
+  const zoneName = (code: string) => zoneNames.get(code) ?? ltr(code);
 
   const summary = orders.data ? summarizeOrders(orders.data.items) : null;
   const waiting = orders.data ? waitingForCourier(orders.data.items, 5) : [];
@@ -181,7 +188,7 @@ function OpsToday() {
                   {o.slot ? ltr(`${time(o.slot.startsAt)} – ${time(o.slot.endsAt)}`) : t("today.noSlot")}
                 </span>
                 <span className="text-end text-sm">
-                  {t("today.route", { from: ltr(o.pickupZoneCode), to: ltr(o.deliveryZoneCode) })}
+                  {t("today.route", { from: zoneName(o.pickupZoneCode), to: zoneName(o.deliveryZoneCode) })}
                 </span>
               </li>
             ))}
