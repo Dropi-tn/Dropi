@@ -1,0 +1,10 @@
+Hello Sami,
+
+Thanks for joining the Dropi waitlist. Please confirm your email address by opening this link:
+
+https://dropi.example/w/confirm?t=abc_DEF-123
+
+Didn’t sign up? Ignore this email: without confirmation, we won’t write to you again.
+
+--
+Dropi · Parcel pickup and delivery in Tunisia
