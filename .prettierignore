@@ -22,3 +22,7 @@ attached_assets
 # Courier app: compiled catalogs and the generated Android project (#173)
 artifacts/courier/src/i18n/messages.*.ts
 artifacts/courier/android/
+
+# Email templates (#227): Handlebars partial blocks (`{{#> layout}}`) that Prettier's Glimmer
+# parser rejects; the snapshot tests pin their output.
+artifacts/api-server/email-templates/**/*.hbs
