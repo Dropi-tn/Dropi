@@ -913,7 +913,7 @@
   "ops.couriers.emptyQueue": "ما فما حتى مطلب للمراجعة.",
   "ops.couriers.empty": "ما فما حتى مطلب هوني.",
   "ops.couriers.applicant": "المترشّح",
-  "ops.couriers.vehicle": "الكرهبة",
+  "ops.couriers.vehicle": "وسيلة التنقّل",
   "ops.couriers.zone": "المنطقة",
   "ops.couriers.documents": "الوثائق",
   "ops.couriers.received": "وصل نهار",
