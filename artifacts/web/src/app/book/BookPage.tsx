@@ -19,7 +19,21 @@ import {
   type WeightBracket,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
-import { Alert, buttonClass, cx, Hint, Input, inputClass, Label, Loading, Notice, PageTitle } from "@workspace/ui";
+import {
+  Alert,
+  buttonClass,
+  CloseIcon,
+  cx,
+  Hint,
+  Input,
+  inputClass,
+  Label,
+  Loading,
+  navIconClass,
+  Notice,
+  PageTitle,
+} from "@workspace/ui";
+import { BackLink } from "../components/BackLink";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Redirect, useLocation, useRoute } from "wouter";
 import { apiReason } from "../../shared/api";
@@ -289,10 +303,8 @@ export function BookPage() {
   if (apiReason(book.error) === "booking_disabled") {
     return (
       <section className="space-y-4">
+        <BackLink href="/">{t("backHome")}</BackLink>
         <PageTitle>{t("book.closed")}</PageTitle>
-        <Link href="/" className={buttonClass("link")}>
-          {t("backHome")}
-        </Link>
       </section>
     );
   }
@@ -329,7 +341,19 @@ export function BookPage() {
 
   return (
     <section className="space-y-6">
-      <PageTitle>{t("book.cta")}</PageTitle>
+      <div className="flex items-start justify-between gap-4">
+        <PageTitle>{t("book.cta")}</PageTitle>
+        {/* The way out of the flow, with the tab bar hidden here (#564). */}
+        <Link href="/" aria-label={t("book.leave")} className="group mt-1 rounded-full">
+          <span className={navIconClass}>
+            <CloseIcon className="size-5" />
+          </span>
+        </Link>
+      </div>
+      {/* Seen, not read twice: the list below announces the same with each step's name. */}
+      <p aria-hidden="true" className="-mb-4 text-sm font-bold text-muted">
+        {t("book.progress", { n: idx + 1, total: STEPS.length })}
+      </p>
       <ol className="flex gap-1" aria-label={t("book.progress", { n: idx + 1, total: STEPS.length })}>
         {STEPS.map((s, i) => (
           <li key={s} className={cx("h-1.5 flex-1 rounded-full", i <= idx ? "bg-green" : "bg-line")}>

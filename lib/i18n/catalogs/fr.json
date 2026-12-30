@@ -99,6 +99,7 @@
   "app.book.price.until": "Prix garanti jusqu’à {time}",
   "app.book.priceChanged": "Le prix a changé : {old} {arrow} {new}",
   "app.book.progress": "Étape {n} sur {total}",
+  "app.book.leave": "Quitter la réservation",
   "app.book.recipient.name": "Nom du destinataire",
   "app.book.recipient.notSaved": "Le destinataire n’est pas enregistré dans vos adresses : il sert seulement pour cet envoi.",
   "app.book.recipient.outsideZone": "Cette adresse n’est pas dans la zone choisie. Choisissez la zone de cette adresse.",

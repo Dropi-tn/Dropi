@@ -97,6 +97,24 @@ export function ChevronIcon({ className, ...props }: IconProps) {
   );
 }
 
+/** A chevron to the start of the line, for "back" (mirrored in RTL, #564). */
+export function BackIcon({ className, ...props }: IconProps) {
+  return (
+    <Svg className={cx("rtl:-scale-x-100", className)} {...props}>
+      <path d="m15 5-7 7 7 7" />
+    </Svg>
+  );
+}
+
+/** A cross, to leave a flow (#564). */
+export function CloseIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Svg>
+  );
+}
+
 export function PlusIcon(props: IconProps) {
   return (
     <Svg {...props}>

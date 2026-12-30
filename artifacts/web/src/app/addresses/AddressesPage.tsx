@@ -9,6 +9,7 @@ import { END_SESSION } from "../finish-sign-in";
 import { errorMessageId } from "../messages";
 import { governorateMessage } from "./governorates";
 import { LIST_PARAMS } from "./list";
+import { BackLink } from "../components/BackLink";
 
 // The list query's parameters live in ./list, so the home can read the list without loading this page (#562).
 export { LIST_PARAMS };
@@ -29,6 +30,8 @@ export function AddressesPage() {
   if (list.error && sendHome(list.error)) return <Redirect to="/" replace />;
   return (
     <section className="space-y-6">
+      {/* The address book belongs to the account (#564). */}
+      <BackLink href="/account">{t("account.title")}</BackLink>
       <PageTitle>{t("addresses")}</PageTitle>
       <p className="text-muted">{t("addressesIntro")}</p>
       {deleted ? (
