@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import type { CourierStatusInput } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
 import { useLang } from "../i18n";
-import { amountsFor, areaOf, nextMove, nextStep, type Collect } from "../jobs/logic";
+import { amountsFor, areaOf, nextMove, nextStep, SIZE_DIMS, type Collect } from "../jobs/logic";
 import {
   COURIER_REASONS,
   courierMoves,
@@ -105,6 +105,11 @@ export function JobDetail({
   };
 
   const [first, ...rest] = amounts;
+  // What was booked, to check the parcel against at pickup (runbook §3a, #540).
+  const parcel = i18n._("courier.parcel.line", {
+    size: i18n._(`courier.parcel.${job.size}`, { dims: ltr(SIZE_DIMS[job.size]) }),
+    weight: i18n._(`courier.parcel.${job.weightBracket}`),
+  });
   const address = [stop.landmark, stop.street, stop.area, stop.delegation, stop.governorate].filter(Boolean).join(", ");
   const attempts =
     job.maxDeliveryAttempts != null && (job.deliveryAttempts ?? 0) > 0
@@ -143,6 +148,11 @@ export function JobDetail({
             {i18n._(AMOUNT_LINE[a.at], { amount: money(a.millimes) })}
           </Text>
         ))}
+
+        <View style={s.parcel} accessible accessibilityLabel={`${i18n._("courier.parcel.label")}: ${parcel}`}>
+          <Text style={s.label}>{i18n._("courier.parcel.label")}</Text>
+          <Text style={s.text}>{parcel}</Text>
+        </View>
 
         <Card>
           <Text style={s.label}>{i18n._(step === "pickUp" ? "courier.jobs.pickup" : "courier.jobs.delivery")}</Text>
@@ -320,6 +330,7 @@ const s = StyleSheet.create({
   amountLabel: { ...type.body, fontWeight: "700", color: colors.ink },
   amountValue: { ...type.amount, color: colors.ink, textAlign: "auto" },
   line: { ...type.body, fontWeight: "700", color: colors.ink },
+  parcel: { gap: space.xs },
   label: { ...type.caption, color: colors.muted },
   name: { ...type.title, color: colors.ink },
   text: { ...type.body, color: colors.ink, textAlign: "auto" },
