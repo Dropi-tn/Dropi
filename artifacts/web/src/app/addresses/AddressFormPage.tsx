@@ -21,6 +21,7 @@ import { errorMessageId } from "../messages";
 import { LIST_PARAMS, sendHome } from "./AddressesPage";
 import { EMPTY, fromAddress, serverErrors, toPayload, validate, type AddressFormValues, type FieldName } from "./form";
 import { GOVERNORATES } from "./governorates";
+import { BackLink } from "../components/BackLink";
 
 // /app/addresses/new and /app/addresses/:id (#138). The user's OWN addresses (ADR 0025,
 // #463): landmark and governorate are required, there is no contact (ADR 0025 §3);
@@ -39,9 +40,7 @@ export function AddressFormPage({ id }: { id?: string }) {
     return (
       <section className="space-y-4">
         <Alert>{t(notFound ? "addressNotFound" : errorMessageId(apiReason(existing.error)))}</Alert>
-        <Link href="/addresses" className={buttonClass("link")}>
-          {t("addresses")}
-        </Link>
+        <BackLink href="/addresses">{t("addresses")}</BackLink>
       </section>
     );
   }
@@ -150,7 +149,10 @@ export function AddressForm({ address, inline }: AddressFormProps) {
           {t("addressNewTitle")}
         </h3>
       ) : (
-        <PageTitle>{t(address ? "addressEditTitle" : "addressNewTitle")}</PageTitle>
+        <div className="space-y-4">
+          <BackLink href="/addresses">{t("addresses")}</BackLink>
+          <PageTitle>{t(address ? "addressEditTitle" : "addressNewTitle")}</PageTitle>
+        </div>
       )}
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="space-y-5">
         <div className="space-y-2">

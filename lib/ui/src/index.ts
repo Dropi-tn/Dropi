@@ -12,6 +12,7 @@ export {
   inputClass,
   Label,
   Loading,
+  navIconClass,
   Notice,
   PageTitle,
   SegmentedTabs,
@@ -19,9 +20,11 @@ export {
 } from "./components";
 export {
   ArrowIcon,
+  BackIcon,
   CheckIcon,
   ChevronIcon,
   ClockIcon,
+  CloseIcon,
   HomeIcon,
   ListIcon,
   MapPinIcon,

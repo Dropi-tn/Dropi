@@ -109,3 +109,55 @@ test("home: a new account sets up its name and pickup address once, and booking 
   await expect(page.locator('input[name="from"]')).toBeChecked();
   await expect(page.getByText(m("book.needName"))).toHaveCount(0);
 });
+
+test("navigation: back buttons, the current tab on sub-pages, a booking way out, pages open at the top (#564)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await setBookingFlag(page, true);
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.setViewportSize({ width: 390, height: 640 }); // a phone, so the account page scrolls
+  await signIn(page, lang);
+  const nav = page.getByRole("navigation", { name: m("nav.label") });
+
+  // The account is a tab: no "Home" link above its title.
+  await page.goto("/app/account");
+  await expect(page.getByRole("heading", { level: 1, name: m("account.title") })).toBeVisible();
+  // (In the page itself: the Home tab has the same name.)
+  await expect(page.getByRole("main").getByRole("link", { name: m("account.back"), exact: true })).toHaveCount(0);
+
+  // A page opened from far down another one starts at the top.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.locator('a[href="/app/addresses"]').click();
+  await expect(page).toHaveURL(/\/app\/addresses$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  // The address book lights the Account tab, and its back button leads there.
+  await expect(nav.getByRole("link", { name: m("nav.account") })).toHaveAttribute("aria-current", "page");
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-addresses-nav-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
+  expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  // Address form -> address book -> account, each by its back button.
+  await page.locator('a[href="/app/addresses/new"]').click();
+  await expect(nav.getByRole("link", { name: m("nav.account") })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: m("addresses"), exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/addresses$/);
+  await page.getByRole("link", { name: m("account.title"), exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/account$/);
+
+  // The booking hides the tab bar on phones but keeps a way out, and says which step this is.
+  await page.goto("/app/book/addresses");
+  const counter = page.getByText(message(lang, "app.book.progress", { n: 1, total: 5 }), { exact: true });
+  await expect(counter).toBeVisible();
+  // Above the progress bar, not on it.
+  const bar = page.getByRole("list", { name: message(lang, "app.book.progress", { n: 1, total: 5 }) });
+  expect((await counter.boundingBox())!.y + (await counter.boundingBox())!.height).toBeLessThanOrEqual(
+    (await bar.boundingBox())!.y,
+  );
+  await page.getByRole("link", { name: m("book.leave") }).click();
+  await expect(page).toHaveURL(/\/app\/?$/);
+});

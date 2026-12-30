@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cardClass, Loading, PageTitle } from "@workspace/ui";
-import { Link, Redirect, useSearch } from "wouter";
+import { Redirect, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
@@ -21,6 +21,7 @@ import { ShareWithRecipient } from "./ShareWithRecipient";
 import { useRouteLabel, useSlotRange } from "./list";
 import { isFinal, nextStep, POLL_MS, statusMessage } from "./status";
 import { StatusChip } from "./StatusChip";
+import { BackLink } from "../components/BackLink";
 
 /** One order and its timeline. Refreshes every 30 s while visible, until a final status. */
 export function OrderPage({ id }: { id: string }) {
@@ -42,11 +43,7 @@ export function OrderPage({ id }: { id: string }) {
     },
   });
 
-  const back = (
-    <Link href="/orders" className={buttonClass("link")}>
-      {t("ordersBack")}
-    </Link>
-  );
+  const back = <BackLink href="/orders">{t("ordersBack")}</BackLink>;
   if (order.error && sendHome(order.error)) return <Redirect to="/" replace />;
   if (order.isPending) return <Loading>{t("loading")}</Loading>;
   if (order.isError) {
