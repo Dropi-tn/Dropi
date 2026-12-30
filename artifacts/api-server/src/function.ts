@@ -75,12 +75,14 @@ export const cashCloseCheck = onSchedule(
 export const outboxSweep = onSchedule(
   { schedule: "every 30 minutes", timeZone: "Africa/Tunis", secrets: [databaseUrl], retryCount: 0, timeoutSeconds: 60 },
   async () => {
+    // The sync's time budget counts from here, so the whole sweep stays inside 60 s.
+    const startedAt = Date.now();
     const settings = await flags.get();
     if (!settings.email) return;
     const queue = firestoreMailQueue();
     await runEmailRelay({ queue, flags: settings });
     // Then read back what Trigger Email did with what was handed over: retries transient
     // failures, suppresses hard bounces (#228).
-    await runEmailDeliverySync({ reader: queue, flags: settings });
+    await runEmailDeliverySync({ reader: queue, flags: settings, startedAt });
   },
 );
