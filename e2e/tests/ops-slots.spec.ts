@@ -101,9 +101,16 @@ test("slots: generate, read a day, change capacity, close a slot", async ({ page
   await expect(page.getByRole("heading", { level: 1, name: m("slots.title") })).toBeVisible();
   const table = page.getByRole("table");
   await expect(table.getByRole("row")).toHaveCount(3); // header + 2 slots
-  // On a phone the table scrolls inside its box; the page itself never gets wider.
+  // The page itself never gets wider than the screen.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, "page wider than the viewport").toBeLessThanOrEqual(0);
+  // Every control of a slot is on screen, without scrolling the table sideways (#596).
+  const width = page.viewportSize()!.width;
+  for (const control of await table.locator("tbody").locator("input, button").all()) {
+    const box = (await control.boundingBox())!;
+    expect(box.x, "control cut off on the left").toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, "control cut off on the right").toBeLessThanOrEqual(width);
+  }
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
 
