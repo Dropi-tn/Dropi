@@ -350,20 +350,22 @@ export function BookPage() {
           </span>
         </Link>
       </div>
-      {/* Seen, not read twice: the list below announces the same with each step's name. */}
-      <p aria-hidden="true" className="-mb-4 text-sm font-bold text-muted">
-        {t("book.progress", { n: idx + 1, total: STEPS.length })}
-      </p>
-      <ol className="flex gap-1" aria-label={t("book.progress", { n: idx + 1, total: STEPS.length })}>
-        {STEPS.map((s, i) => (
-          <li key={s} className={cx("h-1.5 flex-1 rounded-full", i <= idx ? "bg-green" : "bg-line")}>
-            <span className="sr-only">
-              {t(STEP_LABEL[s])}
-              {i === idx ? ` (${t("book.current")})` : ""}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <div className="space-y-2">
+        {/* Seen, not read twice: the list below announces the same with each step's name. */}
+        <p aria-hidden="true" className="text-sm font-bold text-muted">
+          {t("book.progress", { n: idx + 1, total: STEPS.length })}
+        </p>
+        <ol className="flex gap-1" aria-label={t("book.progress", { n: idx + 1, total: STEPS.length })}>
+          {STEPS.map((s, i) => (
+            <li key={s} className={cx("h-1.5 flex-1 rounded-full", i <= idx ? "bg-green" : "bg-line")}>
+              <span className="sr-only">
+                {t(STEP_LABEL[s])}
+                {i === idx ? ` (${t("book.current")})` : ""}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
       {notice?.step === step && <Alert>{t(notice.id, { max: money(config.maxCodMillimes) })}</Alert>}
 
       {step === "addresses" && (

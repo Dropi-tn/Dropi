@@ -151,7 +151,13 @@ test("navigation: back buttons, the current tab on sub-pages, a booking way out,
 
   // The booking hides the tab bar on phones but keeps a way out, and says which step this is.
   await page.goto("/app/book/addresses");
-  await expect(page.getByText(message(lang, "app.book.progress", { n: 1, total: 5 }))).toBeVisible();
+  const counter = page.getByText(message(lang, "app.book.progress", { n: 1, total: 5 }), { exact: true });
+  await expect(counter).toBeVisible();
+  // Above the progress bar, not on it.
+  const bar = page.getByRole("list", { name: message(lang, "app.book.progress", { n: 1, total: 5 }) });
+  expect((await counter.boundingBox())!.y + (await counter.boundingBox())!.height).toBeLessThanOrEqual(
+    (await bar.boundingBox())!.y,
+  );
   await page.getByRole("link", { name: m("book.leave") }).click();
   await expect(page).toHaveURL(/\/app\/?$/);
 });
