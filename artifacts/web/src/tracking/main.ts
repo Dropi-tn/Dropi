@@ -8,7 +8,7 @@ import {
   type OrderStatus,
   type TrackedParcel,
 } from "@workspace/api-client-react/fetch";
-import { DEFAULT_LANG, dirOf, formatDateTime, formatMillimes, isLang, LANGS, ltr, type Lang } from "@workspace/i18n";
+import { DEFAULT_LANG, dirOf, formatDateTime, formatMillimes, isLang, isolate, LANGS, ltr, type Lang } from "@workspace/i18n";
 import { formatPhone } from "../app/phone";
 import {
   amountToPay,
@@ -246,7 +246,7 @@ function parcelView(parcel: TrackedParcel): HTMLElement {
         " ",
         h("span", { dir: "ltr", class: "font-mono font-bold text-ink" }, parcel.publicCode),
         " · ",
-        t("forRecipient", { initials: parcel.recipientInitials }),
+        t("forRecipient", { initials: isolate(parcel.recipientInitials) }),
       ),
     ),
     h(

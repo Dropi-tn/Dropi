@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { dirOf, formatDateTime, formatMillimes, isLang, LANGS, ltr } from "./index";
+import { dirOf, formatDateTime, formatMillimes, isLang, isolate, LANGS, ltr } from "./index";
 import { compileCatalog, pickNamespace } from "./vite-plugin";
 
 const catalog = (lang: string) =>
@@ -76,6 +76,12 @@ describe("formatting", () => {
     const text = formatDateTime(new Date("2026-12-29T09:00:00Z"), "ar", { dateStyle: "medium" });
     expect(text).toBe("29/12/2026");
     for (const lang of LANGS) expect(formatDateTime(new Date("2026-12-29T09:00:00Z"), lang), lang).not.toMatch(/[\u200e\u200f]/);
+  });
+
+  it("isolates user text by its own first letter, unlike ltr() (#570)", () => {
+    expect(isolate("A. B.")).toBe("\u2068A. B.\u2069");
+    expect(isolate("س. ب.")).toBe("\u2068س. ب.\u2069");
+    expect(ltr("A. B.")).not.toBe(isolate("A. B."));
   });
 
   it("direction and helpers", () => {
