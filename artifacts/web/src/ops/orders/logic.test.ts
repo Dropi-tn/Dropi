@@ -7,7 +7,9 @@ import {
   movesFor,
   OPS_MOVES,
   orderByCodePath,
+  orderHandoff,
   readOrderCode,
+  readOrderHandoff,
   sortOrders,
   stillMatches,
   tunisToday,
@@ -138,4 +140,10 @@ describe("finding an order by its code (#636)", () => {
       expect(readOrderCode(bad)).toBeNull();
   });
   it("links to the orders page", () => expect(orderByCodePath("DRP-7K3M9Q")).toBe("/orders?code=DRP-7K3M9Q"));
+});
+
+it("hands an order over to the orders page, and ignores any other history state (#626)", () => {
+  expect(readOrderHandoff(orderHandoff("42"))).toBe("42");
+  for (const state of [null, undefined, "42", {}, { openOrder: 42 }, { openOrder: "" }, { supportQuery: "x" }])
+    expect(readOrderHandoff(state)).toBeNull();
 });
