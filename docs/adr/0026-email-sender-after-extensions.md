@@ -66,7 +66,7 @@ The relay that already writes `mail/<id>` sends the email through Brevo's SMTP r
   - The SMTP call runs in the `api` function on the request path (after the commit), so it needs a tight deadline (below).
 
 ## Decision (proposed)
-**Option C.** If the product owner keeps the `mail` contract, option B is the fallback, not A: A depends on a release candidate and on IAM our deployer doesn't have. Re-check the kit's status before choosing B.
+**Option C**, chosen by the product owner on 2026-12-30 (see below). Had the `mail` contract been kept, the fallback would have been B, not A: A depends on a release candidate and on IAM our deployer doesn't have. Re-check the kit's status before choosing B.
 
 ### How C works
 1. **Adapter:** `src/lib/email/transport.ts` exposes `EmailTransport.send(message) → sent | retry | failed | unknown`, as `src/lib/sms/provider.ts` does for SMS. The Brevo implementation uses `nodemailer` over `smtp-relay.brevo.com:587` with STARTTLS required, created lazily (the bundle loads without credentials, ADR 0001). It never logs the address or the content. Errors carry the class and SMTP code only (#509's `classifySmtpError`).
@@ -107,12 +107,15 @@ The relay that already writes `mail/<id>` sends the email through Brevo's SMTP r
 - Asynchronous bounces (Brevo webhooks after acceptance) stay out of scope, as in #509; they remain #231.
 - If C is rejected, B keeps all of ADR 0011 and the work of #509 and #510 as they are.
 
-## Open questions for the product owner
-1. **C or B?** The issue asks to keep the `mail` collection and document format. Does that still hold now that the extension was never deployed and no mail was ever written? C drops it; B keeps it.
-2. **Order with #509 and #510:** merge them as they are and adapt them in #232's implementation, or adapt them before merging?
-3. **Firestore after C:** remove the database, rules and TTL policy in a follow-up issue, or keep them for a future use?
-4. **If #117 (Brevo, sender) is ready before the new sender:** turn on the extension for a few weeks, or wait for the new sender? This ADR assumes we wait.
-5. **Request-path deadline:** is up to about 10 seconds acceptable on the requests that send email (waitlist sign-up, calculator report), or should those emails wait for the sweep (up to 30 minutes)?
+## Product owner's answers (2026-12-30)
+@firas-ben-said answered these before review. The status stays *Proposed* until the team has reviewed this ADR.
+1. **C or B:** **C.** The `mail` collection and document format don't need to be kept: the extension was never deployed and no mail was ever written.
+2. **If #117 (Brevo, sender) is ready before the new sender:** **wait.** The extension is not turned on in the meantime; `EMAIL_EXTENSION` stays off until it is removed.
+
+## Open points, with the proposed default
+1. **Order with #509 and #510:** merge them as they are (tested, and nothing sends email yet), then adapt them in #232's implementation.
+2. **Firestore after C:** remove the database, rules and TTL policy in a follow-up issue. They cost nothing while idle.
+3. **Request-path deadline:** accept up to about 10 seconds on the requests that send email (waitlist sign-up, calculator report), with a 5-second connection deadline. Anything that fails is left to the sweep.
 
 ## Affected components
 `artifacts/api-server/src/lib/email/` (transport, relay, templates), `artifacts/api-server/src/function.ts` (secret on `api` and `outboxSweep`), `artifacts/api-server/package.json` (`nodemailer`, `handlebars`), `firebase.json` (`extensions`), `extensions/`, `.github/workflows/_deploy.yml`, `infra/bootstrap.sh`, `infra/validate-firebase-config.mjs`, ADR 0011, ADR 0018, [integrations](../architecture/integrations.md), [firebase-deployment.md](../firebase-deployment.md) (Trigger Email section), the email runbook (#231), the retention register.
