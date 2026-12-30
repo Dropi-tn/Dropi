@@ -1777,6 +1777,7 @@ export interface CourierJob {
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /**
      * Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.
      * @deprecated

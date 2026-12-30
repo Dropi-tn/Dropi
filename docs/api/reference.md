@@ -1871,6 +1871,7 @@ Type: map of string.
 | `delivery` | [AddressSnapshot](#addresssnapshot) | yes |  |
 | `slot` | [OrderSlot](#orderslot) \| null | yes |  |
 | `size` | [ParcelSize](#parcelsize) | yes |  |
+| `weightBracket` | [WeightBracket](#weightbracket) | yes |  |
 | `codMillimes` | integer | yes | Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it. |
 | `needsDeliveryCode` | boolean | yes | Delivering needs the recipient's code. |
 | `payer` | [OrderPayer](#orderpayer) | yes |  |

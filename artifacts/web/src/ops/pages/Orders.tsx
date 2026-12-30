@@ -19,6 +19,7 @@ import { errorText } from "../errors";
 import { OrderActionsDialog } from "../orders/OrderActionsDialog";
 import { OrderStatusBadge, STATUS_LABEL } from "../orders/StatusBadge";
 import { mergeOrders, sortOrders, tunisToday, type SortDir, type SortKey } from "../orders/logic";
+import { SIZE_LABEL, WEIGHT_LABEL } from "./PriceTableEditor";
 
 // /ops/orders (#159): every order of a day, filterable, refreshed live without
 // reordering, with assign and status actions (#158) in a dialog. Contacts are masked
@@ -292,6 +293,10 @@ export default function OrdersPage() {
                     </span>
                     <span className="block text-xs text-muted">
                       {o.pickup.recipientName} · {ltr(o.pickup.recipientPhone)}
+                    </span>
+                    {/* What was booked: the courier checks the parcel against it at pickup (#540). */}
+                    <span className="block text-xs text-muted">
+                      {t(SIZE_LABEL[o.size])} · {t(WEIGHT_LABEL[o.weightBracket])}
                     </span>
                   </td>
                   <td className="px-4 py-3">{o.courierId ? (courierName.get(o.courierId) ?? "…") : t("orders.noCourier")}</td>
