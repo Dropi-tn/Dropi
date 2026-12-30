@@ -78,4 +78,26 @@ One-time setup (Owner, then a repository admin): re-run the bootstrap; it create
 
 | Date | Dump size | Restore time |
 |---|---|---|
-| *first run* | | |
+| 2026-12-12 ([run](https://github.com/Dropi-tn/Dropi/actions/runs/48947780230)) | 52 KB (16 tables, 15 migrations) | 0 s |
+
+## Quarterly restore drill
+`.github/workflows/restore-drill.yml` (#184), **run by hand** once a quarter, after any major Postgres upgrade, and before the pilot. It measures a real recovery **into Neon**, which the weekly check (a runner container) doesn't, in two ways, with `infra/restore-drill.sh`:
+
+- **A. Point in time:** a new branch of the production branch at `target_time` (default: one hour ago). The time until it answers is the RTO. Neon history means the RPO is close to zero within the history window.
+- **B. From the dump:** a new branch, its `public` schema emptied, then the newest nightly dump restored with `pg_restore`. The time includes the restore. The RPO is the age of the dump (up to 24 h).
+
+The script only creates branches named `restore-drill-*`. It only empties and deletes the branches it created in that run, never the parent, and deletes them even when a check fails. The run summary shows a table (tables, newest write, migrations, time per method), without rows or URLs.
+
+**One-time setup:**
+1. **Owner:** re-run the bootstrap. It binds the `restore-drill` Environment to the read-only `dropi-db-restore-check` account and prints the Environment's variables.
+2. **Owner:** create a **project-scoped** Neon API key (Neon console → *Settings → API keys*).
+3. **Repository admin:** create the `restore-drill` Environment (main only) with the printed variables, `NEON_PROJECT_ID` and the secret `NEON_API_KEY`.
+
+**After each drill:**
+1. Copy the summary table here, with who ran it and anything that went wrong.
+2. Check in the Neon console that no `restore-drill-*` branch is left.
+3. If the drill found a problem, open an issue.
+
+| Date | Run by | Point in time: ready after | Dump: restored in (dump age) | Notes |
+|---|---|---|---|---|
+| *first drill* | | | | |

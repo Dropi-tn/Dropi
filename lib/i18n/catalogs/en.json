@@ -106,6 +106,7 @@
   "app.book.recipient.summary": "Recipient",
   "app.book.recipient.zoneHint": "The Dropi zone closest to the recipient’s address. The price depends on it.",
   "app.book.recipient.zonePick": "Choose a zone",
+  "app.book.size.dims": "Up to {dims} cm",
   "app.book.size.largeHint": "A cabin suitcase",
   "app.book.size.mediumHint": "A shoebox",
   "app.book.size.smallHint": "A phone box",

@@ -55,6 +55,15 @@ describe.skipIf(!hasDb)("waitlist against PostgreSQL", () => {
     expect((await rows()).map((r) => r.first_name)).toEqual(["Sami"]);
   });
 
+  it("refuses an email that isn't trimmed and lower-cased at the database too (#59)", async () => {
+    for (const email of ["Sami@exemple.tn", " sami@exemple.tn"]) {
+      await expect(
+        dbModule.pool.query("INSERT INTO waitlist_signups (email, tag) VALUES ($1, 'waitlist')", [email]),
+      ).rejects.toMatchObject({ code: "23514", constraint: "waitlist_signups_email_normalized" });
+    }
+    expect(await rows()).toEqual([]);
+  });
+
   it("keeps separate rows for the same email under different tags", async () => {
     await request(app).post("/api/waitlist").send({ email: "lina@exemple.tn", tag: "waitlist" }).expect(201);
     await request(app)

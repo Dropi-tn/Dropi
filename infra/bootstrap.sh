@@ -30,9 +30,14 @@ BACKUP_ENVIRONMENT="backup"        # GitHub Environment of .github/workflows/bac
 BACKUP_BRANCH="main"
 BACKUP_LOCATION="europe-west1"
 BACKUP_RETENTION_DAYS=30
+PROOF_RETENTION_DAYS=90   # proof-of-delivery photos (retention register, #85)
+FILES_LOCATION="europe-west1"   # proof and document buckets (ADR 0019), same region as the function
 # Weekly restore check (#62): reads the backup bucket only, from its own Environment.
 RESTORE_CHECK_SA_ID="dropi-db-restore-check"
 RESTORE_CHECK_ENVIRONMENT="restore-check"   # GitHub Environment of .github/workflows/restore-check.yml
+# Quarterly restore drill (#184): reads the same bucket with the same read-only SA, from
+# its own Environment, which also holds a project-scoped Neon API key (never here).
+RESTORE_DRILL_ENVIRONMENT="restore-drill"   # GitHub Environment of .github/workflows/restore-drill.yml
 ENVIRONMENTS=()   # entries: <github-environment>=<branch>
 PROJECT_ID=""
 GITHUB_REPO=""
@@ -547,6 +552,37 @@ ensure_sa "$RESTORE_CHECK_SA_ID" "Weekly backup restore check (GitHub Actions)"
   --member="serviceAccount:$RESTORE_CHECK_SA" --role=roles/storage.objectViewer >/dev/null
 ok "roles/storage.objectViewer on $BACKUP_BUCKET only -> $RESTORE_CHECK_SA (read, never write or delete)"
 
+# --- 4g. File buckets (ADR 0019, #105) -----------------------------------------
+# Proof photos and courier documents. Private: EU, uniform access, public access
+# prevented. Files move only through the API; the runtime SA may create and read
+# objects in these two buckets and nowhere else. It can't delete or overwrite:
+# purging is the lifecycle rule or a scheduled job (#115) with its own review. The
+# deployer gets no Storage data role.
+PROOFS_BUCKET="gs://$PROJECT_ID-proofs"
+DOCS_BUCKET="gs://$PROJECT_ID-courier-docs"
+log "Ensuring the file buckets $PROOFS_BUCKET and $DOCS_BUCKET"
+for bucket in "$PROOFS_BUCKET" "$DOCS_BUCKET"; do
+  if ! "${GC[@]}" storage buckets describe "$bucket" >/dev/null 2>&1; then
+    "${GC[@]}" storage buckets create "$bucket" --location="$FILES_LOCATION" \
+      --uniform-bucket-level-access --public-access-prevention >/dev/null
+    ok "created $bucket in $FILES_LOCATION"
+  fi
+  "${GC[@]}" storage buckets update "$bucket" --uniform-bucket-level-access --public-access-prevention >/dev/null
+  for role in roles/storage.objectCreator roles/storage.objectViewer; do
+    "${GC[@]}" storage buckets add-iam-policy-binding "$bucket" \
+      --member="serviceAccount:$RUNTIME_SA" --role="$role" >/dev/null
+  done
+  ok "$bucket: private, objectCreator + objectViewer on this bucket only -> $RUNTIME_SA"
+done
+lifecycle_file="$(mktemp)"
+printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":%d}}]}\n' "$PROOF_RETENTION_DAYS" >"$lifecycle_file"
+"${GC[@]}" storage buckets update "$PROOFS_BUCKET" --lifecycle-file="$lifecycle_file" >/dev/null
+rm -f "$lifecycle_file"
+ok "$PROOFS_BUCKET: objects deleted after $PROOF_RETENTION_DAYS days"
+# No lifecycle on the documents bucket: its retention period is still Open in the
+# register (docs/privacy/retention.md). Do not collect documents before it is decided.
+warn "$DOCS_BUCKET has no lifecycle rule: courier document retention is not decided yet (#85)"
+
 # --- 5. Workload Identity Federation -----------------------------------------
 log "Ensuring Workload Identity Pool '$POOL_ID'"
 if ! "${GC[@]}" iam workload-identity-pools describe "$POOL_ID" --location=global >/dev/null 2>&1; then
@@ -602,6 +638,12 @@ log "Allowing the '$RESTORE_CHECK_ENVIRONMENT' GitHub Environment to impersonate
   --member="principalSet://iam.googleapis.com/$POOL_RESOURCE/attribute.deploy_target/$RESTORE_CHECK_ENVIRONMENT:refs/heads/$BACKUP_BRANCH" >/dev/null
 ok "environment '$RESTORE_CHECK_ENVIRONMENT' on branch '$BACKUP_BRANCH' -> $RESTORE_CHECK_SA"
 
+log "Allowing the '$RESTORE_DRILL_ENVIRONMENT' GitHub Environment to impersonate the restore-check SA (#184)"
+"${GC[@]}" iam service-accounts add-iam-policy-binding "$RESTORE_CHECK_SA" \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/$POOL_RESOURCE/attribute.deploy_target/$RESTORE_DRILL_ENVIRONMENT:refs/heads/$BACKUP_BRANCH" >/dev/null
+ok "environment '$RESTORE_DRILL_ENVIRONMENT' on branch '$BACKUP_BRANCH' -> $RESTORE_CHECK_SA (read the dump only)"
+
 # --- 6. Output ----------------------------------------------------------------
 WIF_PROVIDER="$POOL_RESOURCE/providers/$PROVIDER_ID"
 log "Done. Configure these GitHub Environment variables (not secrets; none are sensitive):"
@@ -645,5 +687,16 @@ cat <<EOF
     gh variable set GCP_RESTORE_CHECK_SERVICE_ACCOUNT -R $GITHUB_REPO --env $RESTORE_CHECK_ENVIRONMENT --body '$RESTORE_CHECK_SA'
     gh variable set BACKUP_BUCKET                     -R $GITHUB_REPO --env $RESTORE_CHECK_ENVIRONMENT --body '${BACKUP_BUCKET#gs://}'
     Restrict its deployment branches to main (Settings -> Environments -> restore-check).
+
+  Environment: $RESTORE_DRILL_ENVIRONMENT (quarterly restore drill, #184; secret: a project-scoped Neon API key)
+    gh api -X PUT repos/$GITHUB_REPO/environments/$RESTORE_DRILL_ENVIRONMENT >/dev/null
+    gh variable set GCP_PROJECT_ID                    -R $GITHUB_REPO --env $RESTORE_DRILL_ENVIRONMENT --body '$PROJECT_ID'
+    gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER    -R $GITHUB_REPO --env $RESTORE_DRILL_ENVIRONMENT --body '$WIF_PROVIDER'
+    gh variable set GCP_RESTORE_CHECK_SERVICE_ACCOUNT -R $GITHUB_REPO --env $RESTORE_DRILL_ENVIRONMENT --body '$RESTORE_CHECK_SA'
+    gh variable set BACKUP_BUCKET                     -R $GITHUB_REPO --env $RESTORE_DRILL_ENVIRONMENT --body '${BACKUP_BUCKET#gs://}'
+    gh variable set NEON_PROJECT_ID                   -R $GITHUB_REPO --env $RESTORE_DRILL_ENVIRONMENT --body '<Neon project id>'
+    gh secret set NEON_API_KEY                        -R $GITHUB_REPO --env $RESTORE_DRILL_ENVIRONMENT   # project-scoped key, paste when prompted
+    Optional: NEON_PARENT_BRANCH (default main), NEON_DATABASE (neondb), NEON_ROLE (neondb_owner).
+    Restrict its deployment branches to main.
 EOF
 echo
