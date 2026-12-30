@@ -6,6 +6,7 @@ import {
   nextDelayMs,
   POLL_MS,
   showsCodeHint,
+  showsPickupSlot,
   statusKey,
   stepReached,
   timelineNewestFirst,
@@ -98,5 +99,13 @@ describe("tracking page logic (#162)", () => {
     expect(nextDelayMs("rateLimited", "99999")).toBe(600_000);
     expect(nextDelayMs("rateLimited", null)).toBe(300_000);
     expect(nextDelayMs("offline", "5")).toBe(POLL_MS);
+  });
+
+  it("shows the pickup slot only before pickup (#576)", () => {
+    expect(showsPickupSlot("booked")).toBe(true);
+    expect(showsPickupSlot("assigned")).toBe(true);
+    for (const s of ["picked_up", "in_transit", "failed_attempt", "delivered", "returned", "cancelled"] as const) {
+      expect(showsPickupSlot(s), s).toBe(false);
+    }
   });
 });
