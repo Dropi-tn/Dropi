@@ -98,7 +98,7 @@ describe("JobsScreen", () => {
     expect(screen.getByText("Moyen, jusqu’à \u206640 × 30 × 20\u2069 cm · 2 à 5 kg")).toBeTruthy();
 
   it("shows the contact's number readably, and one tap opens the dialer (#582)", async () => {
-    const dial = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const dial = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     const jobs = { list: list([job({ status: "picked_up" })]), fetchedAt: "2026-12-12T09:00:00Z" };
     await withLang(<JobsScreen jobs={jobs} offline={false} {...props} />);
     await openJob();
