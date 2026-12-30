@@ -58,7 +58,7 @@ Design decisions:
   (ADR 0003). Its rules deny every client read and write; only server identities (the
   runtime SA and the Trigger Email extension) write, and they bypass rules. Queued mail
   expires through a TTL policy on `delivery.expireAt` created by the bootstrap.
-- **Not used, so not configured:** Firebase Authentication, Cloud Storage, App Check,
+- **Not used, so not configured:** Firebase Authentication, App Check,
   Realtime Database. See §10 to add them.
 
 ### Files
@@ -284,18 +284,22 @@ Console steps for the Owner, once the courier app ships to testers ([artifacts/c
 | | | `roles/cloudfunctions.admin` | create/update functions; the CLI checks `cloudfunctions.functions.setIamPolicy` for HTTPS functions |
 | | | `roles/run.admin` | 2nd-gen functions are Cloud Run services; making `api` publicly invokable sets Run IAM |
 | | | `roles/artifactregistry.admin` | function images; `--force` sets the image cleanup policy |
-| | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules`, #224); Cloud Storage rules later. No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
+| | | `roles/firebaserules.admin` | release the deny-all Firestore rules (`--only …,firestore:rules`, #224). Storage rules are not deployed: no Firebase Storage bucket exists (ADR 0019 §5 amendment). No Firestore data or index role: the CLI's database check is read-only and the rules release needs only this role |
 | | | `roles/cloudscheduler.admin` | create, update and delete the Cloud Scheduler job of each scheduled function (`onSchedule`, #114). The job calls the function with an OIDC token of `dropi-api-runtime`, which the deployer may already act as |
 | | | `roles/secretmanager.admin` **on secret `DATABASE_URL` only** | the CLI verifies/grants the runtime SA's access on every deploy |
+| | | `roles/firebaseextensions.admin` | install, update and remove the Trigger Email instance listed in `firebase.json` (`--only …,extensions`, #225). The extension's own service account, function and role (`datastore.user`) are created by the Firebase Extensions service agent, not by the deployer |
+| | | `roles/secretmanager.admin` **on secret `firestore-send-email-SMTP_PASSWORD` only** | on an extensions deploy the CLI grants the Firebase Extensions service agent access to the SMTP key (#225). The deployer never reads the value in a workflow step |
 | | | `roles/serviceusage.serviceUsageAdmin` | the CLI calls `generateServiceIdentity` for 2nd-gen functions; the workflow re-enables required APIs |
 | | | `roles/browser` | read project metadata, billing state (Blaze check) and IAM policy (CLI pre-checks) |
 | | | `roles/iam.serviceAccountUser` **on `dropi-api-runtime`, the default compute SA and (if it exists) the App Engine default SA `<project>@appspot.gserviceaccount.com` only** (the CLI checks the latter before every functions deploy) | deploy functions that run as or build with those accounts |
 | | | `roles/iam.workloadIdentityUser` **on itself**, for `principalSet://…/attribute.deploy_target/production:refs/heads/main` | lets only the production job impersonate it |
 | `dropi-api-runtime@dropi-tn.iam.gserviceaccount.com` | the `api` function at runtime | `roles/secretmanager.secretAccessor` **on secret `DATABASE_URL` only** | read the Neon connection string |
 | | | `roles/datastore.user` | write `mail` documents to the Firestore email queue (outbox relay, ADR 0011). The smallest predefined role that writes documents; it also reads them, which the status sync (#228) needs. Firestore holds only the queue |
+| | | `roles/storage.objectCreator` and `roles/storage.objectViewer` **on buckets `dropi-tn-proofs` and `dropi-tn-courier-docs` only** (ADR 0019, #105) | store and read proof photos and courier documents through the API. It can't delete or overwrite objects: purging is the lifecycle rule (proofs: 90 days) or the retention job (#115). The deployer has no Storage data role. Both buckets are private (uniform access, public access prevented) |
 | `dropi-db-backup@dropi-tn.iam.gserviceaccount.com` | the nightly backup job (`backup.yml`, #57), via WIF from the GitHub Environment `backup` on `main` only | `roles/storage.objectCreator` **on bucket `dropi-tn-db-backups` only** | upload one dump per night. It can't read, list, overwrite or delete objects, and has no project role. Runbook: [runbooks/backup.md](runbooks/backup.md) |
-| `dropi-db-restore-check@dropi-tn.iam.gserviceaccount.com` | the weekly restore check (`restore-check.yml`, #62), via WIF from the GitHub Environment `restore-check` on `main` only | `roles/storage.objectViewer` **on bucket `dropi-tn-db-backups` only** | read and list the dumps to restore the newest into a throwaway Postgres in the runner. It can't write or delete objects, and has no project role or database access |
+| `dropi-db-restore-check@dropi-tn.iam.gserviceaccount.com` | the weekly restore check (`restore-check.yml`, #62) and the quarterly restore drill (`restore-drill.yml`, #184), via WIF from the GitHub Environments `restore-check` and `restore-drill` on `main` only | `roles/storage.objectViewer` **on bucket `dropi-tn-db-backups` only** | read and list the dumps to restore the newest into a throwaway Postgres in the runner. It can't write or delete objects, and has no project role or database access |
 | `<PROJECT_NUMBER>-compute@developer.gserviceaccount.com` (Google-managed default) | Cloud Build for 2nd-gen functions | `roles/cloudbuild.builds.builder` | newer projects no longer grant this by default, so builds fail without it |
+| | | `roles/eventarc.eventReceiver` | receives the Eventarc events of the Trigger Email function's Firestore trigger. An extensions deploy checks it and would otherwise try to grant it with `setIamPolicy`, which the deployer can't (#225) |
 
 The deployer has **no** Owner, Editor or IAM-admin rights and can't change project IAM, so IAM
 changes always go through `infra/bootstrap.sh`, run by an Owner. **However**, it may act as the
@@ -323,6 +327,11 @@ for debugging.
 | `FIREBASE_APP_ID` | Environment | for sign-in | `1:324597913182:web:…` | public ID of the `dropi-web` Firebase web app (Project settings → Your apps). App Check needs it; built into the customer app because Hosting's `/__/firebase/init.json` omits it unless the app is linked to the site |
 | `GCP_BACKUP_SERVICE_ACCOUNT`, `BACKUP_BUCKET` | Environment `backup` only | for backups | `dropi-db-backup@dropi-tn.iam.gserviceaccount.com`, `dropi-tn-db-backups` | printed by `bootstrap.sh`; the `backup` environment also needs `GCP_PROJECT_ID` and `GCP_WORKLOAD_IDENTITY_PROVIDER` ([runbooks/backup.md](runbooks/backup.md)) |
 | `GCP_RESTORE_CHECK_SERVICE_ACCOUNT`, `BACKUP_BUCKET` | Environment `restore-check` only | for the restore check (#62) | `dropi-db-restore-check@dropi-tn.iam.gserviceaccount.com`, `dropi-tn-db-backups` | printed by `bootstrap.sh`; also `GCP_PROJECT_ID` and `GCP_WORKLOAD_IDENTITY_PROVIDER`; no secrets |
+| the same four, plus `NEON_PROJECT_ID` and secret **`NEON_API_KEY`** (optional `NEON_PARENT_BRANCH`, `NEON_DATABASE`, `NEON_ROLE`) | Environment `restore-drill` only (main) | for the quarterly restore drill (#184) | | printed by `bootstrap.sh`. The key is a **project-scoped** Neon API key (Neon console → Settings → API keys → *Project-scoped*): it can create and delete branches of this project only; rotate it after each drill if it was shown to anyone |
+| `EMAIL_EXTENSION` | Environment | no | `off` | `on` deploys Trigger Email with each release (#225); unset or `off` leaves it out. Turn it on only after the SMTP key has a value in Secret Manager ([Trigger Email](#trigger-email-225)) |
+| `EMAIL_SMTP_LOGIN` | Environment | with `EMAIL_EXTENSION=on` | `8a1b2c001@smtp-brevo.com` | Brevo → SMTP & API → SMTP login (not the account password, ADR 0018 / ADR 0024) |
+| `EMAIL_FROM` | Environment | with `EMAIL_EXTENSION=on` | `Dropi <team@example.com>` | the sender verified in Brevo (one team mailbox until a domain is bought, ADR 0024) |
+| `EMAIL_REPLY_TO` | Environment | no | `team@example.com` | a monitored mailbox for replies |
 | `PROD_DEPLOYERS` | Repository | yes | `Bouchiba43,firas-ben-said` | GitHub logins allowed to run *Deploy — production* (#90) |
 
 **Secrets** (Settings → Environments → *env* → Secrets):
@@ -405,7 +414,7 @@ API and data. See §10 to enable them safely with a dev project.
    6. ensure the required APIs are enabled
    7. **apply database migrations** to Neon (`DATABASE_URL_DIRECT`); a failure stops the deploy
       before any code changes
-   8. `firebase deploy --only hosting,functions,firestore:rules --force --non-interactive`
+   8. `firebase deploy --only hosting,functions,firestore:rules --force --non-interactive`, plus `extensions` when `EMAIL_EXTENSION=on` (Trigger Email, [below](#trigger-email-225))
    9. **smoke test the live URL** (read-only): page, SPA fallback, `/api/healthz`,
       `/api/readyz` (a real `SELECT 1` on Neon), validation of `POST /api/waitlist` (400),
       and the PDF endpoint
@@ -452,6 +461,17 @@ branch at a timestamp, verify it, then restore; writes after that time are lost)
 history window depends on the Neon plan (short on the free plan); see the backup issue.
 
 ---
+
+### Trigger Email (#225)
+Trigger Email (`firebase/firestore-send-email`, [ADR 0011](adr/0011-email-trigger-email-outbox-relay.md)) is installed **as code**: `firebase.json` `extensions` pins its version, `extensions/firestore-send-email.env` holds the fixed parameters (database `(default)` in `eur3`, collections `mail` and `mail_templates`, 7-day TTL), and the deploy job writes the account values to `extensions/firestore-send-email.env.<project>` (never committed). Never install or reconfigure it in the console: with `extensions` in the deploy, `--force` removes any instance `firebase.json` doesn't list. The `delete_functions` guard (#200) ignores its function (`ext-firestore-send-email-processqueue`): it only counts functions the CLI manages (label `deployment-tool=cli-firebase…`), the only ones `--force` deletes on a functions deploy.
+
+Turning it on (once, after #117 gives a Brevo account and a verified sender):
+1. **Owner, Cloud Shell:** re-run `infra/bootstrap.sh`. It enables the Extensions API, gives the deployer the two roles above and the default compute SA `roles/eventarc.eventReceiver`, creates the secret `firestore-send-email-SMTP_PASSWORD` and asks for the Brevo SMTP key (hidden input; Enter skips), and adds the log exclusion `trigger-email-info` (the extension's info logs hold recipients and content). To add the key later: `printf %s "$KEY" | gcloud secrets versions add firestore-send-email-SMTP_PASSWORD --data-file=- --project dropi-tn`.
+2. **Repository admin:** in Environment `production`, set `EMAIL_SMTP_LOGIN`, `EMAIL_FROM`, optionally `EMAIL_REPLY_TO`, then `EMAIL_EXTENSION=on` (§5).
+3. **Deployer:** run *Deploy — production*. The deploy log shows the extension instance created; then check the Cloud Run service name `ext-firestore-send-email-processqueue` matches the log exclusion (bootstrap `EMAIL_EXTENSION_SERVICE`).
+4. **Test:** with the `email` runtime flag still off, write one test document to `mail` (`to` = a team inbox, `message.subject`/`message.text`) in the console and check it arrives and gets `delivery.state = SUCCESS`; then delete it. Turn the `email` flag on only after that (ADR 0024: low-stakes mail first).
+
+Rotating the SMTP key: add a new secret version (command above) and redeploy. **Rollback / turning it off:** set the `email` flag off first (the relay stops writing `mail`). To remove the extension, set `"extensions": {}` in `firebase.json` in a PR (keep the key: the CLI only deploys targets whose key is present, so deleting it would skip extensions and leave Trigger Email installed) and deploy with `EMAIL_EXTENSION=on` once (the `--force` deploy then uninstalls it), then set it to `off`. Setting `EMAIL_EXTENSION=off` alone leaves the installed instance running unchanged.
 
 ### Granting staff and courier roles (#160)
 
@@ -556,7 +576,7 @@ functions and data.
 
 | Service | Steps |
 |---|---|
-| Cloud Storage | Add `"storage": {"rules": "storage.rules"}` to `firebase.json` and commit `storage.rules`. Add `firebasestorage.googleapis.com` to `REQUIRED_APIS`. Grant the deployer `roles/firebasestorage.admin` in the bootstrap and re-run it. Add `storage` to `--only` in `_deploy.yml`. |
+| Cloud Storage | Done (#105, ADR 0019): `storage.rules` is deny-all (the validator rejects any other rule), buckets `<project>-proofs` and `<project>-courier-docs` are created by the bootstrap, files move only through the API. No `firebase/storage` in any client. The rules are **not deployed**: there is no Firebase Storage bucket (ADR 0019 §5 amendment, enforced by the validator). Re-run the bootstrap to create the buckets. |
 | Authentication | Done for phone sign-in: see [§3 D](#d-firebase-authentication-console-only-128). Another provider: enable it in the console (the Identity Toolkit config isn't deployable via the Firebase CLI) and record it in §3 D. |
 | Secrets for the function | Add the name to `FUNCTION_SECRETS` in `infra/bootstrap.sh` and re-run it (it creates the secret, prompts for the value and sets IAM). Use `defineSecret("NAME")` and `secrets: [...]` in `src/function.ts`. |
 | Scheduled functions | Enabled (#114): `cloudscheduler.googleapis.com` and `roles/cloudscheduler.admin` are in the bootstrap. Export `onSchedule({ schedule, timeZone: "Africa/Tunis", secrets: [databaseUrl] }, …)` from `src/function.ts`; the region comes from `setGlobalOptions`. The validator fails a scheduled function outside `europe-west1`, without `timeZone` or without the `DATABASE_URL` secret. Check after the deploy: `gcloud scheduler jobs list --location europe-west1 --project dropi-tn`. Each new function is a rollback risk, see the `--force` warning in §8. |

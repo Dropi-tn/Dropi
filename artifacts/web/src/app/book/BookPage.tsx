@@ -16,11 +16,12 @@ import {
   type ParcelSize,
   type Quote,
   type Slot,
+  type WeightBracket,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Hint, Input, inputClass, Label, Loading, Notice, PageTitle } from "@workspace/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, Redirect, useLocation } from "wouter";
+import { Link, Redirect, useLocation, useRoute } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
@@ -29,9 +30,21 @@ import { AddressForm } from "../addresses/AddressFormPage";
 import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
 import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
-import { errorMessageId, type MessageId } from "../messages";
+import { errorMessageId, WEIGHT_LABEL, type MessageId } from "../messages";
 import { ORDERS_QUERY_KEY } from "../orders/OrdersPage";
-import { amountsFor, createKeyRing, parseDinars, quoteStale, STEPS, tunisDays, type Step } from "./logic";
+import { PrivacyLink } from "../components/PrivacyLink";
+import {
+  allSizesNotServedMessage,
+  amountsFor,
+  createKeyRing,
+  parseDinars,
+  quoteStale,
+  reachableStep,
+  stepOf,
+  STEPS,
+  tunisDays,
+  type Step,
+} from "./logic";
 import {
   EMPTY_RECIPIENT,
   recipientServerErrors,
@@ -45,12 +58,15 @@ import {
   type RecipientValues,
 } from "./recipient";
 
-// Booking flow (#151), following docs/ux/booking-flow.md: addresses -> size -> slot
-// -> who pays -> confirm. Prices, capacity and the COD cap are the
+// Booking flow (#151), following docs/ux/booking-flow.md: addresses -> size and
+// weight (#467) -> slot -> who pays -> confirm. Prices, capacity and the COD cap are the
 // server's; every refusal of POST /v1/orders maps to a state here (spec "States").
 // The pickup is one of the sender's own addresses; the recipient is typed for this
 // order and never saved to the address book (#463, ADR 0025). The sender must say who
 // pays the delivery (no default); amounts are shown as one total per person (#465).
+// Each step has its own route, /app/book/<step> (#502), so the browser and Android back
+// buttons go one step back. The draft is this component's state only: never in the URL,
+// browser storage or analytics (it holds the recipient's name, phone and address).
 
 const SIZES: ParcelSize[] = ["small", "medium", "large"];
 const SIZE_LABEL: Record<ParcelSize, MessageId> = { small: "orderSizeSmall", medium: "orderSizeMedium", large: "orderSizeLarge" };
@@ -59,9 +75,17 @@ const SIZE_HINT: Record<ParcelSize, MessageId> = {
   medium: "book.size.mediumHint",
   large: "book.size.largeHint",
 };
+// The size limits (#198, decided 2026-12-30), shown under the familiar object (#508). Each
+// familiar object fits its own limit only (a cabin suitcase, about 55 × 40 × 20 cm, is `large`).
+const SIZE_DIMS: Record<ParcelSize, string> = { small: "30 × 20 × 10", medium: "40 × 30 × 20", large: "60 × 40 × 40" };
+// Weight brackets (#466): the price depends on size, weight and route. Over 20 kg is
+// a choice too, so the sender learns it is not accepted instead of guessing a bracket.
+const WEIGHTS: WeightBracket[] = ["w2", "w5", "w10", "w20"];
+type WeightChoice = WeightBracket | "over";
 const STEP_LABEL: Record<Step, MessageId> = {
   addresses: "book.step.addresses",
-  size: "book.step.size",
+  // The progress bar names the whole step; the size cards keep "What size?" (#467 review).
+  size: "book.step.weightAndSize",
   slot: "book.step.slot",
   payer: "book.step.payment",
   confirm: "book.step.confirm",
@@ -82,7 +106,9 @@ export function BookPage() {
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
   const needsName = me.data !== undefined && !me.data.name;
 
-  const [step, setStep] = useState<Step>("addresses");
+  const [, params] = useRoute<{ step: string }>("/book/:step");
+  const urlStep = stepOf(params?.step);
+  const step: Step = urlStep ?? "addresses";
   const [fromId, setFromId] = useState<string | null>(null);
   // Adding a pickup address inline keeps the booking (recipient and all) as it is (#491).
   const [addingAddress, setAddingAddress] = useState(false);
@@ -95,14 +121,17 @@ export function BookPage() {
   const [showRecipientErrors, setShowRecipientErrors] = useState(false);
   const [serverRecipientErrors, setServerRecipientErrors] = useState<RecipientErrors>({});
   const zones = useListZones({ query: { queryKey: getListZonesQueryKey() } });
-  const [size, setSize] = useState<ParcelSize | null>(null);
+  const [pickedSize, setSize] = useState<ParcelSize | null>(null);
+  const [weight, setWeight] = useState<WeightChoice | null>(null);
+  const bracket = weight === null || weight === "over" ? null : weight;
   const [day, setDay] = useState(() => tunisDays(new Date())[0]);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [payer, setPayer] = useState<OrderPayer | null>(null); // required, no default (ADR 0025)
   const [codOn, setCodOn] = useState(false);
   const [codText, setCodText] = useState("");
   const [terms, setTerms] = useState(false);
-  const [notice, setNotice] = useState<MessageId | null>(null);
+  // A notice belongs to the step it was shown on; going to another step clears it.
+  const [notice, setNotice] = useState<{ step: Step; id: MessageId } | null>(null);
   const [priceChange, setPriceChange] = useState<{ old: number; now: number } | null>(null);
   const keyFor = useRef(createKeyRing()).current;
   // A double tap lands before React re-renders with isPending: this ref blocks the second one.
@@ -118,23 +147,27 @@ export function BookPage() {
   const recipientReady = Object.keys(recipientErrors).length === 0;
   const toZone = recipient.zoneCode;
 
-  // One quote per size, so the size cards show their price (spec principle 3).
-  const quoteKey = (s: ParcelSize) => ["book", "quote", fromId, toZone, s] as const;
+  // One quote per size for the chosen weight, so the size cards show their price
+  // (spec principle 3) and change with the weight.
+  const quoteKey = (s: ParcelSize) => ["book", "quote", fromId, toZone, s, bracket] as const;
   const quotes = useQueries({
     queries: SIZES.map((s) => ({
       queryKey: quoteKey(s),
-      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s }),
-      enabled: Boolean(from && recipientReady && step !== "addresses"),
+      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s, weightBracket: bracket! }),
+      enabled: Boolean(from && recipientReady && bracket && step !== "addresses"),
       staleTime: Infinity,
       retry: false,
     })),
   });
   const quoteOf = (s: ParcelSize | null): Quote | undefined => (s ? quotes[SIZES.indexOf(s)]?.data : undefined);
+  // A size with no price for the chosen weight isn't a choice any more: its card is unchecked (#467).
+  const pickedQuote = quotes[SIZES.indexOf(pickedSize ?? "small")];
+  const size = pickedSize && pickedQuote.isError && !pickedQuote.data ? null : pickedSize;
   const quote = quoteOf(size);
   const requote = (s: ParcelSize) =>
     queryClient.fetchQuery({
       queryKey: quoteKey(s),
-      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s }),
+      queryFn: () => createQuote({ pickupAddressId: fromId!, deliveryZoneCode: toZone, size: s, weightBracket: bracket! }),
       staleTime: 0,
     });
 
@@ -193,7 +226,7 @@ export function BookPage() {
       } else if (reason === "terms_outdated") {
         setTerms(false);
         await queryClient.invalidateQueries({ queryKey: getGetConfigQueryKey() });
-        setNotice("book.termsChanged");
+        setNotice({ step: "confirm", id: "book.termsChanged" });
       } else if (reason === "cod_too_high") {
         go("payer", "book.value.tooHigh");
       } else if (reason === "out_of_area") {
@@ -213,11 +246,23 @@ export function BookPage() {
     },
   });
 
-  function go(next: Step, message: MessageId | null = null) {
-    setNotice(message);
+  // Whatever moves between steps (buttons, browser Back and Forward): what was about this step goes.
+  useEffect(() => {
+    setNotice((n) => (n?.step === step ? n : null));
     setPriceChange(null);
     book.reset();
-    setStep(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on a step change only; book.reset is stable
+  }, [step]);
+
+  /** Forward, or to a step to edit: a new history entry, so Back returns here. Its state is a step id, never the draft. */
+  function go(next: Step, message: MessageId | null = null) {
+    setNotice(message && { step: next, id: message });
+    navigate(`/book/${next}`, { state: { bookFrom: step } });
+  }
+  /** "Retour" does what the browser's Back does when the entry before is the previous step. */
+  function back(prev: Step) {
+    if ((window.history.state as { bookFrom?: unknown } | null)?.bookFrom === prev) window.history.back();
+    else navigate(`/book/${prev}`, { replace: true });
   }
   function submit(q: Quote | undefined = quote) {
     if (!q || !slot || !from || !recipientReady || !payer || codError || inFlight.current) return;
@@ -246,11 +291,21 @@ export function BookPage() {
     );
   }
 
+  // A reload or a link to a later step lands on the first step whose data is missing (#502).
+  const target = reachableStep(urlStep, {
+    addresses: Boolean(from) && recipientReady && !addingAddress && !needsName,
+    // The weight can change after the size was chosen: without a price, Forward stops here (#467).
+    size: Boolean(size && bracket && quote),
+    slot: Boolean(slot),
+    payer: Boolean(payer) && !codError,
+  });
+  if (target !== urlStep) return <Redirect to={`/book/${target}`} replace />;
+
   const idx = STEPS.indexOf(step);
   const canNext =
     // Not while the inline address form is open: its input would be lost silently (#491 review).
     (step === "addresses" && Boolean(from) && !addingAddress && !needsName) ||
-    (step === "size" && Boolean(quote)) ||
+    (step === "size" && Boolean(bracket && quote)) ||
     (step === "slot" && Boolean(slot)) ||
     (step === "payer" && Boolean(amounts));
   const title = (id: MessageId) => (
@@ -279,7 +334,7 @@ export function BookPage() {
           </li>
         ))}
       </ol>
-      {notice && <Alert>{t(notice, { max: money(config.maxCodMillimes) })}</Alert>}
+      {notice?.step === step && <Alert>{t(notice.id, { max: money(config.maxCodMillimes) })}</Alert>}
 
       {step === "addresses" && (
         <div className="space-y-4">
@@ -347,50 +402,86 @@ export function BookPage() {
       )}
 
       {step === "size" && (
-        <fieldset className="space-y-3">
-          <legend>{title("book.step.size")}</legend>
-          {SIZES.map((s, i) => {
-            const q = quotes[i];
-            const unavailable = q.isError;
-            return (
-              <label
-                key={s}
-                className={cx(
-                  "flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-white p-4",
-                  size === s ? "border-green ring-2 ring-green" : "border-line",
-                  unavailable && "cursor-not-allowed opacity-60",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="size"
-                  className="sr-only"
-                  disabled={unavailable || !q.data}
-                  checked={size === s}
-                  onChange={() => setSize(s)}
-                />
-                <span className="flex-1">
-                  <span className="block font-bold">{t(SIZE_LABEL[s])}</span>
-                  <span className="block text-sm text-muted">{t(SIZE_HINT[s])}</span>
-                </span>
-                <span className="font-bold">
-                  {q.isPending ? (
-                    <Loading>{t("loading")}</Loading>
-                  ) : q.data ? (
-                    money(q.data.totalMillimes)
-                  ) : (
-                    t("book.size.unavailable")
+        <div className="space-y-6">
+          <fieldset className="space-y-3" aria-describedby="weight-hint">
+            <legend>{title("book.weight.legend")}</legend>
+            <p id="weight-hint" className="text-sm text-muted">
+              {t("book.weight.hint")}
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {[...WEIGHTS, "over" as const].map((w) => (
+                <label
+                  key={w}
+                  className={cx(
+                    "flex min-h-11 cursor-pointer items-center justify-center rounded-xl border bg-white px-3 py-2 text-center font-bold has-focus-visible:outline-2 has-focus-visible:outline-green",
+                    weight === w ? "border-green ring-2 ring-green" : "border-line",
                   )}
-                </span>
-              </label>
-            );
-          })}
-          {quotes.every((q) => q.isError) && (
-            <Alert>
-              {t(apiReason(quotes[0].error) === "out_of_area" ? "book.notServed" : errorMessageId(apiReason(quotes[0].error)))}
-            </Alert>
-          )}
-        </fieldset>
+                >
+                  <input type="radio" name="weight" className="sr-only" checked={weight === w} onChange={() => setWeight(w)} />
+                  {t(w === "over" ? "book.weight.over" : WEIGHT_LABEL[w])}
+                </label>
+              ))}
+            </div>
+            {weight === "over" && <Alert>{t("book.weight.overNotice")}</Alert>}
+          </fieldset>
+          <fieldset className="space-y-3">
+            <legend>
+              <h3 className="text-xl font-bold">{t("book.step.size")}</h3>
+            </legend>
+            {!bracket ? (
+              weight === null && <Notice>{t("book.weight.first")}</Notice>
+            ) : (
+              <>
+                {SIZES.map((s, i) => {
+                  const q = quotes[i];
+                  const unavailable = q.isError;
+                  return (
+                    <label
+                      key={s}
+                      className={cx(
+                        "flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border bg-white p-4",
+                        size === s ? "border-green ring-2 ring-green" : "border-line",
+                        unavailable && "cursor-not-allowed opacity-60",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="size"
+                        className="sr-only"
+                        disabled={unavailable || !q.data}
+                        checked={size === s}
+                        onChange={() => setSize(s)}
+                      />
+                      <span className="flex-1">
+                        <span className="block font-bold">{t(SIZE_LABEL[s])}</span>
+                        <span className="block text-sm text-muted">{t(SIZE_HINT[s])}</span>
+                        <span className="block text-xs text-muted">{t("book.size.dims", { dims: ltr(SIZE_DIMS[s]) })}</span>
+                      </span>
+                      <span className="font-bold">
+                        {q.isPending ? (
+                          <Loading>{t("loading")}</Loading>
+                        ) : q.data ? (
+                          money(q.data.totalMillimes)
+                        ) : (
+                          t("book.size.unavailable")
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+                {quotes.every((q) => q.isError) && (
+                  <Alert>
+                    {t(
+                      apiReason(quotes[0].error) === "out_of_area"
+                        ? allSizesNotServedMessage(bracket)
+                        : errorMessageId(apiReason(quotes[0].error)),
+                    )}
+                  </Alert>
+                )}
+              </>
+            )}
+          </fieldset>
+        </div>
       )}
 
       {step === "slot" && (
@@ -476,6 +567,11 @@ export function BookPage() {
             <Summary label={t("book.step.size")} onEdit={() => go("size")} edit={t("book.edit")}>
               {t(SIZE_LABEL[size])}
             </Summary>
+            {bracket && (
+              <Summary label={t("orderWeight")} onEdit={() => go("size")} edit={t("book.edit")}>
+                {t(WEIGHT_LABEL[bracket])}
+              </Summary>
+            )}
             <Summary label={t("book.step.slot")} onEdit={() => go("slot")} edit={t("book.edit")}>
               {ltr(formatDateTime(new Date(slot.startsAt), lang, { dateStyle: "medium" }))}
               {t("listSeparator")}
@@ -502,6 +598,9 @@ export function BookPage() {
               </a>
             </span>
           </label>
+          <p>
+            <PrivacyLink />
+          </p>
           {priceChange && (
             <Alert>
               {t("book.priceChanged", {
@@ -511,7 +610,7 @@ export function BookPage() {
               })}
             </Alert>
           )}
-          {book.isError && !priceChange && !notice && (
+          {book.isError && !priceChange && notice?.step !== step && (
             <div className="space-y-2">
               <Alert>{t(errorMessageId(apiReason(book.error)))}</Alert>
               <p className="text-sm text-muted">{t("book.offline")}</p>
@@ -522,7 +621,7 @@ export function BookPage() {
 
       <div className="flex gap-3 border-t border-line pt-4">
         {idx > 0 && (
-          <button type="button" onClick={() => go(STEPS[idx - 1])} className={buttonClass("secondary")}>
+          <button type="button" onClick={() => back(STEPS[idx - 1])} className={buttonClass("secondary")}>
             {t("book.back")}
           </button>
         )}

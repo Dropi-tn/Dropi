@@ -93,6 +93,8 @@ overrides:
   fast-uri@^3: ^3.1.8
   brace-expansion@^5: ^5.0.12
   '@firebase/firestore>@grpc/grpc-js': ^1.13.7
+  simple-plist>plist: ^5.0.1
+  node-forge@^1: ^1.5.0
   esbuild>@esbuild/darwin-arm64: '-'
   esbuild>@esbuild/darwin-x64: '-'
   esbuild>@esbuild/freebsd-arm64: '-'
@@ -227,11 +229,11 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0
       firebase-admin:
-        specifier: 14.6.0
-        version: 14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
+        specifier: 14.7.0
+        version: 14.7.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
       firebase-functions:
-        specifier: 7.4.0
-        version: 7.4.0(firebase-admin@14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7))
+        specifier: 7.4.1
+        version: 7.4.1(firebase-admin@14.7.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7))
       pino:
         specifier: ^9.14.0
         version: 9.14.0
@@ -5532,12 +5534,12 @@ packages:
     resolution: {integrity: sha512-78/PXT1wlLLDgTzDs7sjq9hzz0vXD+zn+7wypEe4fXQxCmdmqfGsEPQxmiCSQI3ajFV91bVSsvNtrJRiW6nGng==}
     engines: {node: '>=10'}
 
-  firebase-admin@14.6.0:
-    resolution: {integrity: sha512-ebV0K7ElEqfFzFylxLKOmWSW+a6uf/pw2nFApMn0rBt3UepC2sQ+HK+WDkkHk78kW8p2gdTa8DtEWSNgHMGebQ==}
+  firebase-admin@14.7.0:
+    resolution: {integrity: sha512-DRBwkLPCNl+mTzRH+GDnifFbFCC55qK/zI3du+ysjRjxahGPFTokHUcsCk47yxwBct4H85WdF9DaNQMqYn75LQ==}
     engines: {node: '>=22'}
 
-  firebase-functions@7.4.0:
-    resolution: {integrity: sha512-jR+c16q1E07dPVqU/sdbIEVEQJYSxjY6BFI+QR5/AvrnII8C6UkJv6fR8LJ+GKmcGUBe7SjO/MnEWLAeOiHWMw==}
+  firebase-functions@7.4.1:
+    resolution: {integrity: sha512-WHe78ZxPHBxxGZ2X9Q8F2G9BVGtnfiGPXe5uas3XQBWpcRp7hGS0KceGYnoXn0Um2aqX1PLXOIy/XWOMlCyG0g==}
     engines: {node: '>=18.0.0'}
     hasBin: true
     peerDependencies:
@@ -6754,8 +6756,8 @@ packages:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-int64@0.4.0:
@@ -7053,9 +7055,9 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  plist@3.1.1:
-    resolution: {integrity: sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA==}
-    engines: {node: '>=10.4.0'}
+  plist@5.2.2:
+    resolution: {integrity: sha512-RbXXDtOw7DlOUi2yDP0b9TBF67AV1LHDp6uR6hCLxJ08WI4TKCt7PqcFNKtOWNG9t3la1CEZ6cn0GMcnYXFBaA==}
+    engines: {node: '>=18'}
 
   pngjs@3.4.0:
     resolution: {integrity: sha512-NCrCHhWmnQklfH4MtJMRjZ2a8c80qXeMlQMv2uVp9ISJMTt562SbGd6n2oq0PaPgKm7Z6pL9E2UlLIhC+SHL3w==}
@@ -9137,7 +9139,7 @@ snapshots:
       fetch-nodeshim: 0.4.12
       lan-network: 0.2.1
       multitars: 1.0.6
-      node-forge: 1.4.4
+      node-forge: 1.5.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.7
@@ -9172,7 +9174,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.7':
     dependencies:
-      node-forge: 1.4.4
+      node-forge: 1.5.0
 
   '@expo/config-plugins@58.0.14(typescript@5.9.3)':
     dependencies:
@@ -14071,7 +14073,7 @@ snapshots:
       locate-path: 6.0.0
       path-exists: 4.0.0
 
-  firebase-admin@14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7):
+  firebase-admin@14.7.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7):
     dependencies:
       '@fastify/busboy': 3.2.7
       '@firebase/database-compat': 2.1.8(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
@@ -14088,13 +14090,13 @@ snapshots:
       - '@firebase/app-compat'
       - supports-color
 
-  firebase-functions@7.4.0(firebase-admin@14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)):
+  firebase-functions@7.4.1(firebase-admin@14.7.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)):
     dependencies:
       '@types/cors': 2.8.19
       '@types/express': 5.0.6
       cors: 2.8.6
       express: 5.3.0
-      firebase-admin: 14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
+      firebase-admin: 14.7.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
       protobufjs: 7.6.6
     transitivePeerDependencies:
       - supports-color
@@ -15837,7 +15839,7 @@ snapshots:
       fetch-blob: 3.2.0
       formdata-polyfill: 4.0.10
 
-  node-forge@1.4.4: {}
+  node-forge@1.5.0: {}
 
   node-int64@0.4.0: {}
 
@@ -16214,10 +16216,9 @@ snapshots:
     dependencies:
       playwright-core: 1.65.2
 
-  plist@3.1.1:
+  plist@5.2.2:
     dependencies:
       '@xmldom/xmldom': 0.9.12
-      base64-js: 1.5.1
       xmlbuilder: 15.1.1
 
   pngjs@3.4.0: {}
@@ -16790,7 +16791,7 @@ snapshots:
     dependencies:
       bplist-creator: 0.1.0
       bplist-parser: 0.3.1
-      plist: 3.1.1
+      plist: 5.2.2
 
   sisteransi@1.0.5: {}
 

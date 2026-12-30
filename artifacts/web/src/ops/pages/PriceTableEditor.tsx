@@ -11,6 +11,7 @@ import {
   type ParcelSize,
   type PriceCell,
   type PriceTable,
+  type WeightBracket,
 } from "@workspace/api-client-react";
 import { formatMillimes } from "@workspace/i18n";
 import { Alert, Button, Loading, PageTitle, SegmentedTabs } from "@workspace/ui";
@@ -18,15 +19,36 @@ import { useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { useLang, useOpsT, type OpsMessageId } from "../../shared/i18n";
 import { errorText } from "../errors";
-import { axisCodes, cellKey, diffCells, isDirty, parseTnd, SIZES, toCells, toTexts, type Change } from "../grid";
+import {
+  axisCodes,
+  cellKey,
+  diffCells,
+  isDirty,
+  missingCells,
+  parseTnd,
+  SIZES,
+  toCells,
+  toTexts,
+  WEIGHTS,
+  type Change,
+  type MissingCell,
+} from "../grid";
 import { LIST_PARAMS, StatusBadge } from "./PriceTables";
 
-// /ops/price-tables/:id (#141): the zone × zone grid of one table, per parcel size.
+// /ops/price-tables/:id (#141): the zone × zone grid of one table, per parcel size and
+// weight bracket (#467). A table is activated only when every route it prices has a
+// price for each size × weight (#466): the editor says which ones are missing first.
 // Drafts are edited in TND (3 decimals) and saved whole (PUT …/prices); before
 // activation, ops review the differences with the active table (#140 activates
 // atomically and audits it). Other statuses are read-only.
 
 export const SIZE_LABEL: Record<ParcelSize, OpsMessageId> = { small: "sizeSmall", medium: "sizeMedium", large: "sizeLarge" };
+export const WEIGHT_LABEL: Record<WeightBracket, OpsMessageId> = {
+  w2: "weightW2",
+  w5: "weightW5",
+  w10: "weightW10",
+  w20: "weightW20",
+};
 const DIFF_ROWS = 200; // more changes than this are summarised
 
 export default function PriceTableEditorPage() {
@@ -62,6 +84,7 @@ function Editor({ table }: { table: PriceTable }) {
   const queryClient = useQueryClient();
   const zones = useListZones({ query: { queryKey: getListZonesQueryKey() } });
   const [size, setSize] = useState<ParcelSize>("small");
+  const [weight, setWeight] = useState<WeightBracket>("w2");
   const [texts, setTexts] = useState(() => toTexts(table.prices));
   const [reviewing, setReviewing] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -90,6 +113,11 @@ function Editor({ table }: { table: PriceTable }) {
   );
   const zoneName = (code: string) => names.get(code) ?? t("zoneInactive", { code });
   const sizeName = (s: ParcelSize) => t(SIZE_LABEL[s]);
+  const weightName = (w: WeightBracket) => t(WEIGHT_LABEL[w]);
+  // Checked on the saved cells, the ones activation will use.
+  const missing = useMemo(() => missingCells(table.prices), [table.prices]);
+  const cellName = (m: MissingCell) =>
+    t("cellLabel", { from: zoneName(m.from), to: zoneName(m.to), size: sizeName(m.size), weight: weightName(m.weightBracket) });
 
   const setCell = (key: string, value: string) => {
     setSaved(false);
@@ -113,13 +141,23 @@ function Editor({ table }: { table: PriceTable }) {
       </header>
       {!editable && <p className="max-w-3xl rounded-xl border border-line bg-paper-deep p-4 text-muted">{t("editorReadOnly")}</p>}
 
-      <div className="max-w-md">
-        <SegmentedTabs
-          label={t("sizeLabel")}
-          value={size}
-          options={SIZES.map((s) => ({ value: s, label: sizeName(s) }))}
-          onChange={setSize}
-        />
+      <div className="flex max-w-3xl flex-wrap gap-3">
+        <div className="w-full max-w-md">
+          <SegmentedTabs
+            label={t("sizeLabel")}
+            value={size}
+            options={SIZES.map((s) => ({ value: s, label: sizeName(s) }))}
+            onChange={setSize}
+          />
+        </div>
+        <div className="w-full max-w-xl">
+          <SegmentedTabs
+            label={t("weightLabel")}
+            value={weight}
+            options={WEIGHTS.map((w) => ({ value: w, label: weightName(w) }))}
+            onChange={setWeight}
+          />
+        </div>
       </div>
 
       {zones.isPending ? (
@@ -127,67 +165,73 @@ function Editor({ table }: { table: PriceTable }) {
       ) : codes.length === 0 ? (
         <p className="text-muted">{t("noZones")}</p>
       ) : (
-        <div
-          role="tabpanel"
-          id={`panel-${size}`}
-          aria-labelledby={`tab-${size}`}
-          className="w-fit max-w-full overflow-x-auto rounded-xl border border-line bg-white"
-        >
-          <table className="text-sm">
-            <caption className="p-3 text-start text-muted">{t("gridCaption", { size: sizeName(size) })}</caption>
-            <thead className="bg-paper-deep">
-              <tr>
-                <td className="sticky start-0 bg-paper-deep px-3 py-2 text-xs text-muted">{t("gridCorner")}</td>
-                {codes.map((to) => (
-                  <th key={to} scope="col" className="min-w-28 px-3 py-2 text-start font-bold">
-                    {zoneName(to)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {codes.map((from) => (
-                <tr key={from} className="border-t border-line">
-                  <th scope="row" className="sticky start-0 bg-white px-3 py-2 text-start font-bold whitespace-nowrap">
-                    {zoneName(from)}
-                  </th>
-                  {codes.map((to) => {
-                    const key = cellKey(from, to, size);
-                    const text = texts.get(key) ?? "";
-                    const bad = parseTnd(text) === "invalid";
-                    const label = t("cellLabel", { from: zoneName(from), to: zoneName(to), size: sizeName(size) });
-                    return (
-                      <td key={to} className="px-2 py-1.5">
-                        {editable ? (
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            dir="ltr"
-                            autoComplete="off"
-                            aria-label={label}
-                            aria-invalid={bad || undefined}
-                            value={text}
-                            onChange={(event) => setCell(key, event.target.value)}
-                            className="w-24 rounded-lg border border-line px-2 py-1.5 text-end tabular-nums outline-none focus:border-green aria-invalid:border-coral aria-invalid:bg-coral-tint"
-                          />
-                        ) : (
-                          <span aria-label={label} className="block px-2 py-1.5 text-end tabular-nums" dir="ltr">
-                            {text || "—"}
-                          </span>
-                        )}
-                      </td>
-                    );
-                  })}
+        // Both tab lists control this grid: the outer panel is the weight's, the inner one the size's.
+        <div role="tabpanel" id={`panel-${weight}`} aria-labelledby={`tab-${weight}`} className="w-fit max-w-full">
+          <div
+            role="tabpanel"
+            id={`panel-${size}`}
+            aria-labelledby={`tab-${size}`}
+            className="w-fit max-w-full overflow-x-auto rounded-xl border border-line bg-white"
+          >
+            <table className="text-sm">
+              <caption className="p-3 text-start text-muted">
+                {t("gridCaption", { size: sizeName(size), weight: weightName(weight) })}
+              </caption>
+              <thead className="bg-paper-deep">
+                <tr>
+                  <td className="sticky start-0 bg-paper-deep px-3 py-2 text-xs text-muted">{t("gridCorner")}</td>
+                  {codes.map((to) => (
+                    <th key={to} scope="col" className="min-w-28 px-3 py-2 text-start font-bold">
+                      {zoneName(to)}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {codes.map((from) => (
+                  <tr key={from} className="border-t border-line">
+                    <th scope="row" className="sticky start-0 bg-white px-3 py-2 text-start font-bold whitespace-nowrap">
+                      {zoneName(from)}
+                    </th>
+                    {codes.map((to) => {
+                      const key = cellKey(from, to, size, weight);
+                      const text = texts.get(key) ?? "";
+                      const bad = parseTnd(text) === "invalid";
+                      const label = cellName({ from, to, size, weightBracket: weight });
+                      return (
+                        <td key={to} className="px-2 py-1.5">
+                          {editable ? (
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              dir="ltr"
+                              autoComplete="off"
+                              aria-label={label}
+                              aria-invalid={bad || undefined}
+                              value={text}
+                              onChange={(event) => setCell(key, event.target.value)}
+                              className="w-24 rounded-lg border border-line px-2 py-1.5 text-end tabular-nums outline-none focus:border-green aria-invalid:border-coral aria-invalid:bg-coral-tint"
+                            />
+                          ) : (
+                            <span aria-label={label} className="block px-2 py-1.5 text-end tabular-nums" dir="ltr">
+                              {text || "—"}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {editable && (
         <section className="space-y-4">
           {invalid.length > 0 && <Alert>{t("invalidCells", { n: invalid.length })}</Alert>}
+          {!dirty && missing.length > 0 && <Alert>{t("incomplete", { n: missing.length, example: cellName(missing[0]) })}</Alert>}
           {replace.isError && <Alert>{errorText(t, replace.error)}</Alert>}
           {dirty ? (
             <p className="text-sm font-bold text-coral">{t("unsaved")}</p>
@@ -204,7 +248,7 @@ function Editor({ table }: { table: PriceTable }) {
               <Button
                 variant="secondary"
                 onClick={() => setReviewing(true)}
-                disabled={dirty || table.cellCount === 0}
+                disabled={dirty || table.cellCount === 0 || missing.length > 0}
                 aria-describedby="reviewHint"
               >
                 {t("review")}
@@ -278,6 +322,9 @@ function Review({ table, onCancel, zoneName }: { table: PriceTable; onCancel: ()
                 <th scope="col" className="px-3 py-2 text-start">
                   {t("diffColSize")}
                 </th>
+                <th scope="col" className="px-3 py-2 text-start">
+                  {t("diffColWeight")}
+                </th>
                 <th scope="col" className="px-3 py-2 text-end">
                   {t("diffColBefore")}
                 </th>
@@ -288,9 +335,10 @@ function Review({ table, onCancel, zoneName }: { table: PriceTable; onCancel: ()
             </thead>
             <tbody>
               {changes.slice(0, DIFF_ROWS).map((c) => (
-                <tr key={cellKey(c.from, c.to, c.size)} className="border-t border-line">
+                <tr key={cellKey(c.from, c.to, c.size, c.weightBracket)} className="border-t border-line">
                   <td className="px-3 py-1.5">{t("diffRoute", { from: zoneName(c.from), to: zoneName(c.to) })}</td>
                   <td className="px-3 py-1.5">{t(SIZE_LABEL[c.size])}</td>
+                  <td className="px-3 py-1.5">{t(WEIGHT_LABEL[c.weightBracket])}</td>
                   <td className="px-3 py-1.5 text-end text-muted tabular-nums">{money(c.before)}</td>
                   <td className="px-3 py-1.5 text-end font-bold tabular-nums">{money(c.after)}</td>
                 </tr>

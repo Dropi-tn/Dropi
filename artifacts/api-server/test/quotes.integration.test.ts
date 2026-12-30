@@ -43,7 +43,11 @@ describe.skipIf(!hasDb)("POST /api/v1/quotes (#146)", () => {
     flagsModule.flags.reset();
   };
   const quote = (who: (typeof users)[number], body: Record<string, unknown>) =>
-    request(app).post("/api/v1/quotes").set("Authorization", as(who)).send(body);
+    // A weight bracket unless the test sets one (or `undefined`, which JSON drops).
+    request(app)
+      .post("/api/v1/quotes")
+      .set("Authorization", as(who))
+      .send({ weightBracket: "w2", ...body });
   const zones = { pickupZoneCode: zone("a"), deliveryZoneCode: zone("b"), size: "small" };
 
   beforeAll(async () => {
@@ -84,6 +88,16 @@ describe.skipIf(!hasDb)("POST /api/v1/quotes (#146)", () => {
       await q(
         "insert into prices (price_table_id, from_zone_id, to_zone_id, size, amount_millimes) values ($1, $2, $3, $4, $5)",
         [tableId, zoneId[from], zoneId[to], size, amount],
+      );
+    }
+    // #466: a->b small also has heavier brackets (w10 is left unpriced on purpose).
+    for (const [weight, amount] of [
+      ["w5", 8000],
+      ["w20", 13_000],
+    ] as const) {
+      await q(
+        "insert into prices (price_table_id, from_zone_id, to_zone_id, size, weight_bracket, amount_millimes) values ($1, $2, $3, 'small', $4, $5)",
+        [tableId, zoneId.a, zoneId.b, weight, amount],
       );
     }
     const future = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
@@ -147,6 +161,7 @@ describe.skipIf(!hasDb)("POST /api/v1/quotes (#146)", () => {
       pickupAddressId: null,
       deliveryAddressId: null,
       size: "large",
+      weightBracket: "w2",
       slotId: null,
       lines: [{ kind: "delivery_fee", amountMillimes: 12500 }],
       totalMillimes: 12500,
@@ -156,6 +171,38 @@ describe.skipIf(!hasDb)("POST /api/v1/quotes (#146)", () => {
     expect(Date.parse(res.body.createdAt)).toBeGreaterThanOrEqual(before - 1000);
     const { rows } = await q("select user_id, price_table_id, total_millimes from quotes where id = $1", [res.body.id]);
     expect(rows[0]).toEqual({ user_id: userId.alice, price_table_id: tableId, total_millimes: 12500 });
+  });
+
+  it("prices by size × weight × route and stores the bracket (#466)", async () => {
+    for (const [weightBracket, total] of [
+      ["w2", 7000],
+      ["w5", 8000],
+      ["w20", 13_000],
+    ] as const) {
+      const res = await quote("alice", { ...zones, weightBracket });
+      expect(res.status, weightBracket).toBe(201);
+      expect(res.body).toMatchObject({ size: "small", weightBracket, totalMillimes: total });
+      const { rows } = await q("select weight_bracket, total_millimes from quotes where id = $1", [res.body.id]);
+      expect(rows[0]).toEqual({ weight_bracket: weightBracket, total_millimes: total });
+    }
+    // A bracket the table does not price: the route is not served for that weight.
+    const unpriced = await quote("alice", { ...zones, weightBracket: "w10" });
+    expect(unpriced.status).toBe(400);
+    expect(unpriced.body).toMatchObject({ code: "out_of_area", details: { side: "route" } });
+  });
+
+  it("reads a missing weight bracket as w2, for clients built before brackets (#466, ADR 0025)", async () => {
+    const res = await quote("alice", { ...zones, weightBracket: undefined });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ size: "small", weightBracket: "w2" });
+  });
+
+  it("refuses an unknown weight bracket, or over 20 kg (#466)", async () => {
+    for (const weightBracket of ["w30", "", "W2", 5, null]) {
+      const res = await quote("alice", { ...zones, weightBracket });
+      expect(res.status, String(weightBracket)).toBe(400);
+      expect(res.body).toMatchObject({ code: "validation_failed", details: { invalid: ["weightBracket"] } });
+    }
   });
 
   it("ignores any price sent by the client", async () => {

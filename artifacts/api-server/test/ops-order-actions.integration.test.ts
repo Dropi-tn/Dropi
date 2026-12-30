@@ -197,8 +197,8 @@ describe.skipIf(!hasDb)("ops order actions (#158)", () => {
     const events = await timeline(orderId);
     expect(events.at(-1)).toEqual({ to_status: "returned", actor_role: "ops", reason: "returned_to_sender" });
     expect(events.slice(2).every((e) => e.actor_role === "ops" && e.reason)).toBe(true);
-    // Every action audited: the assignment plus the six status changes.
-    expect(await audits(orderId)).toHaveLength(7);
+    // Every action audited: the assignment, the six status changes and the return fee (#468).
+    expect(await audits(orderId)).toHaveLength(8);
     // Final: nothing moves any more.
     const final = await status("ops", orderId, { to: "in_transit", version, reason: "retry" });
     expect(final.body.details.reason).toBe("transition_not_allowed");

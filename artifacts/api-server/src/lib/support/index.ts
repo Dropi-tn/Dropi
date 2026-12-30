@@ -4,6 +4,7 @@ import { db, orderEventsTable, orderNotesTable, ordersTable, usersTable } from "
 import { ApiHttpError, notFound } from "../api-error";
 import { recordAuditEvent } from "../audit";
 import { isE164, normalizeTunisianPhone } from "../auth/phone";
+import { flags } from "../flags";
 import { enqueueOutbox } from "../outbox";
 import { selectMaskedOrders, toOpsOrder } from "../orders/ops-list";
 import { SMS_EVENTS, smsOutbox, type SmsEvent } from "../sms";
@@ -48,7 +49,7 @@ export async function searchOrders(query: { phone?: string; code?: string }, act
     },
     req,
   );
-  return { items: rows.map(toOpsOrder) };
+  return { items: rows.map(toOpsOrder((await flags.get()).return_fee_percent)) };
 }
 
 async function assertOrder(orderId: string) {
