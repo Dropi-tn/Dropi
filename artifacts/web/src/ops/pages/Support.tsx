@@ -184,7 +184,9 @@ function OrderPanel({ order }: { order: OpsOrder }) {
           <span className="block text-muted">{[order.delivery.area, order.delivery.governorate].filter(Boolean).join(", ")}</span>
         </Field>
         <Field label={t("support.slot")}>{order.slot ? `${when(order.slot.startsAt)} – ${when(order.slot.endsAt)}` : "—"}</Field>
-        <Field label={t("support.cod")}>{order.codMillimes > 0 ? ltr(formatMillimes(order.codMillimes, lang)) : "—"}</Field>
+        <Field label={t("support.cod")}>
+          {order.amountDueMillimes > 0 ? ltr(formatMillimes(order.amountDueMillimes, lang)) : "—"}
+        </Field>
         <Field label={t("support.created")}>{when(order.createdAt)}</Field>
         <Field label={t("support.courier")}>{order.courierId ? t("support.courierAssigned") : t("orders.noCourier")}</Field>
       </dl>

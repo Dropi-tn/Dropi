@@ -29,7 +29,7 @@ export interface CourierJob {
   /** Delivering needs the recipient's code. */
   needsDeliveryCode: boolean;
   payer: OrderPayer;
-  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). */
+  /** Cash to collect from the sender at pickup (the delivery price when the sender pays). 0 for an order booked before the payer choice: its fee is taken from the delivery cash. */
   collectAtPickupMillimes: number;
   /** Cash to collect from the recipient at delivery, as one amount (ADR 0025). */
   collectAtDeliveryMillimes: number;
@@ -38,4 +38,19 @@ export interface CourierJob {
      * @nullable
      */
   pickupFeeCollectedAt: Date | null;
+  /**
+     * Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+     * @minimum 0
+     */
+  deliveryAttempts: number;
+  /**
+     * Attempts allowed before the parcel goes back to the sender (3, decision
+     * @minimum 1
+     */
+  maxDeliveryAttempts: number;
+  /**
+     * Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.
+     * @minimum 0
+     */
+  collectAtReturnMillimes: number;
 }

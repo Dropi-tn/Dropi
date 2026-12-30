@@ -46,14 +46,15 @@ describe("JobsScreen", () => {
 
   it("shows a job with its next step, cash to collect and the code requirement", async () => {
     const jobs = {
-      list: list([job({ status: "picked_up", codMillimes: 7500, needsDeliveryCode: true })]),
+      list: list([job({ status: "picked_up", collectAtDeliveryMillimes: 7500, needsDeliveryCode: true })]),
       fetchedAt: "2026-12-12T09:00:00Z",
     };
     await withLang(<JobsScreen jobs={jobs} offline={false} {...props} />);
     expect(screen.getByText("Mes courses du jour")).toBeTruthy();
     expect(screen.getByText("À livrer")).toBeTruthy();
     expect(screen.getByText(/Pharmacy corner/)).toBeTruthy();
-    expect(screen.getByText(/À encaisser/)).toBeTruthy();
+    expect(screen.getByText(/À encaisser à la livraison : .*7[.,]500/)).toBeTruthy();
+    expect(screen.queryByText(/à l’enlèvement/)).toBeNull(); // cash off: past the pickup, nothing to record
     expect(screen.getByText("Code du destinataire requis")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -103,7 +104,7 @@ describe("JobsScreen", () => {
   it("asks for the cash collected at delivery when cash is on, and queues it after the delivery (#451)", async () => {
     const onAction = jest.fn();
     const jobs = {
-      list: list([job({ status: "in_transit", version: 4, codMillimes: 35_000 })]),
+      list: list([job({ status: "in_transit", version: 4, collectAtDeliveryMillimes: 35_000 })]),
       fetchedAt: "2026-12-12T09:00:00Z",
       courierCash: true,
     };
@@ -123,10 +124,68 @@ describe("JobsScreen", () => {
     ]);
   });
 
+  it("collects the sender's fee at pickup when cash is on, and queues it after the pickup (#465)", async () => {
+    const onAction = jest.fn();
+    const jobs = {
+      list: list([job({ version: 3, collectAtPickupMillimes: 7000, collectAtDeliveryMillimes: 85_000 })]),
+      fetchedAt: "2026-12-12T09:00:00Z",
+      courierCash: true,
+    };
+    await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
+    expect(screen.getByText(/Collect .*7\.000.* at pickup/)).toBeTruthy();
+    expect(screen.getByText(/Collect .*85\.000.* at delivery/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Parcel picked up" }));
+    expect(onAction).not.toHaveBeenCalled();
+    expect(screen.getByText(/Collect .*7\.000.* from the sender/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cash collected, parcel picked up" }));
+    expect(onAction.mock.calls.map(([a]) => a)).toEqual([
+      expect.objectContaining({ kind: "status", input: { to: "picked_up", version: 3 } }),
+      { kind: "pickupFee", orderId: "o1", publicCode: "DRP-7K2Q" },
+    ]);
+  });
+
+  it("asks for nothing at pickup when the recipient pays: one total at delivery (#465)", async () => {
+    const onAction = jest.fn();
+    const recipient = job({ payer: "recipient", collectAtPickupMillimes: 0, collectAtDeliveryMillimes: 92_000 });
+    const jobs = { list: list([recipient]), fetchedAt: "2026-12-12T09:00:00Z", courierCash: true };
+    await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
+    expect(screen.queryByText(/at pickup/)).toBeNull();
+    expect(screen.getByText(/Collect .*92\.000.* at delivery/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Parcel picked up" }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for nothing at pickup for a sender order booked before the payer choice (#465)", async () => {
+    const onAction = jest.fn();
+    const legacy = job({ payer: "sender", status: "in_transit", collectAtPickupMillimes: 0, collectAtDeliveryMillimes: 30_000 });
+    const jobs = { list: list([legacy]), fetchedAt: "2026-12-12T09:00:00Z", courierCash: true };
+    await withLang(<JobsScreen jobs={jobs} offline={false} {...props} onAction={onAction} />, "en");
+    expect(screen.queryByText(/at pickup/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Record the pickup cash" })).toBeNull();
+    expect(screen.getByText(/Collect .*30\.000.* at delivery/)).toBeTruthy();
+  });
+
+  it("records the pickup cash later when ops recorded the pickup, once (#465)", async () => {
+    const onAction = jest.fn();
+    const jobs = (over: object) => ({
+      list: list([job({ status: "in_transit", ...over })]),
+      fetchedAt: "2026-12-12T09:00:00Z",
+      courierCash: true,
+    });
+    const view = await withLang(<JobsScreen jobs={jobs({})} offline={false} {...props} onAction={onAction} />, "en");
+    await fireEvent.press(screen.getByRole("button", { name: "Record the pickup cash" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Yes, cash collected" }));
+    expect(onAction.mock.calls.map(([a]) => a)).toEqual([{ kind: "pickupFee", orderId: "o1", publicCode: "DRP-7K2Q" }]);
+    await view.unmount();
+    await withLang(<JobsScreen jobs={jobs({ pickupFeeCollectedAt: "2026-12-12T08:00:00Z" })} offline={false} {...props} />, "en");
+    expect(screen.queryByRole("button", { name: "Record the pickup cash" })).toBeNull();
+    expect(screen.queryByText(/at pickup/)).toBeNull();
+  });
+
   it("keeps the plain delivery when cash is off (#451)", async () => {
     const onAction = jest.fn();
     const off = {
-      list: list([job({ status: "in_transit", version: 4, codMillimes: 35_000 })]),
+      list: list([job({ status: "in_transit", version: 4, collectAtDeliveryMillimes: 35_000 })]),
       fetchedAt: "2026-12-12T09:00:00Z",
     };
     await withLang(<JobsScreen jobs={off} offline={false} {...props} onAction={onAction} />, "en");
@@ -139,7 +198,7 @@ describe("JobsScreen", () => {
   it("declares the day's handover with a fresh count when cash is on (#451)", async () => {
     const onAction = jest.fn();
     const off = {
-      list: list([job({ status: "in_transit", version: 4, codMillimes: 35_000 })]),
+      list: list([job({ status: "in_transit", version: 4, collectAtDeliveryMillimes: 35_000 })]),
       fetchedAt: "2026-12-12T09:00:00Z",
     };
     await withLang(<JobsScreen jobs={{ ...off, courierCash: true }} offline={false} {...props} onAction={onAction} />, "en");
@@ -196,6 +255,95 @@ describe("JobsScreen", () => {
     expect(sendNow).toHaveBeenCalled();
     await fireEvent.press(screen.getByRole("button", { name: "Got it, remove" }));
     expect(dismiss).toHaveBeenCalledWith("k2");
+  });
+
+  it("after the 3rd failed attempt offers only the return, with the fee to collect at hand-back (#468)", async () => {
+    const exhausted = job({ status: "failed_attempt", deliveryAttempts: 3, collectAtReturnMillimes: 3500 });
+    await withLang(
+      <JobsScreen jobs={{ list: list([exhausted]), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />,
+      "en",
+    );
+    expect(screen.queryByRole("button", { name: "Try delivering again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Returned to sender" })).toBeTruthy();
+    expect(screen.getByText(/At hand-back, collect from the sender: .*3[.,]500/)).toBeTruthy();
+  });
+
+  it("shows the amount due at delivery only while a delivery is still possible (#465, #468)", async () => {
+    const failed = (deliveryAttempts: number) =>
+      job({
+        status: "failed_attempt",
+        payer: "recipient",
+        collectAtPickupMillimes: 0,
+        collectAtDeliveryMillimes: 92000,
+        collectAtReturnMillimes: 3500,
+        deliveryAttempts,
+      });
+    await withLang(
+      <JobsScreen
+        jobs={{
+          list: list([
+            { ...failed(2), id: "o1" },
+            { ...failed(3), id: "o2" },
+          ]),
+          fetchedAt: "2026-12-12T09:00:00Z",
+        }}
+        offline={false}
+        {...props}
+      />,
+      "en",
+    );
+    expect(screen.getAllByText(/at delivery/)).toHaveLength(1);
+    expect(screen.getByText(/If returned, collect from the sender/)).toBeTruthy();
+    expect(screen.getByText(/At hand-back, collect from the sender/)).toBeTruthy();
+  });
+
+  it("still offers a retry before the last attempt, with no amount at hand-back when there is none", async () => {
+    const second = job({ status: "failed_attempt", deliveryAttempts: 2 });
+    await withLang(
+      <JobsScreen jobs={{ list: list([second]), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />,
+      "en",
+    );
+    expect(screen.getByRole("button", { name: "Try delivering again" })).toBeTruthy();
+    expect(screen.queryByText(/At hand-back/)).toBeNull();
+  });
+
+  it("while a retry is still possible, words the return fee as conditional (#468)", async () => {
+    const first = job({ status: "failed_attempt", deliveryAttempts: 1, collectAtReturnMillimes: 3500 });
+    await withLang(
+      <JobsScreen jobs={{ list: list([first]), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />,
+      "en",
+    );
+    expect(screen.getByRole("button", { name: "Try delivering again" })).toBeTruthy();
+    expect(screen.getByText(/If returned, collect from the sender: .*3[.,]500/)).toBeTruthy();
+    expect(screen.queryByText(/At hand-back/)).toBeNull();
+  });
+
+  it("explains a retry refused because the attempts are used up (#468)", async () => {
+    const refused = {
+      key: "k3",
+      seq: 1,
+      payload: {
+        kind: "status" as const,
+        orderId: "o1",
+        publicCode: "DRP-7K2Q",
+        input: { to: "in_transit" as const, version: 5 },
+      },
+      createdAt: "2026-12-12T09:05:00Z",
+      state: "conflict" as const,
+      attempts: 1,
+      nextAttemptAt: null,
+      error: { code: "conflict", reason: "attempts_exhausted", attemptsLeft: null },
+    };
+    await withLang(
+      <JobsScreen
+        jobs={{ list: list(), fetchedAt: "2026-12-12T09:00:00Z" }}
+        offline={false}
+        {...props}
+        queue={{ actions: [refused], sending: false, sendNow: jest.fn(), dismiss: jest.fn() }}
+      />,
+      "en",
+    );
+    expect(screen.getByText(/All 3 delivery attempts are used: hand the parcel back to the sender\./)).toBeTruthy();
   });
 
   it("asks to start the shift before acting", async () => {

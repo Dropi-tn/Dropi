@@ -1,5 +1,6 @@
 import { createInsertSchema } from "drizzle-zod";
-import { boolean, jsonb, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, jsonb, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 
 export const waitlistSignupsTable = pgTable(
@@ -24,7 +25,14 @@ export const waitlistSignupsTable = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (table) => [uniqueIndex("waitlist_signups_email_tag_unique").on(table.email, table.tag)],
+  (table) => [
+    uniqueIndex("waitlist_signups_email_tag_unique").on(table.email, table.tag),
+    // One email, one spelling (#59): the API stores it trimmed and lower-cased, and the
+    // database refuses anything else, so `Sami@x.tn` and `sami@x.tn` can't be two rows.
+    // Added NOT VALID in migration 0035: rows that would collide once lower-cased are left
+    // as they are (see the collision report in the migration), every new write is checked.
+    check("waitlist_signups_email_normalized", sql`${table.email} = lower(btrim(${table.email}))`),
+  ],
 );
 
 export const insertWaitlistSignupSchema = createInsertSchema(waitlistSignupsTable).omit({
