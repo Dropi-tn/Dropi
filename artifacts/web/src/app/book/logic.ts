@@ -79,3 +79,13 @@ export const quoteStale = (expiresAt: string, now = Date.now()) => new Date(expi
  */
 export const allSizesNotServedMessage = (bracket: string) =>
   bracket === "w2" ? ("book.notServed" as const) : ("book.weight.notServed" as const);
+
+/**
+ * The pickup the booking starts from (#562): the sender's own address, the first one they saved
+ * (the profile setup's), when Dropi serves its zone; else the oldest one it serves. The list
+ * comes newest first. Null when none is served: the sender then chooses or adds one.
+ */
+export function defaultPickup(newestFirst: ReadonlyArray<{ id: string; zoneCode: string | null }>): string | null {
+  for (let i = newestFirst.length - 1; i >= 0; i--) if (newestFirst[i].zoneCode) return newestFirst[i].id;
+  return null;
+}

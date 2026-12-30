@@ -10,7 +10,21 @@ import { cleanName } from "./name";
 // The account holder's name (#496), given once: the courier asks for this person at the
 // pickup. Used on the account page and, when it is still missing, at the start of booking.
 
-export function NameSection({ saved, onSaved, compact }: { saved: string | null; onSaved?: () => void; compact?: boolean }) {
+/**
+ * `compact` drops the section title (the page around it gives the context). `embedded` also drops
+ * the frame and makes saving the main action, for a page that frames it itself (profile setup, #562).
+ */
+export function NameSection({
+  saved,
+  onSaved,
+  compact,
+  embedded,
+}: {
+  saved: string | null;
+  onSaved?: () => void;
+  compact?: boolean;
+  embedded?: boolean;
+}) {
   const t = useT();
   const id = useId();
   const queryClient = useQueryClient();
@@ -38,8 +52,12 @@ export function NameSection({ saved, onSaved, compact }: { saved: string | null;
     save.mutate(name);
   };
   return (
-    <form noValidate onSubmit={submit} className="space-y-3 rounded-xl border border-line bg-white p-4">
-      {compact ? null : <h2 className="text-lg font-bold">{t("account.nameTitle")}</h2>}
+    <form
+      noValidate
+      onSubmit={submit}
+      className={embedded ? "space-y-4" : "space-y-3 rounded-xl border border-line bg-white p-4"}
+    >
+      {compact || embedded ? null : <h2 className="text-lg font-bold">{t("account.nameTitle")}</h2>}
       <div className="space-y-2">
         <Label htmlFor={`${id}-name`}>{t("account.nameLabel")}</Label>
         <Hint id={`${id}-hint`}>{t("account.nameHint")}</Hint>
@@ -67,7 +85,7 @@ export function NameSection({ saved, onSaved, compact }: { saved: string | null;
       <button
         type="submit"
         disabled={save.isPending || (name !== null && name === saved)}
-        className={buttonClass("secondary", "w-auto px-5")}
+        className={embedded ? buttonClass("primary") : buttonClass("secondary", "w-auto px-5")}
       >
         {t("account.nameSave")}
       </button>

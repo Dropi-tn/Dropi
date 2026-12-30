@@ -1,14 +1,13 @@
-import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
 import { createQueryClient } from "../shared/api";
-import { AuthProvider, useAuth } from "../shared/auth";
-import { useClientConfig } from "../shared/config";
+import { AuthProvider } from "../shared/auth";
 import { LANGS, LangProvider, useLang, useT } from "../shared/i18n";
 import { cx, HomeIcon, ListIcon, Loading, ParcelIcon, UserIcon } from "@workspace/ui";
 import { SupportContact } from "./components/SupportContact";
 import type { MessageId } from "./messages";
+import { useShowNav } from "./nav";
 import { HomePage } from "./pages/Home";
 import { SignInPage } from "./pages/SignIn";
 import { VerifyPhonePage } from "./pages/VerifyPhone";
@@ -79,26 +78,28 @@ const NAV: ReadonlyArray<{ href: string; label: MessageId; Icon: typeof HomeIcon
   { href: "/", label: "nav.home", Icon: HomeIcon, active: (path) => path === "/" },
   { href: "/book/addresses", label: "nav.send", Icon: ParcelIcon, active: (path) => path.startsWith("/book") },
   { href: "/orders", label: "nav.orders", Icon: ListIcon, active: (path) => path.startsWith("/orders") },
-  { href: "/account", label: "nav.account", Icon: UserIcon, active: (path) => path.startsWith("/account") },
+  // The address book is reached from the account, so it lights the Account tab (#564).
+  {
+    href: "/account",
+    label: "nav.account",
+    Icon: UserIcon,
+    active: (path) => path.startsWith("/account") || path.startsWith("/addresses"),
+  },
 ];
-
-/** Signed in with a verified phone, and booking open: the screens the navigation links to exist. */
-function useShowNav(): boolean {
-  const { user } = useAuth();
-  const config = useClientConfig();
-  const verified = Boolean(user?.phoneNumber);
-  // Only once /v1/me answered: no tab bar flashing while the account is provisioned, or
-  // for a suspended or revoked account that is about to be signed out (review #532).
-  // Same query key as Home, so this adds no request there.
-  const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), enabled: verified } });
-  return verified && Boolean(me.data) && config?.booking === true;
-}
 
 function Shell({ children }: { children: ReactNode }) {
   const t = useT();
   const { lang, setLang } = useLang();
   const [path] = useLocation();
   const showNav = useShowNav();
+  // A new page opens at the top (wouter keeps the scroll position, #564). The path excludes the
+  // query, so filters and other changes within a page don't scroll.
+  const shownPath = useRef(path);
+  useEffect(() => {
+    if (path === shownPath.current) return;
+    shownPath.current = path;
+    window.scrollTo(0, 0);
+  }, [path]);
   // The booking flow keeps its own bottom button in thumb reach: no tab bar there.
   const showTabBar = showNav && !path.startsWith("/book");
   // Lists read better wider on tablets and desktops; forms keep a reading width.

@@ -164,6 +164,13 @@ export function Dialog({
 }
 
 /** A white panel (give it a display); `interactive` adds the hover state of a tappable card (a link). */
+/**
+ * The round 44 px icon button of the app navigation (back, close; #564). Put it on the link's
+ * inner icon holder and `group` on the link, so the whole row reacts.
+ */
+export const navIconClass =
+  "grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white text-ink transition group-hover:border-green group-focus-visible:border-green";
+
 export function cardClass(interactive = false, className?: string): string {
   return cx(
     "rounded-2xl border border-line bg-white text-ink no-underline",

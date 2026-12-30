@@ -19,7 +19,21 @@ import {
   type WeightBracket,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
-import { Alert, buttonClass, cx, Hint, Input, inputClass, Label, Loading, Notice, PageTitle } from "@workspace/ui";
+import {
+  Alert,
+  buttonClass,
+  CloseIcon,
+  cx,
+  Hint,
+  Input,
+  inputClass,
+  Label,
+  Loading,
+  navIconClass,
+  Notice,
+  PageTitle,
+} from "@workspace/ui";
+import { BackLink } from "../components/BackLink";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Redirect, useLocation, useRoute } from "wouter";
 import { apiReason } from "../../shared/api";
@@ -37,6 +51,7 @@ import {
   allSizesNotServedMessage,
   amountsFor,
   createKeyRing,
+  defaultPickup,
   parseDinars,
   quoteStale,
   reachableStep,
@@ -143,6 +158,11 @@ export function BookPage() {
 
   const list = addresses.data?.items ?? [];
   const from = list.find((a) => a.id === fromId) ?? null;
+  // Start from the sender's own address (#562); choosing another stays one tap away.
+  const ownPickup = defaultPickup(list);
+  useEffect(() => {
+    if (fromId === null && ownPickup !== null) setFromId(ownPickup);
+  }, [fromId, ownPickup]);
   const recipientErrors = validateRecipient(recipient);
   const recipientReady = Object.keys(recipientErrors).length === 0;
   const toZone = recipient.zoneCode;
@@ -283,10 +303,8 @@ export function BookPage() {
   if (apiReason(book.error) === "booking_disabled") {
     return (
       <section className="space-y-4">
+        <BackLink href="/">{t("backHome")}</BackLink>
         <PageTitle>{t("book.closed")}</PageTitle>
-        <Link href="/" className={buttonClass("link")}>
-          {t("backHome")}
-        </Link>
       </section>
     );
   }
@@ -323,17 +341,31 @@ export function BookPage() {
 
   return (
     <section className="space-y-6">
-      <PageTitle>{t("book.cta")}</PageTitle>
-      <ol className="flex gap-1" aria-label={t("book.progress", { n: idx + 1, total: STEPS.length })}>
-        {STEPS.map((s, i) => (
-          <li key={s} className={cx("h-1.5 flex-1 rounded-full", i <= idx ? "bg-green" : "bg-line")}>
-            <span className="sr-only">
-              {t(STEP_LABEL[s])}
-              {i === idx ? ` (${t("book.current")})` : ""}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <div className="flex items-start justify-between gap-4">
+        <PageTitle>{t("book.cta")}</PageTitle>
+        {/* The way out of the flow, with the tab bar hidden here (#564). */}
+        <Link href="/" aria-label={t("book.leave")} className="group mt-1 rounded-full">
+          <span className={navIconClass}>
+            <CloseIcon className="size-5" />
+          </span>
+        </Link>
+      </div>
+      <div className="space-y-2">
+        {/* Seen, not read twice: the list below announces the same with each step's name. */}
+        <p aria-hidden="true" className="text-sm font-bold text-muted">
+          {t("book.progress", { n: idx + 1, total: STEPS.length })}
+        </p>
+        <ol className="flex gap-1" aria-label={t("book.progress", { n: idx + 1, total: STEPS.length })}>
+          {STEPS.map((s, i) => (
+            <li key={s} className={cx("h-1.5 flex-1 rounded-full", i <= idx ? "bg-green" : "bg-line")}>
+              <span className="sr-only">
+                {t(STEP_LABEL[s])}
+                {i === idx ? ` (${t("book.current")})` : ""}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
       {notice?.step === step && <Alert>{t(notice.id, { max: money(config.maxCodMillimes) })}</Alert>}
 
       {step === "addresses" && (
@@ -560,7 +592,10 @@ export function BookPage() {
             </Summary>
             <Summary label={t("book.recipient.summary")} onEdit={() => go("addresses")} edit={t("book.edit")}>
               <span className="block">
-                {recipient.name.trim()} · {ltr(formatPhone(nationalDigits(recipient.phone) ?? recipient.phone.trim()))}
+                {recipient.name.trim()} ·{" "}
+                <span className="whitespace-nowrap">
+                  {ltr(formatPhone(nationalDigits(recipient.phone) ?? recipient.phone.trim()))}
+                </span>
               </span>
               <span className="block text-muted">{recipient.landmark.trim()}</span>
             </Summary>
@@ -621,7 +656,13 @@ export function BookPage() {
 
       <div className="flex gap-3 border-t border-line pt-4">
         {idx > 0 && (
-          <button type="button" onClick={() => back(STEPS[idx - 1])} className={buttonClass("secondary")}>
+          // Back takes its own width, the main action the rest: with `w-full` on both (`cx` doesn't merge, hence `w-auto!`), Back won the
+          // flex row and squeezed Confirm onto two lines (#572).
+          <button
+            type="button"
+            onClick={() => back(STEPS[idx - 1])}
+            className={buttonClass("secondary", "w-auto! shrink-0 px-6")}
+          >
             {t("book.back")}
           </button>
         )}
@@ -631,7 +672,7 @@ export function BookPage() {
             disabled={!terms || !quote || book.isPending}
             aria-busy={book.isPending}
             onClick={() => submit()}
-            className={buttonClass("primary", "flex-1")}
+            className={buttonClass("primary", "min-w-0 flex-1 text-center")}
           >
             {book.isPending
               ? t("book.confirming")
@@ -657,7 +698,7 @@ export function BookPage() {
               }
               go(STEPS[idx + 1]);
             }}
-            className={buttonClass("primary", "flex-1")}
+            className={buttonClass("primary", "min-w-0 flex-1 text-center")}
           >
             {t("book.next")}
           </button>

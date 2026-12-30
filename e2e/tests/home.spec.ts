@@ -1,11 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, setBookingFlag, test } from "./fixtures";
-import { catalogs, signIn } from "./session";
+import { catalogs, completeSetup, message, SETUP_NAME, signIn } from "./session";
+import { E2E_ZONES, hasDatabase, seedZones } from "./staff";
 
 // The signed-in home (customer dashboard): the "send a parcel" card first, the orders
 // still in progress (none here: the orders API is stubbed empty), shortcuts, and the
 // app navigation: a bottom tab bar on phones, a header nav from `md:`, with the current
 // page marked. The booking flow hides the tab bar so its own button stays in reach.
+// A new account first sets up its name and pickup address (#562); signIn() completes it.
 
 test("home: send card, empty state, navigation with the current page marked", async ({
   page,
@@ -59,4 +61,114 @@ test("home: closed state while booking is off, no booking or orders links", asyn
   await expect(page.locator('a[href="/app/orders"]')).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: m("nav.label") })).toHaveCount(0);
   await expect(page.getByRole("link", { name: m("account.title") })).toBeVisible();
+});
+
+test("home: a new account sets up its name and pickup address once, and booking starts from it (#562)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  test.skip(!hasDatabase, "needs DATABASE_URL to seed the E2E zones");
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  const axeClean = async (name: string) => {
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    await testInfo.attach(`axe-${name}-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
+    expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+  };
+  seedZones();
+  await setBookingFlag(page, true);
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await signIn(page, lang, { setup: "stay" });
+
+  // Step 1 of 2, the name; nothing else to do from here (no "send" card yet).
+  await expect(page.getByText(message(lang, "app.setup.step", { n: 1, total: 2 }))).toBeVisible();
+  await expect(page.getByRole("link", { name: m("book.cta") })).toHaveCount(0);
+  await axeClean("setup-name");
+  await page.getByLabel(m("account.nameLabel")).fill(SETUP_NAME);
+  await page.getByRole("button", { name: m("account.nameSave") }).click();
+
+  // Step 2 of 2, the pickup address, with no Cancel: the courier needs it.
+  await expect(page.getByRole("heading", { level: 2, name: m("setup.addressTitle") })).toBeVisible();
+  await expect(page.getByText(message(lang, "app.setup.step", { n: 2, total: 2 }))).toBeVisible();
+  await expect(page.getByRole("button", { name: m("addressCancel") })).toHaveCount(0);
+  await axeClean("setup-address");
+
+  // The zone is required here, or the booking couldn't use this address (#574).
+  const zone = page.locator("#zoneCode");
+  await expect(zone.locator("option").first()).toHaveText(m("addressZoneChoose"));
+  await page.getByRole("button", { name: m("addressLabelHome") }).click();
+  await page.locator("#governorate").selectOption("Ariana");
+  await page.locator("#landmark").fill("Près de la poste");
+  await page.getByRole("button", { name: m("addressSave"), exact: true }).click();
+  await expect(zone).toBeFocused();
+  await expect(zone).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#zoneCode-error")).toHaveText(m("fieldRequired"));
+  await completeSetup(page, lang, { zone: E2E_ZONES[0].code });
+
+  // The home, greeting by name; a reload doesn't bring the setup back.
+  const greeting = page.getByRole("heading", {
+    level: 1,
+    name: message(lang, "app.dashboard.greetingName", { name: SETUP_NAME.split(" ")[0] }),
+  });
+  await expect(greeting).toBeVisible();
+  await page.reload();
+  await expect(greeting).toBeVisible();
+
+  // The booking starts from that address, already chosen.
+  await page.getByRole("link", { name: m("book.cta") }).click();
+  await expect(page.locator('input[name="from"]')).toHaveCount(1);
+  await expect(page.locator('input[name="from"]')).toBeChecked();
+  await expect(page.getByText(m("book.needName"))).toHaveCount(0);
+});
+
+test("navigation: back buttons, the current tab on sub-pages, a booking way out, pages open at the top (#564)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await setBookingFlag(page, true);
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.setViewportSize({ width: 390, height: 640 }); // a phone, so the account page scrolls
+  await signIn(page, lang);
+  const nav = page.getByRole("navigation", { name: m("nav.label") });
+
+  // The account is a tab: no "Home" link above its title.
+  await page.goto("/app/account");
+  await expect(page.getByRole("heading", { level: 1, name: m("account.title") })).toBeVisible();
+  // (In the page itself: the Home tab has the same name.)
+  await expect(page.getByRole("main").getByRole("link", { name: m("account.back"), exact: true })).toHaveCount(0);
+
+  // A page opened from far down another one starts at the top.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.locator('a[href="/app/addresses"]').click();
+  await expect(page).toHaveURL(/\/app\/addresses$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  // The address book lights the Account tab, and its back button leads there.
+  await expect(nav.getByRole("link", { name: m("nav.account") })).toHaveAttribute("aria-current", "page");
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-addresses-nav-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
+  expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  // Address form -> address book -> account, each by its back button.
+  await page.locator('a[href="/app/addresses/new"]').click();
+  await expect(nav.getByRole("link", { name: m("nav.account") })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: m("addresses"), exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/addresses$/);
+  await page.getByRole("link", { name: m("account.title"), exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/account$/);
+
+  // The booking hides the tab bar on phones but keeps a way out, and says which step this is.
+  await page.goto("/app/book/addresses");
+  const counter = page.getByText(message(lang, "app.book.progress", { n: 1, total: 5 }), { exact: true });
+  await expect(counter).toBeVisible();
+  // Above the progress bar, not on it.
+  const bar = page.getByRole("list", { name: message(lang, "app.book.progress", { n: 1, total: 5 }) });
+  expect((await counter.boundingBox())!.y + (await counter.boundingBox())!.height).toBeLessThanOrEqual(
+    (await bar.boundingBox())!.y,
+  );
+  await page.getByRole("link", { name: m("book.leave") }).click();
+  await expect(page).toHaveURL(/\/app\/?$/);
 });

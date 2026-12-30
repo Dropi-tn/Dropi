@@ -35,6 +35,13 @@ test("ops orders: find, assign, then record pickup to delivery", async ({ page, 
   // What was booked, for the size check at pickup (#540).
   await expect(row.getByText(`${m("sizeSmall")} · ${m("weightW2")}`)).toBeVisible();
   await expect(row).not.toContainText("Ben Ali"); // contacts are masked (#156)
+  // One short row on every screen: on a phone the table scrolls sideways instead of wrapping each cell (#568).
+  expect((await row.boundingBox())!.height).toBeLessThan(100); // three short lines in the route cell
+  expect((await page.locator("thead tr").boundingBox())!.height).toBeLessThan(80); // headers on at most two lines
+  if ((page.viewportSize()?.width ?? 1280) < 768) {
+    const box = page.locator("table").locator("..");
+    expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  }
   // Who pays (ADR 0025): a column and a filter, kept in the URL.
   const payer = page.getByLabel(m("orders.colPayer"));
   await expect(row.getByRole("cell", { name: m("orders.payer.recipient"), exact: true })).toBeVisible();

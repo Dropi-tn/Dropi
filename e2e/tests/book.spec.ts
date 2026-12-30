@@ -196,7 +196,8 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   const from = page.getByRole("radiogroup", { name: t("book.from") });
   await expect(from.getByRole("radio")).toHaveCount(3);
   await expect(from.getByRole("radio").nth(2)).toBeDisabled();
-  await expect(next).toBeDisabled();
+  // It starts from my own address: the oldest one Dropi serves (#562). Another is one tap away.
+  await expect(from.getByRole("radio").nth(1)).toBeChecked();
   await pick(from.getByRole("radio").nth(0));
   await expect(page.getByText(t("book.recipient.notSaved"))).toBeVisible();
   await next.click();
@@ -350,9 +351,9 @@ test("booking: adding a pickup address keeps the recipient typed so far (#491)",
     }
     return route.fulfill({ json: { items: saved, nextCursor: null } });
   });
-  await signIn(page, lang);
-  await page.getByRole("link", { name: t("book.cta") }).click();
-  await expect(page).toHaveURL(/\/app\/book\/addresses$/);
+  // An account from before the profile setup (#562): the booking still adds the first address.
+  await signIn(page, lang, { setup: "stay" });
+  await page.goto("/app/book/addresses");
   await expect(page.getByText(t("book.needAddress"))).toBeVisible();
   await fillRecipient(page);
 
@@ -396,8 +397,9 @@ test("booking: adding a pickup address keeps the recipient typed so far (#491)",
 test("booking: asks the sender's name once before the first booking (#496)", async ({ page, lang, pageErrors: _ }, testInfo) => {
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
   await stubBooking(page, { name: null });
-  await signIn(page, lang);
-  await page.getByRole("link", { name: t("book.cta") }).click();
+  // An account from before the profile setup (#562): the booking still asks for the name.
+  await signIn(page, lang, { setup: "stay" });
+  await page.goto("/app/book/addresses");
   await expect(page.getByText(t("book.needName"))).toBeVisible();
   const next = page.getByRole("button", { name: t("book.next") });
   await pick(

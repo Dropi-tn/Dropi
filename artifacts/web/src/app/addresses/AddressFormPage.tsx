@@ -21,6 +21,7 @@ import { errorMessageId } from "../messages";
 import { LIST_PARAMS, sendHome } from "./AddressesPage";
 import { EMPTY, fromAddress, serverErrors, toPayload, validate, type AddressFormValues, type FieldName } from "./form";
 import { GOVERNORATES } from "./governorates";
+import { BackLink } from "../components/BackLink";
 
 // /app/addresses/new and /app/addresses/:id (#138). The user's OWN addresses (ADR 0025,
 // #463): landmark and governorate are required, there is no contact (ADR 0025 §3);
@@ -39,9 +40,7 @@ export function AddressFormPage({ id }: { id?: string }) {
     return (
       <section className="space-y-4">
         <Alert>{t(notFound ? "addressNotFound" : errorMessageId(apiReason(existing.error)))}</Alert>
-        <Link href="/addresses" className={buttonClass("link")}>
-          {t("addresses")}
-        </Link>
+        <BackLink href="/addresses">{t("addresses")}</BackLink>
       </section>
     );
   }
@@ -60,19 +59,28 @@ const resolver: Resolver<AddressFormValues> = async (values) => {
 type AddressFormProps = {
   address?: Address;
   /**
-   * Inline use (booking, #491): both callbacks together, so the form is either a page (goes
-   * to the list) or fully inline (saves and cancels in place), never half of each.
+   * Inline use (booking #491, profile setup #562): the form saves in place instead of going to
+   * the list. Without `onCancel` there is no Cancel button (the profile setup needs an address);
+   * `heading: false` leaves the title to the page around it, which then keeps the focus.
    */
-  inline?: { onSaved: (saved: Address) => void; onCancel: () => void };
+  inline?: {
+    onSaved: (saved: Address) => void;
+    onCancel?: () => void;
+    heading?: false;
+    /** The profile setup's address must be bookable: a Dropi zone, while there are any (#574). */
+    requireZone?: true;
+  };
 };
 
 export function AddressForm({ address, inline }: AddressFormProps) {
   const isInline = inline !== undefined;
+  const ownHeading = inline?.heading !== false;
   const t = useT();
   const { lang } = useLang();
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
   const zones = useListZones({ query: { queryKey: getListZonesQueryKey() } });
+  const zoneRequired = Boolean(inline?.requireZone) && (zones.data?.items.length ?? 0) > 0;
   const form = useForm<AddressFormValues>({
     defaultValues: address ? fromAddress(address) : EMPTY,
     resolver,
@@ -82,8 +90,8 @@ export function AddressForm({ address, inline }: AddressFormProps) {
   // Inline, the form opens in the middle of a page: move focus to its heading.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (isInline) heading.current?.focus();
-  }, [isInline]);
+    if (isInline && ownHeading) heading.current?.focus();
+  }, [isInline, ownHeading]);
 
   const done = async (saved: Address) => {
     queryClient.setQueryData(getGetAddressQueryKey(saved.id), saved);
@@ -105,6 +113,10 @@ export function AddressForm({ address, inline }: AddressFormProps) {
   if (failure && sendHome(failure)) return <Redirect to="/" replace />;
 
   const onSubmit = handleSubmit((values) => {
+    if (zoneRequired && !values.zoneCode) {
+      setError("zoneCode", { message: "fieldRequired" }, { shouldFocus: true });
+      return;
+    }
     const data = toPayload(values);
     if (address) update.mutate({ id: address.id, data });
     else create.mutate({ data });
@@ -143,12 +155,15 @@ export function AddressForm({ address, inline }: AddressFormProps) {
 
   return (
     <section className="space-y-6">
-      {isInline ? (
+      {!ownHeading ? null : isInline ? (
         <h3 ref={heading} tabIndex={-1} className="text-lg font-bold">
           {t("addressNewTitle")}
         </h3>
       ) : (
-        <PageTitle>{t(address ? "addressEditTitle" : "addressNewTitle")}</PageTitle>
+        <div className="space-y-4">
+          <BackLink href="/addresses">{t("addresses")}</BackLink>
+          <PageTitle>{t(address ? "addressEditTitle" : "addressNewTitle")}</PageTitle>
+        </div>
       )}
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="space-y-5">
         <div className="space-y-2">
@@ -201,14 +216,26 @@ export function AddressForm({ address, inline }: AddressFormProps) {
         <div className="space-y-2">
           <Label htmlFor="zoneCode">{t("addressZone")}</Label>
           <Hint id="zoneCode-hint">{t("addressZoneHint")}</Hint>
-          <select id="zoneCode" aria-describedby="zoneCode-hint" className={inputClass} {...register("zoneCode")}>
-            <option value="">{t("addressZoneNone")}</option>
+          <select
+            id="zoneCode"
+            aria-describedby={errorOf("zoneCode") ? "zoneCode-hint zoneCode-error" : "zoneCode-hint"}
+            aria-invalid={errorOf("zoneCode") ? true : undefined}
+            aria-required={zoneRequired || undefined}
+            className={inputClass}
+            {...register("zoneCode")}
+          >
+            <option value="">{t(zoneRequired ? "addressZoneChoose" : "addressZoneNone")}</option>
             {zones.data?.items.map((z) => (
               <option key={z.code} value={z.code}>
                 {z.name[lang]}
               </option>
             ))}
           </select>
+          {errorOf("zoneCode") && (
+            <p id="zoneCode-error" className="text-sm text-coral">
+              {t(errorOf("zoneCode")!)}
+            </p>
+          )}
         </div>
 
         {Boolean(failure) && !Object.keys(formState.errors).length && (
@@ -221,9 +248,11 @@ export function AddressForm({ address, inline }: AddressFormProps) {
           {t("addressSave")}
         </button>
         {inline ? (
-          <button type="button" onClick={inline.onCancel} className={buttonClass("secondary")}>
-            {t("addressCancel")}
-          </button>
+          inline.onCancel && (
+            <button type="button" onClick={inline.onCancel} className={buttonClass("secondary")}>
+              {t("addressCancel")}
+            </button>
+          )
         ) : (
           <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
             {t("addressCancel")}

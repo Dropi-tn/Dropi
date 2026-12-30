@@ -1,4 +1,5 @@
 import type { DropoffInput } from "@workspace/api-client-react";
+import "../../shared/zod-csp";
 import { CreateOrderBody } from "@workspace/api-zod";
 import type { MessageId } from "../../shared/i18n";
 import { nationalDigits } from "../phone";
