@@ -64,6 +64,7 @@
   "app.addressStreet": "Rue et numéro (facultatif)",
   "app.addressZone": "Zone Dropi",
   "app.addressZoneHint": "Nécessaire pour réserver. Choisissez la zone la plus proche.",
+  "app.addressZoneChoose": "Choisissez votre zone",
   "app.addressZoneNone": "Je ne sais pas",
   "app.addresses": "Mes adresses",
   "app.addressesEmpty": "Aucune adresse pour l’instant. Ajoutez-en une pour réserver plus vite.",

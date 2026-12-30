@@ -57,8 +57,8 @@ export async function signIn(page: Page, lang: Lang, opts: { setup?: "complete" 
 export const SETUP_NAME = "Sami Ben Ali";
 
 /**
- * Fills the profile setup's remaining steps (#562) and waits for the home. The address gets a
- * Dropi zone only when `zone` is given (then a booking can start from it).
+ * Fills the profile setup's remaining steps (#562) and waits for the home. The address gets the
+ * Dropi zone `zone`, or the first one listed: the setup requires one while zones exist (#574).
  */
 export async function completeSetup(page: Page, lang: Lang, opts: { zone?: string } = {}): Promise<void> {
   const m = (id: string) => catalogs[lang][`app.${id}`];
@@ -75,7 +75,11 @@ export async function completeSetup(page: Page, lang: Lang, opts: { zone?: strin
     await page.getByRole("button", { name: m("addressLabelHome") }).click();
     await page.locator("#governorate").selectOption("Ariana");
     await page.locator("#landmark").fill("Près de la poste");
-    if (opts.zone) await page.locator("#zoneCode").selectOption(opts.zone);
+    const zone = page.locator("#zoneCode");
+    if (opts.zone) await zone.selectOption(opts.zone);
+    else if ((await zone.getAttribute("aria-required")) === "true") {
+      await zone.selectOption((await zone.locator("option").nth(1).getAttribute("value"))!);
+    }
     await page.getByRole("button", { name: m("addressSave"), exact: true }).click();
   }
   await expect(home).toBeVisible();

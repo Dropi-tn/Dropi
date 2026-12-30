@@ -58,7 +58,7 @@ export function ProfileSetup({
           </h2>
           <p className="text-muted">{t("setup.addressText")}</p>
           {/* No Cancel: the courier needs this address. Saving refreshes the list, and the home takes over. */}
-          <AddressForm inline={{ onSaved: () => undefined, heading: false }} />
+          <AddressForm inline={{ onSaved: () => undefined, heading: false, requireZone: true }} />
         </section>
       )}
     </div>

@@ -64,6 +64,7 @@
   "app.addressStreet": "Street and number (optional)",
   "app.addressZone": "Dropi zone",
   "app.addressZoneHint": "Needed to book. Choose the closest zone.",
+  "app.addressZoneChoose": "Choose your zone",
   "app.addressZoneNone": "I don’t know",
   "app.addresses": "My addresses",
   "app.addressesEmpty": "No addresses yet. Add one to book faster.",
