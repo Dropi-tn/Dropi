@@ -330,6 +330,8 @@
   "courier.conflict.notYours": "الكورسة هاذي ما عادش متاعك.",
   "courier.conflict.other": "السيرفر رفضها ({code}). حدّث ولّا كلّم فريق Dropi.",
   "courier.conflict.wrongCode": "الكود غالط. اطلب الكود مرّة أخرى من اللي باش ياخذو ({attemptsLeft} محاولات باقين).",
+  "courier.jobs.gone": "الكورسة هاذي تبدّلت (تعطات لغيرك ولا تبطّلت). ما عادش في الليستة متاعك.",
+  "courier.jobs.goneDismiss": "باهي",
   "courier.jobs.collectAtDelivery": "لازم تقبض {amount} كي توصّل الكولي",
   "courier.jobs.collectAtPickup": "لازم تقبض {amount} كي تهزّ الكولي",
   "courier.jobs.codeNeeded": "لازم الكود متاع اللي باش ياخذو",

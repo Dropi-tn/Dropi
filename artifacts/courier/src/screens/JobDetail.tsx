@@ -119,10 +119,8 @@ export function JobDetail({
       </View>
 
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <View style={s.head} accessible accessibilityLabel={`${job.publicCode}, ${status}`}>
-          <Text style={s.code} accessibilityRole="header">
-            {ltr(job.publicCode)}
-          </Text>
+        <View style={s.head} accessible accessibilityRole="header" accessibilityLabel={`${job.publicCode}, ${status}`}>
+          <Text style={s.code}>{ltr(job.publicCode)}</Text>
           <StatusPill label={status} tone={statusTone(job.status)} />
         </View>
         {job.pendingActions > 0 ? <StatusPill label={i18n._("courier.queue.waiting")} tone="done" /> : null}
@@ -240,7 +238,7 @@ export function JobDetail({
             <Button variant="quiet" label={i18n._("courier.action.cancel")} onPress={close} />
           </>
         ) : asking ? (
-          <View accessibilityRole="radiogroup" accessibilityLabel={i18n._("courier.action.reasonLabel")} style={s.reasons}>
+          <View style={s.reasons}>
             <Text style={s.ask}>{i18n._(asking === "returned" ? "courier.confirm.return" : "courier.action.reasonLabel")}</Text>
             {(COURIER_REASONS[asking] ?? []).map((reason) => (
               <Pressable

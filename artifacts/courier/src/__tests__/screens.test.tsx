@@ -110,6 +110,28 @@ describe("JobsScreen", () => {
     });
   });
 
+  it("closes an open job that leaves the list, says so, and never reopens it by itself (review #538)", async () => {
+    const at = "2026-12-12T09:00:00Z";
+    const view = await withLang(<JobsScreen jobs={{ list: list(), fetchedAt: at }} offline={false} {...props} />, "en");
+    await openJob();
+    expect(screen.queryByText("Today’s jobs")).toBeNull();
+    // Ops reassign the job while it's open: the next refresh no longer lists it.
+    await view.rerender(
+      <LangProvider initial="en">
+        <JobsScreen jobs={{ list: list([]), fetchedAt: at }} offline={false} {...props} />
+      </LangProvider>,
+    );
+    expect(screen.getByText("Today’s jobs")).toBeTruthy();
+    expect(screen.getByText(/This job changed/)).toBeTruthy();
+    // It comes back later: the list shows it, the job view doesn't open on its own.
+    await view.rerender(
+      <LangProvider initial="en">
+        <JobsScreen jobs={{ list: list(), fetchedAt: at }} offline={false} {...props} />
+      </LangProvider>,
+    );
+    expect(screen.getByText("Today’s jobs")).toBeTruthy();
+  });
+
   it("goes back to the list with the back button", async () => {
     await withLang(<JobsScreen jobs={{ list: list(), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />, "en");
     await openJob();

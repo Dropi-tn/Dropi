@@ -330,6 +330,8 @@
   "courier.conflict.notYours": "Cette course ne vous est plus attribuée.",
   "courier.conflict.other": "Refusé par le serveur ({code}). Actualisez ou appelez l’équipe Dropi.",
   "courier.conflict.wrongCode": "Code incorrect. Demandez de nouveau le code au destinataire ({attemptsLeft} essais restants).",
+  "courier.jobs.gone": "Cette course a changé (réattribuée ou annulée). Elle n’est plus dans votre liste.",
+  "courier.jobs.goneDismiss": "OK",
   "courier.jobs.collectAtDelivery": "À encaisser à la livraison : {amount}",
   "courier.jobs.collectAtPickup": "À encaisser à l’enlèvement : {amount}",
   "courier.jobs.codeNeeded": "Code du destinataire requis",

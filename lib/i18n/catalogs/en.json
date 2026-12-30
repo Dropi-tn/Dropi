@@ -330,6 +330,8 @@
   "courier.conflict.notYours": "This job is no longer assigned to you.",
   "courier.conflict.other": "Refused by the server ({code}). Refresh or call the Dropi team.",
   "courier.conflict.wrongCode": "Wrong code. Ask the recipient for the code again ({attemptsLeft} tries left).",
+  "courier.jobs.gone": "This job changed (reassigned or cancelled). It's no longer in your list.",
+  "courier.jobs.goneDismiss": "OK",
   "courier.jobs.collectAtDelivery": "Collect {amount} at delivery",
   "courier.jobs.collectAtPickup": "Collect {amount} at pickup",
   "courier.jobs.codeNeeded": "Recipient’s code needed",

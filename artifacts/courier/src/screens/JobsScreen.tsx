@@ -76,6 +76,15 @@ export function JobsScreen({
   const cash = !!jobs?.courierCash;
   const refused = conflicts(queue.actions);
   const open = selected ? shown?.jobs.find((j) => j.id === selected) : undefined;
+  // The open job left the list (reassigned or cancelled while open): close it once and
+  // say so, so it never closes silently or reopens by itself when the id comes back.
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (selected && shown && !open) {
+      setSelected(null);
+      setGone(true);
+    }
+  }, [selected, shown, open]);
 
   // Android's back button closes the job instead of leaving the app.
   useEffect(() => {
@@ -149,6 +158,12 @@ export function JobsScreen({
             onPress={toggleShift}
           />
         </Card>
+      ) : null}
+      {gone ? (
+        <Banner tone="warning" alert>
+          <Text style={s.bannerText}>{i18n._("courier.jobs.gone")}</Text>
+          <Button variant="quiet" label={i18n._("courier.jobs.goneDismiss")} onPress={() => setGone(false)} />
+        </Banner>
       ) : null}
       {offline && jobs ? (
         <Banner tone="warning" alert>
@@ -243,7 +258,6 @@ function JobCard({ job, cash, onOpen }: { job: ShownJob; cash: boolean; onOpen: 
   return (
     <Card
       onPress={onOpen}
-      style={done ? s.cardDone : undefined}
       accessibilityLabel={[job.publicCode, status, nextText, where, slot, amountText].filter(Boolean).join(", ")}
       accessibilityHint={i18n._("courier.card.hint")}
     >
@@ -337,7 +351,6 @@ const s = StyleSheet.create({
   },
   bannerText: { ...type.body, color: colors.ink, fontWeight: "600" },
   cardRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
-  cardDone: { backgroundColor: colors.paper },
   code: { ...type.bodyLarge, fontWeight: "700", color: colors.ink },
   next: { ...type.bodyLarge, fontWeight: "700", color: colors.green },
   text: { ...type.body, color: colors.ink, textAlign: "auto" },
