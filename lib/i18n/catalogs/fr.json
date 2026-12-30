@@ -923,7 +923,7 @@
   "ops.anomalies.type.repeated_failed_attempts": "Commandes manquées à répétition",
   "ops.anomalies.rule.cash_shortfall": "Le montant enregistré est inférieur à celui à encaisser.",
   "ops.anomalies.rule.cash_not_collected": "Livrée avec paiement à la livraison, sans espèces enregistrées {hours} h après.",
-  "ops.anomalies.rule.courier_failure_rate": "Au moins {courierAttempts} tentatives manquées sur la période, soit {percent} % ou plus de ses livraisons.",
+  "ops.anomalies.rule.courier_failure_rate": "Au moins {courierAttempts} tentatives manquées sur la période, soit {percent} % ou plus de ses livraisons.",
   "ops.anomalies.rule.repeated_failed_attempts": "{attempts} tentatives manquées ou plus pour la même commande.",
   "ops.anomalies.column.order": "Commande",
   "ops.anomalies.column.courier": "Livreur",

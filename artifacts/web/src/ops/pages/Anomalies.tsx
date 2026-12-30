@@ -1,5 +1,5 @@
 import { getGetAnomalyReportQueryKey, useGetAnomalyReport, type Anomaly, type AnomalyType } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
+import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, Label } from "@workspace/ui";
 import { useState, type FormEvent } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -54,7 +54,8 @@ export default function AnomaliesPage() {
       case "order":
         return item.orderCode ? <span className="font-mono font-bold">{ltr(item.orderCode)}</span> : "—";
       case "courier":
-        return item.courierName ?? "—";
+        // Isolated: a Latin name in Arabic text keeps its own direction (no ".Sami T").
+        return item.courierName ? isolate(item.courierName) : "—";
       case "count":
         return item.count ?? "—";
       case "missing":
@@ -96,7 +97,7 @@ export default function AnomaliesPage() {
             className="rounded-lg border border-line bg-white px-3 py-2"
           />
         </div>
-        <button type="submit" className={buttonClass("secondary")}>
+        <button type="submit" className={buttonClass("secondary", "w-auto! px-5")}>
           {t("anomalies.show")}
         </button>
         {draftError && (
@@ -119,9 +120,11 @@ export default function AnomaliesPage() {
         groups.map(({ type, items }) => (
           <section key={type} aria-labelledby={`anomaly-${type}`} className="space-y-3">
             <div className="space-y-1">
-              <h2 id={`anomaly-${type}`} className="flex items-center gap-2 text-xl font-extrabold">
+              <h2 id={`anomaly-${type}`} className="text-xl font-extrabold">
                 {t(`anomalies.type.${type}`)}
-                <span className="rounded-full bg-coral-tint px-2 py-0.5 text-sm text-coral">{items.length}</span>
+                <span className="ms-2 inline-block rounded-full bg-coral-tint px-2 py-0.5 align-middle text-sm text-coral">
+                  {items.length}
+                </span>
               </h2>
               {thresholds && (
                 <p className="max-w-3xl text-sm text-muted">
