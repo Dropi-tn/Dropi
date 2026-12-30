@@ -23,6 +23,7 @@ export const ErrorCode = {
   idempotency_in_progress: 'idempotency_in_progress',
   rate_limited: 'rate_limited',
   payload_too_large: 'payload_too_large',
+  unsupported_media_type: 'unsupported_media_type',
   app_version_unsupported: 'app_version_unsupported',
   out_of_area: 'out_of_area',
   internal: 'internal',

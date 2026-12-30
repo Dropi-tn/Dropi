@@ -45,17 +45,22 @@ import type {
   ClientConfig,
   ClientErrorReport,
   ConflictResponse,
+  CourierApplication,
+  CourierApplicationsClosedResponse,
   CourierCashCollectionInput,
   CourierDeactivation,
+  CourierDocument,
   CourierJobChange,
   CourierJobList,
   CourierShift,
   CourierStatusInput,
   CreateAddressInput,
+  CreateCourierApplicationInput,
   CreateOrderInput,
   CreatePriceTableInput,
   CreateQuoteInput,
   DeactivateCourierInput,
+  DecideCourierApplicationInput,
   ExportShopStatementParams,
   ForbiddenResponse,
   GenerateSlotsInput,
@@ -67,6 +72,7 @@ import type {
   ListAddressesParams,
   ListCashClosesParams,
   ListCashOrdersParams,
+  ListOpsCourierApplicationsParams,
   ListOpsOrdersParams,
   ListOpsSlotsParams,
   ListOrdersParams,
@@ -74,6 +80,8 @@ import type {
   ListSlotsParams,
   Me,
   NotFoundResponse,
+  OpsCourierApplication,
+  OpsCourierApplicationList,
   OpsCourierList,
   OpsOrderChange,
   OpsOrderList,
@@ -4310,6 +4318,443 @@ export const useDeactivateCourier = <TError = ErrorType<ValidationFailedResponse
       return useMutation(getDeactivateCourierMutationOptions(options), queryClient);
     }
 
+export const getListOpsCourierApplicationsUrl = (params?: ListOpsCourierApplicationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ops/courier-applications?${stringifiedParams}` : `/api/v1/ops/courier-applications`
+}
+
+/**
+ * The review queue: applications oldest first (default `status=submitted`), with the name and phone masked (#104) and the document types uploaded so far. The full details are in GET …/{id} (audited). Roles `ops`, `admin`.
+ * @summary Courier applications to review, oldest first (#176)
+ */
+export const listOpsCourierApplications = async (params?: ListOpsCourierApplicationsParams, options?: Parameters<typeof customFetch>[1]): Promise<OpsCourierApplicationList> => {
+
+  return customFetch<OpsCourierApplicationList>(getListOpsCourierApplicationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOpsCourierApplicationsQueryKey = (params?: ListOpsCourierApplicationsParams,) => {
+    const queryKey = [
+    `/api/v1/ops/courier-applications`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>;
+    }
+
+
+export const getListOpsCourierApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof listOpsCourierApplications>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(params?: ListOpsCourierApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCourierApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpsCourierApplicationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpsCourierApplications>>> = ({ signal }) => listOpsCourierApplications(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpsCourierApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> }
+}
+
+export type ListOpsCourierApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listOpsCourierApplications>>>
+export type ListOpsCourierApplicationsQueryError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * The review queue: applications oldest first (default `status=submitted`), with the name and phone masked (#104) and the document types uploaded so far. The full details are in GET …/{id} (audited). Roles `ops`, `admin`.
+ * @summary Courier applications to review, oldest first (#176)
+ */
+export function useListOpsCourierApplications<TData = Awaited<ReturnType<typeof listOpsCourierApplications>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params: undefined |  ListOpsCourierApplicationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCourierApplications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpsCourierApplications>>,
+          TError,
+          Awaited<ReturnType<typeof listOpsCourierApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> }
+/**
+ * The review queue: applications oldest first (default `status=submitted`), with the name and phone masked (#104) and the document types uploaded so far. The full details are in GET …/{id} (audited). Roles `ops`, `admin`.
+ * @summary Courier applications to review, oldest first (#176)
+ */
+export function useListOpsCourierApplications<TData = Awaited<ReturnType<typeof listOpsCourierApplications>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOpsCourierApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCourierApplications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpsCourierApplications>>,
+          TError,
+          Awaited<ReturnType<typeof listOpsCourierApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> }
+/**
+ * The review queue: applications oldest first (default `status=submitted`), with the name and phone masked (#104) and the document types uploaded so far. The full details are in GET …/{id} (audited). Roles `ops`, `admin`.
+ * @summary Courier applications to review, oldest first (#176)
+ */
+export function useListOpsCourierApplications<TData = Awaited<ReturnType<typeof listOpsCourierApplications>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOpsCourierApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCourierApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> }
+/**
+ * The review queue: applications oldest first (default `status=submitted`), with the name and phone masked (#104) and the document types uploaded so far. The full details are in GET …/{id} (audited). Roles `ops`, `admin`.
+ * @summary Courier applications to review, oldest first (#176)
+ */
+export function useListOpsCourierApplications<TData = Awaited<ReturnType<typeof listOpsCourierApplications>>, TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+ params?: ListOpsCourierApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsCourierApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> } {
+
+  const queryOptions = getListOpsCourierApplicationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsCourierApplications>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetOpsCourierApplicationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/courier-applications/${id}`
+}
+
+/**
+ * The applicant's full name and phone (to call them during vetting) and every document, replaced ones included. A personal-data reveal: audited (`courier_application.view`). Roles `ops`, `admin`.
+ * @summary One courier application with the applicant's details and every document, audited (#176)
+ */
+export const getOpsCourierApplication = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<OpsCourierApplication> => {
+
+  return customFetch<OpsCourierApplication>(getGetOpsCourierApplicationUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOpsCourierApplicationQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/ops/courier-applications/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>;
+    }
+
+
+export const getGetOpsCourierApplicationQueryOptions = <TData = Awaited<ReturnType<typeof getOpsCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOpsCourierApplicationQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOpsCourierApplication>>> = ({ signal }) => getOpsCourierApplication(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierApplication>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> }
+}
+
+export type GetOpsCourierApplicationQueryResult = NonNullable<Awaited<ReturnType<typeof getOpsCourierApplication>>>
+export type GetOpsCourierApplicationQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * The applicant's full name and phone (to call them during vetting) and every document, replaced ones included. A personal-data reveal: audited (`courier_application.view`). Roles `ops`, `admin`.
+ * @summary One courier application with the applicant's details and every document, audited (#176)
+ */
+export function useGetOpsCourierApplication<TData = Awaited<ReturnType<typeof getOpsCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierApplication>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOpsCourierApplication>>,
+          TError,
+          Awaited<ReturnType<typeof getOpsCourierApplication>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> }
+/**
+ * The applicant's full name and phone (to call them during vetting) and every document, replaced ones included. A personal-data reveal: audited (`courier_application.view`). Roles `ops`, `admin`.
+ * @summary One courier application with the applicant's details and every document, audited (#176)
+ */
+export function useGetOpsCourierApplication<TData = Awaited<ReturnType<typeof getOpsCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierApplication>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOpsCourierApplication>>,
+          TError,
+          Awaited<ReturnType<typeof getOpsCourierApplication>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> }
+/**
+ * The applicant's full name and phone (to call them during vetting) and every document, replaced ones included. A personal-data reveal: audited (`courier_application.view`). Roles `ops`, `admin`.
+ * @summary One courier application with the applicant's details and every document, audited (#176)
+ */
+export function useGetOpsCourierApplication<TData = Awaited<ReturnType<typeof getOpsCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> }
+/**
+ * The applicant's full name and phone (to call them during vetting) and every document, replaced ones included. A personal-data reveal: audited (`courier_application.view`). Roles `ops`, `admin`.
+ * @summary One courier application with the applicant's details and every document, audited (#176)
+ */
+export function useGetOpsCourierApplication<TData = Awaited<ReturnType<typeof getOpsCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> } {
+
+  const queryOptions = getGetOpsCourierApplicationQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierApplication>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetOpsCourierDocumentUrl = (id: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/ops/courier-applications/${id}/documents/${documentId}`
+}
+
+/**
+ * Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour per staff member. 404 for a document of another application, or one already deleted by the retention purge. Roles `ops`, `admin`.
+ * @summary The image of one courier document, streamed and audited (#176, ADR 0019 §2)
+ */
+export const getOpsCourierDocument = async (id: string,
+    documentId: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetOpsCourierDocumentUrl(id,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOpsCourierDocumentQueryKey = (id: string,
+    documentId: string,) => {
+    const queryKey = [
+    `/api/v1/ops/courier-applications/${id}/documents/${documentId}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>>;
+    }
+
+
+export const getGetOpsCourierDocumentQueryOptions = <TData = Awaited<ReturnType<typeof getOpsCourierDocument>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>>(id: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOpsCourierDocumentQueryKey(id,documentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOpsCourierDocument>>> = ({ signal }) => getOpsCourierDocument(id,documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> }
+}
+
+export type GetOpsCourierDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof getOpsCourierDocument>>>
+export type GetOpsCourierDocumentQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>
+
+
+/**
+ * Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour per staff member. 404 for a document of another application, or one already deleted by the retention purge. Roles `ops`, `admin`.
+ * @summary The image of one courier document, streamed and audited (#176, ADR 0019 §2)
+ */
+export function useGetOpsCourierDocument<TData = Awaited<ReturnType<typeof getOpsCourierDocument>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>>(
+ id: string,
+    documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierDocument>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOpsCourierDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getOpsCourierDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> }
+/**
+ * Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour per staff member. 404 for a document of another application, or one already deleted by the retention purge. Roles `ops`, `admin`.
+ * @summary The image of one courier document, streamed and audited (#176, ADR 0019 §2)
+ */
+export function useGetOpsCourierDocument<TData = Awaited<ReturnType<typeof getOpsCourierDocument>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>>(
+ id: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierDocument>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOpsCourierDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getOpsCourierDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> }
+/**
+ * Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour per staff member. 404 for a document of another application, or one already deleted by the retention purge. Roles `ops`, `admin`.
+ * @summary The image of one courier document, streamed and audited (#176, ADR 0019 §2)
+ */
+export function useGetOpsCourierDocument<TData = Awaited<ReturnType<typeof getOpsCourierDocument>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>>(
+ id: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> }
+/**
+ * Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour per staff member. 404 for a document of another application, or one already deleted by the retention purge. Roles `ops`, `admin`.
+ * @summary The image of one courier document, streamed and audited (#176, ADR 0019 §2)
+ */
+export function useGetOpsCourierDocument<TData = Awaited<ReturnType<typeof getOpsCourierDocument>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse | ApiError>>(
+ id: string,
+    documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpsCourierDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> } {
+
+  const queryOptions = getGetOpsCourierDocumentQueryOptions(id,documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOpsCourierDocument>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDecideCourierApplicationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ops/courier-applications/${id}/decision`
+}
+
+/**
+ * `approve` needs a current national ID card and driving licence (409 `conflict`, `details.reason = documents_missing`). In one transaction it creates the courier profile (active, from the application's name, phone and zone), grants the `courier` role (audited `role.grant`), links the documents to the courier and marks them `accepted`. `reject` needs a `reason` code (never free text) and marks the current documents `rejected`. Only a `submitted` application can be decided (409 `already_decided`). Other 409 reasons: `already_courier` (the account has a courier profile), `phone_in_use` (another courier has this phone). A staff member can't decide their own application (403). Audited (`courier_application.approve` / `courier_application.reject`). Roles `ops`, `admin`.
+ * @summary Approve or reject a courier application, audited (#176)
+ */
+export const decideCourierApplication = async (id: string,
+    decideCourierApplicationInput: DecideCourierApplicationInput, options?: Parameters<typeof customFetch>[1]): Promise<OpsCourierApplication> => {
+
+  return customFetch<OpsCourierApplication>(getDecideCourierApplicationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(decideCourierApplicationInput)
+  }
+);}
+
+
+
+
+
+export const getDecideCourierApplicationMutationKey = () => ['decideCourierApplication'] as const;
+
+export const getDecideCourierApplicationMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideCourierApplication>>, TError,DecideCourierApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideCourierApplication>>, TError,DecideCourierApplicationMutationVariables, TContext> => {
+
+const mutationKey = getDecideCourierApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideCourierApplication>>, DecideCourierApplicationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  decideCourierApplication(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideCourierApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof decideCourierApplication>>>
+    export type DecideCourierApplicationMutationBody = BodyType<DecideCourierApplicationInput>
+    export type DecideCourierApplicationMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>
+    export type DecideCourierApplicationMutationVariables = {id: string;data: BodyType<DecideCourierApplicationInput>}
+
+    /**
+ * `approve` needs a current national ID card and driving licence (409 `conflict`, `details.reason = documents_missing`). In one transaction it creates the courier profile (active, from the application's name, phone and zone), grants the `courier` role (audited `role.grant`), links the documents to the courier and marks them `accepted`. `reject` needs a `reason` code (never free text) and marks the current documents `rejected`. Only a `submitted` application can be decided (409 `already_decided`). Other 409 reasons: `already_courier` (the account has a courier profile), `phone_in_use` (another courier has this phone). A staff member can't decide their own application (403). Audited (`courier_application.approve` / `courier_application.reject`). Roles `ops`, `admin`.
+ * @summary Approve or reject a courier application, audited (#176)
+ */
+export const useDecideCourierApplication = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideCourierApplication>>, TError,DecideCourierApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideCourierApplication>>,
+        TError,
+        DecideCourierApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideCourierApplicationMutationOptions(options), queryClient);
+    }
+
 export const getAssignOrderCourierUrl = (id: string,) => {
 
 
@@ -6148,6 +6593,274 @@ export function useExportMyData<TData = Awaited<ReturnType<typeof exportMyData>>
 
 
 
+
+export const getCreateCourierApplicationUrl = () => {
+
+
+
+
+  return `/api/v1/courier-applications`
+}
+
+/**
+ * A signed-in user who is not a courier yet applies with their name, phone (a Tunisian number, typed in any usual form and stored as E.164), vehicle and optional home zone. One open application per user: 409 `conflict` with `details.reason = application_open` while one is `submitted`, `already_courier` when the account already has a courier profile. Documents are uploaded next (PUT …/me/documents/{type}). With the `courier_applications` setting off, 503 `unavailable` (`details.reason = applications_closed`).
+ * @summary Apply to become a courier (#176)
+ */
+export const createCourierApplication = async (createCourierApplicationInput: CreateCourierApplicationInput, options?: Parameters<typeof customFetch>[1]): Promise<CourierApplication> => {
+
+  return customFetch<CourierApplication>(getCreateCourierApplicationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createCourierApplicationInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCourierApplicationMutationKey = () => ['createCourierApplication'] as const;
+
+export const getCreateCourierApplicationMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse | CourierApplicationsClosedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCourierApplication>>, TError,CreateCourierApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCourierApplication>>, TError,CreateCourierApplicationMutationVariables, TContext> => {
+
+const mutationKey = getCreateCourierApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCourierApplication>>, CreateCourierApplicationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCourierApplication(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCourierApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof createCourierApplication>>>
+    export type CreateCourierApplicationMutationBody = BodyType<CreateCourierApplicationInput>
+    export type CreateCourierApplicationMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse | CourierApplicationsClosedResponse>
+    export type CreateCourierApplicationMutationVariables = {data: BodyType<CreateCourierApplicationInput>}
+
+    /**
+ * A signed-in user who is not a courier yet applies with their name, phone (a Tunisian number, typed in any usual form and stored as E.164), vehicle and optional home zone. One open application per user: 409 `conflict` with `details.reason = application_open` while one is `submitted`, `already_courier` when the account already has a courier profile. Documents are uploaded next (PUT …/me/documents/{type}). With the `courier_applications` setting off, 503 `unavailable` (`details.reason = applications_closed`).
+ * @summary Apply to become a courier (#176)
+ */
+export const useCreateCourierApplication = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | ConflictResponse | AppVersionUnsupportedResponse | CourierApplicationsClosedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCourierApplication>>, TError,CreateCourierApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCourierApplication>>,
+        TError,
+        CreateCourierApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCourierApplicationMutationOptions(options), queryClient);
+    }
+
+export const getGetMyCourierApplicationUrl = () => {
+
+
+
+
+  return `/api/v1/courier-applications/me`
+}
+
+/**
+ * The most recent application of the caller, whatever its status, with the current document of each type (metadata only; the images are never sent back to the applicant). 404 when the caller never applied.
+ * @summary The signed-in user's latest courier application and its current documents (#176)
+ */
+export const getMyCourierApplication = async ( options?: Parameters<typeof customFetch>[1]): Promise<CourierApplication> => {
+
+  return customFetch<CourierApplication>(getGetMyCourierApplicationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyCourierApplicationQueryKey = () => {
+    const queryKey = [
+    `/api/v1/courier-applications/me`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>;
+    }
+
+
+export const getGetMyCourierApplicationQueryOptions = <TData = Awaited<ReturnType<typeof getMyCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyCourierApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyCourierApplicationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyCourierApplication>>> = ({ signal }) => getMyCourierApplication({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyCourierApplication>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> }
+}
+
+export type GetMyCourierApplicationQueryResult = NonNullable<Awaited<ReturnType<typeof getMyCourierApplication>>>
+export type GetMyCourierApplicationQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * The most recent application of the caller, whatever its status, with the current document of each type (metadata only; the images are never sent back to the applicant). 404 when the caller never applied.
+ * @summary The signed-in user's latest courier application and its current documents (#176)
+ */
+export function useGetMyCourierApplication<TData = Awaited<ReturnType<typeof getMyCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyCourierApplication>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyCourierApplication>>,
+          TError,
+          Awaited<ReturnType<typeof getMyCourierApplication>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> }
+/**
+ * The most recent application of the caller, whatever its status, with the current document of each type (metadata only; the images are never sent back to the applicant). 404 when the caller never applied.
+ * @summary The signed-in user's latest courier application and its current documents (#176)
+ */
+export function useGetMyCourierApplication<TData = Awaited<ReturnType<typeof getMyCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyCourierApplication>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyCourierApplication>>,
+          TError,
+          Awaited<ReturnType<typeof getMyCourierApplication>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> }
+/**
+ * The most recent application of the caller, whatever its status, with the current document of each type (metadata only; the images are never sent back to the applicant). 404 when the caller never applied.
+ * @summary The signed-in user's latest courier application and its current documents (#176)
+ */
+export function useGetMyCourierApplication<TData = Awaited<ReturnType<typeof getMyCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyCourierApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> }
+/**
+ * The most recent application of the caller, whatever its status, with the current document of each type (metadata only; the images are never sent back to the applicant). 404 when the caller never applied.
+ * @summary The signed-in user's latest courier application and its current documents (#176)
+ */
+export function useGetMyCourierApplication<TData = Awaited<ReturnType<typeof getMyCourierApplication>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyCourierApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> } {
+
+  const queryOptions = getGetMyCourierApplicationQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMyCourierApplication>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUploadMyCourierDocumentUrl = (type: 'national_id' | 'driving_licence',) => {
+
+
+
+
+  return `/api/v1/courier-applications/me/documents/${type}`
+}
+
+/**
+ * The request body is the image itself (`image/jpeg` or `image/webp`, at most 2 MB). The API checks the declared type against the magic bytes, strips the metadata (Exif including GPS, XMP, comments, thumbnails) and stores only the stripped bytes in the private documents bucket under a random name, recording their type, size and SHA-256. Uploading a type again replaces the current document of that type (the older one is kept until the retention purge); sending the same image again returns the current document unchanged, so a retry is safe without an `Idempotency-Key`. Only for the caller's `submitted` application: 404 without any application, 409 `conflict` (`details.reason = application_not_open`) once it was decided. Errors: 400 `validation_failed` (`details.reason` = `empty`, `type_mismatch` or `malformed`), 413 `payload_too_large`, 415 `unsupported_media_type`. With the `courier_applications` setting off, 503 `unavailable`.
+ * @summary Upload the national ID card or the driving licence of the open application (#176, ADR 0019)
+ */
+export const uploadMyCourierDocument = async (type: 'national_id' | 'driving_licence',
+    uploadMyCourierDocumentBody: Blob, options?: Parameters<typeof customFetch>[1]): Promise<CourierDocument> => {
+
+  return customFetch<CourierDocument>(getUploadMyCourierDocumentUrl(type),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'image/jpeg' }, options?.headers),
+    body: uploadMyCourierDocumentBody
+  }
+);}
+
+
+
+
+
+export const getUploadMyCourierDocumentMutationKey = () => ['uploadMyCourierDocument'] as const;
+
+export const getUploadMyCourierDocumentMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError | AppVersionUnsupportedResponse | CourierApplicationsClosedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadMyCourierDocument>>, TError,UploadMyCourierDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadMyCourierDocument>>, TError,UploadMyCourierDocumentMutationVariables, TContext> => {
+
+const mutationKey = getUploadMyCourierDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadMyCourierDocument>>, UploadMyCourierDocumentMutationVariables> = (props) => {
+          const {type,data} = props ?? {};
+
+          return  uploadMyCourierDocument(type,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadMyCourierDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof uploadMyCourierDocument>>>
+    export type UploadMyCourierDocumentMutationBody = BodyType<Blob>
+    export type UploadMyCourierDocumentMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError | AppVersionUnsupportedResponse | CourierApplicationsClosedResponse>
+    export type UploadMyCourierDocumentMutationVariables = {type: 'national_id' | 'driving_licence';data: BodyType<Blob>}
+
+    /**
+ * The request body is the image itself (`image/jpeg` or `image/webp`, at most 2 MB). The API checks the declared type against the magic bytes, strips the metadata (Exif including GPS, XMP, comments, thumbnails) and stores only the stripped bytes in the private documents bucket under a random name, recording their type, size and SHA-256. Uploading a type again replaces the current document of that type (the older one is kept until the retention purge); sending the same image again returns the current document unchanged, so a retry is safe without an `Idempotency-Key`. Only for the caller's `submitted` application: 404 without any application, 409 `conflict` (`details.reason = application_not_open`) once it was decided. Errors: 400 `validation_failed` (`details.reason` = `empty`, `type_mismatch` or `malformed`), 413 `payload_too_large`, 415 `unsupported_media_type`. With the `courier_applications` setting off, 503 `unavailable`.
+ * @summary Upload the national ID card or the driving licence of the open application (#176, ADR 0019)
+ */
+export const useUploadMyCourierDocument = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | ApiError | AppVersionUnsupportedResponse | CourierApplicationsClosedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadMyCourierDocument>>, TError,UploadMyCourierDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadMyCourierDocument>>,
+        TError,
+        UploadMyCourierDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadMyCourierDocumentMutationOptions(options), queryClient);
+    }
 
 export const getStartCourierShiftUrl = () => {
 

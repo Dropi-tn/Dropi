@@ -18,6 +18,7 @@ Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, *
 
 ## 2026-12-30
 - **Added:** `CourierJob.weightBracket`, the weight bracket the sender booked (#540), next to `size`, so the courier can check the parcel at pickup (runbook §3a). Always present; an app that doesn't read it is unaffected.
+- **Added:** courier applications and identity documents (#176, ADR 0019). Applicants: `POST /api/v1/courier-applications`, `GET /api/v1/courier-applications/me`, `PUT /api/v1/courier-applications/me/documents/{type}` (`national_id` | `driving_licence`; the body is the JPEG or WebP image, at most 2 MB, metadata stripped). Ops and admin: `GET /api/v1/ops/courier-applications`, `GET …/{id}` (audited), `GET …/{id}/documents/{documentId}` (the image, streamed with `Cache-Control: private, no-store`, audited) and `POST …/{id}/decision` (audited; approval creates the courier profile and grants the role). Applying and uploading answer 503 `unavailable` (`applications_closed`) until the new client-visible setting `courierApplications` is on. New `ErrorCode` value `unsupported_media_type` (415).
 
 ## 2026-12-18
 - **Added:** `GET /api/v1/ops/orders` takes `payer` (`sender` | `recipient`), and `OpsOrder` returns `amountDueMillimes`, what the recipient pays at delivery as one amount (ADR 0025, #465). Show it instead of `codMillimes`. The support search returns the same shape.

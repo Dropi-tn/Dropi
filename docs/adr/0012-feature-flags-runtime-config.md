@@ -50,6 +50,7 @@ The constraints:
 | `support_whatsapp` | boolean | yes | the support number also answers on WhatsApp (#167, added later) |
 | `staff_mfa_required` | boolean | no | staff roles need a sign-in with a second factor (TOTP) (#104, added later) |
 | `pilot_cash` | boolean | no | ops record cash collections and remittances and read the daily cash report (#169, added later) |
+| `courier_applications` | boolean | yes (`courierApplications`) | applying to become a courier and uploading the CIN and driving licence are open (#176, added later); off until the document purge runs (retention register) |
 | `courier_cash` | boolean | yes (since #451, so the courier app shows its cash steps) | recorded collections post their ledger journal, couriers record their own collections, and each courier's day is closed by two people (#180, added later); off until the E2 sign-off (#52) |
 | `max_cod_millimes` | integer 0–10 000 000, default 500 000 | yes (`maxCodMillimes`) | largest cash-on-delivery amount per order; booking above it answers 400 `cod_too_high` (#169, decision #52 item 7) |
 | `return_fee_percent` | integer 0–100, default 50 | no | share of the delivery price owed as a return fee when a parcel is returned, rounded up to 500 millimes (#468, ADR 0025 §5; added later) |

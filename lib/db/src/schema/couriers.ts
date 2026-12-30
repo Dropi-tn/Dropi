@@ -24,6 +24,9 @@ export const couriersTable = pgTable(
     // Home zone used to suggest assignments; null = any zone.
     zoneId: uuid("zone_id").references(() => zonesTable.id),
     active: boolean("active").notNull().default(true),
+    // When the courier was offboarded (#402); courier documents are deleted 90 days
+    // later (#176, retention register). Null while active.
+    deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

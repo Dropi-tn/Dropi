@@ -75,6 +75,15 @@ artifacts/api-server/
   src/routes/v1/support.ts  /v1/support/*: search by phone or code (masked), timeline, internal notes, SMS resend (#185)
   src/lib/support/          searchOrders (phone expression indexes, migration 0025), listNotes/addNote, resendSms (audited)
   src/routes/v1/courier.ts  /v1/courier/*: the courier app's shifts, jobs and status changes, role courier (#177)
+  src/routes/v1/courier-applications.ts POST /v1/courier-applications, GET …/me, PUT …/me/documents/{type}: a
+                            signed-in user applies and uploads the CIN and driving licence (raw image body, 2 MB,
+                            COURIER_DOCUMENT_PATH in http-config), behind `courier_applications` (#176)
+  src/routes/v1/ops-courier-applications.ts GET /v1/ops/courier-applications (queue, masked), GET …/{id} (audited
+                            reveal), GET …/{id}/documents/{documentId} (streamed, `private, no-store`, nosniff, audited,
+                            120/h per staff member), POST …/{id}/decision (audited); ops and admin (#176)
+  src/lib/courier/applications.ts createApplication, uploadDocument (inspectImage, then a new random object name, then
+                            the row; same bytes again = no-op), listApplications, getApplicationForOps, readDocument,
+                            decideApplication (approve: courier row + grantRole + documents linked, one transaction)
   src/lib/courier/          courierOf (active profile), start/endShift, listJobs, setJobStatus (open shift, delivery
                             code via lib/tracking, then applyTransition) (#177)
   src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103);
@@ -112,7 +121,9 @@ artifacts/api-server/
   src/lib/http-config.ts    trust proxy, CORS allow-list, body limit
   src/lib/outbound-http/    safeDeliver(): SSRF-safe requests to user-supplied URLs (webhooks)
   src/lib/files/            inspectImage(): upload safety for proof photos and courier documents (#106, ADR 0019):
-                            JPEG/WebP only, size limits, magic bytes, metadata stripped, SHA-256 of the stored bytes
+                            JPEG/WebP only, size limits, magic bytes, metadata stripped, SHA-256 of the stored bytes;
+                            storage.ts: the private courier documents bucket (lazy firebase-admin Storage, put never
+                            overwrites, `setCourierDocsStore()` swaps in the in-memory store for tests) (#176)
   src/middlewares/errors.ts JSON 404 for unknown /api paths + last-resort error handler
   test/                     vitest + supertest (contract + Postgres integration)
 ```

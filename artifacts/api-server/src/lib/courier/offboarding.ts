@@ -50,7 +50,12 @@ export async function deactivateCourier(
       return { courierId, active: false, alreadyInactive: true, roleRemoved: false, sessionsRevoked: false, openJobs };
     }
 
-    await tx.update(couriersTable).set({ active: false, updatedAt: new Date() }).where(eq(couriersTable.id, courierId));
+    // `deactivated_at` starts the 90-day clock of the courier's documents (#176, lib/retention).
+    const now = new Date();
+    await tx
+      .update(couriersTable)
+      .set({ active: false, deactivatedAt: now, updatedAt: now })
+      .where(eq(couriersTable.id, courierId));
 
     let roleRemoved = false;
     let sessionsRevoked = false;

@@ -876,6 +876,95 @@ Request body (`application/json`, required): [DeactivateCourierInput](#deactivat
 | 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/courier-applications`
+
+Courier applications to review, oldest first (#176).
+
+The review queue: applications oldest first (default `status=submitted`), with the name and phone masked (#104) and the document types uploaded so far. The full details are in GET …/{id} (audited). Roles `ops`, `admin`.
+
+- Operation: `listOpsCourierApplications` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `status` | query | [CourierApplicationStatus](#courierapplicationstatus) | no |  |
+| `limit` | query | integer | no | Page size for cursor pagination (ADR 0006).; min `1`, max `100`, default `20` |
+| `cursor` | query | string | no | Opaque cursor from a previous page's `nextCursor`. |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | A page of applications | [OpsCourierApplicationList](#opscourierapplicationlist) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/ops/courier-applications/{id}`
+
+One courier application with the applicant's details and every document, audited (#176).
+
+The applicant's full name and phone (to call them during vetting) and every document, replaced ones included. A personal-data reveal: audited (`courier_application.view`). Roles `ops`, `admin`.
+
+- Operation: `getOpsCourierApplication` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The application | [OpsCourierApplication](#opscourierapplication) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/ops/courier-applications/{id}/documents/{documentId}`
+
+The image of one courier document, streamed and audited (#176, ADR 0019 §2).
+
+Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour per staff member. 404 for a document of another application, or one already deleted by the retention purge. Roles `ops`, `admin`.
+
+- Operation: `getOpsCourierDocument` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `documentId` | path | string (uuid) | yes |  |
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The image | string (binary) (`image/jpeg`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 429 | Too many document views (`rate_limited`) | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/ops/courier-applications/{id}/decision`
+
+Approve or reject a courier application, audited (#176).
+
+`approve` needs a current national ID card and driving licence (409 `conflict`, `details.reason = documents_missing`). In one transaction it creates the courier profile (active, from the application's name, phone and zone), grants the `courier` role (audited `role.grant`), links the documents to the courier and marks them `accepted`. `reject` needs a `reason` code (never free text) and marks the current documents `rejected`. Only a `submitted` application can be decided (409 `already_decided`). Other 409 reasons: `already_courier` (the account has a courier profile), `phone_in_use` (another courier has this phone). A staff member can't decide their own application (403). Audited (`courier_application.approve` / `courier_application.reject`). Roles `ops`, `admin`.
+
+- Operation: `decideCourierApplication` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | string (uuid) | yes |  |
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [DecideCourierApplicationInput](#decidecourierapplicationinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The decided application | [OpsCourierApplication](#opscourierapplication) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
 ### `POST /api/v1/ops/orders/{id}/assignment`
 
 Assign or reassign an order's courier, audited (#158).
@@ -1328,6 +1417,73 @@ The account, its roles, every address (deleted ones included until they are purg
 | 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 429 | More than 5 exports in an hour. `code: rate_limited`, with a `Retry-After` header. | [ApiError](#apierror) (`application/json`) |
+
+### `POST /api/v1/courier-applications`
+
+Apply to become a courier (#176).
+
+A signed-in user who is not a courier yet applies with their name, phone (a Tunisian number, typed in any usual form and stored as E.164), vehicle and optional home zone. One open application per user: 409 `conflict` with `details.reason = application_open` while one is `submitted`, `already_courier` when the account already has a courier profile. Documents are uploaded next (PUT …/me/documents/{type}). With the `courier_applications` setting off, 503 `unavailable` (`details.reason = applications_closed`).
+
+- Operation: `createCourierApplication` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `Idempotency-Key` | header | string (uuid) | no | Client-generated UUID; repeats return the stored response (ADR 0006). |
+
+Request body (`application/json`, required): [CreateCourierApplicationInput](#createcourierapplicationinput)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 201 | The application, submitted | [CourierApplication](#courierapplication) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `courier_applications` setting is off (`unavailable`, `details.reason = applications_closed`) | [ApiError](#apierror) (`application/json`) |
+
+### `GET /api/v1/courier-applications/me`
+
+The signed-in user's latest courier application and its current documents (#176).
+
+The most recent application of the caller, whatever its status, with the current document of each type (metadata only; the images are never sent back to the applicant). 404 when the caller never applied.
+
+- Operation: `getMyCourierApplication` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The latest application | [CourierApplication](#courierapplication) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
+### `PUT /api/v1/courier-applications/me/documents/{type}`
+
+Upload the national ID card or the driving licence of the open application (#176, ADR 0019).
+
+The request body is the image itself (`image/jpeg` or `image/webp`, at most 2 MB). The API checks the declared type against the magic bytes, strips the metadata (Exif including GPS, XMP, comments, thumbnails) and stores only the stripped bytes in the private documents bucket under a random name, recording their type, size and SHA-256. Uploading a type again replaces the current document of that type (the older one is kept until the retention purge); sending the same image again returns the current document unchanged, so a retry is safe without an `Idempotency-Key`. Only for the caller's `submitted` application: 404 without any application, 409 `conflict` (`details.reason = application_not_open`) once it was decided. Errors: 400 `validation_failed` (`details.reason` = `empty`, `type_mismatch` or `malformed`), 413 `payload_too_large`, 415 `unsupported_media_type`. With the `courier_applications` setting off, 503 `unavailable`.
+
+- Operation: `uploadMyCourierDocument` · Tag: courier · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `type` | path | [CourierDocumentType](#courierdocumenttype) | yes |  |
+
+Request body (`image/jpeg`, required): string (binary)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The current document of this type | [CourierDocument](#courierdocument) (`application/json`) |
+| 400 | Invalid request body | [ApiError](#apierror) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 404 | Not found (also for objects that belong to someone else) | [ApiError](#apierror) (`application/json`) |
+| 409 | The object's current state does not allow this (`code` = `conflict`) | [ApiError](#apierror) (`application/json`) |
+| 413 | The image is larger than 2 MB (`payload_too_large`) | [ApiError](#apierror) (`application/json`) |
+| 415 | Not `image/jpeg` or `image/webp` (`unsupported_media_type`) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+| 503 | The `courier_applications` setting is off (`unavailable`, `details.reason = applications_closed`) | [ApiError](#apierror) (`application/json`) |
 
 ### `POST /api/v1/courier/shift/start`
 
@@ -1812,6 +1968,7 @@ Time-calculator answers (#122), required with tag `time-calculator`. Bounded: ex
 | `shopCod` | boolean | yes | Shop cash-on-delivery flows are open. |
 | `liveMap` | boolean | yes | Live courier position on the tracking page. |
 | `courierApp` | boolean | yes | The courier Android app is open to couriers (#173). |
+| `courierApplications` | boolean | yes | Applying to become a courier and uploading the identity documents are open (#176). Off = those endpoints answer 503. |
 | `courierCash` | boolean | yes | Cash is in the ledger (#180): couriers record the cash they collect and declare their daily handover in the app (#451). Off = those endpoints answer 503. |
 | `pilotCities` | string[] | yes | Zone or city codes open for booking. |
 | `supportPhone` | string \| null | yes | Support contact in E.164 (+216…), or null when none is configured. |
@@ -1842,6 +1999,29 @@ Native app name -> version "major.minor.patch" (#181, ADR 0014). In `minVersion`
 
 Type: map of string.
 
+### CourierApplication
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `status` | [CourierApplicationStatus](#courierapplicationstatus) | yes |  |
+| `name` | string | yes |  |
+| `phoneE164` | string | yes |  |
+| `vehicle` | [CourierVehicle](#couriervehicle) | yes |  |
+| `zoneCode` | string \| null | yes |  |
+| `rejectionReason` | [CourierApplicationRejectionReason](#courierapplicationrejectionreason) \| null | yes |  |
+| `createdAt` | string (date-time) | yes |  |
+| `reviewedAt` | string (date-time) \| null (date-time) | yes |  |
+| `documents` | [CourierDocument](#courierdocument)[] | yes | The application's documents: the applicant sees the current one of each type, ops also see replaced ones. |
+
+### CourierApplicationRejectionReason
+
+Type: `documents_unreadable`, `documents_invalid`, `documents_missing`, `not_eligible`, `unreachable`, `other`.
+
+### CourierApplicationStatus
+
+Type: `submitted`, `approved`, `rejected`, `withdrawn`.
+
 ### CourierCashCollectionInput
 
 | Field | Type | Required | Notes |
@@ -1858,6 +2038,29 @@ Type: map of string.
 | `roleRemoved` | boolean | yes | The linked account held the `courier` role, and it was removed. |
 | `sessionsRevoked` | boolean | yes | The linked account's sessions were revoked. `false` when the profile has no linked account or nothing changed. |
 | `openJobs` | integer | yes | Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.; min `0` |
+
+### CourierDocument
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `type` | [CourierDocumentType](#courierdocumenttype) | yes |  |
+| `status` | [CourierDocumentStatus](#courierdocumentstatus) | yes |  |
+| `contentType` | string \| null | yes |  |
+| `sizeBytes` | integer \| null | yes |  |
+| `createdAt` | string (date-time) | yes |  |
+| `replacedAt` | string (date-time) \| null (date-time) | yes | Set when a newer document of the same type was uploaded. |
+| `deletedAt` | string (date-time) \| null (date-time) | yes | Set when the retention purge deleted the image (the record stays). |
+
+### CourierDocumentStatus
+
+Type: `pending`, `accepted`, `rejected`.
+
+### CourierDocumentType
+
+Only the national ID card (CIN) and the driving licence are collected (decided on 2026-12-08).
+
+Type: `national_id`, `driving_licence`.
 
 ### CourierJob
 
@@ -1914,6 +2117,10 @@ Type: map of string.
 | `deliveryCode` | string | no | The recipient's 6-digit code, for `delivered`.; pattern `^[0-9]{6}$` |
 | `reason` | string | no | A code, required for `failed_attempt` and `returned` (e.g. `recipient_absent`).; pattern `^[a-z0-9_]{1,40}$` |
 
+### CourierVehicle
+
+Type: `motorbike`, `car`, `bicycle`.
+
 ### CreateAddressInput
 
 | Field | Type | Required | Notes |
@@ -1928,6 +2135,15 @@ Type: map of string.
 | `zoneCode` | string \| null | no | An active zone code from GET /v1/zones.; max length `40` |
 | `recipientName` | string \| null | no | Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.; max length `120` |
 | `recipientPhone` | string \| null | no | Ignored (ADR 0025): a saved address is the sender's own and holds no contact; the pickup contact is the account holder. Still accepted so older clients don't get a 400; removed in the contract step.; max length `30` |
+
+### CreateCourierApplicationInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string | yes | min length `1`, max length `120` |
+| `phone` | string | yes | A Tunisian number in any usual form (`20 123 456`, `+216 20 123 456`).; min length `8`, max length `30` |
+| `vehicle` | [CourierVehicle](#couriervehicle) | yes |  |
+| `zoneCode` | string \| null | no | Preferred home zone (GET /v1/zones); null or absent = any zone.; pattern `^[a-z0-9-]{1,40}$` |
 
 ### CreateOrderInput
 
@@ -1967,6 +2183,13 @@ Type: map of string.
 |---|---|---|---|
 | `reason` | `left`, `suspected_fraud`, `other` | yes | Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`. |
 
+### DecideCourierApplicationInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `decision` | `approve`, `reject` | yes |  |
+| `reason` | [CourierApplicationRejectionReason](#courierapplicationrejectionreason) | no |  |
+
 ### DropoffInput
 
 The recipient's address, name and phone, typed for this order (ADR 0025). Copied into the order and never saved to the caller's addresses. Its zone is the quote's delivery zone (quote with `deliveryZoneCode`).
@@ -1986,7 +2209,7 @@ The recipient's address, name and phone, typed for this order (ADR 0025). Copied
 
 Stable machine-readable error codes (ADR 0006).
 
-Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_found`, `conflict`, `idempotency_mismatch`, `idempotency_in_progress`, `rate_limited`, `payload_too_large`, `app_version_unsupported`, `out_of_area`, `internal`, `unavailable`.
+Type: `validation_failed`, `invalid_json`, `unauthenticated`, `forbidden`, `not_found`, `conflict`, `idempotency_mismatch`, `idempotency_in_progress`, `rate_limited`, `payload_too_large`, `unsupported_media_type`, `app_version_unsupported`, `out_of_area`, `internal`, `unavailable`.
 
 ### ExportedAddress
 
@@ -2067,6 +2290,39 @@ What a staff list may show of an address snapshot (#104); no street, landmark or
 | `id` | string (uuid) | yes |  |
 | `name` | string | yes |  |
 | `zoneCode` | string \| null | yes | The courier's home zone, if any. |
+
+### OpsCourierApplication
+
+An application as ops see it: the applicant's full name and phone, the reviewer, the courier profile it became, and every document including replaced ones.
+
+All of: [CourierApplication](#courierapplication), object.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `userId` | string (uuid) | yes |  |
+| `reviewedBy` | string (uuid) \| null (uuid) | yes |  |
+| `courierId` | string (uuid) \| null (uuid) | yes |  |
+
+### OpsCourierApplicationList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OpsCourierApplicationSummary](#opscourierapplicationsummary)[] | yes |  |
+| `nextCursor` | string \| null | yes |  |
+
+### OpsCourierApplicationSummary
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `status` | [CourierApplicationStatus](#courierapplicationstatus) | yes |  |
+| `nameMasked` | string | yes | Initials only (#104). |
+| `phoneMasked` | string | yes |  |
+| `vehicle` | [CourierVehicle](#couriervehicle) | yes |  |
+| `zoneCode` | string \| null | yes |  |
+| `documentTypes` | [CourierDocumentType](#courierdocumenttype)[] | yes | The types with a current document. |
+| `createdAt` | string (date-time) | yes |  |
+| `reviewedAt` | string (date-time) \| null (date-time) | yes |  |
 
 ### OpsCourierList
 
