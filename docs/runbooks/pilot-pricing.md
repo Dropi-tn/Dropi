@@ -4,23 +4,21 @@
 
 ## What is proposed
 - **Zones**: the four governorates of Grand Tunis, one zone each: `tunis`, `ariana`, `ben-arous`, `manouba`. Customers pick their zone in the address form (#138). Splitting a governorate later means adding zones; existing codes never change.
-- **Prices** (integer millimes, ADR 0006; shown with 3 decimals):
+- **Prices** (integer millimes, ADR 0006; shown with 3 decimals): size × weight × route, the starting grid the product owner accepted in [ADR 0025 §4](../adr/0025-product-decisions-2026-12.md#4-price-size-weight-route).
 
-| Size | Same governorate | Another governorate of Grand Tunis |
+| Size, up to 2 kg (`w2`) | Same governorate | Another governorate of Grand Tunis |
 |---|---|---|
 | small | 7.000 TND | 8.000 TND |
 | medium | 9.000 TND | 10.000 TND |
 | large | 12.000 TND | 13.000 TND |
 
-This is the starting grid the product owner accepted in [ADR 0025 §4](../adr/0025-product-decisions-2026-12.md#4-price-size-weight-route), for parcels up to 2 kg (bracket `w2`).
-
-**Still to add once weight brackets are on `main` (#466, PR #474):** the heavier brackets, from the ADR's surcharge: +1.000 TND for `w5` (2–5 kg), +3.000 for `w10` (5–10 kg), +6.000 for `w20` (10–20 kg). That makes 192 cells, and they are added to the seed and the sheet in this PR before sign-off. A table with `w2` prices only would refuse every heavier parcel.
+Heavier parcels add a weight surcharge to that price: **+1.000 TND** for `w5` (2–5 kg), **+3.000** for `w10` (5–10 kg), **+6.000** for `w20` (10–20 kg). For example, a large parcel of 8 kg to another governorate costs 13.000 + 3.000 = **16.000 TND**. Over 20 kg isn't accepted in the pilot. That makes 192 cells (4 × 4 zones × 3 sizes × 4 brackets), so every size and weight the booking offers has a price.
 
 To check during the review: competitor rates for Grand Tunis, and the courier cost per drop at the load cap in [pilot-ops.md](pilot-ops.md) (12 parcels per half day). The return fee is settled by ADR 0025 §5 (half the delivery price).
 
 ## Where the data lives
 - `lib/db/seed/pilot-pricing.sql`: the reviewed data. Change the numbers here, never in a console.
-- `artifacts/api-server/test/fixtures/pilot-price-sheet.csv`: the signed-off sheet. A test seeds a throwaway database and requires a quote for every zone pair and size to equal this sheet, so the SQL and the sheet can't drift.
+- `artifacts/api-server/test/fixtures/pilot-price-sheet.csv`: the signed-off sheet. A test seeds a throwaway database and requires a quote for every zone pair, size and weight bracket to equal this sheet (192 rows), so the SQL and the sheet can't drift.
 - The seed is idempotent. It creates the price table **`Pilot Grand Tunis 2026-12` as a draft**, and it never rewrites a table that is active or archived.
 
 ## Load it (after sign-off)

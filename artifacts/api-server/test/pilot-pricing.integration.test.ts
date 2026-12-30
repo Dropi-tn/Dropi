@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 // The pilot pricing seed (#142, lib/db/seed/pilot-pricing.sql) on a migrated throwaway
 // Postgres: it is idempotent, and once its draft table is activated, a quote for every
-// zone pair and size equals the signed-off price sheet (test/fixtures/pilot-price-sheet.csv).
+// zone pair, size and weight bracket equals the signed-off price sheet (test/fixtures/pilot-price-sheet.csv).
 // Never point at production.
 const hasDb = Boolean(process.env.DATABASE_URL);
 const root = path.resolve(import.meta.dirname, "../../..");
@@ -14,8 +14,14 @@ const sheet = readFileSync(path.join(import.meta.dirname, "fixtures/pilot-price-
   .split("\n")
   .slice(1)
   .map((line) => {
-    const [from, to, size, amount] = line.split(",");
-    return { from, to, size: size as "small" | "medium" | "large", amount: Number(amount) };
+    const [from, to, size, weightBracket, amount] = line.split(",");
+    return {
+      from,
+      to,
+      size: size as "small" | "medium" | "large",
+      weightBracket: weightBracket as "w2" | "w5" | "w10" | "w20",
+      amount: Number(amount),
+    };
   });
 const TABLE = "Pilot Grand Tunis 2026-12";
 
@@ -61,7 +67,7 @@ describe.skipIf(!hasDb)("pilot pricing seed (#142)", () => {
     await q(seedSql);
     expect(await counts()).toEqual(first);
     expect(first).toEqual({ zones: "4", tables: "1", cells: String(sheet.length) });
-    expect(sheet).toHaveLength(4 * 4 * 3);
+    expect(sheet).toHaveLength(4 * 4 * 3 * 4); // zones × zones × sizes × weight brackets (#466)
   });
 
   it("each zone covers its own governorate (#490)", async () => {
@@ -99,13 +105,13 @@ describe.skipIf(!hasDb)("pilot pricing seed (#142)", () => {
     await q("update price_tables set status = 'active', activated_at = now() where name = $1", [TABLE]);
   });
 
-  it("quotes every zone pair and size at the price sheet's amount", async () => {
+  it("quotes every zone pair, size and weight bracket at the price sheet's amount", async () => {
     // Booking open on the four pilot zones (passed directly: no shared runtime_config writes).
     const flags = { ...flagsModule.defaultFlags(), booking: true, pilot_cities: ["tunis", "ariana", "ben-arous", "manouba"] };
     for (const row of sheet) {
       const quote = await quotes.createQuote(
         userId,
-        { pickup: { zoneCode: row.from }, delivery: { zoneCode: row.to }, size: row.size },
+        { pickup: { zoneCode: row.from }, delivery: { zoneCode: row.to }, size: row.size, weightBracket: row.weightBracket },
         flags,
       );
       expect({ ...row, quoted: quote.totalMillimes }).toEqual({ ...row, quoted: row.amount });

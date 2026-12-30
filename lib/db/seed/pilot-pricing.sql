@@ -10,10 +10,12 @@
 -- `pilot_cities` setting opens them for booking (docs/runbooks/go-live.md). Each zone covers
 -- its own governorate (`zones.governorates`, #490, by the exact names TUNISIA_GOVERNORATES
 -- uses: `Manouba`, not `La Manouba`), so a recipient typed in another governorate is refused.
--- Grid (ADR 0025 §4, accepted starting grid, up to 2 kg): same governorate small 7.000 /
--- medium 9.000 / large 12.000 TND; another governorate of Grand Tunis +1.000 TND.
--- Weight brackets are added once #466 is on main. Must equal
--- artifacts/api-server/test/fixtures/pilot-price-sheet.csv (checked by a test).
+-- Grid (ADR 0025 §4, the accepted starting grid): size base for a parcel up to 2 kg, same
+-- governorate small 7.000 / medium 9.000 / large 12.000 TND; another governorate of Grand
+-- Tunis +1.000 TND; weight surcharge w2 (up to 2 kg) +0, w5 (2–5 kg) +1.000, w10 (5–10 kg)
+-- +3.000, w20 (10–20 kg) +6.000 TND. 4 × 4 zones × 3 sizes × 4 brackets = 192 cells.
+-- Must equal artifacts/api-server/test/fixtures/pilot-price-sheet.csv, which lists every
+-- cell (checked by a test), so the formula below and the reviewed sheet can't drift.
 
 insert into zones (code, name_fr, name_ar, name_en, sort_order, governorates) values
   ('tunis', 'Tunis', 'تونس', 'Tunis', 10, '{Tunis}'),
@@ -29,59 +31,14 @@ select 'Pilot Grand Tunis 2026-12', 'draft', 'seed #142'
  where not exists (select 1 from price_tables where name = 'Pilot Grand Tunis 2026-12');
 
 -- Prices are written only while the table is still a draft.
-insert into prices (price_table_id, from_zone_id, to_zone_id, size, amount_millimes)
-select t.id, f.id, d.id, g.size, g.amount
-  from (values
-    ('tunis', 'tunis', 'small', 7000),
-    ('tunis', 'tunis', 'medium', 9000),
-    ('tunis', 'tunis', 'large', 12000),
-    ('tunis', 'ariana', 'small', 8000),
-    ('tunis', 'ariana', 'medium', 10000),
-    ('tunis', 'ariana', 'large', 13000),
-    ('tunis', 'ben-arous', 'small', 8000),
-    ('tunis', 'ben-arous', 'medium', 10000),
-    ('tunis', 'ben-arous', 'large', 13000),
-    ('tunis', 'manouba', 'small', 8000),
-    ('tunis', 'manouba', 'medium', 10000),
-    ('tunis', 'manouba', 'large', 13000),
-    ('ariana', 'tunis', 'small', 8000),
-    ('ariana', 'tunis', 'medium', 10000),
-    ('ariana', 'tunis', 'large', 13000),
-    ('ariana', 'ariana', 'small', 7000),
-    ('ariana', 'ariana', 'medium', 9000),
-    ('ariana', 'ariana', 'large', 12000),
-    ('ariana', 'ben-arous', 'small', 8000),
-    ('ariana', 'ben-arous', 'medium', 10000),
-    ('ariana', 'ben-arous', 'large', 13000),
-    ('ariana', 'manouba', 'small', 8000),
-    ('ariana', 'manouba', 'medium', 10000),
-    ('ariana', 'manouba', 'large', 13000),
-    ('ben-arous', 'tunis', 'small', 8000),
-    ('ben-arous', 'tunis', 'medium', 10000),
-    ('ben-arous', 'tunis', 'large', 13000),
-    ('ben-arous', 'ariana', 'small', 8000),
-    ('ben-arous', 'ariana', 'medium', 10000),
-    ('ben-arous', 'ariana', 'large', 13000),
-    ('ben-arous', 'ben-arous', 'small', 7000),
-    ('ben-arous', 'ben-arous', 'medium', 9000),
-    ('ben-arous', 'ben-arous', 'large', 12000),
-    ('ben-arous', 'manouba', 'small', 8000),
-    ('ben-arous', 'manouba', 'medium', 10000),
-    ('ben-arous', 'manouba', 'large', 13000),
-    ('manouba', 'tunis', 'small', 8000),
-    ('manouba', 'tunis', 'medium', 10000),
-    ('manouba', 'tunis', 'large', 13000),
-    ('manouba', 'ariana', 'small', 8000),
-    ('manouba', 'ariana', 'medium', 10000),
-    ('manouba', 'ariana', 'large', 13000),
-    ('manouba', 'ben-arous', 'small', 8000),
-    ('manouba', 'ben-arous', 'medium', 10000),
-    ('manouba', 'ben-arous', 'large', 13000),
-    ('manouba', 'manouba', 'small', 7000),
-    ('manouba', 'manouba', 'medium', 9000),
-    ('manouba', 'manouba', 'large', 12000)
-  ) as g (from_code, to_code, size, amount)
-  join zones f on f.code = g.from_code
-  join zones d on d.code = g.to_code
+insert into prices (price_table_id, from_zone_id, to_zone_id, size, weight_bracket, amount_millimes)
+select t.id, f.id, d.id, g.size, w.bracket,
+       g.base + case when f.code = d.code then 0 else 1000 end + w.surcharge
+  from zones f
+  cross join zones d
+  cross join (values ('small', 7000), ('medium', 9000), ('large', 12000)) as g (size, base)
+  cross join (values ('w2', 0), ('w5', 1000), ('w10', 3000), ('w20', 6000)) as w (bracket, surcharge)
   cross join (select id from price_tables where name = 'Pilot Grand Tunis 2026-12' and status = 'draft') t
-on conflict (price_table_id, from_zone_id, to_zone_id, size) do update set amount_millimes = excluded.amount_millimes;
+ where f.code in ('tunis', 'ariana', 'ben-arous', 'manouba')
+   and d.code in ('tunis', 'ariana', 'ben-arous', 'manouba')
+on conflict (price_table_id, from_zone_id, to_zone_id, size, weight_bracket) do update set amount_millimes = excluded.amount_millimes;
