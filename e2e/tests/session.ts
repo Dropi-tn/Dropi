@@ -39,7 +39,8 @@ export async function signIn(page: Page, lang: Lang): Promise<string> {
   await page.locator("form button[type=submit]").click();
   await expect(page.locator("#code")).toBeVisible();
   await page.locator("#code").fill(await smsCode(`+216${national}`)); // six digits submit by themselves
-  await expect(page.getByRole("button", { name: catalogs[lang]["app.signOut"] })).toBeVisible();
+  // The signed-in home: a new account has no name yet, so the neutral greeting.
+  await expect(page.getByRole("heading", { level: 1, name: catalogs[lang]["app.dashboard.greeting"] })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
   return `+216${national}`;
 }

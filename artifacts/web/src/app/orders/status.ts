@@ -25,3 +25,8 @@ const STATUS: Record<OrderStatus, { id: MessageId; tone: StatusTone }> = {
 export const statusMessage = (status: OrderStatus): MessageId => STATUS[status].id;
 export const statusTone = (status: OrderStatus): StatusTone => STATUS[status].tone;
 export const isFinal = (status: OrderStatus): boolean => FINAL_STATUSES.includes(status);
+
+/** Orders still moving (not final), in the given order (the API lists newest first), at most `limit`. */
+export function activeOrders<O extends { status: OrderStatus }>(orders: readonly O[], limit = 3): O[] {
+  return orders.filter((o) => !isFinal(o.status)).slice(0, Math.max(0, limit));
+}
