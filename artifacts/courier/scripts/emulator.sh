@@ -254,7 +254,7 @@ link() {
     mkdir -p "$state/bin"
     cat >"$state/bin/psql" <<EOS
 #!/usr/bin/env bash
-url="\${1/localhost:55432/localhost:5432}"; shift
+url="\$(sed -E 's#@(localhost|127\.0\.0\.1):[0-9]+/#@localhost:5432/#' <<<"\$1")"; shift # any host port (#584)
 exec docker exec -i "$PG_CONTAINER" psql "\$url" "\$@"
 EOS
     chmod +x "$state/bin/psql"
