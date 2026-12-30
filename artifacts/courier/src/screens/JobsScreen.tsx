@@ -254,7 +254,6 @@ function JobCard({ job, cash, onOpen }: { job: ShownJob; cash: boolean; onOpen: 
       })
     : null;
   const amountText = amount ? i18n._(AMOUNT_LINE[amount.at], { amount: money(amount.millimes) }) : null;
-  const done = step === null && !next;
   return (
     <Card
       onPress={onOpen}
