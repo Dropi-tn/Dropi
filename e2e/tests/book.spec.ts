@@ -308,6 +308,9 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await confirm.dblclick();
   await expect(page).toHaveURL(new RegExp(`/app/orders/${ORDER_ID}\\?booked=1$`));
   await expect(page.getByText(t("book.done.title"))).toBeVisible();
+  // The "what happens next" card (#544) says what to do before the courier comes.
+  await expect(page.getByText(t("next.booked.title"))).toBeVisible();
+  await expect(page.getByText(t("next.pickup.share"))).toBeVisible();
   expect(posted).toHaveLength(1);
   expect(posted[0].key).toMatch(/^[0-9a-f-]{36}$/);
   expect(posted[0].body).toMatchObject({

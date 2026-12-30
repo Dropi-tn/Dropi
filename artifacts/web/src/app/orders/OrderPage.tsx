@@ -8,7 +8,7 @@ import {
   type OrderEvent,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
-import { Alert, buttonClass, Loading, PageTitle } from "@workspace/ui";
+import { Alert, buttonClass, cardClass, Loading, PageTitle } from "@workspace/ui";
 import { Link, Redirect, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useT } from "../../shared/i18n";
@@ -19,7 +19,7 @@ import { formatPhone } from "../phone";
 import { OrderActions } from "./OrderActions";
 import { ShareWithRecipient } from "./ShareWithRecipient";
 import { useRouteLabel, useSlotRange } from "./list";
-import { isFinal, POLL_MS, statusMessage } from "./status";
+import { isFinal, nextStep, POLL_MS, statusMessage } from "./status";
 import { StatusChip } from "./StatusChip";
 
 /** One order and its timeline. Refreshes every 30 s while visible, until a final status. */
@@ -66,16 +66,31 @@ export function OrderPage({ id }: { id: string }) {
   return <OrderDetail order={order.data} events={events.data?.items} eventsFailed={events.isError} back={back} />;
 }
 
-/** Shown once, right after booking (#151): the code and what happens next. */
-function BookedNotice() {
+/**
+ * What happens next and what the sender has to do (#544), at every status. Right after
+ * booking (#151, `?booked=1`) its title says the booking went through.
+ */
+function NextStepCard({ order }: { order: Order }) {
   const t = useT();
-  const booked = new URLSearchParams(useSearch()).get("booked") === "1";
-  if (!booked) return null;
+  const { lang } = useLang();
+  const slotRange = useSlotRange();
+  const justBooked = new URLSearchParams(useSearch()).get("booked") === "1" && order.status === "booked";
+  const step = nextStep(order);
   return (
-    <Alert tone="status">
-      <span className="block font-bold">{t("book.done.title")}</span>
-      <span className="block">{t("book.done.next")}</span>
-    </Alert>
+    <section aria-labelledby="next-step" className={cardClass(false, "space-y-2 border-s-4 border-s-green")}>
+      <h2 id="next-step" className="text-lg font-bold">
+        {justBooked ? t("book.done.title") : t(step.title, step.titleValues)}
+      </h2>
+      {justBooked && <p className="font-bold">{t(step.title)}</p>}
+      {step.lines.map((line) => (
+        <p key={line.id}>
+          {t(line.id, {
+            ...(line.amountMillimes !== undefined && { amount: ltr(formatMillimes(line.amountMillimes, lang)) }),
+            ...(line.withSlot && order.slot && { slot: slotRange(order.slot) }),
+          })}
+        </p>
+      ))}
+    </section>
   );
 }
 
@@ -96,7 +111,6 @@ function OrderDetail({
   const slotRange = useSlotRange();
   return (
     <section className="space-y-6">
-      {order.status !== "cancelled" && <BookedNotice />}
       {back}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>
@@ -108,6 +122,8 @@ function OrderDetail({
       </div>
       <p className="font-bold">{useRouteLabel(order)}</p>
       {!isFinal(order.status) && <p className="text-sm text-muted">{t("ordersRefreshing")}</p>}
+
+      <NextStepCard order={order} />
 
       <dl className="space-y-3 rounded-xl border border-line bg-white p-4">
         {order.slot && <Row label={t("orderSlot")}>{slotRange(order.slot)}</Row>}
