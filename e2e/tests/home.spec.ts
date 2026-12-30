@@ -1,11 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, setBookingFlag, test } from "./fixtures";
-import { catalogs, signIn } from "./session";
+import { catalogs, completeSetup, message, SETUP_NAME, signIn } from "./session";
+import { E2E_ZONES, hasDatabase, seedZones } from "./staff";
 
 // The signed-in home (customer dashboard): the "send a parcel" card first, the orders
 // still in progress (none here: the orders API is stubbed empty), shortcuts, and the
 // app navigation: a bottom tab bar on phones, a header nav from `md:`, with the current
 // page marked. The booking flow hides the tab bar so its own button stays in reach.
+// A new account first sets up its name and pickup address (#562); signIn() completes it.
 
 test("home: send card, empty state, navigation with the current page marked", async ({
   page,
@@ -59,4 +61,51 @@ test("home: closed state while booking is off, no booking or orders links", asyn
   await expect(page.locator('a[href="/app/orders"]')).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: m("nav.label") })).toHaveCount(0);
   await expect(page.getByRole("link", { name: m("account.title") })).toBeVisible();
+});
+
+test("home: a new account sets up its name and pickup address once, and booking starts from it (#562)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  test.skip(!hasDatabase, "needs DATABASE_URL to seed the E2E zones");
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  const axeClean = async (name: string) => {
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    await testInfo.attach(`axe-${name}-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
+    expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+  };
+  seedZones();
+  await setBookingFlag(page, true);
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await signIn(page, lang, { setup: "stay" });
+
+  // Step 1 of 2, the name; nothing else to do from here (no "send" card yet).
+  await expect(page.getByText(message(lang, "app.setup.step", { n: 1, total: 2 }))).toBeVisible();
+  await expect(page.getByRole("link", { name: m("book.cta") })).toHaveCount(0);
+  await axeClean("setup-name");
+  await page.getByLabel(m("account.nameLabel")).fill(SETUP_NAME);
+  await page.getByRole("button", { name: m("account.nameSave") }).click();
+
+  // Step 2 of 2, the pickup address, with no Cancel: the courier needs it.
+  await expect(page.getByRole("heading", { level: 2, name: m("setup.addressTitle") })).toBeVisible();
+  await expect(page.getByText(message(lang, "app.setup.step", { n: 2, total: 2 }))).toBeVisible();
+  await expect(page.getByRole("button", { name: m("addressCancel") })).toHaveCount(0);
+  await axeClean("setup-address");
+  await completeSetup(page, lang, { zone: E2E_ZONES[0].code });
+
+  // The home, greeting by name; a reload doesn't bring the setup back.
+  const greeting = page.getByRole("heading", {
+    level: 1,
+    name: message(lang, "app.dashboard.greetingName", { name: SETUP_NAME.split(" ")[0] }),
+  });
+  await expect(greeting).toBeVisible();
+  await page.reload();
+  await expect(greeting).toBeVisible();
+
+  // The booking starts from that address, already chosen.
+  await page.getByRole("link", { name: m("book.cta") }).click();
+  await expect(page.locator('input[name="from"]')).toHaveCount(1);
+  await expect(page.locator('input[name="from"]')).toBeChecked();
+  await expect(page.getByText(m("book.needName"))).toHaveCount(0);
 });

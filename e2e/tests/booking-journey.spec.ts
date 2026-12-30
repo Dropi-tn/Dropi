@@ -46,8 +46,7 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await page.goto("/app");
   await cta.click();
   const next = page.getByRole("button", { name: t("book.next") });
-  await page.getByLabel(t("account.nameLabel")).fill("Moi E2E");
-  await page.getByRole("button", { name: t("account.nameSave") }).click();
+  // The name was given in the profile setup at sign-in (#562): the booking doesn't ask again.
   await expect(page.getByText(t("book.needName"))).toHaveCount(0);
 
   // My own address (the only one of this user).
@@ -120,9 +119,10 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   )?.match(/DRP-[A-Z0-9]+/)?.[0];
   expect(code).toBeTruthy();
 
-  // The typed recipient was not saved: my addresses still hold only my own (#463).
+  // The typed recipient was not saved: my addresses still hold only my own two (#463), the
+  // profile setup's (#562) and the one added above.
   await page.goto("/app/addresses");
-  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("listitem")).toHaveCount(2);
   await expect(page.getByText("Sahloul")).toHaveCount(0);
 
   // My orders lists it.
