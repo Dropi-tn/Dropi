@@ -46,8 +46,15 @@ export function formatDateTime(
     timeZone: "Africa/Tunis",
     hourCycle: "h23",
     ...options,
-  }).format(date);
+  })
+    .format(date)
+    .replace(BIDI_MARKS, "");
 }
+
+// Arabic numeric dates come with right-to-left marks after the day and the month
+// ("29\u200f/12\u200f/2026"). Callers wrap dates in ltr(), where those marks reverse the
+// pieces ("/2026/12/ 29"), so they are removed (#558). Text direction comes from the page.
+const BIDI_MARKS = /[\u200e\u200f]/g;
 
 /** Wraps text in a left-to-right isolate so numbers, codes and emails keep their order inside Arabic text. */
 export const ltr = (text: string): string => `⁦${text}⁩`;

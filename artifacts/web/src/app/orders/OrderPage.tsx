@@ -18,7 +18,7 @@ import { errorMessageId, WEIGHT_LABEL } from "../messages";
 import { formatPhone } from "../phone";
 import { OrderActions } from "./OrderActions";
 import { ShareWithRecipient } from "./ShareWithRecipient";
-import { useRouteLabel, useSlotRange } from "./OrdersPage";
+import { useRouteLabel, useSlotRange } from "./list";
 import { isFinal, POLL_MS, statusMessage } from "./status";
 import { StatusChip } from "./StatusChip";
 

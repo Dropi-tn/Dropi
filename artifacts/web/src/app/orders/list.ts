@@ -1,0 +1,52 @@
+import { infiniteQueryOptions } from "@tanstack/react-query";
+import { listOrders, type Order } from "@workspace/api-client-react";
+import { formatDateTime, ltr } from "@workspace/i18n";
+import { useLang, useT } from "../../shared/i18n";
+import { governorateMessage } from "../addresses/governorates";
+import { POLL_MS } from "./status";
+
+// The customer's order list (#152), shared by My orders and the home dashboard: one
+// query key, so both read the same cache and a booking refreshes both. Kept out of
+// OrdersPage.tsx so the home screen does not pull the orders chunk into the main bundle.
+
+const PAGE_SIZE = 20;
+export const ORDERS_QUERY_KEY = ["orders", "list", PAGE_SIZE] as const;
+
+/** Newest first, 20 a page, refreshed every 30 s while the tab is visible. */
+export const ordersListQuery = () =>
+  infiniteQueryOptions({
+    queryKey: ORDERS_QUERY_KEY,
+    queryFn: ({ pageParam }) => listOrders({ limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchInterval: POLL_MS,
+    refetchIntervalInBackground: false,
+  });
+
+/** "Tunis → Sousse", with the governorates in the user's language. */
+export function useRouteLabel(order: Order): string {
+  const t = useT();
+  const { lang } = useLang();
+  const name = (g: string) => {
+    const id = governorateMessage(g);
+    return id ? t(id) : g;
+  };
+  return t("orderRoute", {
+    from: name(order.pickup.governorate),
+    to: name(order.delivery.governorate),
+    arrow: lang === "ar" ? "←" : "→",
+  });
+}
+
+/** "Monday 14 December 2026, 10:00 – 12:00", in Tunis time and the user's language. */
+export function useSlotRange() {
+  const t = useT();
+  const { lang } = useLang();
+  const when = (iso: string, options: Intl.DateTimeFormatOptions) => ltr(formatDateTime(new Date(iso), lang, options));
+  return (slot: { startsAt: string; endsAt: string }) =>
+    t("orderSlotRange", {
+      date: when(slot.startsAt, { dateStyle: "full" }),
+      start: when(slot.startsAt, { timeStyle: "short" }),
+      end: when(slot.endsAt, { timeStyle: "short" }),
+    });
+}

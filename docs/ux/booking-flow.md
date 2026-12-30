@@ -32,7 +32,7 @@ Arabic copy follows the [glossary](../i18n-glossary.md): Derja for UI text; term
 | `booking` flag off (`/v1/config`) or 503 `booking_disabled` | **Closed state:** "La réservation ouvre bientôt" with a link to the waitlist; no form |
 | No saved address | Step 1 asks to add one first (`app.book.needAddress`); the form opens in place (#491), and the new address is saved and selected |
 
-The entry point is the **"Envoyer un colis"** button on the home screen; it opens `/app/book/addresses`. Each step has its own wouter route, `/app/book/<step>` with the step ids above (#502), so the browser and Android back buttons go to the previous step with everything chosen and typed kept; *Retour* does the same.
+The entry point is the **"Envoyer un colis"** card at the top of the home screen (also *Envoyer* in the app navigation); it opens `/app/book/addresses`. Each step has its own wouter route, `/app/book/<step>` with the step ids above (#502), so the browser and Android back buttons go to the previous step with everything chosen and typed kept; *Retour* does the same.
 - A reload, or a link to a later step, lands on the first step whose data is missing.
 - The draft lives in memory only. It holds the recipient's name, phone and address, so it is **never** written to the URL, to browser storage or to analytics, and it is gone after a reload (keeping it is out of scope).
 

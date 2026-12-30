@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { openConsolePage } from "./console";
 import { message, signIn, uidOf } from "./session";
 import { grantRole, hasDatabase } from "./staff";
 
@@ -95,7 +96,7 @@ test("slots: generate, read a day, change capacity, close a slot", async ({ page
   grantRole(await uidOf(phone), "ops");
 
   await page.goto("/ops/orders");
-  await page.getByRole("link", { name: m("navSlots") }).click();
+  await openConsolePage(page, lang, "navSlots");
   await expect(page).toHaveURL(/\/ops\/slots/);
   await expect(page.getByRole("heading", { level: 1, name: m("slots.title") })).toBeVisible();
   const table = page.getByRole("table");

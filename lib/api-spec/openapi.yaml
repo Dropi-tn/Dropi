@@ -5198,7 +5198,7 @@ components:
     CourierJob:
       type: object
       additionalProperties: false
-      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, deliveryAttempts, maxDeliveryAttempts, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt, collectAtReturnMillimes]
+      required: [id, publicCode, status, version, pickup, delivery, slot, size, weightBracket, codMillimes, needsDeliveryCode, deliveryAttempts, maxDeliveryAttempts, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt, collectAtReturnMillimes]
       properties:
         id:
           type: string
@@ -5220,6 +5220,8 @@ components:
             - type: "null"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         codMillimes:
           type: integer
           deprecated: true
