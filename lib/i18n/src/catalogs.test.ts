@@ -72,6 +72,12 @@ describe("formatting", () => {
     }
   });
 
+  it("puts no bidi marks in dates, which would scramble them inside ltr() (#558)", () => {
+    const text = formatDateTime(new Date("2026-12-29T09:00:00Z"), "ar", { dateStyle: "medium" });
+    expect(text).toBe("29/12/2026");
+    for (const lang of LANGS) expect(formatDateTime(new Date("2026-12-29T09:00:00Z"), lang), lang).not.toMatch(/[\u200e\u200f]/);
+  });
+
   it("direction and helpers", () => {
     expect(dirOf("ar")).toBe("rtl");
     expect(dirOf("fr")).toBe("ltr");
