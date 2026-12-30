@@ -3,7 +3,7 @@ import {
   useListOpsCourierApplications,
   type CourierApplicationStatus,
 } from "@workspace/api-client-react";
-import { formatDateTime, ltr } from "@workspace/i18n";
+import { formatDateTime, isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, SegmentedTabs } from "@workspace/ui";
 import { Link, useLocation, useSearch } from "wouter";
 import { useLang, useOpsT } from "../../shared/i18n";
@@ -84,7 +84,7 @@ export default function CourierApplicationsPage() {
                   return (
                     <tr key={a.id} className="border-t border-line align-middle">
                       <th scope="row" className="px-4 py-3 text-start font-bold">
-                        {a.nameMasked}
+                        {isolate(a.nameMasked)}
                         <span className="block font-normal whitespace-nowrap text-muted">{ltr(a.phoneMasked)}</span>
                       </th>
                       <td className="px-4 py-3">{t(`couriers.vehicles.${a.vehicle}`)}</td>
