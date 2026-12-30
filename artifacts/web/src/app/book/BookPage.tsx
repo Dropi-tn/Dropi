@@ -31,7 +31,7 @@ import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
 import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, WEIGHT_LABEL, type MessageId } from "../messages";
-import { ORDERS_QUERY_KEY } from "../orders/OrdersPage";
+import { ORDERS_QUERY_KEY } from "../orders/list";
 import { PrivacyLink } from "../components/PrivacyLink";
 import {
   allSizesNotServedMessage,

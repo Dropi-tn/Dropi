@@ -68,6 +68,7 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
       {/* The address book is behind `booking` (#138), like the link on the home page. */}
       {booking && <AddressesSection />}
       <ExportSection />
+      <SignOutSection />
       <DeleteSection onClosed={onClosed} />
       <p>
         <PrivacyLink />
@@ -148,6 +149,20 @@ function LanguageSection({ saved }: { saved: Lang | null }) {
       </p>
       {save.isError && <Alert>{t(errorMessageId(apiReason(save.error)))}</Alert>}
     </fieldset>
+  );
+}
+
+/** Signing out of this device (moved here from the home screen). */
+function SignOutSection() {
+  const t = useT();
+  const { signOut } = useAuth();
+  return (
+    <div className={box}>
+      <p className="text-sm text-muted">{t("account.signOutHint")}</p>
+      <button type="button" onClick={() => void signOut()} className={buttonClass("secondary", "sm:w-auto")}>
+        {t("signOut")}
+      </button>
+    </div>
   );
 }
 

@@ -20,7 +20,7 @@ import { createKeyRing, tunisDays } from "../book/logic";
 import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, type MessageId } from "../messages";
 import { orderChanges, slotRefusal } from "./changes";
-import { ORDERS_QUERY_KEY, useSlotRange } from "./OrdersPage";
+import { ORDERS_QUERY_KEY, useSlotRange } from "./list";
 
 const SLOTS_QUERY_KEY = [getListSlotsQueryKey()[0]]; // every zone and day
 

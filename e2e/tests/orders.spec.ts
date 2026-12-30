@@ -92,7 +92,10 @@ test("my orders: list, timeline, polling only while visible", async ({ page, lan
   const m = (id: string) => catalogs[lang][`app.${id}`];
   const calls = await stubOrders(page);
   await signIn(page, lang);
-  await expect(page.locator('a[href="/app/orders"]')).toBeVisible(); // on Home once booking is open
+  // On Home once booking is open: the order still moving, not the delivered one (#152).
+  const active = page.getByRole("list", { name: m("dashboard.activeTitle") });
+  await expect(active.getByRole("listitem")).toHaveCount(1);
+  await expect(active.getByRole("listitem").filter({ hasText: "DRP-7K2M9Q" })).toContainText(m("orderStatusInTransit"));
 
   // Fake clock from here: a reload runs the app under it.
   await page.clock.install();

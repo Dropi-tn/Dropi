@@ -1,0 +1,62 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, setBookingFlag, test } from "./fixtures";
+import { catalogs, signIn } from "./session";
+
+// The signed-in home (customer dashboard): the "send a parcel" card first, the orders
+// still in progress (none here: the orders API is stubbed empty), shortcuts, and the
+// app navigation: a bottom tab bar on phones, a header nav from `md:`, with the current
+// page marked. The booking flow hides the tab bar so its own button stays in reach.
+
+test("home: send card, empty state, navigation with the current page marked", async ({
+  page,
+  lang,
+  isMobile,
+  pageErrors: _,
+}, testInfo) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await setBookingFlag(page, true);
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await signIn(page, lang);
+
+  const hero = page.getByRole("link", { name: m("book.cta") });
+  await expect(hero).toBeVisible();
+  await expect(hero).toHaveAttribute("href", "/app/book/addresses");
+  await expect(page.getByText(m("dashboard.noOrdersTitle"))).toBeVisible();
+  await expect(page.getByRole("link", { name: m("dashboard.firstOrderCta") })).toBeVisible();
+  await expect(page.getByRole("button", { name: m("signOut") })).toHaveCount(0); // on the account page now
+
+  // One navigation is visible at a time: the tab bar on phones, the header nav otherwise.
+  const nav = page.getByRole("navigation", { name: m("nav.label") });
+  await expect(nav).toHaveCount(1);
+  if (isMobile) {
+    const box = await nav.boundingBox();
+    const viewport = page.viewportSize();
+    expect(box && viewport && Math.round(box.y + box.height)).toBe(viewport?.height); // fixed at the bottom
+  }
+  await expect(nav.getByRole("link", { name: m("nav.home") })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: m("nav.orders") })).not.toHaveAttribute("aria-current", "page");
+
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await testInfo.attach(`axe-home-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
+  expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  await nav.getByRole("link", { name: m("nav.orders") }).click();
+  await expect(page).toHaveURL(/\/app\/orders$/);
+  await expect(nav.getByRole("link", { name: m("nav.orders") })).toHaveAttribute("aria-current", "page");
+
+  // Inside the booking flow, phones get no tab bar.
+  await page.goto("/app/book/addresses");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  if (isMobile) await expect(nav).toHaveCount(0);
+});
+
+test("home: closed state while booking is off, no booking or orders links", async ({ page, lang, pageErrors: _ }) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await setBookingFlag(page, false);
+  await signIn(page, lang);
+  await expect(page.getByText(m("comingSoon"))).toBeVisible();
+  await expect(page.getByRole("link", { name: m("book.cta") })).toHaveCount(0);
+  await expect(page.locator('a[href="/app/orders"]')).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: m("nav.label") })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: m("account.title") })).toBeVisible();
+});

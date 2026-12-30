@@ -1,11 +1,13 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import { Link, Route, Router, Switch } from "wouter";
+import { Link, Route, Router, Switch, useLocation } from "wouter";
 import { createQueryClient } from "../shared/api";
-import { AuthProvider } from "../shared/auth";
+import { AuthProvider, useAuth } from "../shared/auth";
+import { useClientConfig } from "../shared/config";
 import { LANGS, LangProvider, useLang, useT } from "../shared/i18n";
-import { Loading } from "@workspace/ui";
+import { cx, HomeIcon, ListIcon, Loading, ParcelIcon, UserIcon } from "@workspace/ui";
 import { SupportContact } from "./components/SupportContact";
+import type { MessageId } from "./messages";
 import { HomePage } from "./pages/Home";
 import { SignInPage } from "./pages/SignIn";
 import { VerifyPhonePage } from "./pages/VerifyPhone";
@@ -71,15 +73,37 @@ export function App() {
 
 const LANG_NAMES = { fr: "FR", en: "EN", ar: "عربي" } as const;
 
+// The signed-in destinations: a bottom tab bar on phones, a compact header nav from `md:`.
+const NAV: ReadonlyArray<{ href: string; label: MessageId; Icon: typeof HomeIcon; active: (path: string) => boolean }> = [
+  { href: "/", label: "nav.home", Icon: HomeIcon, active: (path) => path === "/" },
+  { href: "/book/addresses", label: "nav.send", Icon: ParcelIcon, active: (path) => path.startsWith("/book") },
+  { href: "/orders", label: "nav.orders", Icon: ListIcon, active: (path) => path.startsWith("/orders") },
+  { href: "/account", label: "nav.account", Icon: UserIcon, active: (path) => path.startsWith("/account") },
+];
+
+/** Signed in with a verified phone, and booking open: the screens the navigation links to exist. */
+function useShowNav(): boolean {
+  const { user } = useAuth();
+  const config = useClientConfig();
+  return Boolean(user?.phoneNumber) && config?.booking === true;
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const t = useT();
   const { lang, setLang } = useLang();
+  const [path] = useLocation();
+  const showNav = useShowNav();
+  // The booking flow keeps its own bottom button in thumb reach: no tab bar there.
+  const showTabBar = showNav && !path.startsWith("/book");
+  // Lists read better wider on tablets and desktops; forms keep a reading width.
+  const wide = path === "/" || path.startsWith("/orders");
+  const width = cx("mx-auto w-full max-w-md", wide && "md:max-w-2xl");
   return (
     <>
       <a href="#main" className="absolute -top-16 start-3 z-50 bg-lime px-4 py-3 focus:top-3">
         {t("skip")}
       </a>
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-paper/95 px-5 backdrop-blur">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper/95 px-5 backdrop-blur">
         <a
           href="/"
           aria-label={t("home")}
@@ -93,7 +117,22 @@ function Shell({ children }: { children: ReactNode }) {
           </span>
           dropi
         </a>
-        <div role="group" aria-label={t("langLabel")} className="flex gap-1 rounded-full border border-line p-1">
+        {showNav && (
+          <nav aria-label={t("nav.label")} className="ms-4 hidden items-center gap-1 md:flex">
+            {NAV.map(({ href, label, Icon, active }) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active(path) ? "page" : undefined}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-muted no-underline transition hover:text-ink aria-[current=page]:bg-paper-deep aria-[current=page]:text-green"
+              >
+                <Icon className="size-5" />
+                {t(label)}
+              </Link>
+            ))}
+          </nav>
+        )}
+        <div role="group" aria-label={t("langLabel")} className="ms-auto flex gap-1 rounded-full border border-line p-1">
           {LANGS.map((code) => (
             <button
               key={code}
@@ -107,14 +146,48 @@ function Shell({ children }: { children: ReactNode }) {
           ))}
         </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-md px-5 py-10">
+      <main id="main" className={cx(width, "px-5 py-8 md:py-10")}>
         {children}
       </main>
       {/* On every screen, errors included (#167); empty until support_phone is set. */}
-      <footer className="mx-auto w-full max-w-md border-t border-line px-5 py-6">
+      <footer className={cx(width, "border-t border-line px-5 py-6")}>
         <SupportContact />
       </footer>
+      {showTabBar && (
+        <>
+          {/* Room for the fixed tab bar, so it never covers the end of the page. */}
+          <div aria-hidden="true" className="h-[calc(4.5rem+env(safe-area-inset-bottom))] md:hidden" />
+          <TabBar path={path} />
+        </>
+      )}
     </>
+  );
+}
+
+/** Phones only: the four destinations within thumb reach, above the home indicator. */
+function TabBar({ path }: { path: string }) {
+  const t = useT();
+  return (
+    <nav
+      aria-label={t("nav.label")}
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+    >
+      <div className="mx-auto grid max-w-md grid-cols-4">
+        {NAV.map(({ href, label, Icon, active }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active(path) ? "page" : undefined}
+            className="group flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-xs font-bold text-muted no-underline aria-[current=page]:text-green"
+          >
+            <span className="grid h-7 w-12 place-items-center rounded-full transition group-aria-[current=page]:bg-lime">
+              <Icon className="size-5" />
+            </span>
+            {t(label)}
+          </Link>
+        ))}
+      </div>
+    </nav>
   );
 }
 

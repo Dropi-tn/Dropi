@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { getGetMeQueryKey, useGetMe, useProvisionMe } from "@workspace/api-client-react";
 import { useEffect } from "react";
 import { Link, Redirect, useLocation } from "wouter";
@@ -10,7 +10,29 @@ import { useLang, useT } from "../../shared/i18n";
 import { errorMessageId } from "../messages";
 import { END_SESSION } from "../finish-sign-in";
 import { formatPhone, ltr } from "../phone";
-import { buttonClass, Loading, Notice, PageTitle } from "@workspace/ui";
+import {
+  Alert,
+  ArrowIcon,
+  buttonClass,
+  cardClass,
+  CheckIcon,
+  ChevronIcon,
+  EmptyState,
+  ListIcon,
+  Loading,
+  MapPinIcon,
+  Notice,
+  PageTitle,
+  ParcelIcon,
+  ShieldIcon,
+  Skeleton,
+  TruckIcon,
+  UserIcon,
+} from "@workspace/ui";
+import { firstName } from "../account/name";
+import { ordersListQuery } from "../orders/list";
+import { OrderCard } from "../orders/OrderCard";
+import { activeOrders } from "../orders/status";
 
 export function HomePage() {
   const t = useT();
@@ -62,37 +84,25 @@ function SignedIn() {
 
   if (me.data) {
     const phone = me.data.phoneE164;
+    const name = firstName(me.data.name);
+    const booking = config?.booking === true;
     return (
-      <section className="space-y-6">
-        <PageTitle>{t("welcomeTitle")}</PageTitle>
-        {phone && <p>{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>}
-        {config?.booking && (
+      <div className="space-y-8">
+        <header className="space-y-1">
+          <PageTitle>{name ? t("dashboard.greetingName", { name }) : t("dashboard.greeting")}</PageTitle>
+          {phone && <p className="text-muted">{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>}
+        </header>
+        {booking ? (
           <>
-            <Link href="/book/addresses" className={buttonClass("primary", "no-underline")}>
-              {t("book.cta")}
-            </Link>
-            <Link href="/orders" className={buttonClass("secondary", "no-underline")}>
-              {t("orders")}
-            </Link>
-            <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
-              {t("addresses")}
-            </Link>
+            <SendHero />
+            <ActiveOrders />
           </>
+        ) : (
+          <Notice>{t("comingSoon")}</Notice>
         )}
-        {canOpenOpsConsole(me.data) && (
-          // Another entry (ADR 0013): a full page load, not a client-side route.
-          <a href="/ops/" className={buttonClass("primary", "no-underline")}>
-            {t("opsConsole")}
-          </a>
-        )}
-        <Notice>{t("comingSoon")}</Notice>
-        <Link href="/account" className={buttonClass("secondary", "no-underline")}>
-          {t("account.title")}
-        </Link>
-        <button type="button" onClick={() => void signOut()} className={buttonClass("secondary")}>
-          {t("signOut")}
-        </button>
-      </section>
+        <Shortcuts booking={booking} />
+        {canOpenOpsConsole(me.data) && <OpsConsoleCard />}
+      </div>
     );
   }
 
@@ -115,4 +125,138 @@ function SignedIn() {
     );
   }
   return <Loading>{t("loading")}</Loading>;
+}
+
+/** The main action: send a parcel (the booking flow's first step). */
+function SendHero() {
+  const t = useT();
+  return (
+    <Link
+      href="/book/addresses"
+      className="group flex items-center gap-4 rounded-3xl bg-green p-5 text-paper no-underline shadow-sm transition hover:bg-green-dark sm:p-6"
+    >
+      <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-lime text-green-dark">
+        <ParcelIcon className="size-8" />
+      </span>
+      <span className="min-w-0 flex-1 space-y-1">
+        <span className="block text-xl font-bold sm:text-2xl">{t("book.cta")}</span>
+        <span className="block text-sm text-paper/85">{t("dashboard.sendHint")}</span>
+      </span>
+      <ArrowIcon className="size-6 transition group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
+    </Link>
+  );
+}
+
+/** Up to three orders still moving, from the same list (and cache) as My orders. */
+function ActiveOrders() {
+  const t = useT();
+  const list = useInfiniteQuery(ordersListQuery());
+  const orders = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const active = activeOrders(orders, 3);
+  return (
+    <section aria-labelledby="home-active" className="space-y-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="home-active" className="text-lg font-bold">
+          {t("dashboard.activeTitle")}
+        </h2>
+        {orders.length > 0 && (
+          <Link href="/orders" className={buttonClass("link", "inline-flex min-h-11 items-center text-sm")}>
+            {t("dashboard.seeAll")}
+          </Link>
+        )}
+      </div>
+      {list.isPending ? (
+        <div aria-busy="true" className="space-y-3">
+          <span className="sr-only">{t("loading")}</span>
+          {[0, 1].map((i) => (
+            <div key={i} className={cardClass(false, "space-y-3 p-4")}>
+              <div className="flex justify-between gap-3">
+                <Skeleton className="h-5 w-28" />
+                <Skeleton className="h-6 w-20 rounded-full" />
+              </div>
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+          ))}
+        </div>
+      ) : list.isError && orders.length === 0 ? (
+        <div className="space-y-2">
+          <Alert>{t(errorMessageId(apiReason(list.error)))}</Alert>
+          <button type="button" onClick={() => void list.refetch()} className={buttonClass("link")}>
+            {t("retry")}
+          </button>
+        </div>
+      ) : orders.length === 0 ? (
+        <EmptyState icon={<TruckIcon />} title={t("dashboard.noOrdersTitle")}>
+          <p className="text-sm text-muted">{t("dashboard.noOrdersText")}</p>
+          <Link href="/book/addresses" className={buttonClass("link", "inline-flex min-h-11 items-center")}>
+            {t("dashboard.firstOrderCta")}
+          </Link>
+        </EmptyState>
+      ) : active.length === 0 ? (
+        <EmptyState icon={<CheckIcon />} title={t("dashboard.nothingActive")} />
+      ) : (
+        <ul className="space-y-3" aria-labelledby="home-active">
+          {active.map((o) => (
+            <OrderCard key={o.id} order={o} headingLevel={3} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const shortcut = cardClass(
+  true,
+  "flex min-h-24 flex-col items-start justify-between gap-3 p-3 text-sm font-bold sm:p-4 sm:text-base",
+);
+const shortcutIcon = "grid size-10 place-items-center rounded-xl bg-paper-deep text-green";
+
+/** The other destinations, as compact cards; orders and addresses exist only once booking is open. */
+function Shortcuts({ booking }: { booking: boolean }) {
+  const t = useT();
+  return (
+    <nav aria-label={t("dashboard.shortcuts")} className="grid grid-cols-3 gap-3">
+      {booking && (
+        <>
+          <Link href="/orders" className={shortcut}>
+            <span className={shortcutIcon}>
+              <ListIcon />
+            </span>
+            {t("orders")}
+          </Link>
+          <Link href="/addresses" className={shortcut}>
+            <span className={shortcutIcon}>
+              <MapPinIcon />
+            </span>
+            {t("addresses")}
+          </Link>
+        </>
+      )}
+      <Link href="/account" className={shortcut}>
+        <span className={shortcutIcon}>
+          <UserIcon />
+        </span>
+        {t("account.title")}
+      </Link>
+    </nav>
+  );
+}
+
+/** Staff only: another entry (ADR 0013), so a full page load, not a client-side route. */
+function OpsConsoleCard() {
+  const t = useT();
+  return (
+    <a
+      href="/ops/"
+      className="flex min-h-11 items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-3 text-ink no-underline transition hover:border-green"
+    >
+      <ShieldIcon className="text-green" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">{t("opsConsole")}</span>
+        <span className="block text-sm text-muted">{t("dashboard.opsHint")}</span>
+      </span>
+      <ChevronIcon className="size-5 text-muted" />
+    </a>
+  );
 }
