@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { CreateWaitlistSignupBody, CreateWaitlistSignupResponse } from "@workspace/api-zod";
 import { db, waitlistSignupsTable } from "@workspace/db";
+import { sql } from "drizzle-orm";
 import { ApiHttpError, sendApiError } from "../../lib/api-error";
 import { buildSellerGuidePdf } from "../../lib/seller-guide-pdf";
 import { rateLimit } from "../../middlewares/rate-limit";
@@ -105,7 +106,10 @@ router.post("/waitlist", perIp, perEmail, async (req, res): Promise<void> => {
       .onConflictDoUpdate({
         target: [waitlistSignupsTable.email, waitlistSignupsTable.tag],
         set: {
-          firstName,
+          // An anonymous request never replaces a first name already given (#118): anyone
+          // can submit any address, so the first name stays the one its owner gave. An empty
+          // one can still be filled in.
+          firstName: sql`coalesce(${waitlistSignupsTable.firstName}, excluded.first_name)`,
           monthlyOrders: signup.monthlyOrders ?? null,
           ...(calculator ?? {}),
           updatedAt: new Date(),
