@@ -116,6 +116,14 @@ function OrderDetail({
         </Row>
         <Row label={t("orderWeight")}>{t(WEIGHT_LABEL[order.weightBracket])}</Row>
         <Row label={t("orderPrice")}>{ltr(formatMillimes(order.priceMillimes, lang))}</Row>
+        {order.deliveryAttempts > 0 && (
+          <Row label={t("orderAttempts")}>
+            {t("orderAttemptsValue", { n: order.deliveryAttempts, max: order.maxDeliveryAttempts })}
+          </Row>
+        )}
+        {order.returnFeeMillimes !== null && (
+          <Row label={t("orderReturnFee")}>{ltr(formatMillimes(order.returnFeeMillimes, lang))}</Row>
+        )}
         {/* One amount per person (ADR 0025): never "delivery" and "goods" apart. */}
         {order.pickupFeeMillimes > 0 && (
           <Row label={t("book.pay.sender")}>{ltr(formatMillimes(order.pickupFeeMillimes, lang))}</Row>

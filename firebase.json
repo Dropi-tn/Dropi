@@ -77,7 +77,7 @@
         ]
       },
       {
-        "source": "/terms{,.html}",
+        "source": "/{terms,privacy}{,.html}",
         "headers": [
           {
             "key": "Cache-Control",
@@ -206,5 +206,8 @@
       "enabled": false
     },
     "singleProjectMode": true
+  },
+  "extensions": {
+    "firestore-send-email": "firebase/firestore-send-email@0.2.11"
   }
 }

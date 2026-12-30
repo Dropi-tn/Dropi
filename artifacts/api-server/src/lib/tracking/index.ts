@@ -17,6 +17,7 @@ import { recordAuditEvent } from "../audit";
 import { logger } from "../logger";
 import { amountDueMillimes } from "../orders/amounts";
 import { maskName } from "../privacy/mask";
+import { MAX_DELIVERY_ATTEMPTS } from "../orders/transitions";
 
 // Recipient tracking links and delivery codes (#103, tables from #102).
 //
@@ -92,6 +93,8 @@ export type TrackedParcel = {
   pickupZoneCode: string;
   deliveryZoneCode: string;
   slot: { id: string; startsAt: string; endsAt: string } | null;
+  deliveryAttempts: number;
+  maxDeliveryAttempts: number;
   timeline: { status: OrderStatus; at: string }[];
   amountDueMillimes: number;
   updatedAt: string;
@@ -138,6 +141,8 @@ export async function trackParcel(token: string, now = new Date()): Promise<Trac
     pickupZoneCode: code(order.pickupZoneId),
     deliveryZoneCode: code(order.dropoffZoneId),
     slot: slot ? { id: String(slot.id), startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString() } : null,
+    deliveryAttempts: order.deliveryAttempts,
+    maxDeliveryAttempts: MAX_DELIVERY_ATTEMPTS,
     timeline: events.map((e) => ({ status: e.status as OrderStatus, at: e.at.toISOString() })),
     // One amount for the recipient, never split into delivery and goods (ADR 0025).
     amountDueMillimes: amountDueMillimes(order),

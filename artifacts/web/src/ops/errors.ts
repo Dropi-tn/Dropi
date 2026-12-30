@@ -9,6 +9,7 @@ export function errorText(t: OpsT, error: unknown): string {
   const reason = apiReason(error);
   if (reason === "incomplete") return t("errorIncomplete"); // activation of a grid with gaps (#466)
   if (reason === "conflict" || reason === "not_found") return t("errorConflict");
+  if (reason === "attempts_exhausted") return t("errorAttemptsExhausted"); // the last attempt was recorded meanwhile (#468)
   if (reason === "mfa_required") return t("errorMfaRequired"); // staff MFA turned on mid-session (#104)
   if (reason === "validation_failed" && error instanceof ApiRequestError) {
     const invalid = (error.data as { details?: { invalid?: unknown } } | null)?.details?.invalid;

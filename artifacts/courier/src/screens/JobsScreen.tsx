@@ -10,6 +10,7 @@ import {
   conflicts,
   COURIER_REASONS,
   courierMoves,
+  returnIsNext,
   dinarsInput,
   expectedVersion,
   MAX_COLLECTED_MILLIMES,
@@ -145,6 +146,8 @@ export function conflictMessageId(a: QueuedAction): string {
       return "courier.conflict.codeLocked";
     case "not_on_shift":
       return "courier.conflict.notOnShift";
+    case "attempts_exhausted":
+      return "courier.conflict.attemptsExhausted";
     case "stale_version":
     case "transition_not_allowed":
       return "courier.conflict.changed";
@@ -213,7 +216,7 @@ function JobCard({
   const { lang } = useLang();
   const [asking, setAsking] = useState<null | "pickUp" | "pickupFee" | "deliver" | "failed_attempt" | "returned">(null);
   const [code, setCode] = useState("");
-  const active = courierMoves(job.status).length > 0;
+  const active = courierMoves(job).length > 0;
   // One amount at each end (ADR 0025). At pickup: what the sender pays, until it is recorded;
   // past the pickup it only matters when cash is recorded in the app.
   const atPickup = job.pickupFeeCollectedAt ? 0 : job.collectAtPickupMillimes;
@@ -260,10 +263,18 @@ function JobCard({
         </Text>
       ) : null}
       {showsPickup ? <Text style={s.cod}>{i18n._("courier.jobs.collectAtPickup", { amount: money(atPickup) })}</Text> : null}
-      {atDelivery > 0 && active ? (
+      {/* Not once the parcel can only go back (#468): the return fee is then the one amount. */}
+      {atDelivery > 0 && active && !returnIsNext(job) ? (
         <Text style={s.cod}>{i18n._("courier.jobs.collectAtDelivery", { amount: money(atDelivery) })}</Text>
       ) : null}
       {job.needsDeliveryCode ? <Text style={s.text}>{i18n._("courier.jobs.codeNeeded")}</Text> : null}
+      {job.collectAtReturnMillimes > 0 ? (
+        <Text style={s.cod}>
+          {i18n._(returnIsNext(job) ? "courier.jobs.collectAtReturn" : "courier.jobs.collectIfReturned", {
+            amount: money(job.collectAtReturnMillimes),
+          })}
+        </Text>
+      ) : null}
 
       {asking === "pickUp" || asking === "pickupFee" ? (
         <View style={s.ask}>
@@ -341,7 +352,7 @@ function JobCard({
         </View>
       ) : canAct ? (
         <View style={s.ask}>
-          {courierMoves(job.status).map((to, i) => (
+          {courierMoves(job).map((to, i) => (
             <Button
               key={to}
               variant={i === 0 ? "primary" : "secondary"}
@@ -356,7 +367,7 @@ function JobCard({
             <Button variant="secondary" label={i18n._("courier.cash.pickupRecord")} onPress={() => setAsking("pickupFee")} />
           ) : null}
         </View>
-      ) : courierMoves(job.status).length > 0 ? (
+      ) : courierMoves(job).length > 0 ? (
         <Text style={s.label}>{i18n._("courier.action.startShiftFirst")}</Text>
       ) : null}
     </View>
