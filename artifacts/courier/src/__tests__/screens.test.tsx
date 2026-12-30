@@ -31,6 +31,18 @@ describe("SignInScreen", () => {
     await waitFor(() => expect(confirm).toHaveBeenCalledWith("123456"));
   });
 
+  it("shows Dropi and the fixed +216, and lets a mistyped number be changed (#591)", async () => {
+    const start = jest.fn(async () => async () => {});
+    await withLang(<SignInScreen signIn={{ start }} />, "en");
+    expect(screen.getByRole("header", { name: "Dropi, Courier" })).toBeTruthy();
+    expect(screen.getByText("+216")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Phone number"), "20123465");
+    await fireEvent.press(screen.getByRole("button", { name: "Get the code" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Change number" }));
+    expect(screen.getByLabelText("Phone number").props.value).toBe("20123465"); // kept, to fix one digit
+    expect(screen.queryByLabelText("6-digit code")).toBeNull();
+  });
+
   it("says when the code is wrong", async () => {
     await withLang(<SignInScreen signIn={{ start: async () => async () => Promise.reject(new Error("bad")) }} />, "en");
     await fireEvent.changeText(screen.getByLabelText("Phone number"), "20123456");
