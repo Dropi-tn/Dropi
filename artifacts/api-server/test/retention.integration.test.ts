@@ -34,7 +34,7 @@ describe.skipIf(!hasDb)("retention job (#115)", () => {
     );
 
   it("a dry run counts the expired rows and deletes nothing", async () => {
-    const report = await retention.runRetention({ rules: rule() });
+    const report = await retention.runRetention({ rules: rule(), objectRules: [] });
     expect(report.dryRun).toBe(true);
     expect(report.rules[0]!.expired).toBeGreaterThanOrEqual(1);
     expect(report.rules[0]!.deleted).toBe(0);
@@ -42,7 +42,7 @@ describe.skipIf(!hasDb)("retention job (#115)", () => {
   });
 
   it("apply deletes only rows older than 24 months and reports the count", async () => {
-    const report = await retention.runRetention({ apply: true, rules: rule() });
+    const report = await retention.runRetention({ apply: true, rules: rule(), objectRules: [] });
     expect(report.dryRun).toBe(false);
     expect(report.failed).toEqual([]);
     expect(report.rules[0]!.deleted).toBeGreaterThanOrEqual(1);
@@ -55,11 +55,11 @@ describe.skipIf(!hasDb)("retention job (#115)", () => {
        select 'cap-' || g || '-${tag}@example.test', $1, now() - interval '30 months' from generate_series(1, 5) g`,
       [tag],
     );
-    const capped = await retention.runRetention({ apply: true, batchSize: 2, maxPerRule: 3, rules: rule() });
+    const capped = await retention.runRetention({ apply: true, batchSize: 2, maxPerRule: 3, rules: rule(), objectRules: [] });
     expect(capped.rules[0]!.deleted).toBe(3);
-    const rest = await retention.runRetention({ apply: true, batchSize: 2, rules: rule() });
+    const rest = await retention.runRetention({ apply: true, batchSize: 2, rules: rule(), objectRules: [] });
     expect(rest.rules[0]!.deleted).toBeGreaterThanOrEqual(2);
-    const again = await retention.runRetention({ apply: true, rules: rule() });
+    const again = await retention.runRetention({ apply: true, rules: rule(), objectRules: [] });
     expect(again.rules[0]!.deleted).toBe(0);
   });
 

@@ -113,6 +113,15 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/ops/price-tables/{id}/activate": PRICE_EDITORS,
   "GET /v1/ops/couriers": PRICE_EDITORS,
   "POST /v1/ops/couriers/{courierId}/deactivation": PRICE_EDITORS, // offboarding (#402)
+  // Courier applications (#176): any signed-in user for their own ("me"); the review
+  // and the documents (streamed, audited) for ops and admin only.
+  "POST /v1/courier-applications": ANY_USER,
+  "GET /v1/courier-applications/me": ANY_USER,
+  "PUT /v1/courier-applications/me/documents/{type}": ANY_USER,
+  "GET /v1/ops/courier-applications": PRICE_EDITORS,
+  "GET /v1/ops/courier-applications/{id}": PRICE_EDITORS,
+  "GET /v1/ops/courier-applications/{id}/documents/{documentId}": PRICE_EDITORS,
+  "POST /v1/ops/courier-applications/{id}/decision": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/assignment": PRICE_EDITORS,
   "POST /v1/ops/orders/{id}/status": PRICE_EDITORS,
   "GET /v1/ops/orders": PRICE_EDITORS,

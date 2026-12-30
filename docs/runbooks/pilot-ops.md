@@ -111,6 +111,14 @@ With the `courier_cash` setting on, every recorded collection also goes into the
 5. **Weekly fraud review (#108):** `GET /api/v1/ops/anomalies?from=YYYY-MM-DD&to=YYYY-MM-DD` (up to 31 Tunis days) lists cash recorded below the amount to collect, delivered cash-on-delivery orders with no cash recorded after 24 h, couriers with at least 3 failed attempts making up at least 30 % of their attempts, orders with 2 or more failed attempts, and sender-paid orders (delivered or returned) whose delivery fee nobody paid (#476). Cash is compared with the amount due at delivery (`amountDueMillimes`). These are **signals to check with the courier and the recipient, never a sanction by themselves**; note the outcome in the escalation log (§8). The thresholds are proposals for the pilot, to tune with real data.
 
 ## 7. Courier vetting checklist (decision #52 item 16)
+**Applications (#176).** With the `courier_applications` setting on, a candidate signs in, applies (`POST /api/v1/courier-applications`: name, phone, vehicle, zone) and uploads a photo of the CIN and of the driving licence (`PUT /api/v1/courier-applications/me/documents/national_id` and `…/driving_licence`; JPEG or WebP, at most 2 MB, metadata removed by the API). Ops (ops or admin role) review:
+1. The queue: `GET /api/v1/ops/courier-applications` (oldest first, names and phones masked, the document types received).
+2. One application: `GET /api/v1/ops/courier-applications/{id}` shows the full name and phone, for the test call. Each opening is audited.
+3. Each document: `GET /api/v1/ops/courier-applications/{id}/documents/{documentId}` shows the image in the browser. It is never saved by the browser (`no-store`) and each view is audited; don't screenshot or forward it.
+4. Decide: `POST /api/v1/ops/courier-applications/{id}/decision` with `{ "decision": "approve" }` (needs both documents; creates the active courier profile and gives the `courier` role at once) or `{ "decision": "reject", "reason": "documents_unreadable" | "documents_invalid" | "documents_missing" | "not_eligible" | "unreachable" | "other" }` (no free text). Nobody decides their own application. Ask the candidate to upload again rather than approving an unreadable document.
+
+Approving is the profile activation of the checklist below: one person checks the documents and makes the test call, another approves (both appear in the audit log). The ops console has no screen for this yet; until it does, the API is the only way in (generated client hooks exist), never the database.
+
 Before a courier's first shift:
 - [ ] National ID card (CIN) checked against the person, copy stored through the courier application (#175, #176); not sent by WhatsApp.
 - [ ] Driving licence valid for the vehicle used.
@@ -122,7 +130,7 @@ Removing a courier (#402), the same day, and at once if fraud is suspected:
 1. `POST /api/v1/ops/couriers/{courierId}/deactivation` with `{ "reason": "left" | "suspected_fraud" | "other" }` (ops or admin; no free text, it goes to the audit log). In one step the profile becomes inactive, the `courier` role is removed and the courier's sessions end: the courier app is refused on its next request, and signing in again doesn't help. Calling it twice changes nothing.
 2. The answer's `openJobs` counts the orders still assigned to them: reassign each one in the console (or take the parcel back), they aren't moved automatically.
 3. Collect any cash they hold and close their day (§5a).
-4. Their ID documents are to be deleted 90 days after offboarding (decision on #176, which implements the deletion).
+4. Their ID documents are deleted 90 days after offboarding (decision on #176): the retention job counts them from the offboarding date and deletes them once `retention_apply` is on and it has the delete permission ([retention runbook](retention.md)).
 
 ## 8. Escalation
 | Situation | First | Then |
