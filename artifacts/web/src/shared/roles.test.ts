@@ -26,7 +26,7 @@ describe("consoleNav: navigation groups by job", () => {
   it("ops: today, operations and configuration, no customer care", () => {
     expect(pages(me("ops"))).toEqual([
       ["today", ["today"]],
-      ["operations", ["orders", "slots", "cash", "couriers"]],
+      ["operations", ["orders", "slots", "cash", "couriers", "anomalies"]],
       ["configuration", ["priceTables"]],
     ]);
   });
@@ -41,7 +41,7 @@ describe("consoleNav: navigation groups by job", () => {
   it("admin, or ops and support together: every group, in the same order", () => {
     const all = [
       ["today", ["today"]],
-      ["operations", ["orders", "slots", "cash", "couriers"]],
+      ["operations", ["orders", "slots", "cash", "couriers", "anomalies"]],
       ["care", ["support"]],
       ["configuration", ["priceTables"]],
     ];
