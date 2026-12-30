@@ -33,10 +33,10 @@ async function addAddress(page: Page, lang: Lang, a: { governorate: string; area
 
 test("booking journey: sign in, addresses, quote, slot, book, my orders, move, cancel", async ({ page, lang, pageErrors: _ }) => {
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
-  await signIn(page, lang);
-
+  // Booking open everywhere first: signing in while an instance still says closed skips the
+  // profile setup (#562), which the home then shows in place of the booking link.
   await page.waitForTimeout(Math.max(0, seededAt + FLAGS_TTL_MS + 2_000 - Date.now()));
-  await page.reload();
+  await signIn(page, lang);
   const cta = page.getByRole("link", { name: t("book.cta") });
   await expect(cta).toBeVisible();
 
