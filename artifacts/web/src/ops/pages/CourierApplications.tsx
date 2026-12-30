@@ -31,7 +31,6 @@ export default function CourierApplicationsPage() {
     <div className="space-y-8">
       <PageHeader title={t("couriers.title")} intro={t("couriers.intro")} />
 
-      {/* Four tabs don't fit a phone: the row scrolls inside its box, the page never gets wider. */}
       <div className="max-w-2xl overflow-x-auto">
         <SegmentedTabs
           label={t("couriers.statusLabel")}
@@ -52,7 +51,8 @@ export default function CourierApplicationsPage() {
         ) : items.length === 0 ? (
           <EmptyState>{t(status === "submitted" ? "couriers.emptyQueue" : "couriers.empty")}</EmptyState>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-line bg-white">
+          {/* `relative`: keeps the sr-only texts inside the scroll box (as on the orders page, #569). */}
+          <div className="relative overflow-x-auto rounded-xl border border-line bg-white">
             <table className="w-full min-w-[46rem] text-sm">
               <thead className="text-muted">
                 <tr>
