@@ -69,7 +69,7 @@ test("ops orders: find, assign, then record pickup to delivery", async ({ page, 
   await dialog.getByLabel(m("orders.courier")).selectOption({ label: `${courier} (e2e-nord)` });
   await dialog.getByRole("button", { name: m("orders.assignButton") }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status")).toContainText(m("orders.done.assigned", { code, name: courier }));
+  await expect(page.getByRole("status")).toContainText(m("orders.done.assigned", { code, name: `\u2068${courier}\u2069` }));
   await expect(row.getByText(m("orders.status.assigned"), { exact: true })).toBeVisible();
   await expect(row.getByText(courier)).toBeVisible();
 

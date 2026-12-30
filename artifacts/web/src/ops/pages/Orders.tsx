@@ -10,7 +10,7 @@ import {
   type OrderPayer,
   type OrderStatus,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
+import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -294,7 +294,7 @@ export default function OrdersPage() {
                       {o.pickupZoneCode} → {o.deliveryZoneCode}
                     </span>
                     <span className="block text-xs text-muted">
-                      {o.pickup.recipientName} · {ltr(o.pickup.recipientPhone)}
+                      {isolate(o.pickup.recipientName)} · {ltr(o.pickup.recipientPhone)}
                     </span>
                     {/* What was booked: the courier checks the parcel against it at pickup (#540). */}
                     <span className="block text-xs text-muted">
