@@ -60,14 +60,16 @@ const resolver: Resolver<AddressFormValues> = async (values) => {
 type AddressFormProps = {
   address?: Address;
   /**
-   * Inline use (booking, #491): both callbacks together, so the form is either a page (goes
-   * to the list) or fully inline (saves and cancels in place), never half of each.
+   * Inline use (booking #491, profile setup #562): the form saves in place instead of going to
+   * the list. Without `onCancel` there is no Cancel button (the profile setup needs an address);
+   * `heading: false` leaves the title to the page around it, which then keeps the focus.
    */
-  inline?: { onSaved: (saved: Address) => void; onCancel: () => void };
+  inline?: { onSaved: (saved: Address) => void; onCancel?: () => void; heading?: false };
 };
 
 export function AddressForm({ address, inline }: AddressFormProps) {
   const isInline = inline !== undefined;
+  const ownHeading = inline?.heading !== false;
   const t = useT();
   const { lang } = useLang();
   const [, navigate] = useLocation();
@@ -82,8 +84,8 @@ export function AddressForm({ address, inline }: AddressFormProps) {
   // Inline, the form opens in the middle of a page: move focus to its heading.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (isInline) heading.current?.focus();
-  }, [isInline]);
+    if (isInline && ownHeading) heading.current?.focus();
+  }, [isInline, ownHeading]);
 
   const done = async (saved: Address) => {
     queryClient.setQueryData(getGetAddressQueryKey(saved.id), saved);
@@ -143,7 +145,7 @@ export function AddressForm({ address, inline }: AddressFormProps) {
 
   return (
     <section className="space-y-6">
-      {isInline ? (
+      {!ownHeading ? null : isInline ? (
         <h3 ref={heading} tabIndex={-1} className="text-lg font-bold">
           {t("addressNewTitle")}
         </h3>
@@ -221,9 +223,11 @@ export function AddressForm({ address, inline }: AddressFormProps) {
           {t("addressSave")}
         </button>
         {inline ? (
-          <button type="button" onClick={inline.onCancel} className={buttonClass("secondary")}>
-            {t("addressCancel")}
-          </button>
+          inline.onCancel && (
+            <button type="button" onClick={inline.onCancel} className={buttonClass("secondary")}>
+              {t("addressCancel")}
+            </button>
+          )
         ) : (
           <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
             {t("addressCancel")}

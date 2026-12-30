@@ -1,6 +1,12 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { getGetMeQueryKey, useGetMe, useProvisionMe } from "@workspace/api-client-react";
-import { useEffect } from "react";
+import {
+  getGetMeQueryKey,
+  getListAddressesQueryKey,
+  useGetMe,
+  useListAddresses,
+  useProvisionMe,
+} from "@workspace/api-client-react";
+import { lazy, Suspense, useEffect } from "react";
 import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
@@ -30,9 +36,13 @@ import {
   UserIcon,
 } from "@workspace/ui";
 import { firstName } from "../account/name";
+import { LIST_PARAMS } from "../addresses/list";
 import { ordersListQuery } from "../orders/list";
 import { OrderCard } from "../orders/OrderCard";
 import { activeOrders } from "../orders/status";
+
+// Shown once, to a new account; loaded only then (it brings the address form).
+const ProfileSetup = lazy(() => import("./ProfileSetup").then((m) => ({ default: m.ProfileSetup })));
 
 export function HomePage() {
   const t = useT();
@@ -70,6 +80,11 @@ function SignedIn() {
     mutation: { onSuccess: (data) => queryClient.setQueryData(getGetMeQueryKey(), data) },
   });
   const reason = apiReason(me.error) ?? apiReason(provision.error);
+  // The profile setup (#562) needs to know whether the sender has an address yet. The address
+  // book exists only while booking is open; same query as the booking, so it is shared.
+  const addresses = useListAddresses(LIST_PARAMS, {
+    query: { queryKey: getListAddressesQueryKey(LIST_PARAMS), enabled: config?.booking === true && Boolean(me.data) },
+  });
 
   useEffect(() => {
     // Signed in with Firebase but no Dropi account yet (e.g. provisioning was interrupted).
@@ -86,6 +101,20 @@ function SignedIn() {
     const phone = me.data.phoneE164;
     const name = firstName(me.data.name);
     const booking = config?.booking === true;
+    if (booking) {
+      // Wait for the list rather than show the home and then swap it for the setup.
+      if (addresses.isPending) return <Loading>{t("loading")}</Loading>;
+      const needsName = !me.data.name;
+      // An error leaves the home: the booking still asks for what is missing.
+      const needsAddress = addresses.isSuccess && addresses.data.items.length === 0;
+      if (needsName || needsAddress) {
+        return (
+          <Suspense fallback={<Loading>{t("loading")}</Loading>}>
+            <ProfileSetup needsName={needsName} needsAddress={needsAddress} phone={phone} />
+          </Suspense>
+        );
+      }
+    }
     return (
       <div className="space-y-8">
         <header className="space-y-1">

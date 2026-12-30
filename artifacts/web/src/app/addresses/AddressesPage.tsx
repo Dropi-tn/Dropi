@@ -8,13 +8,10 @@ import { Alert, buttonClass, Loading, Notice, PageTitle } from "@workspace/ui";
 import { END_SESSION } from "../finish-sign-in";
 import { errorMessageId } from "../messages";
 import { governorateMessage } from "./governorates";
+import { LIST_PARAMS } from "./list";
 
-/**
- * A user keeps at most 50 addresses (MAX_ADDRESSES_PER_USER in the API's
- * lib/addresses, #136), so one page holds them all. If that cap ever grows past
- * 50, page with `nextCursor` here (the API allows `limit` up to 100).
- */
-export const LIST_PARAMS = { limit: 50 } as const;
+// The list query's parameters live in ./list, so the home can read the list without loading this page (#562).
+export { LIST_PARAMS };
 
 /** Account not provisioned yet, or the session must end: Home handles both. */
 export const sendHome = (err: unknown) => {

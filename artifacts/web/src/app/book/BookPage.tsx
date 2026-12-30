@@ -37,6 +37,7 @@ import {
   allSizesNotServedMessage,
   amountsFor,
   createKeyRing,
+  defaultPickup,
   parseDinars,
   quoteStale,
   reachableStep,
@@ -143,6 +144,11 @@ export function BookPage() {
 
   const list = addresses.data?.items ?? [];
   const from = list.find((a) => a.id === fromId) ?? null;
+  // Start from the sender's own address (#562); choosing another stays one tap away.
+  const ownPickup = defaultPickup(list);
+  useEffect(() => {
+    if (fromId === null && ownPickup !== null) setFromId(ownPickup);
+  }, [fromId, ownPickup]);
   const recipientErrors = validateRecipient(recipient);
   const recipientReady = Object.keys(recipientErrors).length === 0;
   const toZone = recipient.zoneCode;

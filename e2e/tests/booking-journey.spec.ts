@@ -33,10 +33,10 @@ async function addAddress(page: Page, lang: Lang, a: { governorate: string; area
 
 test("booking journey: sign in, addresses, quote, slot, book, my orders, move, cancel", async ({ page, lang, pageErrors: _ }) => {
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
-  await signIn(page, lang);
-
+  // Booking open everywhere first: signing in while an instance still says closed skips the
+  // profile setup (#562), which the home then shows in place of the booking link.
   await page.waitForTimeout(Math.max(0, seededAt + FLAGS_TTL_MS + 2_000 - Date.now()));
-  await page.reload();
+  await signIn(page, lang);
   const cta = page.getByRole("link", { name: t("book.cta") });
   await expect(cta).toBeVisible();
 
@@ -46,8 +46,7 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await page.goto("/app");
   await cta.click();
   const next = page.getByRole("button", { name: t("book.next") });
-  await page.getByLabel(t("account.nameLabel")).fill("Moi E2E");
-  await page.getByRole("button", { name: t("account.nameSave") }).click();
+  // The name was given in the profile setup at sign-in (#562): the booking doesn't ask again.
   await expect(page.getByText(t("book.needName"))).toHaveCount(0);
 
   // My own address (the only one of this user).
@@ -120,9 +119,10 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   )?.match(/DRP-[A-Z0-9]+/)?.[0];
   expect(code).toBeTruthy();
 
-  // The typed recipient was not saved: my addresses still hold only my own (#463).
+  // The typed recipient was not saved: my addresses still hold only my own two (#463), the
+  // profile setup's (#562) and the one added above.
   await page.goto("/app/addresses");
-  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("listitem")).toHaveCount(2);
   await expect(page.getByText("Sahloul")).toHaveCount(0);
 
   // My orders lists it.

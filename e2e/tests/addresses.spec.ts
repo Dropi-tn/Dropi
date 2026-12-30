@@ -13,9 +13,10 @@ const enableBooking = (page: Page) => setBookingFlag(page, true);
 test("address book: create, validate, edit and delete", async ({ page, lang, pageErrors: _ }, testInfo) => {
   const m = (id: string) => catalogs[lang][`app.${id}`];
   await enableBooking(page);
-  await signIn(page, lang);
+  // Stop on the profile setup (#562) so the address book starts empty.
+  await signIn(page, lang, { setup: "stay" });
 
-  await page.locator('a[href="/app/addresses"]').click();
+  await page.goto("/app/addresses");
   await expect(page.getByText(m("addressesEmpty"))).toBeVisible();
 
   // Required fields are checked before anything is sent. An own address has no contact
