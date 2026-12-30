@@ -132,6 +132,25 @@ describe("JobsScreen", () => {
     expect(screen.getByText("Today’s jobs")).toBeTruthy();
   });
 
+  it("closes a delivered job quietly once the API accepted it (review #538)", async () => {
+    const at = "2026-12-12T09:00:00Z";
+    const coded = list([job({ status: "in_transit", version: 4, needsDeliveryCode: true })]);
+    const view = await withLang(<JobsScreen jobs={{ list: coded, fetchedAt: at }} offline={false} {...props} />, "en");
+    await openJob();
+    await fireEvent.press(screen.getByRole("button", { name: "Delivered" }));
+    await fireEvent.changeText(screen.getByLabelText("Recipient’s delivery code (6 digits)"), "482915");
+    await fireEvent.press(screen.getByRole("button", { name: "Confirm delivery" }));
+    expect(screen.queryByText("Today’s jobs")).toBeNull();
+    // Accepted: the next list no longer has the job. Back to the list, without "This job changed".
+    await view.rerender(
+      <LangProvider initial="en">
+        <JobsScreen jobs={{ list: list([]), fetchedAt: at }} offline={false} {...props} />
+      </LangProvider>,
+    );
+    expect(screen.getByText("Today’s jobs")).toBeTruthy();
+    expect(screen.queryByText(/This job changed/)).toBeNull();
+  });
+
   it("goes back to the list with the back button", async () => {
     await withLang(<JobsScreen jobs={{ list: list(), fetchedAt: "2026-12-12T09:00:00Z" }} offline={false} {...props} />, "en");
     await openJob();
@@ -156,7 +175,9 @@ describe("JobsScreen", () => {
     expect(onAction).toHaveBeenLastCalledWith(
       expect.objectContaining({ input: { to: "delivered", version: 4, deliveryCode: "482915" } }),
     );
-    expect(screen.getByText("Today’s jobs")).toBeTruthy(); // the job is over: back to the list
+    // With a code, the job stays open until the API accepts it: a wrong code shows here (review #538).
+    expect(screen.queryByText("Today’s jobs")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Back to the list" }));
 
     await openJob();
     await fireEvent.press(screen.getByRole("button", { name: "Couldn’t deliver" }));

@@ -79,12 +79,20 @@ export function JobsScreen({
   // The open job left the list (reassigned or cancelled while open): close it once and
   // say so, so it never closes silently or reopens by itself when the id comes back.
   const [gone, setGone] = useState(false);
+  // A delivery with the recipient's code keeps the job open until the API accepts it, so a
+  // wrong code is shown on the job while the courier is still at the door (review #538).
+  const [finishing, setFinishing] = useState<string | null>(null);
   useEffect(() => {
-    if (selected && shown && !open) {
+    if (!selected || !shown) return;
+    const accepted = !open || (open.status === "delivered" && open.pendingActions === 0);
+    if (finishing === selected && accepted) {
+      setSelected(null);
+      setFinishing(null);
+    } else if (!open) {
       setSelected(null);
       setGone(true);
     }
-  }, [selected, shown, open]);
+  }, [selected, shown, open, finishing]);
 
   // Android's back button closes the job instead of leaving the app.
   useEffect(() => {
@@ -127,7 +135,8 @@ export function JobsScreen({
           if (collected !== undefined)
             onAction({ kind: "cashCollection", orderId: open.id, publicCode: open.publicCode, amountMillimes: collected });
           // The job is over for the courier: back to the list, where the next one waits.
-          if (to === "delivered" || to === "returned") setSelected(null);
+          if (to === "delivered" && open.needsDeliveryCode) setFinishing(open.id);
+          else if (to === "delivered" || to === "returned") setSelected(null);
         }}
       />
     );

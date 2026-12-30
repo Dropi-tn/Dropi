@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { CourierStatusInput } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
 import { useLang } from "../i18n";
@@ -111,8 +111,10 @@ export function JobDetail({
       ? i18n._("courier.detail.attempts", { made: job.deliveryAttempts ?? 0, max: job.maxDeliveryAttempts })
       : null;
 
+  // The code and cash inputs sit in the bottom bar: with edge-to-edge (Expo 58) Android no
+  // longer resizes the window for the keyboard, so the view pads itself (review #538).
   return (
-    <View style={s.root}>
+    <KeyboardAvoidingView behavior="padding" style={s.root}>
       <View style={s.top}>
         <Button variant="quiet" label={i18n._("courier.detail.back")} onPress={onBack} />
         {sync ? <StatusPill label={sync.label} tone={sync.tone === "warning" ? "warning" : "done"} /> : null}
@@ -296,7 +298,7 @@ export function JobDetail({
           <Button variant="secondary" label={i18n._("courier.detail.back")} onPress={onBack} />
         )}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
