@@ -31,7 +31,7 @@ State on **2026-12-11**: ✅ done · ⏳ open · 🧑 needs a person (drill, dec
 | | Item | Evidence | State |
 |---|---|---|---|
 | [ ] | Terms of service final (legal and native Arabic review, placeholders filled) and published at `/terms`; acceptance recorded on every booking (`orders.terms_version`, #150) | #47, #150 | ⏳ |
-| [ ] | Privacy notice published at `/privacy`, linked from every form | #83, #84 | ⏳ |
+| [ ] | Privacy notice final (controller review, native Arabic review, placeholders filled) and published at `/privacy`, linked from the landing forms and footer, sign-in and the booking confirmation (page and links #84; text #83) | #83, #84 | ⏳ |
 | [ ] | INPDP declaration and the authorisation for transfers to the EU | #170 | 🧑 |
 
 ## 4. Security

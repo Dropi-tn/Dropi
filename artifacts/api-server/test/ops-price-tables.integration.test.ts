@@ -33,8 +33,18 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
   const as = (who: "ops" | "admin" | "customer" | "courier") => `Bearer tok-${run}-${who}`;
   const q = <T extends Record<string, unknown> = Record<string, unknown>>(text: string, values: unknown[] = []) =>
     dbModule.pool.query<T>(text, values);
+  const sizes = ["small", "medium", "large"] as const;
+  const weights = ["w2", "w5", "w10", "w20"] as const;
+  // A complete grid (#466): every route has every size × weight bracket.
   const grid = (amount: number) =>
-    zoneCodes.flatMap((from) => zoneCodes.map((to) => ({ from, to, size: "small", amountMillimes: amount })));
+    zoneCodes.flatMap((from) =>
+      zoneCodes.flatMap((to) =>
+        sizes.flatMap((size) =>
+          weights.map((weightBracket, w) => ({ from, to, size, weightBracket, amountMillimes: amount + w })),
+        ),
+      ),
+    );
+  const cells = zoneCodes.length ** 2 * sizes.length * weights.length;
   const createDraft = async (body: object = { name: `${run} draft` }) =>
     request(app).post("/api/v1/ops/price-tables").set("Authorization", as("ops")).send(body);
   const activeIds = async () =>
@@ -88,13 +98,26 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
       .set("Authorization", as("admin"))
       .send({ prices: grid(7000) });
     expect(put.status).toBe(200);
-    expect(put.body.cellCount).toBe(4);
-    expect(put.body.prices).toContainEqual({ from: zoneCodes[0], to: zoneCodes[1], size: "small", amountMillimes: 7000 });
+    expect(put.body.cellCount).toBe(cells);
+    expect(put.body.prices).toContainEqual({
+      from: zoneCodes[0],
+      to: zoneCodes[1],
+      size: "small",
+      weightBracket: "w2",
+      amountMillimes: 7000,
+    });
+    expect(put.body.prices).toContainEqual({
+      from: zoneCodes[0],
+      to: zoneCodes[1],
+      size: "small",
+      weightBracket: "w20",
+      amountMillimes: 7003,
+    });
 
     const audit = await q("select action, actor_role, summary from audit_events where entity_id = $1 order by id", [id]);
     expect(audit.rows).toEqual([
       { action: "price_table.create", actor_role: "ops", summary: { copyFrom: null, cells: 0 } },
-      { action: "price_table.update", actor_role: "admin", summary: { cellsBefore: 0, cellsAfter: 4 } },
+      { action: "price_table.update", actor_role: "admin", summary: { cellsBefore: 0, cellsAfter: cells } },
     ]);
   });
 
@@ -102,11 +125,18 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     const id = (await createDraft()).body.id as string;
     const put = (prices: object[]) =>
       request(app).put(`/api/v1/ops/price-tables/${id}/prices`).set("Authorization", as("ops")).send({ prices });
-    const unknown = await put([{ from: zoneCodes[0], to: `${run}-nowhere`, size: "small", amountMillimes: 1 }]);
+    const unknown = await put([
+      { from: zoneCodes[0], to: `${run}-nowhere`, size: "small", weightBracket: "w2", amountMillimes: 1 },
+    ]);
     expect(unknown.status).toBe(400);
     expect(unknown.body.details.invalid).toEqual(["prices.0.to"]);
-    const cell = { from: zoneCodes[0], to: zoneCodes[1], size: "small", amountMillimes: 1 };
+    const cell = { from: zoneCodes[0], to: zoneCodes[1], size: "small", weightBracket: "w2", amountMillimes: 1 };
     expect((await put([cell, { ...cell, amountMillimes: 2 }])).body.details.invalid).toEqual(["prices.1"]);
+    // The same route and size in another weight bracket is another cell (#466).
+    expect((await put([cell, { ...cell, weightBracket: "w5", amountMillimes: 2 }])).status).toBe(200);
+    expect((await put([{ ...cell, weightBracket: "w30" }])).status).toBe(400);
+    const { weightBracket: _, ...noWeight } = cell;
+    expect((await put([noWeight])).status).toBe(400);
     expect((await put([{ ...cell, amountMillimes: 1.5 }])).status).toBe(400);
     expect((await put([{ ...cell, amountMillimes: -1 }])).status).toBe(400);
     expect((await put([{ ...cell, size: "huge" }])).status).toBe(400);
@@ -120,6 +150,7 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
       from: zoneCodes[i % 2],
       to: zoneCodes[(i >> 1) % 2],
       size: "small",
+      weightBracket: "w2",
       amountMillimes: i,
     }));
     // Duplicates on purpose: the body is parsed (not 413) and then validated (400).
@@ -188,6 +219,38 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     expect(res.body.details).toEqual({ reason: "empty" });
     expect(await activeIds()).toEqual([active]); // the failed activation changed nothing
 
+    // #466: a route priced for some sizes or weights only cannot be activated.
+    const partial = (await createDraft()).body.id as string;
+    const full = grid(5000);
+    const missing = full.filter(
+      (c) => c.from === zoneCodes[1] && c.to === zoneCodes[0] && c.size === "large" && c.weightBracket !== "w2",
+    );
+    await request(app)
+      .put(`/api/v1/ops/price-tables/${partial}/prices`)
+      .set("Authorization", as("ops"))
+      .send({ prices: full.filter((c) => !missing.includes(c)) });
+    const incomplete = await request(app).post(`/api/v1/ops/price-tables/${partial}/activate`).set("Authorization", as("ops"));
+    expect(incomplete.status).toBe(409);
+    expect(incomplete.body.details).toEqual({
+      reason: "incomplete",
+      missing: 3,
+      examples: ["w10", "w20", "w5"].map((weightBracket) => ({
+        from: zoneCodes[1],
+        to: zoneCodes[0],
+        size: "large",
+        weightBracket,
+      })),
+    });
+    expect(await activeIds()).toEqual([active]);
+    // A route that is not priced at all is fine: it is simply not served.
+    await request(app)
+      .put(`/api/v1/ops/price-tables/${partial}/prices`)
+      .set("Authorization", as("ops"))
+      .send({ prices: full.filter((c) => !(c.from === zoneCodes[1] && c.to === zoneCodes[0])) });
+    expect((await request(app).post(`/api/v1/ops/price-tables/${partial}/activate`).set("Authorization", as("ops"))).status).toBe(
+      200,
+    );
+
     const archived = (
       await q<{ id: string }>("select id from price_tables where status = 'archived' and name like $1 limit 1", [`${run}%`])
     ).rows[0].id;
@@ -200,7 +263,11 @@ describe.skipIf(!hasDb)("ops price tables (#140)", () => {
     const active = (await activeIds())[0];
     const copy = await createDraft({ name: `${run} copy`, copyFrom: active });
     expect(copy.status).toBe(201);
-    expect(copy.body.cellCount).toBe(4);
+    expect(copy.body.cellCount).toBe(
+      (await request(app).get(`/api/v1/ops/price-tables/${active}`).set("Authorization", as("ops"))).body.cellCount,
+    );
+    // Every weight bracket is copied.
+    expect(new Set(copy.body.prices.map((c: { weightBracket: string }) => c.weightBracket))).toEqual(new Set(weights));
     expect((await createDraft({ name: `${run} copy`, copyFrom: randomUUID() })).status).toBe(404);
   });
 

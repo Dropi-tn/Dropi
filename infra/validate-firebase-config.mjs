@@ -48,13 +48,19 @@ if (!hosting || Array.isArray(hosting)) {
     ok(`hosting.public contains index.html`);
     checkCsp(hosting, readFileSync(path.join(publicDir, "index.html"), "utf8"));
   }
-  // The terms of service page (/terms, #150) must be published, and stays script- and
-  // inline-style-free so the landing CSP needs no extra hash for it.
-  const termsFile = path.join(publicDir, "terms.html");
-  if (!existsSync(termsFile)) fail(`hosting.public (${hosting.public}) has no terms.html (artifacts/dropi, #150)`);
-  else if (/<script\b|<style\b|\sstyle\s*=/i.test(readFileSync(termsFile, "utf8")))
-    fail("terms.html must have no <script>, <style> or style= attribute (enforced CSP, #150)");
-  else ok("terms.html is published, with no script or inline style (#150)");
+  // The terms of service (/terms, #150) and privacy notice (/privacy, #84) pages must be
+  // published, and stay script- and inline-style-free so the landing CSP needs no extra
+  // hash for them.
+  for (const [page, issue] of [
+    ["terms.html", "#150"],
+    ["privacy.html", "#84"],
+  ]) {
+    const file = path.join(publicDir, page);
+    if (!existsSync(file)) fail(`hosting.public (${hosting.public}) has no ${page} (artifacts/dropi, ${issue})`);
+    else if (/<script\b|<style\b|\sstyle\s*=/i.test(readFileSync(file, "utf8")))
+      fail(`${page} must have no <script>, <style> or style= attribute (enforced CSP, ${issue})`);
+    else ok(`${page} is published, with no script or inline style (${issue})`);
+  }
   // Every rewrite to a file must point at a built file (e.g. /app/index.html from artifacts/web, #131).
   for (const rewrite of hosting.rewrites ?? []) {
     if (!rewrite.destination) continue;
@@ -312,6 +318,66 @@ if (!firestore || Array.isArray(firestore)) {
       `function.ts defines non-secret params (${params.join(", ")}): CI deploys can't answer their prompt; use a runtime_config flag (ADR 0012)`,
     );
   else ok("function.ts uses no non-secret params (only defineSecret)");
+}
+
+// --- Trigger Email, installed as code (#225, ADR 0011) ----------------------
+// firebase.json pins the extension's version; the committed params file holds only the
+// fixed settings (an allow-list). Credentials, the sender and the SMTP login come from the
+// deploy job (extensions/firestore-send-email.env.<project>), so they never appear here.
+// An empty `"extensions": {}` is allowed too: that is how the runbook removes it (rollback). Keep the key:
+// the CLI skips extensions with no error when it is missing, and the instance would stay installed.
+{
+  const extensions = config.extensions ?? {};
+  const names = Object.keys(extensions);
+  const ref = extensions["firestore-send-email"];
+  if (names.length === 0) ok("no extension listed (Trigger Email not installed as code)");
+  else if (names.length !== 1 || !ref) {
+    fail(`firebase.json extensions may list only firestore-send-email (got ${names.join(", ")}, #225)`);
+  } else if (!/^firebase\/firestore-send-email@\d+\.\d+\.\d+$/.test(ref)) {
+    fail(
+      `firebase.json extensions.firestore-send-email must pin an exact version (firebase/firestore-send-email@x.y.z), got ${ref}`,
+    );
+  } else {
+    ok(`Trigger Email pinned: ${ref}`);
+    const paramsFile = "extensions/firestore-send-email.env";
+    const file = path.join(root, paramsFile);
+    if (!existsSync(file)) fail(`${paramsFile} is missing (#225)`);
+    else {
+      const entries = readFileSync(file, "utf8")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#"))
+        .map((line) => {
+          const eq = line.indexOf("=");
+          return eq === -1 ? [line, undefined] : [line.slice(0, eq).trim(), line.slice(eq + 1).trim()];
+        });
+      // MAIL_COLLECTION must be the collection the relay writes (src/lib/email/mail-queue.ts).
+      const queueSource = readFileSync(path.join(root, "artifacts/api-server/src/lib/email/mail-queue.ts"), "utf8");
+      const relayCollection = /MAIL_COLLECTION\s*=\s*"([^"]+)"/.exec(queueSource)?.[1];
+      const expected = {
+        DATABASE: config.firestore?.database ?? "(default)",
+        DATABASE_REGION: "eur3",
+        AUTH_TYPE: "UsernamePassword",
+        MAIL_COLLECTION: relayCollection ?? "mail",
+        TEMPLATES_COLLECTION: "mail_templates",
+        TTL_EXPIRE_TYPE: "day",
+        TTL_EXPIRE_VALUE: "7",
+      };
+      // Allow-list: anything else (credentials, account values, USERS_COLLECTION, TLS_OPTIONS...) is refused.
+      const unexpected = entries.filter(([key]) => !(key in expected)).map(([key]) => key);
+      const params = Object.fromEntries(entries);
+      const wrong = Object.entries(expected).filter(([key, value]) => params[key] !== value);
+      if (unexpected.length > 0)
+        fail(
+          `${paramsFile} may only set ${Object.keys(expected).join(", ")}; found ${unexpected.join(", ")}. Account values are written per project by the deploy job, secrets stay in Secret Manager (#225)`,
+        );
+      else if (wrong.length > 0)
+        fail(`${paramsFile}: expected ${wrong.map(([k, v]) => `${k}=${v} (got ${params[k] ?? "unset"})`).join(", ")} (ADR 0011)`);
+      else ok(`${paramsFile} sets exactly the ADR 0011 settings (database, region, collections, 7-day TTL), nothing else`);
+    }
+  }
+  if (existsSync(path.join(root, "extensions/firestore-send-email.secret.local")))
+    fail("extensions/firestore-send-email.secret.local must not exist: the SMTP key lives in Secret Manager (#225)");
 }
 
 // --- No environment-specific values committed ----------------------------

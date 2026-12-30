@@ -46,6 +46,7 @@ import type {
   ClientErrorReport,
   ConflictResponse,
   CourierCashCollectionInput,
+  CourierDeactivation,
   CourierJobChange,
   CourierJobList,
   CourierShift,
@@ -54,6 +55,7 @@ import type {
   CreateOrderInput,
   CreatePriceTableInput,
   CreateQuoteInput,
+  DeactivateCourierInput,
   ExportShopStatementParams,
   ForbiddenResponse,
   GenerateSlotsInput,
@@ -4204,6 +4206,83 @@ export function useListOpsCouriers<TData = Awaited<ReturnType<typeof listOpsCour
 
 
 
+export const getDeactivateCourierUrl = (courierId: string,) => {
+
+
+
+
+  return `/api/v1/ops/couriers/${courierId}/deactivation`
+}
+
+/**
+ * Takes the courier off duty immediately: the profile becomes inactive (no new assignment, and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed and every session of the courier's account is revoked, so the next request with an existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops must reassign, and the cash they hold is settled through the daily close (runbook §7). Repeating the call on an inactive courier changes nothing and answers the same shape with `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles `ops`, `admin`.
+ * @summary Offboard a courier at once, ending their sessions, audited (#402)
+ */
+export const deactivateCourier = async (courierId: string,
+    deactivateCourierInput: DeactivateCourierInput, options?: Parameters<typeof customFetch>[1]): Promise<CourierDeactivation> => {
+
+  return customFetch<CourierDeactivation>(getDeactivateCourierUrl(courierId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(deactivateCourierInput)
+  }
+);}
+
+
+
+
+
+export const getDeactivateCourierMutationKey = () => ['deactivateCourier'] as const;
+
+export const getDeactivateCourierMutationOptions = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deactivateCourier>>, TError,DeactivateCourierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deactivateCourier>>, TError,DeactivateCourierMutationVariables, TContext> => {
+
+const mutationKey = getDeactivateCourierMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deactivateCourier>>, DeactivateCourierMutationVariables> = (props) => {
+          const {courierId,data} = props ?? {};
+
+          return  deactivateCourier(courierId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeactivateCourierMutationResult = NonNullable<Awaited<ReturnType<typeof deactivateCourier>>>
+    export type DeactivateCourierMutationBody = BodyType<DeactivateCourierInput>
+    export type DeactivateCourierMutationError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>
+    export type DeactivateCourierMutationVariables = {courierId: string;data: BodyType<DeactivateCourierInput>}
+
+    /**
+ * Takes the courier off duty immediately: the profile becomes inactive (no new assignment, and the courier app answers 403 `courier_profile_missing`), the `courier` role is removed and every session of the courier's account is revoked, so the next request with an existing ID token answers 401 and the courier has to sign in again (ADR 0007). Their open jobs are not moved: `openJobs` says how many orders (`assigned` to `failed_attempt`) ops must reassign, and the cash they hold is settled through the daily close (runbook §7). Repeating the call on an inactive courier changes nothing and answers the same shape with `alreadyInactive: true`. Audited (`courier.deactivate`, with the reason code only). Roles `ops`, `admin`.
+ * @summary Offboard a courier at once, ending their sessions, audited (#402)
+ */
+export const useDeactivateCourier = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | AppVersionUnsupportedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deactivateCourier>>, TError,DeactivateCourierMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deactivateCourier>>,
+        TError,
+        DeactivateCourierMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeactivateCourierMutationOptions(options), queryClient);
+    }
+
 export const getAssignOrderCourierUrl = (id: string,) => {
 
 
@@ -4290,7 +4369,7 @@ export const getSetOrderStatusAsOpsUrl = (id: string,) => {
 }
 
 /**
- * When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+ * When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move, 409 `attempts_exhausted` (with `deliveryAttempts` and `maxDeliveryAttempts`) for another delivery after the last failed attempt (#468): the order can then only be returned. `returned` sets `returnFeeMillimes` (audited as `order.return_fee`). Roles `ops`, `admin`.
  * @summary Change an order's status on a courier's or customer's behalf, audited (#158)
  */
 export const setOrderStatusAsOps = async (id: string,
@@ -4344,7 +4423,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetOrderStatusAsOpsMutationVariables = {id: string;data: BodyType<OpsStatusInput>}
 
     /**
- * When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move. Roles `ops`, `admin`.
+ * When a courier can't use the courier app (#177), ops record pickups, deliveries, failed attempts and returns, unassign (`assigned` → `booked`) and cancel before pickup, following the order lifecycle (#143). Assigning uses `/assignment`. `reason` is a code (e.g. `courier_called`, `recipient_absent`), stored on the order's timeline and in the audit event `order.status`. Send the `version` you read: 409 `stale_version` if it changed, 409 `transition_not_allowed` if the lifecycle forbids the move, 409 `attempts_exhausted` (with `deliveryAttempts` and `maxDeliveryAttempts`) for another delivery after the last failed attempt (#468): the order can then only be returned. `returned` sets `returnFeeMillimes` (audited as `order.return_fee`). Roles `ops`, `admin`.
  * @summary Change an order's status on a courier's or customer's behalf, audited (#158)
  */
 export const useSetOrderStatusAsOps = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse>,
@@ -6311,7 +6390,7 @@ export const getSetCourierJobStatusUrl = (id: string,) => {
 }
 
 /**
- * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
+ * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. After the 3rd failed attempt only `returned` is possible (409 `attempts_exhausted`, #468). Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
  * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
  */
 export const setCourierJobStatus = async (id: string,
@@ -6365,7 +6444,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetCourierJobStatusMutationVariables = {id: string;data: BodyType<CourierStatusInput>}
 
     /**
- * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
+ * Follows the order lifecycle (#143) for the courier assigned to the order (any other order answers 404). Needs an open shift (409 `not_on_shift`). `delivered` needs the recipient's `deliveryCode` when the order has one: a wrong code answers 409 `wrong_delivery_code` with `details.attemptsLeft`; after 5 wrong codes the code is locked and every try answers 429 (`details.reason = delivery_code_locked`) until ops issue a new one. `failed_attempt` and `returned` need a `reason` code. After the 3rd failed attempt only `returned` is possible (409 `attempts_exhausted`, #468). Send the `version` you read (409 `stale_version`). The `Idempotency-Key` makes offline replays safe; every answer is stored with its key, 4xx included, so after a 4xx the app must send the corrected request with a new key. The 429 `delivery_code_locked` has no `Retry-After`: the code stays locked until ops issue a new one.
  * @summary Record a pickup, departure, delivery, failed attempt or return (#177)
  */
 export const useSetCourierJobStatus = <TError = ErrorType<ValidationFailedResponse | UnauthenticatedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | AppVersionUnsupportedResponse | ApiError>,

@@ -24,7 +24,9 @@ artifacts/api-server/
   src/routes/v1/ops-price-tables.ts  /v1/ops/price-tables: ops/admin edit and activate price tables (#140)
   src/lib/pricing/          price-tables.ts: drafts, cell replacement, atomic activation, audited (#140)
   src/routes/v1/ops-order-actions.ts  GET /v1/ops/couriers, POST /v1/ops/orders/{id}/assignment and /status:
-                            ops/admin act on the courier's behalf (#158)
+                            ops/admin act on the courier's behalf (#158); POST /v1/ops/couriers/{courierId}/deactivation (#402)
+  src/lib/courier/offboarding.ts deactivateCourier: profile inactive, `courier` role removed, sessions revoked,
+                            audited `courier.deactivate`, in one transaction (#402)
   src/lib/orders/ops-actions.ts assignCourier (assign via applyTransition, or reassign under the version lock,
                             audited `order.reassign`), setStatusAsOps, listActiveCouriers (#158)
   src/routes/v1/ops-orders.ts  GET /v1/ops/orders: ops/admin order list, filters, masked contacts (#156)
@@ -44,7 +46,7 @@ artifacts/api-server/
                             dailyCashReport (Tunis day, per courier and per sender; fee deducted from the cash); audited.
                             With `courier_cash` (#180): recordCourierCollection; ledger.ts posts each collection as a
                             `cod_collected` journal (a correction = reversal + new journal), remittances as
-                            `cod_remitted`; closes.ts: declareClose,
+                            `cod_remitted`, return fees (#468) as `return_fee`; closes.ts: declareClose,
                             confirmClose (a second person, same count; posts `cash_handover`; a discrepancy is audited
                             and logged at ERROR), closesForDay, eveningCloseCheck (scheduled `cashCloseCheck`, 21:30)
   src/routes/v1/ops-shop-payouts.ts GET /v1/ops/shop-statement (+ /export CSV), POST /v1/ops/shops/{shopId}/payouts:

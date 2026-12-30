@@ -232,6 +232,20 @@
       "when": 1797701882373,
       "tag": "0032_order_legacy_fee_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797803519064,
+      "tag": "0033_weight_brackets",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798549698834,
+      "tag": "0034_delivery_attempts_return_fee",
+      "breakpoints": true
     }
   ]
 }

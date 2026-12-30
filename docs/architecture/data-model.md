@@ -116,7 +116,7 @@ Reference data, no personal data. The tables ship empty; the reviewed pilot zone
 |---|---|---|
 | `zones` (`zones.ts`) | `id` uuid PK, `code`, `name_fr`, `name_ar`, `name_en`, `active`, `sort_order`, `governorates` text[] (default empty, migration `0029`, #490), `created_at` | `code` unique, `^[a-z0-9-]{1,40}$` (the same codes as the `pilot_cities` setting). `governorates`: the governorates the zone covers, by the French name addresses store; a typed recipient must be in one of them; empty = not checked. Check `zones_governorates_known`: only the 24 exact names (`TUNISIA_GOVERNORATES`, the same list as the web address form, checked by `test/governorates.test.ts`) |
 | `price_tables` (`price-tables.ts`) | `id` uuid PK, `name`, `status`, `activated_at`, `created_at`, `created_by` | `status` ∈ `draft`, `active`, `archived`; partial unique index `price_tables_one_active`, so **at most one active table**. Activation (`POST /v1/ops/price-tables/{id}/activate`, #140) archives the old one and activates the new one in one transaction, serialized by an advisory lock; only drafts are editable |
-| `prices` (`prices.ts`) | PK (`price_table_id` FK cascade, `from_zone_id` FK, `to_zone_id` FK, `size`), `amount_millimes` integer | `amount_millimes >= 0`; `size` from `PARCEL_SIZES` (`small`, `medium`, `large`) checked in TypeScript, and only its format in SQL, so a new size needs no contract migration |
+| `prices` (`prices.ts`) | PK (`price_table_id` FK cascade, `from_zone_id` FK, `to_zone_id` FK, `size`, `weight_bracket`), `amount_millimes` integer | `amount_millimes >= 0`; `size` from `PARCEL_SIZES` (`small`, `medium`, `large`) and `weight_bracket` from `WEIGHT_BRACKETS` (`w2` up to 2 kg, `w5`, `w10`, `w20` up to 20 kg; #466) checked in TypeScript, and only their format in SQL, so a new size or bracket needs no contract migration. `weight_bracket` defaults to `w2` (rows from before #466). A table can be activated only when every route it prices has every size × weight bracket |
 | `slots` (`slots.ts`) | `id` bigserial PK, `zone_id` FK, `starts_at`, `ends_at`, `capacity`, `booked`, `closed_at` (nullable, migration `0030_slot_closed_at`, #469), `created_at` | `ends_at > starts_at`; unique (`zone_id`, `starts_at`); `0 <= booked <= capacity`, so **overbooking is impossible**. Book with `UPDATE slots SET booked = booked + 1 WHERE id = $1 AND booked < capacity AND closed_at IS NULL` (0 rows = full or closed). `closed_at` set = closed by ops or by the generator: no new booking, even after a cancellation frees a place |
 
 Orders (#101) store a snapshot of their price, so archiving or editing a price table never changes an existing order.
@@ -171,6 +171,7 @@ The assignment endpoint (#158) must refuse inactive couriers.
 | `pickup_address_id`, `delivery_address_id` | uuid, nullable, FK `addresses` **on delete set null** | set when the client quoted from saved addresses; never blocks the address purge |
 | `slot_id` | bigint, nullable, FK `slots` | checked, not reserved |
 | `size` | text | `ParcelSize` |
+| `weight_bracket` | text, default `w2` | `WeightBracket` (#466); priced with the size and the route |
 | `delivery_fee_millimes`, `total_millimes` | integer, ≥ 0 | computed server-side; today the total is the delivery fee |
 | `expires_at` | timestamptz | `created_at` + 30 minutes (check `expires_at > created_at`) |
 | `created_at` | timestamptz | |
@@ -192,12 +193,15 @@ Index `quotes_expires_at_idx` for the purge of expired quotes (#115). No persona
 | `pickup`, `dropoff` | jsonb objects | `AddressSnapshot` **copied** at booking: `pickup` from the sender's own saved address (contact: the account holder's phone; an address saved before ADR 0025 keeps its old contact), `dropoff` from the recipient typed for this order (ADR 0025, #462) |
 | `slot_id` | bigint, nullable, FK `slots` | booked pickup slot |
 | `size` | text | `ParcelSize` |
+| `weight_bracket` | text, default `w2` | `WeightBracket`, copied from the quote (#466); `w2` for orders booked before it |
 | `quote_id` | uuid, nullable, FK `quotes` **on delete set null** | the accepted quote; **unique** when set (a quote books one order); the quote purge never blocks |
 | `price_table_id` | uuid, FK `price_tables` | where the price came from |
 | `price_millimes` | integer ≥ 0 | the delivery price, copied from the quote |
 | `cod_millimes` | integer 0–10 000 000, default 0 | cash to collect from the recipient |
 | `payer` | text, default `sender` | who pays the delivery (ADR 0025, #464): `sender` (at pickup) or `recipient` (at delivery, with the goods value, as one amount); migration `0027` |
 | `fee_collected_at`, `fee_collected_by` | timestamptz / uuid FK `users`, nullable | the delivery price recorded as paid by the sender at pickup (audited `order.fee_collected`, ledger journal `fee_collected`). Null = not collected at pickup: the fee is kept from the delivery cash, as before ADR 0025 |
+| `delivery_attempts` | integer ≥ 0, default 0 | failed delivery attempts (#468, ADR 0025 §5): `applyTransition()` adds one on each `failed_attempt`; after `MAX_DELIVERY_ATTEMPTS` (3), `failed_attempt → in_transit` is refused (409 `attempts_exhausted`) and only `returned` is left. The migration backfills it from `order_events` |
+| `return_fee_millimes` | integer 0–10 000 000, nullable | set once, on `returned` (#468): `return_fee_percent` (default 50) of the price, rounded up to the next 500 millimes; `null` for every other order |
 | `legacy_fee_rule` | boolean, default `false` | true for every order that existed when migration `0032` ran (#465): booked before the payer choice, so nothing is collected at pickup and the fee is kept from the delivery cash |
 | `cash_collected_millimes`, `cash_collected_at`, `cash_collected_by` | integer 0–10 000 000, timestamptz, FK `users`; all nullable | pilot cash on delivery (#169): what the courier actually collected, set by ops through `lib/cash`, every change audited; amount and time are set together (CHECK). Index on `cash_collected_at` (daily report) |
 | `cash_remitted_at`, `cash_remitted_by`, `cash_remittance_ref` | timestamptz, FK `users`, text `^[A-Za-z0-9._/-]{1,64}$`; nullable | Dropi paid the sender (collected minus the delivery fee); only after a collection; time and reference set together |
@@ -331,7 +335,7 @@ Account codes in use:
 - `payable:shop:<shopId>` (liability): what Dropi owes a shop. Credited by cash collected for it net of the fee (#180), debited by payouts (#192).
 - `payable:sender:<userId>` (liability): the same for an individual sender (#180). Paid per order through the pilot remittance (#169) until payouts cover individuals.
 
-Journal kinds: `cod_collected` (one per recorded collection, key `cod_collected:<orderId>:<revision>`), `reversal`, `cash_handover` (key `cash_handover:<courierId>:<date>`), `cod_remitted` (the per-order payment to the sender, #169, key `cod_remitted:<orderId>`) and `shop_payout`. Shop statements are read from the shop's account (`src/lib/payouts`, [runbook](../runbooks/shop-payouts.md)).
+Journal kinds: `cod_collected` (one per recorded collection, key `cod_collected:<orderId>:<revision>`), `reversal`, `cash_handover` (key `cash_handover:<courierId>:<date>`), `cod_remitted` (the per-order payment to the sender, #169, key `cod_remitted:<orderId>`), `shop_payout` and `return_fee` (#468, key `return_fee:<orderId>`: an individual sender pays the courier in cash, so `cash:courier:<id>` (or `cash:dropi`) is debited and the daily close expects it; a shop's payable account is debited, so the fee appears on its statement; `revenue:return` is credited). Shop statements are read from the shop's account (`src/lib/payouts`, [runbook](../runbooks/shop-payouts.md)).
 
 ### `courier_cash_closes` — `lib/db/src/schema/courier-cash-closes.ts` (#180, E2)
 One row per courier and Tunis day (primary key):

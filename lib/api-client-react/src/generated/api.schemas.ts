@@ -624,6 +624,19 @@ export const ParcelSize = {
   large: 'large',
 } as const;
 
+/**
+ * Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.
+ */
+export type WeightBracket = typeof WeightBracket[keyof typeof WeightBracket];
+
+
+export const WeightBracket = {
+  w2: 'w2',
+  w5: 'w5',
+  w10: 'w10',
+  w20: 'w20',
+} as const;
+
 export interface PriceCell {
   /**
      * Pickup zone code.
@@ -636,6 +649,7 @@ export interface PriceCell {
      */
   to: string;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /**
      * Price in millimes (1 TND = 1000), integer.
      * @minimum 0
@@ -865,6 +879,8 @@ export interface CreateQuoteInput {
   /** @pattern ^[a-z0-9-]{1,40}$ */
   deliveryZoneCode?: string;
   size: ParcelSize;
+  /** The parcel's weight bracket (#466). Optional for one release so clients built before weight brackets keep working (ADR 0025): missing means `w2` (up to 2 kg). */
+  weightBracket?: WeightBracket;
   /**
      * A pickup slot of the pickup zone (GET /v1/slots). At most 15 digits, so the id stays exact as a JavaScript number.
      * @pattern ^[0-9]{1,15}$
@@ -1205,6 +1221,16 @@ export interface TrackedParcel {
   pickupZoneCode: string;
   deliveryZoneCode: string;
   slot: OrderSlot | null;
+  /**
+     * Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+     * @minimum 0
+     */
+  deliveryAttempts: number;
+  /**
+     * Attempts allowed before the parcel goes back to the sender (3, decision
+     * @minimum 1
+     */
+  maxDeliveryAttempts: number;
   /** Status changes, oldest first (no actors, no reasons). */
   timeline: TrackedParcelTimelineItem[];
   updatedAt: string;
@@ -1235,9 +1261,26 @@ export interface Order {
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** Delivery price in millimes, fixed at booking. */
   priceMillimes: number;
   codMillimes: number;
+  /**
+     * Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+     * @minimum 0
+     */
+  deliveryAttempts: number;
+  /**
+     * Attempts allowed before the parcel goes back to the sender (3, decision
+     * @minimum 1
+     */
+  maxDeliveryAttempts: number;
+  /**
+     * Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.
+     * @minimum 0
+     * @nullable
+     */
+  returnFeeMillimes: number | null;
   createdAt: string;
   updatedAt: string;
   payer: OrderPayer;
@@ -1310,8 +1353,30 @@ export interface OpsOrder {
   delivery: MaskedAddress;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   priceMillimes: number;
   codMillimes: number;
+  /**
+     * Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+     * @minimum 0
+     */
+  deliveryAttempts: number;
+  /**
+     * Attempts allowed before the parcel goes back to the sender (3, decision
+     * @minimum 1
+     */
+  maxDeliveryAttempts: number;
+  /**
+     * Return fee the sender pays (#468), set once when the order is returned: half the delivery price by default, rounded up to the next 500 millimes. Null otherwise.
+     * @minimum 0
+     * @nullable
+     */
+  returnFeeMillimes: number | null;
+  /**
+     * Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.
+     * @minimum 0
+     */
+  collectAtReturnMillimes: number;
   createdAt: string;
   updatedAt: string;
   payer: OrderPayer;
@@ -1444,6 +1509,40 @@ export interface OpsCourierList {
   items: OpsCourier[];
 }
 
+/**
+ * Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`.
+ */
+export type DeactivateCourierInputReason = typeof DeactivateCourierInputReason[keyof typeof DeactivateCourierInputReason];
+
+
+export const DeactivateCourierInputReason = {
+  left: 'left',
+  suspected_fraud: 'suspected_fraud',
+  other: 'other',
+} as const;
+
+export interface DeactivateCourierInput {
+  /** Why the courier is offboarded, as a code (no free text, so the audit log holds no personal data): `left` (the courier stopped working with Dropi), `suspected_fraud`, or `other`. */
+  reason: DeactivateCourierInputReason;
+}
+
+export interface CourierDeactivation {
+  courierId: string;
+  /** Always `false` after this call. */
+  active: boolean;
+  /** The courier was already inactive; nothing changed. */
+  alreadyInactive: boolean;
+  /** The linked account held the `courier` role, and it was removed. */
+  roleRemoved: boolean;
+  /** The linked account's sessions were revoked. `false` when the profile has no linked account or nothing changed. */
+  sessionsRevoked: boolean;
+  /**
+     * Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.
+     * @minimum 0
+     */
+  openJobs: number;
+}
+
 export interface AssignCourierInput {
   courierId: string;
   /**
@@ -1531,6 +1630,7 @@ export interface Quote {
   /** @nullable */
   deliveryAddressId: string | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /** @nullable */
   slotId: string | null;
   /** Price breakdown; the lines add up to `totalMillimes`. */
@@ -1571,6 +1671,7 @@ export type AccountExportAccount = {
 export type AccountExportQuotesItem = {
   id: string;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   totalMillimes: number;
   expiresAt: string;
   createdAt: string;
@@ -1693,6 +1794,21 @@ export interface CourierJob {
      * @nullable
      */
   pickupFeeCollectedAt: string | null;
+  /**
+     * Failed delivery attempts so far (#468); shown as "attempt n of maxDeliveryAttempts".
+     * @minimum 0
+     */
+  deliveryAttempts: number;
+  /**
+     * Attempts allowed before the parcel goes back to the sender (3, decision
+     * @minimum 1
+     */
+  maxDeliveryAttempts: number;
+  /**
+     * Cash to collect from the sender when the parcel is handed back (#468): the return fee, for an individual sender only (a shop pays it on its statement). While the order is in `failed_attempt`, the fee recording `returned` would set now; once returned, the fee that was set; 0 otherwise.
+     * @minimum 0
+     */
+  collectAtReturnMillimes: number;
 }
 
 export interface CourierJobChange {
