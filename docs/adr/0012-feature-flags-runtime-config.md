@@ -52,6 +52,7 @@ The constraints:
 | `pilot_cash` | boolean | no | ops record cash collections and remittances and read the daily cash report (#169, added later) |
 | `courier_cash` | boolean | yes (since #451, so the courier app shows its cash steps) | recorded collections post their ledger journal, couriers record their own collections, and each courier's day is closed by two people (#180, added later); off until the E2 sign-off (#52) |
 | `max_cod_millimes` | integer 0–10 000 000, default 500 000 | yes (`maxCodMillimes`) | largest cash-on-delivery amount per order; booking above it answers 400 `cod_too_high` (#169, decision #52 item 7) |
+| `return_fee_percent` | integer 0–100, default 50 | no | share of the delivery price owed as a return fee when a parcel is returned, rounded up to 500 millimes (#468, ADR 0025 §5; added later) |
 | `pickup_windows` | array of `{ start, end }` (`HH:MM`, Africa/Tunis), 1–12, default 09:00–12:00, 12:00–15:00, 15:00–18:00 | no | the standard daily pickup windows (ADR 0025, #469); ops create the slots from them with `POST /v1/ops/slots/generate` |
 | `pickup_days` | array of ISO weekdays 1–7, default `[1, 2, 3, 4, 5, 6]` (Monday to Saturday) | no | the days the standard windows run (#469) |
 | `pickup_slot_capacity` | integer 1–10 000, default 20 | no | places per generated slot (#469); ops change one slot with `PATCH /v1/ops/slots/{slotId}` |

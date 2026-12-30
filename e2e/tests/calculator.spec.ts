@@ -29,6 +29,12 @@ test("calculator: live result, recipient toggle, clamping, zero result, focus", 
     t(lang, "calculatorResultTemplate", { hours: hours(lang, "10.0") }),
   );
 
+  // The privacy notice is linked next to the signup, in the chosen language (#84).
+  const privacy = page.locator("#calculator-dialog a[data-privacy-link]");
+  await expect(privacy).toBeVisible();
+  await expect(privacy).toHaveText(t(lang, "privacyLink"));
+  await expect(privacy).toHaveAttribute("href", `/privacy#${lang}`);
+
   // + on parcels: 7 × 100 ÷ 60 = 11.7
   await page.locator('[data-step-target="parcels-per-year"][data-step="1"]').click();
   await expect(page.locator("#calculator-hours")).toHaveText(hours(lang, "11.7"));

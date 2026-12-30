@@ -13,6 +13,7 @@ test("account: language saved on the account, data export downloaded", async ({ 
   await page.getByRole("link", { name: t("account.title") }).click();
   await expect(page).toHaveURL(/\/app\/account$/);
   await expect(page.getByRole("heading", { level: 1, name: t("account.title") })).toBeVisible();
+  await expect(page.getByRole("link", { name: t("privacyLink") })).toHaveAttribute("href", `/privacy#${lang}`); // #84
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
 
