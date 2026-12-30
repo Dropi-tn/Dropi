@@ -850,6 +850,20 @@ export const RecordCashRemittanceResponse = zod.object({
 
 
 /**
+ * Every shop, by name, with `owedMillimes`: what Dropi owes the shop now, read from its ledger account (`payable:shop:<shopId>`, the same amount `POST /v1/ops/shops/{shopId}/payouts` checks against). Inactive shops are listed too, since money can still be owed to them. Unpaginated, like `GET /v1/ops/couriers`: the pilot has few shops. No contact data. Roles `ops`, `admin`.
+ * @summary Shops and what Dropi owes each now, for payouts (#605)
+ */
+export const ListOpsShopsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "active": zod.boolean(),
+  "owedMillimes": zod.int().describe('What Dropi owes the shop now (ledger), in millimes; 0 when nothing is owed.')
+}))
+})
+
+
+/**
  * What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
  * @summary A shop's cash-on-delivery statement for a period, from the ledger (#192)
  */

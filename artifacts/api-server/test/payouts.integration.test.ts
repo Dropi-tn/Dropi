@@ -90,6 +90,33 @@ describe.skipIf(!hasDb)("shop statements and payouts (#192)", () => {
     await dbModule?.pool.end();
   });
 
+  it("lists every shop with what is owed now, to ops and admin only (#605)", async () => {
+    const owedShop = await newShop();
+    const quietShop = await newShop();
+    await collect(owedShop, 10_000, day(40));
+    await payOut(owedShop, 3_000, day(41));
+    await q("update shops set active = false where id = $1", [quietShop]);
+    for (const who of ["ops", "admin"] as const) {
+      const res = await request(app).get("/api/v1/ops/shops").set("Authorization", as(who));
+      expect(res.status).toBe(200);
+      const mine = (res.body as { items: { id: string }[] }).items.filter((s) => s.id === owedShop || s.id === quietShop);
+      expect(mine).toEqual(
+        expect.arrayContaining([
+          { id: owedShop, name: `${run} shop`, active: true, owedMillimes: 7_000 },
+          { id: quietShop, name: `${run} shop`, active: false, owedMillimes: 0 },
+        ]),
+      );
+      // The same amount the payout check uses.
+      expect(await payouts.owedToShop(dbModule.db, owedShop)).toBe(7_000);
+    }
+    const names = (await request(app).get("/api/v1/ops/shops").set("Authorization", as("ops"))).body.items.map(
+      (s: { name: string }) => s.name,
+    );
+    expect(names).toEqual([...names].sort((x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0)));
+    expect((await request(app).get("/api/v1/ops/shops").set("Authorization", as("sender"))).status).toBe(403);
+    expect((await request(app).get("/api/v1/ops/shops")).status).toBe(401);
+  });
+
   it("statement totals equal the ledger sums (property)", async () => {
     const journal = fc.record({
       day: fc.integer({ min: 0, max: 30 }),
