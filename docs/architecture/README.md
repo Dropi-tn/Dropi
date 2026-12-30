@@ -55,6 +55,7 @@ These areas are **not decided yet**. Agents must follow the linked issue and mus
 | Pilot zones and prices (data from the team) | #142 |
 | Stripe go-live sign-off (after the pilot). **Decided 2026-12-12: the pilot is cash on delivery only**; Stripe accounts (#204) and the Stripe build (#188, #205–#219) wait until after the pilot, so don't start them meanwhile | #220 |
 | How proof photos and courier documents are uploaded and stored (Proposed [ADR 0019](../adr/0019-file-uploads-through-the-api.md)); blocks the Storage setup | #105 |
+| The email sender after Firebase Extensions shut down on 2027-03-31 (Proposed [ADR 0026](../adr/0026-email-sender-after-extensions.md)); keep `EMAIL_EXTENSION` off meanwhile | #232 |
 
 **Who Dropi is for (ADR 0025):** first, people sending a parcel to friends or family, with a guarantee that it arrives safely and quickly; business senders (shops) second. The pilot covers **Grand Tunis** (Tunis, Ariana, Ben Arous, Manouba).
 
