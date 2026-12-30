@@ -72,6 +72,16 @@ export function areaOf(stop: Place): string {
  * recipient; `return`: from the sender at hand-back; `ifReturned`: the same, should the
  * parcel go back.
  */
+/**
+ * The size limits of each parcel size, as the booking shows them (BookPage, cards of #508).
+ * The courier checks the parcel against them at pickup (runbook §3a, #540).
+ */
+export const SIZE_DIMS: Record<CourierJob["size"], string> = {
+  small: "30 × 20 × 10",
+  medium: "40 × 30 × 20",
+  large: "60 × 40 × 40",
+};
+
 export type Collect = { at: "pickup" | "delivery" | "return" | "ifReturned"; millimes: number };
 
 /**

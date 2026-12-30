@@ -89,6 +89,14 @@ describe("JobsScreen", () => {
     expect(screen.getByText("Code du destinataire requis")).toBeTruthy();
   });
 
+  it("shows the booked size and weight on the job, to check the parcel at pickup (#540)", async () => {
+    const jobs = { list: list([job({ size: "medium", weightBracket: "w5" })]), fetchedAt: "2026-12-12T09:00:00Z" };
+    await withLang(<JobsScreen jobs={jobs} offline={false} {...props} />);
+    await openJob();
+    expect(screen.getByText("Colis")).toBeTruthy();
+    expect(screen.getByText("Moyen, jusqu’à \u206640 × 30 × 20\u2069 cm · 2 à 5 kg")).toBeTruthy();
+  });
+
   it("queues a pickup with the job's version, with one tap on the big button", async () => {
     const onAction = jest.fn();
     await withLang(
