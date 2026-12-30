@@ -167,6 +167,17 @@ describe("inspectImage: WebP", () => {
   });
 });
 
+describe("inspectImage: animated WebP is refused (review #539)", () => {
+  it("refuses the VP8X animation flag and ANIM/ANMF chunks as malformed", () => {
+    const flagged = riff(VP8X(0x02), VP8);
+    expect(inspectImage(flagged, "image/webp", "proof")).toEqual({ ok: false, reason: "malformed" });
+    const anim = riff(VP8X(0), chunk("ANIM", bytes([0, 0, 0, 0, 0, 0])), VP8);
+    expect(inspectImage(anim, "image/webp", "proof")).toEqual({ ok: false, reason: "malformed" });
+    const frame = riff(VP8X(0), chunk("ANMF", Buffer.concat([bytes(new Array(16).fill(0)), VP8])));
+    expect(inspectImage(frame, "image/webp", "document")).toEqual({ ok: false, reason: "malformed" });
+  });
+});
+
 describe("inspectImage: type, magic bytes and size", () => {
   it.each(["image/png", "image/jpg", "image/gif", "image/svg+xml", "application/octet-stream", ""])(
     "refuses declared type %j",

@@ -2,8 +2,11 @@
  * WebP metadata stripping (#106). Parses the RIFF container and rebuilds it with
  * only the chunks a decoder needs.
  *
- * Kept: VP8X (with the EXIF and XMP flag bits cleared), VP8, VP8L, ALPH, ANIM,
- * ANMF, ICCP (colour profile, so colours stay right).
+ * Kept: VP8X (with the EXIF and XMP flag bits cleared), VP8, VP8L, ALPH, ICCP
+ * (colour profile, so colours stay right).
+ * Refused (`malformed`): animations (the VP8X animation flag, ANIM, ANMF). An ANMF
+ * frame holds its own sub-chunks, which could carry metadata or appended data, and
+ * proof photos and ID documents are never animated (review #539).
  * Dropped: EXIF, "XMP ", every unknown chunk (it could carry metadata), and any
  * bytes after the RIFF payload.
  *
@@ -11,12 +14,14 @@
  * don't understand returns `null` (the caller answers `malformed`).
  */
 
-const KEEP = new Set(["VP8X", "VP8 ", "VP8L", "ALPH", "ANIM", "ANMF", "ICCP"]);
-const IMAGE = new Set(["VP8 ", "VP8L", "ANMF"]);
+const KEEP = new Set(["VP8X", "VP8 ", "VP8L", "ALPH", "ICCP"]);
+const IMAGE = new Set(["VP8 ", "VP8L"]);
+const ANIMATION = new Set(["ANIM", "ANMF"]);
 
 /** VP8X flag bits (first payload byte). */
 const VP8X_EXIF = 0x08;
 const VP8X_XMP = 0x04;
+const VP8X_ANIMATION = 0x02;
 
 /** Returns the stripped WebP, or `null` when the structure is invalid or truncated. */
 export function stripWebp(input: Buffer): Buffer | null {
@@ -50,9 +55,10 @@ export function stripWebp(input: Buffer): Buffer | null {
         return null;
     } else if (fourcc === "VP8L") {
       if (size < 5 || input[dataStart] !== 0x2f) return null; // lossless signature
-    } else if (fourcc === "VP8X" && size < 10) {
+    } else if (fourcc === "VP8X" && (size < 10 || (input[dataStart]! & VP8X_ANIMATION) !== 0)) {
       return null;
     }
+    if (ANIMATION.has(fourcc)) return null;
 
     if (KEEP.has(fourcc)) {
       const chunk = Buffer.alloc(8 + size + (size & 1)); // padding byte written as 0
