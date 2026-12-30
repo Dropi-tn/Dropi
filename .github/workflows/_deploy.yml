@@ -307,6 +307,8 @@ jobs:
       - name: Deploy Hosting, Functions, Firestore rules (and Trigger Email when on)
         # firestore:rules only (deny-all rules for the email queue, #224): no indexes,
         # so the deployer needs roles/firebaserules.admin and no Firestore data role.
+        # Not `storage`: the project has no Firebase Storage bucket (ADR 0019 §5 amendment),
+        # and that target fails with "Firebase Storage has not been set up".
         # With `extensions`, --force also removes extension instances that firebase.json
         # doesn't list (none are installed by hand, #225).
         env:

@@ -137,7 +137,7 @@ function LanguageSection({ saved }: { saved: Lang | null }) {
                 setLang(code);
                 save.mutate(code);
               }}
-              className="size-5 accent-green"
+              className="size-5"
             />
             {LANG_NAMES[code]}
           </label>
