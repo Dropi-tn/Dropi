@@ -249,7 +249,9 @@ export default function OrdersPage() {
         <p className="text-muted">{t("orders.empty")}</p>
       ) : (
         <div className={TABLE_BOX}>
-          <table className="w-full text-sm">
+          {/* A minimum width, like Slots: on a phone the box scrolls sideways instead of squeezing
+              nine columns into the screen, which wrapped every cell word by word (#568). */}
+          <table className="w-full min-w-[60rem] text-sm">
             <caption className="sr-only">{t("orders.caption")}</caption>
             <thead className="bg-paper-deep text-muted">
               <tr>
@@ -265,7 +267,7 @@ export default function OrdersPage() {
                 <th scope="col" className="px-4 py-3 text-start font-bold">
                   {t("orders.colPayer")}
                 </th>
-                <th scope="col" className="px-4 py-3 text-end font-bold">
+                <th scope="col" className="min-w-36 px-4 py-3 text-end font-bold">
                   {t("orders.colCod")}
                 </th>
                 <SortHeader label={t("orders.colUpdated")} k="updated" sort={sort} setSort={setSort} />
@@ -287,8 +289,8 @@ export default function OrdersPage() {
                   <td className="px-4 py-3 whitespace-nowrap">
                     {o.slot ? `${time(o.slot.startsAt)} – ${time(o.slot.endsAt)}` : "—"}
                   </td>
-                  <td className="px-4 py-3">
-                    <span dir="ltr">
+                  <td className="min-w-56 px-4 py-3">
+                    <span dir="ltr" className="whitespace-nowrap">
                       {o.pickupZoneCode} → {o.deliveryZoneCode}
                     </span>
                     <span className="block text-xs text-muted">
@@ -299,8 +301,10 @@ export default function OrdersPage() {
                       {t(SIZE_LABEL[o.size])} · {t(WEIGHT_LABEL[o.weightBracket])}
                     </span>
                   </td>
-                  <td className="px-4 py-3">{o.courierId ? (courierName.get(o.courierId) ?? "…") : t("orders.noCourier")}</td>
-                  <td className="px-4 py-3">{t(`orders.payer.${o.payer}`)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    {o.courierId ? (courierName.get(o.courierId) ?? "…") : t("orders.noCourier")}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">{t(`orders.payer.${o.payer}`)}</td>
                   <td className="px-4 py-3 text-end whitespace-nowrap">
                     {o.amountDueMillimes > 0 ? ltr(formatMillimes(o.amountDueMillimes, lang)) : "—"}
                   </td>
@@ -312,7 +316,7 @@ export default function OrdersPage() {
                         setDone(null);
                         setActing(o);
                       }}
-                      className={buttonClass("secondary", "w-auto px-4 py-2 text-sm")}
+                      className={buttonClass("secondary", "w-auto px-4 py-2 text-sm whitespace-nowrap")}
                       aria-label={t("orders.actionsFor", { code: o.publicCode })}
                     >
                       {t("orders.actions")}
