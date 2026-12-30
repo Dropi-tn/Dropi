@@ -313,7 +313,7 @@ describe.skipIf(!hasDb)("optional-email unsubscribe (#229)", () => {
 
     it("accepts one-click POSTs for many recipients from one mail provider server", async () => {
       const { UNSUBSCRIBE_LIMIT } = await routes();
-      const ip = "203.0.113.50";
+      const ip = `203.0.${Math.floor(Math.random() * 256)}.50`;
       // More than the per-IP limit of the page's status check: none is refused.
       for (let i = 0; i <= UNSUBSCRIBE_LIMIT.limit + 5; i++) expect((await oneClick(await guess(), ip)).status).toBe(404);
       const to = address("provider");
@@ -338,7 +338,8 @@ describe.skipIf(!hasDb)("optional-email unsubscribe (#229)", () => {
 
     it("keeps a per-IP backstop against floods of guessed tokens", async () => {
       const { UNSUBSCRIBE_IP_BACKSTOP } = await routes();
-      const ip = "198.51.100.77";
+      // A fresh IP each run: rate-limit windows outlive a run on a reused test database.
+      const ip = `198.51.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
       const tokens = await Promise.all(Array.from({ length: UNSUBSCRIBE_IP_BACKSTOP.limit }, guess));
       for (let i = 0; i < tokens.length; i += 50) {
         const answers = await Promise.all(tokens.slice(i, i + 50).map((t) => oneClick(t, ip)));
@@ -354,6 +355,6 @@ describe.skipIf(!hasDb)("optional-email unsubscribe (#229)", () => {
             .send({ token: await guess() })
         ).status,
       ).toBe(404);
-    });
+    }, 60_000); // 600 requests: slow under the full suite's parallel load.
   });
 });
