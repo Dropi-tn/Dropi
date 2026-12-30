@@ -72,6 +72,14 @@ export const FLAG_REGISTRY = {
     clientVisible: true,
     apiName: "maxCodMillimes",
   },
+  // Return fee (#468, decision #461): the share of the delivery price the sender pays when
+  // a parcel comes back after its last failed attempt, rounded up to the next 500 millimes.
+  return_fee_percent: {
+    schema: z.number().int().min(0).max(100),
+    default: 50,
+    clientVisible: false,
+    apiName: "returnFeePercent",
+  },
   // Standard pickup slots (ADR 0025, #469): the fixed daily windows (Africa/Tunis, HH:MM),
   // the ISO weekdays they run on (1 = Monday) and the places per slot. Ops generate the
   // slots from these for every open pilot zone (POST /v1/ops/slots/generate).

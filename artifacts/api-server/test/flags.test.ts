@@ -18,6 +18,7 @@ describe("parseRuntimeConfig", () => {
       webhooks: false,
       shop_payouts: false,
       retention_apply: false,
+      return_fee_percent: 50,
       pilot_cities: [],
       support_phone: null,
       support_whatsapp: false,
