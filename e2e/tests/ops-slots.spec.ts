@@ -108,7 +108,10 @@ test("slots: generate, read a day, change capacity, close a slot", async ({ page
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
 
   // Generate: one request for 14 days, with an Idempotency-Key; the counts are announced.
-  await page.getByRole("button", { name: m("slots.generate", { days: 14 }) }).click();
+  const generate = page.getByRole("button", { name: m("slots.generate", { days: 14 }) });
+  // It fits its text instead of stretching across the page (#600).
+  expect((await generate.boundingBox())!.width).toBeLessThan(400);
+  await generate.click();
   // The counts are announced (plural forms compiled by the app: check the numbers).
   const announced = page.getByRole("status").filter({ hasText: /42/ });
   await expect(announced).toBeVisible();
