@@ -56,6 +56,14 @@ export const CashIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const CouriersIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="10" cy="8" r="3.5" />
+    <path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.4 0 2.7.4 3.8 1.2" />
+    <path d="m15 18 2 2 4-4.5" />
+  </Svg>
+);
+
 export const SupportIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M5 13v-1a7 7 0 0 1 14 0v1" />
