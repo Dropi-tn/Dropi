@@ -220,7 +220,7 @@ export default function OrdersPage() {
           </select>
         </div>
         <label className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
-          <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} className="size-5 accent-green" />
+          <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} className="size-5" />
           {t("orders.live")}
         </label>
         <button type="button" onClick={() => void refresh()} className={buttonClass("link")}>
