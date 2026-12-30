@@ -32,6 +32,8 @@ test("ops orders: find, assign, then record pickup to delivery", async ({ page, 
   await expect(row).toBeVisible();
   await expect(row.getByText(m("orders.status.booked"), { exact: true })).toBeVisible();
   await expect(row.getByText(m("orders.noCourier"))).toBeVisible();
+  // What was booked, for the size check at pickup (#540).
+  await expect(row.getByText(`${m("sizeSmall")} · ${m("weightW2")}`)).toBeVisible();
   await expect(row).not.toContainText("Ben Ali"); // contacts are masked (#156)
   // Who pays (ADR 0025): a column and a filter, kept in the URL.
   const payer = page.getByLabel(m("orders.colPayer"));

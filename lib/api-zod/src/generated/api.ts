@@ -2441,6 +2441,7 @@ export const ListCourierJobsResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "codMillimes": zod.int().describe('Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.'),
   "needsDeliveryCode": zod.boolean().describe('Delivering needs the recipient\'s code.'),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),

@@ -29,6 +29,7 @@ export const job = (over: Partial<CourierJob> = {}): CourierJob => ({
   },
   slot: { id: "s1", startsAt: "2026-12-12T08:00:00Z", endsAt: "2026-12-12T10:00:00Z" },
   size: "small",
+  weightBracket: "w2",
   codMillimes: 0,
   payer: "sender",
   collectAtPickupMillimes: 7000,

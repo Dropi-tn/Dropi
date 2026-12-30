@@ -16,6 +16,9 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-30
+- **Added:** `CourierJob.weightBracket`, the weight bracket the sender booked (#540), next to `size`, so the courier can check the parcel at pickup (runbook §3a). Always present; an app that doesn't read it is unaffected.
+
 ## 2026-12-18
 - **Added:** `GET /api/v1/ops/orders` takes `payer` (`sender` | `recipient`), and `OpsOrder` returns `amountDueMillimes`, what the recipient pays at delivery as one amount (ADR 0025, #465). Show it instead of `codMillimes`. The support search returns the same shape.
 - **Changed:** orders booked before the payer choice (every order that existed when migration 0032 ran) keep the pre-ADR-0025 rule (#465). `CourierJob.collectAtPickupMillimes` and `pickupFeeMillimes` are 0 for them, the fee is deducted from the delivery cash, and they are not reported as an unpaid pickup fee. `POST …/pickup-fee` answers 409 `fee_at_delivery` for them.
