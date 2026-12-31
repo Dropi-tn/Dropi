@@ -4,6 +4,10 @@ import { flushSync } from "react-dom";
 // (View Transitions API). Where it isn't supported, or with reduced motion, it just navigates.
 
 let lastTap: { x: number; y: number } | null = null;
+let revealing = false;
+
+/** True while a circle reveal runs its navigation: the page transition (#652) stays out of it. */
+export const isRevealing = () => revealing;
 
 /** Remembers where the person last pressed; returns the cleanup. Called by the pages that reveal. */
 export function trackTaps(): () => void {
@@ -14,7 +18,7 @@ export function trackTaps(): () => void {
   return () => window.removeEventListener("pointerdown", onDown, { capture: true });
 }
 
-type ViewTransitionDocument = Document & {
+export type ViewTransitionDocument = Document & {
   startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> };
 };
 
@@ -31,7 +35,14 @@ export function revealTo(go: () => void): void {
   const radius = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
   const root = document.documentElement;
   root.classList.add("reveal");
-  const transition = doc.startViewTransition(() => flushSync(go));
+  const transition = doc.startViewTransition(() => {
+    revealing = true;
+    try {
+      flushSync(go);
+    } finally {
+      revealing = false;
+    }
+  });
   transition.ready
     .then(() =>
       root.animate(

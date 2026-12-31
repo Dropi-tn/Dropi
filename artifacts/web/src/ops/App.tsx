@@ -11,6 +11,10 @@ import { canOpenOpsConsole } from "../shared/roles";
 import { ConsoleLayout } from "./components/ConsoleLayout";
 import { LoadError } from "./components/primitives";
 import { StaffMfa } from "./StaffMfa";
+import { courierNav } from "../shared/page-transition";
+
+/** Every page change: the courier rides across and the new page is uncovered behind it (#652). */
+const PAGE_TRANSITION = courierNav("/ops", 420);
 
 // Ops console, served at /ops/* (Hosting rewrite /ops/** -> /ops/index.html, ADR 0013).
 // Same origin as the customer app, so the Firebase session is shared: staff sign in
@@ -36,7 +40,7 @@ export function OpsApp() {
     <QueryClientProvider client={queryClient}>
       <LangProvider>
         <AuthProvider>
-          <Router base="/ops">
+          <Router base="/ops" aroundNav={PAGE_TRANSITION}>
             <Shell>
               <StaffOnly>
                 <Suspense fallback={<OpsLoading />}>

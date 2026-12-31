@@ -325,7 +325,7 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await testInfo.attach(`axe-book-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
   const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id);
   expect(blocking).toEqual([]);
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", { name: t("book.terms") }).check(); // by name: the previous step may still show (#652)
   await confirm.dblclick();
   await expect(page).toHaveURL(new RegExp(`/app/orders/${ORDER_ID}\\?booked=1$`));
   await expect(page.getByText(t("book.done.title"))).toBeVisible();
@@ -513,7 +513,7 @@ test("booking: a full slot sends back to the slots", async ({ page, lang, pageEr
   await next.click();
   await choosePayer(page, t("book.step.payer"), "sender");
   await next.click();
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", { name: t("book.terms") }).check(); // by name: the previous step may still show (#652)
   await page.getByRole("button", { name: t("book.confirm") }).click();
   await expect(page.getByRole("alert")).toHaveText(t("book.slot.justFull"));
   await expect(page.getByRole("heading", { name: t("book.step.slot") })).toBeFocused();
@@ -570,7 +570,7 @@ test("booking: an expired quote at a new price asks before booking", async ({ pa
   await next.click();
   await choosePayer(page, t("book.step.payer"), "sender");
   await next.click();
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", { name: t("book.terms") }).check(); // by name: the previous step may still show (#652)
   await page.getByRole("button", { name: t("book.confirm") }).click();
   await expect(page.getByRole("alert")).toContainText(/9[.,]500/);
   expect(posted).toHaveLength(0); // nothing booked at the new price yet

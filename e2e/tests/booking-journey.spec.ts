@@ -103,8 +103,9 @@ test("booking journey: sign in, addresses, quote, slot, book, my orders, move, c
   await page.getByLabel(t("book.value.amount")).fill("85,5");
   await next.click();
 
-  // Confirm with the terms.
-  await page.getByRole("checkbox").check();
+  // Confirm with the terms. By name: right after "Next" the page transition (#652) may still show
+  // the previous step, whose only checkbox (the declared value) is already ticked.
+  await page.getByRole("checkbox", { name: t("book.terms") }).check();
   // On a phone: the main action keeps the room beside Back, on one line, and the recipient's number
   // doesn't break between its digit groups (#572).
   await page.setViewportSize({ width: 390, height: 844 });

@@ -29,3 +29,34 @@ html.reveal::view-transition-new(root) {
 html.reveal::view-transition-new(root) {
   z-index: 1;
 }
+
+/*
+ * Page transitions (#652, shared/page-transition.ts): the courier rides across the bottom of
+ * the screen and the new page is uncovered behind it; the old page stays still meanwhile.
+ */
+.page-courier {
+  position: fixed;
+  inset-block-end: max(5.5rem, env(safe-area-inset-bottom));
+  inset-inline-start: 0;
+  z-index: 60;
+  pointer-events: none;
+  transform: translateX(-200vw); /* parked off-screen: only its snapshot shows, during the transition */
+  view-transition-name: dropi-courier;
+}
+html.courier-nav::view-transition-old(root),
+html.courier-nav::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.courier-nav::view-transition-new(root) {
+  z-index: 1;
+}
+html.courier-nav::view-transition-group(dropi-courier) {
+  animation: none;
+  z-index: 2;
+}
+html.courier-nav::view-transition-old(dropi-courier),
+html.courier-nav::view-transition-new(dropi-courier) {
+  animation: none;
+  opacity: 1;
+}
