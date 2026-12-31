@@ -1,3 +1,4 @@
+import "../../shared/zod-csp";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { getOrdersSummary, getGetOrdersSummaryQueryKey, listOrders, type Order } from "@workspace/api-client-react";
 import { GetOrdersSummaryResponse } from "@workspace/api-zod";
