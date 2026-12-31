@@ -75,7 +75,7 @@ export function Figures() {
       <h2 id="home-figures" className="sr-only">
         {t("dashboard.figures.title")}
       </h2>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4">
         <Figure pending={pending} label={t("dashboard.figures.inProgress")} value={s?.inProgress} />
         <Figure
           pending={pending}
@@ -95,9 +95,7 @@ export function Figures() {
           row
           pending={pending}
           label={t("dashboard.figures.codOut")}
-          value={
-            s ? <span className="text-xl whitespace-nowrap md:text-lg lg:text-2xl">{money(s.codInProgressMillimes)}</span> : null
-          }
+          value={s ? <span className="text-xl whitespace-nowrap sm:text-2xl">{money(s.codInProgressMillimes)}</span> : null}
           sub={
             s && s.codDeliveredLast30DaysMillimes > 0 ? (
               <span className="text-muted">
