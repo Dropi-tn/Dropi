@@ -1,4 +1,4 @@
-import { Alert, buttonClass, cx } from "@workspace/ui";
+import { Alert, buttonClass, cx, SCENE_SIZE } from "@workspace/ui";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { useOpsT } from "../../shared/i18n";
@@ -9,14 +9,30 @@ import { AlertIcon, ForwardIcon } from "./icons";
 // states). Console-only for now; promote to lib/ui once another app needs them.
 
 /** A page header: the title, an optional line under it, and optional actions at the end. */
-export function PageHeader({ title, intro, actions }: { title: ReactNode; intro?: ReactNode; actions?: ReactNode }) {
+/** A page's title and intro; `scene`: a small vignette at the end of the row (#677), left out on phones. */
+export function PageHeader({
+  title,
+  intro,
+  actions,
+  scene,
+}: {
+  title: ReactNode;
+  intro?: ReactNode;
+  actions?: ReactNode;
+  scene?: ReactNode;
+}) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-2">
         <h1 className="font-serif text-4xl tracking-tight">{title}</h1>
         {intro && <p className="max-w-3xl text-muted">{intro}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
+      {(actions || scene) && (
+        <div className="flex flex-wrap items-end gap-3">
+          {actions}
+          {scene && <span className={SCENE_SIZE.compact}>{scene}</span>}
+        </div>
+      )}
     </header>
   );
 }

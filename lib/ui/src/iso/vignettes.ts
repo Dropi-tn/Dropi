@@ -1,11 +1,25 @@
 import { boxFaces, points, project, viewBox, wallMatrix, type Box } from "./iso";
-import { c, sh, type Shape } from "./shapes";
+import { c, riderAt, sh, type Shape } from "./shapes";
 
 // Page vignettes (#654): small isometric scenes for page titles, empty states and errors, in the
 // street's palette. Plain shape data (React via ShapeView, DOM via toSvg); never text. The pieces
 // marked `scene-drop` fall into place once on arrival (street.css), still under reduced motion.
 
-export type Vignette = "parcels" | "houses" | "home" | "emptyPallet" | "roadblock" | "depot" | "allClear" | "clock" | "cash";
+export type Vignette =
+  | "parcels"
+  | "houses"
+  | "home"
+  | "emptyPallet"
+  | "roadblock"
+  | "depot"
+  | "allClear"
+  | "clock"
+  | "cash"
+  | "safe"
+  | "calendar"
+  | "scooters"
+  | "signboard"
+  | "kiosk";
 
 export type Faces = { top: string; front: string; side: string };
 const STROKE = { stroke: c("green-dark"), "stroke-width": 0.8, "stroke-linejoin": "round" };
@@ -106,7 +120,7 @@ const ground = (x: number, y: number, w: number, d: number, fill = c("street-san
 
 type Built = { shape: Shape; corners: [number, number, number][] };
 
-const APP_SCENES: Record<Exclude<Vignette, "depot" | "allClear" | "clock" | "cash">, () => Built> = {
+const APP_SCENES: Record<"parcels" | "houses" | "home" | "emptyPallet" | "roadblock", () => Built> = {
   // My orders: parcels stacked on a pallet.
   parcels: () => ({
     shape: sh(
@@ -422,7 +436,211 @@ const BOOKING_SCENES: Record<"clock" | "cash", () => Built> = {
   },
 };
 
-const SCENES: Record<Vignette, () => Built> = { ...APP_SCENES, ...OPS_SCENES, ...BOOKING_SCENES };
+const PAPER: Faces = { top: c("paper"), front: c("street-wall"), side: c("street-wall-shade") };
+
+// Console page headers (#677): small scenes that keep the tables first.
+const CONSOLE_SCENES: Record<"safe" | "calendar" | "scooters" | "signboard" | "kiosk", () => Built> = {
+  // Cash: the safe, its dial on the door, and a stack of banknotes beside it.
+  safe: () => ({
+    shape: sh(
+      "g",
+      {},
+      ground(-0.3, -0.3, 3.9, 2.4),
+      box({ x: 0, y: 0, w: 1.7, d: 1.5, h: 1.8 }, { top: c("green"), front: c("green-dark"), side: c("street-leaf-deep") }),
+      sh(
+        "g",
+        { transform: wallMatrix([0, 1.5, 1.8], "x") },
+        sh("rect", { x: 5, y: 5, width: 31, height: 33, rx: 2, fill: "none", stroke: c("street-leaf"), "stroke-width": 1.4 }),
+        sh("circle", { cx: 20, cy: 21, r: 7, fill: c("lime"), stroke: c("ink"), "stroke-width": 1 }),
+        sh("path", { d: "M20 15v4M26 21h-4", stroke: c("ink"), "stroke-width": 1.4, "stroke-linecap": "round" }),
+        sh("rect", { x: 31, y: 17, width: 3, height: 9, rx: 1.5, fill: c("lime") }),
+      ),
+      ...[0, 1, 2].map((i) =>
+        sh(
+          "g",
+          { class: "scene-drop", style: `animation-delay: ${150 + i * 110}ms` },
+          box(
+            { x: 2.2, y: 0.5, w: 1.1, d: 0.7, h: 0.16, z: i * 0.16 },
+            { top: c("street-leaf"), front: c("street-leaf-deep"), side: c("green-dark") },
+          ),
+        ),
+      ),
+    ),
+    corners: [
+      [-0.3, -0.3, 0],
+      [3.6, -0.3, 0],
+      [3.6, 2.1, 0],
+      [-0.3, 2.1, 0],
+      [0, 0, 2],
+    ],
+  }),
+  // Slots: three calendar blocks, one day marked in lime.
+  calendar: () => {
+    const page = (x: number, h: number, mark: number, delay: number) =>
+      sh(
+        "g",
+        { class: "scene-drop", style: `animation-delay: ${delay}ms` },
+        box({ x, y: 0, w: 1.1, d: 0.5, h }, PAPER),
+        box(
+          { x, y: 0, w: 1.1, d: 0.5, h: 0.22, z: h },
+          { top: c("coral"), front: c("coral"), side: c("street-terracotta-deep") },
+        ),
+        sh(
+          "g",
+          { transform: wallMatrix([x, 0.5, h - 0.15], "x") },
+          ...Array.from({ length: 9 }, (_, i) =>
+            sh("rect", {
+              x: 3 + (i % 3) * 7.5,
+              y: 2 + Math.floor(i / 3) * 6.5,
+              width: 5.5,
+              height: 4.5,
+              rx: 1,
+              fill: i === mark ? c("lime") : c("street-wall-shade"),
+            }),
+          ),
+        ),
+      );
+    return {
+      shape: sh("g", {}, ground(-0.3, -0.3, 4.4, 1.4), page(0, 1.1, 4, 100), page(1.4, 1.5, 7, 200), page(2.8, 1.1, 1, 300)),
+      corners: [
+        [-0.3, -0.3, 0],
+        [4.1, -0.3, 0],
+        [4.1, 1.1, 0],
+        [-0.3, 1.1, 0],
+        [1.4, 0, 1.9],
+      ],
+    };
+  },
+  // Couriers: two scooters parked side by side on the kerb.
+  scooters: () => ({
+    shape: sh(
+      "g",
+      {},
+      sh("polygon", { points: points([-0.4, 0, 0], [4, 0, 0], [4, 1.8, 0], [-0.4, 1.8, 0]), fill: c("street-asphalt") }),
+      ...[0.2, 2.1].map((x) =>
+        sh("polyline", {
+          points: points([x - 0.2, 0.2, 0], [x - 0.2, 1.6, 0]),
+          stroke: c("paper"),
+          "stroke-width": 1.4,
+          opacity: 0.7,
+        }),
+      ),
+      riderAt(1.25, 1.1, 0.72),
+      riderAt(3.15, 1.1, 0.72),
+    ),
+    corners: [
+      [-0.4, 0, 0],
+      [4, 0, 0],
+      [4, 1.8, 0],
+      [-0.4, 1.8, 0],
+      [1, 1, 2.2],
+    ],
+  }),
+  // Price tables: a signboard on two posts, its rows of prices drawn as bars.
+  signboard: () => ({
+    shape: sh(
+      "g",
+      {},
+      ground(-0.3, -0.3, 3.8, 1.4),
+      ...[0.3, 2.9].map((x) =>
+        box({ x, y: 0.4, w: 0.12, d: 0.12, h: 1.2 }, { top: c("street-trunk"), front: c("street-trunk"), side: c("green-dark") }),
+      ),
+      box({ x: 0.1, y: 0.45, w: 3.1, d: 0.1, h: 1.3, z: 0.9 }, PAPER),
+      sh(
+        "g",
+        { transform: wallMatrix([0.1, 0.55, 2.2], "x") },
+        sh("rect", { x: 4, y: 4, width: 66, height: 7, rx: 2, fill: c("green") }),
+        ...[0, 1, 2].map((i) =>
+          sh(
+            "g",
+            {},
+            sh("rect", { x: 6, y: 15 + i * 6, width: 34, height: 3, rx: 1.5, fill: c("street-wall-shade") }),
+            sh("rect", { x: 52, y: 15 + i * 6, width: 16, height: 3, rx: 1.5, fill: i === 1 ? c("coral") : c("street-ochre") }),
+          ),
+        ),
+      ),
+    ),
+    corners: [
+      [-0.3, -0.3, 0],
+      [3.5, -0.3, 0],
+      [3.5, 1.1, 0],
+      [-0.3, 1.1, 0],
+      [0.1, 0.45, 2.3],
+    ],
+  }),
+  // Support: a kiosk with a striped awning and a headset on its window.
+  kiosk: () => {
+    const stripes = Array.from({ length: 6 }, (_, i) => sh("rect", { x: i * 9, y: 0, width: 4.5, height: 10, fill: c("paper") }));
+    return {
+      shape: sh(
+        "g",
+        {},
+        ground(-0.3, -0.3, 3.2, 2.4),
+        box(
+          { x: 0, y: 0, w: 2.3, d: 1.5, h: 1.7 },
+          { top: c("street-blue-deep"), front: c("street-wall"), side: c("street-wall-shade") },
+        ),
+        sh(
+          "g",
+          { transform: wallMatrix([0.3, 1.5, 1.58], "x") },
+          sh("rect", {
+            x: 0,
+            y: 0,
+            width: 42,
+            height: 23,
+            rx: 2,
+            fill: c("street-glass"),
+            stroke: c("green-dark"),
+            "stroke-width": 0.8,
+          }),
+          sh(
+            "g",
+            { class: "scene-drop", style: "animation-delay: 250ms" },
+            sh("path", {
+              d: "M12 16v-4a9 9 0 0 1 18 0v4",
+              fill: "none",
+              stroke: c("green-dark"),
+              "stroke-width": 2.4,
+              "stroke-linecap": "round",
+            }),
+            sh("rect", { x: 9.5, y: 12.5, width: 5.5, height: 7, rx: 2, fill: c("green") }),
+            sh("rect", { x: 27, y: 12.5, width: 5.5, height: 7, rx: 2, fill: c("green") }),
+            sh("path", {
+              d: "M30 19.5q0 2.5-6 2.5",
+              fill: "none",
+              stroke: c("green-dark"),
+              "stroke-width": 1.4,
+              "stroke-linecap": "round",
+            }),
+          ),
+        ),
+        box(
+          { x: -0.1, y: 1.5, w: 2.5, d: 0.35, h: 0.1, z: 1.75 },
+          { top: c("coral"), front: c("coral"), side: c("street-terracotta-deep") },
+        ),
+        sh(
+          "g",
+          { transform: wallMatrix([0, 1.85, 1.75], "x") },
+          sh("rect", { x: 0, y: 0, width: 60, height: 10, fill: c("coral") }),
+          ...stripes,
+        ),
+        box(
+          { x: 0, y: 1.5, w: 2.3, d: 0.35, h: 0.06, z: 0.5 },
+          { top: c("street-sand"), front: c("street-sand-deep"), side: c("street-ochre-deep") },
+        ),
+      ),
+      corners: [
+        [-0.3, -0.3, 0],
+        [2.9, -0.3, 0],
+        [2.9, 2.1, 0],
+        [-0.3, 2.1, 0],
+        [0, 0, 2],
+      ],
+    };
+  },
+};
+
+const SCENES: Record<Vignette, () => Built> = { ...APP_SCENES, ...OPS_SCENES, ...BOOKING_SCENES, ...CONSOLE_SCENES };
 
 /** The vignette as an `<svg>` shape (hidden from assistive tech; size it with a class). */
 export function vignette(name: Vignette, className = ""): Shape {

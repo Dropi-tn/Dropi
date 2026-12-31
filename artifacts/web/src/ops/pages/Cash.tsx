@@ -9,6 +9,7 @@ import {
   type OrderCash,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
+import { VignetteView } from "@workspace/ui/iso/react";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useState } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -50,7 +51,9 @@ export default function CashPage() {
   if (apiReason(orders.error) === "cash_disabled") {
     return (
       <div className="space-y-4">
-        <PageTitle>{t("cash.title")}</PageTitle>
+        <PageTitle size="compact" scene={<VignetteView name="safe" />}>
+          {t("cash.title")}
+        </PageTitle>
         <Alert>{t("cash.disabled")}</Alert>
       </div>
     );
@@ -73,7 +76,9 @@ export default function CashPage() {
   return (
     <div className="space-y-8">
       <header className="space-y-2">
-        <PageTitle>{t("cash.title")}</PageTitle>
+        <PageTitle size="compact" scene={<VignetteView name="safe" />}>
+          {t("cash.title")}
+        </PageTitle>
         <p className="max-w-3xl text-muted">{t("cash.intro")}</p>
       </header>
 

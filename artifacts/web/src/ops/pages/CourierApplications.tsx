@@ -33,7 +33,7 @@ export default function CourierApplicationsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title={t("couriers.title")} intro={t("couriers.intro")} />
+      <PageHeader title={t("couriers.title")} intro={t("couriers.intro")} scene={<VignetteView name="scooters" />} />
       <CouriersTabs current="applications" />
 
       <div className="max-w-2xl">
