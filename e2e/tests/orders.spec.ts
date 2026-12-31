@@ -161,6 +161,8 @@ test("my orders: list, timeline, polling only while visible", async ({ page, lan
   await expect(timeline.getByRole("listitem")).toHaveCount(3);
   await expect(timeline.getByRole("listitem").first()).toContainText(m("orderStatusInTransit"));
   await expect(timeline.getByRole("listitem").first()).toHaveAttribute("aria-current", "step");
+  // The journey street (#662): the courier riding, the drawing hidden from assistive tech.
+  await expect(page.locator('[data-journey="in_transit"] svg[aria-hidden="true"] .street-journey')).toBeAttached();
   await expect(page.getByText("Amira")).toBeVisible();
   await expect(page.getByText("+216 20 123 456").first()).toBeVisible();
   // The recipient's one total (9 + 85), never the parts.
@@ -177,6 +179,7 @@ test("my orders: list, timeline, polling only while visible", async ({ page, lan
   await list.getByRole("listitem").filter({ hasText: "DRP-3XW8PL" }).getByRole("link").click();
   await expect(page.getByText(m("book.pay.sender"))).toBeVisible(); // the sender paid: nothing for the recipient
   await expect(page.getByText(m("book.pay.nothing"))).toBeVisible();
+  await expect(page.locator('[data-journey="delivered"] svg')).toBeAttached(); // the parcel at the house
   const doneCalls = calls.done;
   await page.clock.runFor(95_000);
   expect(calls.done).toBe(doneCalls);
