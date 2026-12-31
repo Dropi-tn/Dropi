@@ -144,13 +144,14 @@ function Shell({ children }: { children: ReactNode }) {
           dropi
         </Link>
         {showNav && (
-          <nav aria-label={t("nav.label")} className="ms-4 hidden items-center gap-1 md:flex">
+          // Tighter below `lg`: the longest labels (French) must fit an upright tablet (#689).
+          <nav aria-label={t("nav.label")} className="hidden items-center gap-1 md:flex lg:ms-4">
             {NAV.map(({ href, label, Icon, active }) => (
               <Link
                 key={href}
                 href={href}
                 aria-current={active(path) ? "page" : undefined}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-muted no-underline transition hover:text-ink aria-[current=page]:bg-paper-deep aria-[current=page]:text-green"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-bold text-muted no-underline lg:px-3 transition hover:text-ink aria-[current=page]:bg-paper-deep aria-[current=page]:text-green"
               >
                 <Icon className="size-5" />
                 {t(label)}
