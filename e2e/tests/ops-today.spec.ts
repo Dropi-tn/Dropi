@@ -134,6 +134,37 @@ test("today: the day's figures, links to the pages, and who waits for a courier"
   await expect(page.getByRole("heading", { level: 1, name: m("orders.title") })).toBeVisible();
 });
 
+test("today: an order waiting for a courier opens its actions, once (#626)", async ({ page, lang, pageErrors: _ }) => {
+  const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
+  await stubToday(page, { slotsFail: false });
+  const phone = await signIn(page, lang);
+  grantRole(await uidOf(phone), "ops");
+
+  await page.goto("/ops/");
+  const row = page.getByRole("region", { name: m("today.waitingTitle") }).getByRole("link", { name: /DRP-TODAY2/ });
+  expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // On a 320 px phone the code stays on one line, and nothing overlaps.
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  const parts = await row.locator("span > span").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+  expect(parts).toHaveLength(3);
+  expect(parts[0].height).toBeLessThan(30);
+  expect(parts[1].top).toBeGreaterThanOrEqual(parts[0].bottom);
+  expect(parts[2].top).toBeGreaterThanOrEqual(parts[1].bottom);
+  await page.setViewportSize(viewport);
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/ops\/orders\?status=booked$/); // the order is not in the URL
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("DRP-TODAY2");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("rowheader", { name: /DRP-TODAY2/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("rowheader", { name: /DRP-TODAY2/ })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+});
+
 test("today: a failing figure shows a retry and leaves the rest of the page", async ({ page, lang, pageErrors: _ }) => {
   const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
   const calls = await stubToday(page, { slotsFail: true });
