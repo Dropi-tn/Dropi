@@ -53,6 +53,7 @@ test("courier application: apply from the account page, then send a document pho
   await page.goto("/app/account");
   await page.getByRole("link", { name: m("account.courierLink") }).click();
   await expect(page.getByRole("heading", { level: 1, name: m("courier.title") })).toBeVisible();
+  await expect(page.locator('svg[data-vignette="scooters"][aria-hidden="true"]')).toBeAttached(); // the title's scene (#681)
   expect(await axeSerious(page)).toEqual([]);
 
   // Nothing chosen: the vehicle is required. The name and phone come from the account.
