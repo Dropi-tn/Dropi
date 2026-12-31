@@ -12,13 +12,22 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useSearch } from "wouter";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useSearch } from "wouter";
 import { useLang, useOpsT } from "../../shared/i18n";
 import { errorText } from "../errors";
 import { OrderActionsDialog } from "../orders/OrderActionsDialog";
 import { OrderStatusBadge, STATUS_LABEL } from "../orders/StatusBadge";
-import { mergeOrders, sortOrders, stillMatches, tunisToday, type SortDir, type SortKey } from "../orders/logic";
+import {
+  mergeOrders,
+  orderByCodePath,
+  readOrderCode,
+  sortOrders,
+  stillMatches,
+  tunisToday,
+  type SortDir,
+  type SortKey,
+} from "../orders/logic";
 import { SIZE_LABEL, WEIGHT_LABEL } from "./PriceTableEditor";
 
 // /ops/orders (#159): every order of a day, filterable, refreshed live without
@@ -43,13 +52,17 @@ const STATUSES: readonly OrderStatus[] = [
 
 const PAYERS: readonly OrderPayer[] = ["sender", "recipient"];
 
-/** Filters live in the URL, so a view can be shared and survives a reload. */
+/**
+ * Filters live in the URL, so a view can be shared and survives a reload. `?code=` shows that
+ * one order whatever its day or status (#636): the other filters don't apply to it.
+ */
 function useFilters() {
   const search = new URLSearchParams(useSearch());
   const [, navigate] = useLocation();
   const status = search.get("status");
   const payer = search.get("payer");
-  const filters: ListOpsOrdersParams = {
+  const code = readOrderCode(search.get("code") ?? "");
+  const dayFilters: ListOpsOrdersParams = {
     date: search.get("date") ?? tunisToday(),
     ...(status && (STATUSES as readonly string[]).includes(status) ? { status: status as OrderStatus } : {}),
     ...(payer && (PAYERS as readonly string[]).includes(payer) ? { payer: payer as OrderPayer } : {}),
@@ -61,13 +74,13 @@ function useFilters() {
     else next.delete(key);
     navigate(`/orders${next.size ? `?${next}` : ""}`, { replace: true });
   };
-  return { filters, set };
+  return { filters: code ? { code } : dayFilters, code, set };
 }
 
 export default function OrdersPage() {
   const t = useOpsT();
   const { lang } = useLang();
-  const { filters, set } = useFilters();
+  const { filters, code, set } = useFilters();
   const key = JSON.stringify(filters);
   const zones = useListZones({ query: { queryKey: getListZonesQueryKey(), staleTime: 10 * 60_000 } });
   const couriers = useListOpsCouriers({ query: { queryKey: getListOpsCouriersQueryKey(), staleTime: 60_000 } });
@@ -164,7 +177,14 @@ export default function OrdersPage() {
         <p className="max-w-3xl text-muted">{t("orders.intro")}</p>
       </header>
 
-      <form className="flex flex-wrap items-end gap-4" onSubmit={(e) => e.preventDefault()} aria-label={t("orders.filters")}>
+      <CodeSearch key={code ?? ""} code={code} />
+      {/* One order found by its code: the day's filters would not apply to it. */}
+      <form
+        hidden={code !== null}
+        className={cx("flex-wrap items-end gap-4", code === null && "flex")}
+        onSubmit={(e) => e.preventDefault()}
+        aria-label={t("orders.filters")}
+      >
         <div className="space-y-1">
           <Label htmlFor="f-date">{t("orders.filterDate")}</Label>
           <input
@@ -250,7 +270,7 @@ export default function OrdersPage() {
           </button>
         </section>
       ) : rows.length === 0 ? (
-        <p className="text-muted">{t("orders.empty")}</p>
+        <p className="text-muted">{code ? t("orders.codeNotFound", { code: ltr(code) }) : t("orders.empty")}</p>
       ) : (
         <div className={TABLE_BOX}>
           {/* A minimum width, like Slots: on a phone the box scrolls sideways instead of squeezing
@@ -358,6 +378,56 @@ export default function OrdersPage() {
         />
       )}
     </div>
+  );
+}
+
+/** Finds one order by its code, whatever its day (#636). */
+function CodeSearch({ code }: { code: string | null }) {
+  const t = useOpsT();
+  const [, navigate] = useLocation();
+  const [text, setText] = useState(code ?? "");
+  const [invalid, setInvalid] = useState(false);
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const typed = readOrderCode(text);
+    setInvalid(typed === null);
+    if (typed) navigate(orderByCodePath(typed));
+  }
+  return (
+    <form onSubmit={submit} role="search" noValidate className="max-w-xl space-y-1">
+      <Label htmlFor="f-code">{t("orders.codeLabel")}</Label>
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          id="f-code"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setInvalid(false);
+          }}
+          dir="ltr"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder="DRP-7K3M9Q"
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? "f-code-error" : undefined}
+          className="min-h-11 min-w-0 flex-1 basis-40 rounded-lg border border-line bg-white px-3 py-2 font-mono aria-invalid:border-coral"
+        />
+        <button type="submit" className={buttonClass("secondary", "w-auto! px-5")}>
+          {t("orders.codeFind")}
+        </button>
+        {code && (
+          <Link href="/orders" className={buttonClass("link", "inline-flex min-h-11 items-center")}>
+            {t("orders.codeClear")}
+          </Link>
+        )}
+      </div>
+      {invalid && (
+        <p id="f-code-error" role="alert" className="text-sm font-bold text-coral">
+          {t("orders.codeInvalid")}
+        </p>
+      )}
+    </form>
   );
 }
 

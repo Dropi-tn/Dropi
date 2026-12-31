@@ -126,6 +126,15 @@ export const stillMatches = (o: OpsOrder, filters: { status?: OrderStatus; date?
   (!filters.status || o.status === filters.status) &&
   (!filters.date || (o.slot !== null && tunisToday(new Date(o.slot.startsAt)) === filters.date));
 
+/** An order code as typed or pasted (spaces around, any letter case), or null when it cannot be one (the API's pattern). */
+export function readOrderCode(raw: string): string | null {
+  const code = raw.trim().toUpperCase();
+  return /^[A-Z0-9-]{6,20}$/.test(code) ? code : null;
+}
+
+/** The orders page showing this one order, whatever its day (#636). */
+export const orderByCodePath = (code: string) => `/orders?code=${encodeURIComponent(code)}`;
+
 /** Today in Tunis, YYYY-MM-DD: the default day filter. */
 export const tunisToday = (now = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);

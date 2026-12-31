@@ -824,6 +824,7 @@ Every customer's orders, most recently changed first (`updatedAt`, then `id`), f
 | `status` | query | [OrderStatus](#orderstatus) | no |  |
 | `zone` | query | string | no | A zone code; matches orders picked up or delivered in that zone.; pattern `^[A-Za-z0-9_-]{1,40}$` |
 | `payer` | query | [OrderPayer](#orderpayer) | no | Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). |
+| `code` | query | string | no | The order with this public code (exact, in any letter case), at most one.; pattern `^[A-Za-z0-9-]{6,20}$` |
 | `date` | query | string | no | A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).; pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` |
 | `updatedSince` | query | string (date-time) | no | Only orders changed at or after this time (the `asOf` of a previous list). |
 | `limit` | query | integer | no | Page size for cursor pagination (ADR 0006).; min `1`, max `100`, default `20` |

@@ -205,3 +205,37 @@ test("ops orders: with a status filter, an order that moved on is updated, not l
   await page.getByRole("button", { name: m("orders.refreshNow") }).click();
   await expect(row.getByText(m("orders.status.cancelled"), { exact: true })).toBeVisible();
 });
+
+test("ops orders: find an order by its code, whatever its day (#636)", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
+  const { code } = seedOpsOrder(testInfo.project.name, "recipient"); // tomorrow's pickup: not in today's list
+  const phone = await signIn(page, lang);
+  grantRole(await uidOf(phone), "ops");
+
+  await page.goto("/ops/orders");
+  const box = page.getByLabel(m("orders.codeLabel"));
+  const row = page.getByRole("row", { name: new RegExp(code) });
+  await expect(page.getByLabel(m("orders.filterDate"))).toBeVisible();
+  await expect(row).toHaveCount(0);
+
+  await box.fill("DRP 1");
+  await box.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(m("orders.codeInvalid"));
+
+  await box.fill(` ${code.toLowerCase()} `);
+  await page.getByRole("button", { name: m("orders.codeFind"), exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/ops/orders\\?code=${code}$`));
+  await expect(row).toBeVisible();
+  await expect(page.getByLabel(m("orders.filterDate"))).toBeHidden();
+  await expect(row.getByRole("button", { name: m("orders.actionsFor", { code }) })).toBeVisible();
+  expect(await axeSerious(page)).toEqual([]);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, "page wider than the viewport").toBeLessThanOrEqual(0);
+
+  // An unknown code says so; then back to the day's orders.
+  await page.goto("/ops/orders?code=DRP-NOSUCH1");
+  await expect(page.getByText(/DRP-NOSUCH1/)).toBeVisible();
+  await page.getByRole("link", { name: m("orders.codeClear") }).click();
+  await expect(page).toHaveURL(/\/ops\/orders$/);
+  await expect(page.getByLabel(m("orders.filterDate"))).toBeVisible();
+});

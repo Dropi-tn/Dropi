@@ -2,12 +2,12 @@ import { getGetAnomalyReportQueryKey, useGetAnomalyReport, type Anomaly, type An
 import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, Label } from "@workspace/ui";
 import { useState, type FormEvent } from "react";
-import { useLocation, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { useLang, useOpsT } from "../../shared/i18n";
 import { groupByType, MAX_PERIOD_DAYS, periodError, periodFromSearch, type Period } from "../anomalies/logic";
 import { EmptyState, PageHeader, Skeleton } from "../components/primitives";
 import { errorText } from "../errors";
-import { tunisToday } from "../orders/logic";
+import { orderByCodePath, tunisToday } from "../orders/logic";
 
 // /ops/anomalies (#597): the courier and cash anomalies of a period (API #397, #108/#402).
 // Signals for a person to check, never a sanction: the copy says what was seen, not who is
@@ -52,7 +52,13 @@ export default function AnomaliesPage() {
   function cell(item: Anomaly, column: Column) {
     switch (column) {
       case "order":
-        return item.orderCode ? <span className="font-mono font-bold">{ltr(item.orderCode)}</span> : "—";
+        return item.orderCode ? (
+          <Link href={orderByCodePath(item.orderCode)} className={buttonClass("link", "font-mono")}>
+            {ltr(item.orderCode)}
+          </Link>
+        ) : (
+          "—"
+        );
       case "courier":
         // Isolated: a Latin name in Arabic text keeps its own direction (no ".Sami T").
         return item.courierName ? isolate(item.courierName) : "—";
