@@ -1,3 +1,4 @@
+import { VignetteView } from "@workspace/ui/iso/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   deactivateCourier,
@@ -53,7 +54,7 @@ export default function ActiveCouriersPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title={t("couriers.activeTitle")} intro={t("couriers.activeIntro")} />
+      <PageHeader title={t("couriers.activeTitle")} intro={t("couriers.activeIntro")} scene={<VignetteView name="scooters" />} />
       <CouriersTabs current="active" />
 
       <div role="status" className="font-bold">

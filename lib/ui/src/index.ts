@@ -15,6 +15,7 @@ export {
   navIconClass,
   Notice,
   PageTitle,
+  SCENE_SIZE,
   SegmentedTabs,
   Skeleton,
 } from "./components";

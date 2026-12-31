@@ -1,0 +1,50 @@
+/*
+ * Illustration colours (#646): the street (whitewash, Sidi Bou Said blue, terracotta, sand,
+ * asphalt). Shapes only, never text: they are not part of the contrast check. Plain custom
+ * properties (no utility class uses them), so the landing page, without Tailwind, reads them too (#659).
+ */
+:root {
+  --color-street-wall: #fbf8f1;
+  --color-street-wall-shade: #e2d9c6;
+  --color-street-blue: #2d6aa6;
+  --color-street-blue-deep: #1e4b7a;
+  --color-street-terracotta: #c86c45;
+  --color-street-terracotta-deep: #a0532f;
+  --color-street-ochre: #e3ac45;
+  --color-street-ochre-deep: #bf8a2c;
+  --color-street-sand: #ecdcb4;
+  --color-street-sand-deep: #d4bf8e;
+  --color-street-asphalt: #485753;
+  --color-street-asphalt-deep: #364240;
+  --color-street-glass: #b9d6da;
+  --color-street-leaf: #5f9a52;
+  --color-street-leaf-deep: #3f7440;
+  --color-street-trunk: #8a5a3b;
+  --color-street-night-sky: #26304f;
+}
+
+/*
+ * Night (#679): set `data-daypart="night"` on the frame around a drawing (and nothing else: the
+ * scope recolours whatever it holds). Dusk walls and ground, windows and lamps lit warm, the sun
+ * turned moon, and the frame's paper-deep background becomes the night sky.
+ */
+[data-daypart="night"] {
+  --color-street-wall: #cfd0dc;
+  --color-street-wall-shade: #a3a6bd;
+  --color-street-blue: #2a5a8e;
+  --color-street-blue-deep: #1a3c62;
+  --color-street-terracotta: #a35a3e;
+  --color-street-terracotta-deep: #80452f;
+  --color-street-ochre: #c08f3e;
+  --color-street-ochre-deep: #9a7132;
+  --color-street-sand: #a9a08c;
+  --color-street-sand-deep: #8d846f;
+  --color-street-asphalt: #2c3639;
+  --color-street-asphalt-deep: #20282a;
+  --color-street-glass: #ffd77a;
+  --color-street-leaf: #436f40;
+  --color-street-leaf-deep: #2f5232;
+  --color-street-trunk: #5f4030;
+  --color-lime: #fff1b8;
+  --color-paper-deep: var(--color-street-night-sky);
+}

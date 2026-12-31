@@ -1,3 +1,4 @@
+import { VignetteView } from "@workspace/ui/iso/react";
 import { getListOpsShopsQueryKey, useListOpsShops } from "@workspace/api-client-react";
 import { formatMillimes, ltr } from "@workspace/i18n";
 import { buttonClass } from "@workspace/ui";
@@ -23,7 +24,7 @@ export default function ShopsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title={t("shops.title")} intro={t("shops.intro")} />
+      <PageHeader title={t("shops.title")} intro={t("shops.intro")} scene={<VignetteView name="parcels" />} />
       {shops.isPending ? (
         <div className="space-y-3">
           <Skeleton className="h-14" />

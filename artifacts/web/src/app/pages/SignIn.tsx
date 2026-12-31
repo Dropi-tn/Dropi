@@ -7,6 +7,7 @@ import { totpChallenge } from "../../shared/mfa";
 import { trackTaps } from "../../shared/reveal";
 import { readNext, withNext } from "../../shared/return-to";
 import { StreetScene } from "../street/StreetScene";
+import { useDaypart } from "@workspace/ui/iso/react";
 import { EmailForm } from "../components/EmailForm";
 import { PhoneVerification } from "../components/PhoneVerification";
 import { SecondFactorForm } from "../components/SecondFactorForm";
@@ -25,6 +26,7 @@ type Method = "phone" | "email";
 
 export function SignInPage() {
   const t = useT();
+  const daypartNow = useDaypart(); // the street follows the hour in Tunis (#679)
   const { lang } = useLang();
   const { auth, user, error: configError } = useAuth();
   const { finish, error: finishError, inProgress } = useFinishSignIn();
@@ -102,7 +104,10 @@ export function SignInPage() {
   return (
     <div className="lg:grid lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-10">
       {/* The street (#646): full width under the header on phones, a framed picture beside the form from `lg`. */}
-      <div className="-mx-5 -mt-8 mb-6 h-56 overflow-hidden bg-paper-deep sm:mx-0 sm:mt-0 sm:h-72 sm:rounded-3xl lg:sticky lg:top-24 lg:mb-0 lg:h-auto lg:aspect-[5/4]">
+      <div
+        data-daypart={daypartNow}
+        className="-mx-5 -mt-8 mb-6 h-56 overflow-hidden bg-paper-deep sm:mx-0 sm:mt-0 sm:h-72 sm:rounded-3xl lg:sticky lg:top-24 lg:mb-0 lg:h-auto lg:aspect-[5/4]"
+      >
         <StreetScene className="size-full" />
       </div>
       <SignInForms>

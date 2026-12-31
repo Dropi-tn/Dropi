@@ -123,6 +123,7 @@ test("tracking: status, progress, code hint, contact; token in the body; polling
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.delivered"));
   await expect(page.getByRole("status")).toHaveText(message(lang, "t.status.delivered")); // announced
   await expect(page.locator('[data-journey="delivered"] svg')).toBeVisible(); // the scene follows the status (#648)
+  await expect(page.locator("[data-journey]")).toHaveAttribute("data-daypart", "day"); // 10:05 in Tunis (#679)
   await expect(call).toBeFocused();
   await expect(page.getByRole("heading", { name: message(lang, "t.codeTitle") })).toHaveCount(0);
   await expect(page.locator("[data-to-pay]")).toHaveCount(0); // nothing left to pay
@@ -178,7 +179,8 @@ test("tracking: a missing token never calls the API", async ({ page, lang, pageE
 });
 
 test("tracking: a failed refresh keeps the last data with a banner, and retries", async ({ page, lang, pageErrors: _ }) => {
-  await page.clock.install({ time: new Date("2026-12-12T09:05:00Z") });
+  // 20:05 in Tunis: the street is at night (#679).
+  await page.clock.install({ time: new Date("2026-12-12T19:05:00Z") });
   await stubTracking(page, [
     { status: 200, body: parcel("picked_up"), etag: 'W/"v1"' },
     { status: 503, body: { code: "internal", error: "Unavailable" } },
@@ -187,6 +189,10 @@ test("tracking: a failed refresh keeps the last data with a banner, and retries"
   await page.goto(`/t/${TOKEN}`);
   await chooseLang(page, lang);
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.pickedUp"));
+  const night = page.locator("[data-journey]");
+  await expect(night).toHaveAttribute("data-daypart", "night");
+  // The night tokens reach this CSP-locked page: the frame is the night sky (--color-street-night-sky).
+  await expect(night).toHaveCSS("background-color", "rgb(38, 48, 79)");
   await page.clock.runFor(30_000);
   await expect(page.getByText(message(lang, "t.problem.generic.banner"))).toBeVisible();
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.pickedUp"));

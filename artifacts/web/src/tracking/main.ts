@@ -25,7 +25,7 @@ import {
   tokenFromPath,
   type LoadProblem,
 } from "./logic";
-import { journeySvg } from "./journey";
+import { daypart, journeySvg } from "@workspace/ui/iso";
 import "./tracking.css";
 
 // Recipient tracking page /t/:token (#162, ADR 0023): plain DOM, no React, no Firebase
@@ -201,6 +201,7 @@ function journey(status: OrderStatus): HTMLElement {
   const frame = h("div", {
     class: "-mx-5 -mt-5 h-44 overflow-hidden rounded-t-xl bg-paper-deep sm:h-52",
     "data-journey": status,
+    "data-daypart": daypart(), // night in Tunis: lit windows, a night sky (#679)
   });
   frame.append(journeySvg(status));
   return frame;

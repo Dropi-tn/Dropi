@@ -66,8 +66,30 @@ export function Alert({ tone = "error", children }: { tone?: "error" | "status";
   );
 }
 
-export function PageTitle({ children }: { children: ReactNode }) {
-  return <h1 className="font-serif text-4xl tracking-tight">{children}</h1>;
+/** The page's heading; `scene`, a vignette (#654), sits at the inline end, beside it on phones too. */
+/** `compact` (the console, #677): a smaller scene, left out on phones so the tables come first. */
+export const SCENE_SIZE = {
+  page: "shrink-0 [&>svg]:h-16 [&>svg]:w-auto sm:[&>svg]:h-20 lg:[&>svg]:h-28",
+  compact: "hidden shrink-0 sm:block [&>svg]:h-16 [&>svg]:w-auto lg:[&>svg]:h-20",
+} as const;
+
+export function PageTitle({
+  children,
+  scene,
+  size = "page",
+}: {
+  children: ReactNode;
+  scene?: ReactNode;
+  size?: keyof typeof SCENE_SIZE;
+}) {
+  const title = <h1 className="font-serif text-4xl tracking-tight">{children}</h1>;
+  if (!scene) return title;
+  return (
+    <div className="flex items-end justify-between gap-4">
+      {title}
+      <span className={SCENE_SIZE[size]}>{scene}</span>
+    </div>
+  );
 }
 
 export function Notice({ children }: { children: ReactNode }) {
@@ -188,11 +210,26 @@ export function Skeleton({ className }: { className?: string }) {
   return <span aria-hidden="true" className={cx("block animate-pulse rounded-lg bg-paper-deep", className)} />;
 }
 
-/** Nothing to show yet: an icon, a short sentence and, when useful, the next step. */
-export function EmptyState({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
+/** Nothing to show yet: an icon or a vignette, a short sentence and, when useful, the next step. */
+export function EmptyState({
+  icon,
+  scene,
+  title,
+  children,
+}: {
+  icon?: ReactNode;
+  /** A vignette (#654), shown instead of the icon. */
+  scene?: ReactNode;
+  title: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line px-5 py-8 text-center">
-      {icon && <span className="grid size-12 place-items-center rounded-full bg-paper-deep text-green">{icon}</span>}
+      {scene ? (
+        <span className="[&>svg]:h-24 [&>svg]:w-auto">{scene}</span>
+      ) : (
+        icon && <span className="grid size-12 place-items-center rounded-full bg-paper-deep text-green">{icon}</span>
+      )}
       <p className="font-bold">{title}</p>
       {children}
     </div>

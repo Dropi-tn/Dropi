@@ -1,4 +1,4 @@
-import { Alert, buttonClass, cx } from "@workspace/ui";
+import { Alert, buttonClass, cx, SCENE_SIZE } from "@workspace/ui";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { useOpsT } from "../../shared/i18n";
@@ -9,14 +9,30 @@ import { AlertIcon, ForwardIcon } from "./icons";
 // states). Console-only for now; promote to lib/ui once another app needs them.
 
 /** A page header: the title, an optional line under it, and optional actions at the end. */
-export function PageHeader({ title, intro, actions }: { title: ReactNode; intro?: ReactNode; actions?: ReactNode }) {
+/** A page's title and intro; `scene`: a small vignette at the end of the row (#677), left out on phones. */
+export function PageHeader({
+  title,
+  intro,
+  actions,
+  scene,
+}: {
+  title: ReactNode;
+  intro?: ReactNode;
+  actions?: ReactNode;
+  scene?: ReactNode;
+}) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-2">
         <h1 className="font-serif text-4xl tracking-tight">{title}</h1>
         {intro && <p className="max-w-3xl text-muted">{intro}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
+      {(actions || scene) && (
+        <div className="flex flex-wrap items-end gap-3">
+          {actions}
+          {scene && <span className={SCENE_SIZE.compact}>{scene}</span>}
+        </div>
+      )}
     </header>
   );
 }
@@ -144,10 +160,14 @@ export function LoadError({
   );
 }
 
-/** Nothing to show, in plain words, with an optional next step. */
-export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
+/**
+ * Nothing to show, in plain words, with an optional next step. `scene`: a small drawing above the text
+ * (#658); pass `allClear` only where empty is good news (a queue with nothing left to do).
+ */
+export function EmptyState({ children, action, scene }: { children: ReactNode; action?: ReactNode; scene?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-white/60 p-6 text-center text-muted">
+    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line bg-white/60 p-6 text-center text-muted">
+      {scene}
       <p>{children}</p>
       {action && <div className="mt-3">{action}</div>}
     </div>

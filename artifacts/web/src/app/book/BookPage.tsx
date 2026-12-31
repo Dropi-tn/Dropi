@@ -78,6 +78,17 @@ import {
   type RecipientField,
   type RecipientValues,
 } from "./recipient";
+import { VignetteView } from "@workspace/ui/iso/react";
+import type { Vignette } from "@workspace/ui/iso";
+
+/** The scene beside the title at each step (#664). Decorative: the step heading says where you are. */
+const STEP_SCENE: Record<Step, Vignette> = {
+  addresses: "houses",
+  size: "parcels",
+  slot: "clock",
+  payer: "cash",
+  confirm: "home",
+};
 
 // Booking flow (#151), following docs/ux/booking-flow.md: addresses -> size and
 // weight (#467) -> slot -> who pays -> confirm. Prices, capacity and the COD cap are the
@@ -363,7 +374,8 @@ export function BookPage() {
   return (
     <section className="space-y-6">
       <div className="flex items-start justify-between gap-4">
-        <PageTitle>{t("book.cta")}</PageTitle>
+        {/* Each step has its scene (#664), replayed when the step changes. */}
+        <PageTitle scene={<VignetteView key={step} name={STEP_SCENE[step]} />}>{t("book.cta")}</PageTitle>
         {/* The way out of the flow, with the tab bar hidden here (#564). */}
         <Link href="/" aria-label={t("book.leave")} className="group mt-1 rounded-full">
           <span className={navIconClass}>

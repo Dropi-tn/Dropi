@@ -1,3 +1,4 @@
+import { VignetteView } from "@workspace/ui/iso/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetAddressQueryKey,
@@ -163,7 +164,7 @@ export function AddressForm({ address, inline }: AddressFormProps) {
       ) : (
         <div className="space-y-4">
           <BackLink href="/addresses">{t("addresses")}</BackLink>
-          <PageTitle>{t(address ? "addressEditTitle" : "addressNewTitle")}</PageTitle>
+          <PageTitle scene={<VignetteView name="home" />}>{t(address ? "addressEditTitle" : "addressNewTitle")}</PageTitle>
         </div>
       )}
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="space-y-5">

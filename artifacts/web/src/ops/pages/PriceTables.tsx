@@ -7,6 +7,7 @@ import {
   type PriceTableStatus,
 } from "@workspace/api-client-react";
 import { formatDateTime } from "@workspace/i18n";
+import { VignetteView } from "@workspace/ui/iso/react";
 import { Alert, Button, Hint, Input, Label, Loading, PageTitle } from "@workspace/ui";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
@@ -54,7 +55,9 @@ export default function PriceTablesPage() {
   return (
     <div className="space-y-8">
       <header className="space-y-3">
-        <PageTitle>{t("priceTablesTitle")}</PageTitle>
+        <PageTitle size="compact" scene={<VignetteView name="signboard" />}>
+          {t("priceTablesTitle")}
+        </PageTitle>
         <p className="max-w-3xl text-muted">{t("priceTablesIntro")}</p>
         {activated && <Alert tone="status">{t("activated")}</Alert>}
       </header>

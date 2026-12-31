@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OrderStatus } from "@workspace/api-client-react/fetch";
-import { HOUSE_DOOR, journeyFor, journeyShape, SHOP_DOOR } from "./journey";
+import { HOUSE_DOOR, journeyFor, journeyShape, SHOP_DOOR, type OrderStatus } from "./journey";
 
 const ALL: OrderStatus[] = [
   "booked",

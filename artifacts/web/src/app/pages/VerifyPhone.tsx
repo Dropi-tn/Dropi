@@ -1,3 +1,4 @@
+import { VignetteView } from "@workspace/ui/iso/react";
 import { Redirect, useLocation, useSearch } from "wouter";
 import { useAuth } from "../../shared/auth";
 import { useT } from "../../shared/i18n";
@@ -25,7 +26,7 @@ export function VerifyPhonePage() {
 
   return (
     <section className="space-y-6">
-      <PageTitle>{t("verifyPhoneTitle")}</PageTitle>
+      <PageTitle scene={<VignetteView name="sms" />}>{t("verifyPhoneTitle")}</PageTitle>
       <PhoneVerification
         mode="link"
         intro={t("verifyPhoneIntro")}

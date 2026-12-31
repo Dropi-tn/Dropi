@@ -23,6 +23,7 @@ import { NameSection } from "./NameSection";
 import { errorMessageId, type MessageId } from "../messages";
 import { BackLink } from "../components/BackLink";
 import { useShowNav } from "../nav";
+import { VignetteView } from "@workspace/ui/iso/react";
 
 // Account settings (#166) at /app/account, on the API of #165: the language Dropi
 // uses for SMS (and this app), a download of everything Dropi stores, and closing the
@@ -66,7 +67,7 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
     <section className="space-y-8">
       {/* A tab of its own when the navigation shows; otherwise the way back home (#564). */}
       {!showNav && <BackLink href="/">{t("account.back")}</BackLink>}
-      <PageTitle>{t("account.title")}</PageTitle>
+      <PageTitle scene={<VignetteView name="home" />}>{t("account.title")}</PageTitle>
       <NameSection saved={me.data.name ?? null} />
       <LanguageSection saved={me.data.lang ?? null} />
       {/* The address book is behind `booking` (#138), like the link on the home page. */}

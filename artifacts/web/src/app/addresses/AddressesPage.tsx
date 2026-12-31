@@ -10,6 +10,7 @@ import { errorMessageId } from "../messages";
 import { governorateMessage } from "./governorates";
 import { LIST_PARAMS } from "./list";
 import { BackLink } from "../components/BackLink";
+import { VignetteView } from "@workspace/ui/iso/react";
 
 // The list query's parameters live in ./list, so the home can read the list without loading this page (#562).
 export { LIST_PARAMS };
@@ -32,7 +33,7 @@ export function AddressesPage() {
     <section className="space-y-6">
       {/* The address book belongs to the account (#564). */}
       <BackLink href="/account">{t("account.title")}</BackLink>
-      <PageTitle>{t("addresses")}</PageTitle>
+      <PageTitle scene={<VignetteView name="houses" />}>{t("addresses")}</PageTitle>
       <p className="text-muted">{t("addressesIntro")}</p>
       {deleted ? (
         <Alert tone="status">{t("addressDeleted")}</Alert>

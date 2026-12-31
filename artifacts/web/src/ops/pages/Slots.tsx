@@ -12,6 +12,7 @@ import {
   type UpdateSlotInput,
 } from "@workspace/api-client-react";
 import { formatDateTime, ltr } from "@workspace/i18n";
+import { VignetteView } from "@workspace/ui/iso/react";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useState } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -68,7 +69,9 @@ export default function SlotsPage() {
   return (
     <div className="space-y-8">
       <header className="space-y-2">
-        <PageTitle>{t("slots.title")}</PageTitle>
+        <PageTitle size="compact" scene={<VignetteView name="calendar" />}>
+          {t("slots.title")}
+        </PageTitle>
         <p className="max-w-3xl text-muted">{t("slots.intro")}</p>
       </header>
 

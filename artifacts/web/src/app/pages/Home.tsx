@@ -34,7 +34,6 @@ import {
   PlusIcon,
   ShieldIcon,
   Skeleton,
-  TruckIcon,
   UserIcon,
 } from "@workspace/ui";
 import { firstName } from "../account/name";
@@ -43,6 +42,7 @@ import { ordersListQuery } from "../orders/list";
 import { OrderCard } from "../orders/OrderCard";
 import { activeOrders } from "../orders/status";
 import { ActiveOrdersTable, Figures } from "./HomeDashboard";
+import { VignetteView } from "@workspace/ui/iso/react";
 
 // Shown once, to a new account; loaded only then (it brings the address form).
 const ProfileSetup = lazy(() => import("./ProfileSetup").then((m) => ({ default: m.ProfileSetup })));
@@ -250,7 +250,7 @@ function ActiveOrders() {
           </button>
         </div>
       ) : orders.length === 0 ? (
-        <EmptyState icon={<TruckIcon />} title={t("dashboard.noOrdersTitle")}>
+        <EmptyState scene={<VignetteView name="emptyPallet" />} title={t("dashboard.noOrdersTitle")}>
           <p className="text-sm text-muted">{t("dashboard.noOrdersText")}</p>
           <Link href="/book/addresses" className={buttonClass("link", "inline-flex min-h-11 items-center")}>
             {t("dashboard.firstOrderCta")}
