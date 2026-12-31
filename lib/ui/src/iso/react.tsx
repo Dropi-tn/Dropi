@@ -1,4 +1,5 @@
-import { createElement, type ReactElement } from "react";
+import { createElement, useEffect, useState, type ReactElement } from "react";
+import { daypart, type Daypart } from "./daypart";
 import type { Shape } from "./shapes";
 import { vignette, type Vignette } from "./vignettes";
 
@@ -31,4 +32,14 @@ export function ShapeView({ shape }: { shape: Shape }): ReactElement {
 /** A page vignette (#654), sized by `className` (e.g. `h-20 w-auto`). Hidden from assistive tech. */
 export function VignetteView({ name, className }: { name: Vignette; className?: string }): ReactElement {
   return <ShapeView shape={vignette(name, className)} />;
+}
+
+/** Day or night in Tunis (#679), checked again every 10 minutes: put it on a drawing's frame as `data-daypart`. */
+export function useDaypart(): Daypart {
+  const [part, setPart] = useState(daypart);
+  useEffect(() => {
+    const id = setInterval(() => setPart(daypart()), 10 * 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return part;
 }

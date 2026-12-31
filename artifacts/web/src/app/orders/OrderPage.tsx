@@ -25,7 +25,7 @@ import { StatusChip } from "./StatusChip";
 import { BackLink } from "../components/BackLink";
 import { LoadError } from "../components/LoadError";
 import { journeyShape } from "@workspace/ui/iso";
-import { ShapeView } from "@workspace/ui/iso/react";
+import { ShapeView, useDaypart } from "@workspace/ui/iso/react";
 
 /** One order and its timeline. Refreshes every 30 s while visible, until a final status. */
 export function OrderPage({ id }: { id: string }) {
@@ -114,6 +114,7 @@ function OrderDetail({
   back: React.ReactNode;
 }) {
   const t = useT();
+  const daypartNow = useDaypart(); // the journey's street follows the hour in Tunis (#679)
   const { lang } = useLang();
   const when = (iso: string) => ltr(formatDateTime(new Date(iso), lang));
   const slotRange = useSlotRange();
@@ -132,7 +133,11 @@ function OrderDetail({
       {!isFinal(order.status) && <p className="text-sm text-muted">{t("ordersRefreshing")}</p>}
 
       {/* The parcel's journey (#662): the tracking page's street, the courier placed by status. Decorative. */}
-      <div data-journey={order.status} className="h-40 overflow-hidden rounded-2xl bg-paper-deep sm:h-52 lg:h-60">
+      <div
+        data-journey={order.status}
+        data-daypart={daypartNow}
+        className="h-40 overflow-hidden rounded-2xl bg-paper-deep sm:h-52 lg:h-60"
+      >
         <ShapeView shape={journeyShape(order.status)} />
       </div>
 

@@ -20,6 +20,10 @@
   background: var(--paper-deep);
   overflow: hidden;
 }
+/* Night in Tunis (#679): the street's night tokens apply inside; the frame turns night sky. */
+.hero-street[data-daypart="night"] {
+  background: var(--color-street-night-sky);
+}
 .hero-street svg {
   display: block;
   width: 100%;

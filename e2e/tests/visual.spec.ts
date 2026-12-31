@@ -14,6 +14,8 @@ test.skip(({ isMobile }) => isMobile, "the widths are set explicitly");
 for (const width of [360, 1280]) {
   test(`landing page at ${width} px`, async ({ page, lang, pageErrors: _ }) => {
     await page.setViewportSize({ width, height: 800 });
+    // Noon in Tunis: the hero's street is drawn by day whatever time CI runs (#679).
+    await page.clock.setFixedTime(new Date("2027-01-15T11:00:00Z"));
     await page.goto("/");
     await page.locator(`[data-lang="${lang}"]`).first().click();
     await expect(page.locator("html")).toHaveAttribute("lang", lang);
