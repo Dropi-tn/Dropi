@@ -6,6 +6,7 @@ import { Redirect, Route, Router, Switch } from "wouter";
 import { apiReason, createQueryClient } from "../shared/api";
 import { AuthProvider, useAuth } from "../shared/auth";
 import { LangProvider, useOpsT } from "../shared/i18n";
+import { currentPage, withNext } from "../shared/return-to";
 import { canOpenOpsConsole } from "../shared/roles";
 import { ConsoleLayout } from "./components/ConsoleLayout";
 import { StaffMfa } from "./StaffMfa";
@@ -77,8 +78,9 @@ function StaffOnly({ children }: { children: ReactNode }) {
 
   if (error) return <Alert>{t("configError")}</Alert>;
   if (user === undefined) return <OpsLoading />;
-  // Not signed in, or signed in but never opened the customer app (no Dropi account yet).
-  if (!user || apiReason(me.error) === "not_provisioned") return <SignedOut />;
+  if (!user) return <SignedOut signInHref={withNext("/app/sign-in", currentPage())} />;
+  // Signed in but no Dropi account yet: the customer app's home creates it, so no way straight back.
+  if (apiReason(me.error) === "not_provisioned") return <SignedOut signInHref="/app/sign-in" />;
   if (me.isError) {
     return (
       <section className="space-y-4">
@@ -96,13 +98,13 @@ function StaffOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function SignedOut() {
+function SignedOut({ signInHref }: { signInHref: string }) {
   const t = useOpsT();
   return (
     <section className="max-w-md space-y-6">
       <PageTitle>{t("signedOutTitle")}</PageTitle>
       <p className="text-muted">{t("signedOutText")}</p>
-      <a href="/app/sign-in" className={buttonClass("primary", "no-underline")}>
+      <a href={signInHref} className={buttonClass("primary", "no-underline")}>
         {t("signedOutCta")}
       </a>
     </section>
