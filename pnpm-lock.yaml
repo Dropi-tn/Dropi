@@ -375,6 +375,10 @@ importers:
         version: 58.0.16(@babel/core@7.29.7)(@react-native/jest-preset@0.88.2(@babel/core@7.29.7)(react@19.3.0))(@types/react@19.3.3)(expo@58.1.2(@babel/core@7.29.7)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(jest@30.5.2(@types/node@22.20.8))(react-native@0.88.2(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
 
   artifacts/dropi:
+    dependencies:
+      '@workspace/ui':
+        specifier: workspace:*
+        version: link:../../lib/ui
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

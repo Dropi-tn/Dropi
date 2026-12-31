@@ -1,0 +1,32 @@
+/*
+ * The hero's street (#659). The landing page has no Tailwind: the base colours the drawing reads
+ * map onto the page's own palette (index.html :root); the street colours come from @workspace/ui.
+ */
+:root {
+  --color-paper: var(--paper);
+  --color-paper-deep: var(--paper-deep);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-green: var(--green);
+  --color-green-dark: var(--green-dark);
+  --color-lime: var(--lime);
+  --color-coral: var(--coral);
+}
+.hero-street {
+  position: relative;
+  width: min(100%, 560px);
+  aspect-ratio: 3 / 2;
+  border-radius: 28px;
+  background: var(--paper-deep);
+  overflow: hidden;
+}
+.hero-street svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The house is on the right of the drawing in every language: the note sits on the left, clear of it. */
+.hero-art .floating-note {
+  right: auto;
+  left: 4%;
+}

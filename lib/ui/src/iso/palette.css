@@ -1,0 +1,23 @@
+/*
+ * Illustration colours (#646): the street (whitewash, Sidi Bou Said blue, terracotta, sand,
+ * asphalt). Shapes only, never text: they are not part of the contrast check. Plain custom
+ * properties (no utility class uses them), so the landing page, without Tailwind, reads them too (#659).
+ */
+:root {
+  --color-street-wall: #fbf8f1;
+  --color-street-wall-shade: #e2d9c6;
+  --color-street-blue: #2d6aa6;
+  --color-street-blue-deep: #1e4b7a;
+  --color-street-terracotta: #c86c45;
+  --color-street-terracotta-deep: #a0532f;
+  --color-street-ochre: #e3ac45;
+  --color-street-ochre-deep: #bf8a2c;
+  --color-street-sand: #ecdcb4;
+  --color-street-sand-deep: #d4bf8e;
+  --color-street-asphalt: #485753;
+  --color-street-asphalt-deep: #364240;
+  --color-street-glass: #b9d6da;
+  --color-street-leaf: #5f9a52;
+  --color-street-leaf-deep: #3f7440;
+  --color-street-trunk: #8a5a3b;
+}

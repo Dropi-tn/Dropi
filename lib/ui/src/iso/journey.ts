@@ -1,9 +1,13 @@
-import type { OrderStatus } from "@workspace/api-client-react/fetch";
-import { boxFaces, c, points, project, riderAt, sh, toSvg, viewBox, wallMatrix, type Box, type Shape } from "@workspace/ui/iso";
+import { boxFaces, points, project, viewBox, wallMatrix, type Box } from "./iso";
+import { c, riderAt, sh, toSvg, type Shape } from "./shapes";
 
-// The parcel's journey on the tracking page (#648): the sender's shop at one end of a short
-// street, the recipient's house at the other, the courier placed by status. Decorative: the
-// status text next to it says the same in words.
+// The parcel's journey (#648): the sender's shop at one end of a short street, the recipient's
+// house at the other, the courier placed by status. Drawn on the tracking page (by status) and in
+// the landing page's hero (in transit, on a loop, #659). Decorative: the page says it in words.
+
+/** The order statuses, as in the API (OrderStatus); kept here so the kit needs no API client. */
+export type OrderStatus =
+  "booked" | "assigned" | "picked_up" | "in_transit" | "failed_attempt" | "delivered" | "returned" | "cancelled";
 
 export type Badge = "check" | "alert" | "return" | "cross";
 export type Journey = {
