@@ -14,6 +14,20 @@ test.describe.configure({ timeout: 180_000 });
 const FLAGS_TTL_MS = 60_000;
 let enabledAt = 0;
 
+/**
+ * Turns booking and the applications on once, then waits until the API's settings cache has seen it.
+ * Call it before signIn(): the account gets its name from the profile setup, which is shown only
+ * while booking is on (#665).
+ */
+async function bookingSeen(page: Page): Promise<void> {
+  if (!enabledAt) {
+    seedBooking();
+    enableSetting("courier_applications");
+    enabledAt = Date.now();
+  }
+  await page.waitForTimeout(Math.max(0, enabledAt + FLAGS_TTL_MS + 2_000 - Date.now()));
+}
+
 const axeSerious = async (page: Page) =>
   (await new AxeBuilder({ page }).include("main").analyze()).violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
@@ -40,15 +54,8 @@ test("courier application: apply from the account page, then send a document pho
   pageErrors: _,
 }) => {
   const m = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
-  if (!enabledAt) {
-    // The name comes from the profile setup, shown only while booking is on: seed it here rather
-    // than rely on another spec having run first (#665).
-    seedBooking();
-    enableSetting("courier_applications");
-    enabledAt = Date.now();
-  }
+  await bookingSeen(page);
   await signIn(page, lang, { setup: "complete" });
-  await page.waitForTimeout(Math.max(0, enabledAt + FLAGS_TTL_MS + 2_000 - Date.now()));
 
   await page.goto("/app/account");
   await page.getByRole("link", { name: m("account.courierLink") }).click();
@@ -109,12 +116,8 @@ test("courier application: a refusal shows its reason and allows a new applicati
   pageErrors: _,
 }) => {
   const m = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
-  if (!enabledAt) {
-    enableSetting("courier_applications");
-    enabledAt = Date.now();
-  }
+  await bookingSeen(page);
   await signIn(page, lang, { setup: "complete" });
-  await page.waitForTimeout(Math.max(0, enabledAt + FLAGS_TTL_MS + 2_000 - Date.now()));
   await page.route(/\/api\/v1\/courier-applications\/me$/, (route) =>
     route.fulfill({
       json: {
