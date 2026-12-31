@@ -302,7 +302,7 @@ export default function OrdersPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    {o.courierId ? (courierName.get(o.courierId) ?? "…") : t("orders.noCourier")}
+                    {o.courierId ? isolate(courierName.get(o.courierId) ?? "…") : t("orders.noCourier")}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">{t(`orders.payer.${o.payer}`)}</td>
                   <td className="px-4 py-3 text-end whitespace-nowrap">

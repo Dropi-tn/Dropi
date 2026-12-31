@@ -11,6 +11,7 @@ import {
   CashIcon,
   CloseIcon,
   CouriersIcon,
+  ShieldIcon,
   MenuIcon,
   OrdersIcon,
   PriceTablesIcon,
@@ -30,6 +31,7 @@ const PAGES: Record<ConsolePage, { href: string; label: OpsMessageId; Icon: Comp
   slots: { href: "/slots", label: "navSlots", Icon: SlotsIcon },
   cash: { href: "/cash", label: "navCash", Icon: CashIcon },
   couriers: { href: "/couriers", label: "navCouriers", Icon: CouriersIcon },
+  anomalies: { href: "/anomalies", label: "navAnomalies", Icon: ShieldIcon },
   support: { href: "/support", label: "navSupport", Icon: SupportIcon },
   priceTables: { href: "/price-tables", label: "navPriceTables", Icon: PriceTablesIcon },
 };
