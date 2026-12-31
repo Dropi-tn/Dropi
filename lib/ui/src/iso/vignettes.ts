@@ -19,7 +19,8 @@ export type Vignette =
   | "calendar"
   | "scooters"
   | "signboard"
-  | "kiosk";
+  | "kiosk"
+  | "sms";
 
 export type Faces = { top: string; front: string; side: string };
 const STROKE = { stroke: c("green-dark"), "stroke-width": 0.8, "stroke-linejoin": "round" };
@@ -640,7 +641,84 @@ const CONSOLE_SCENES: Record<"safe" | "calendar" | "scooters" | "signboard" | "k
   },
 };
 
-const SCENES: Record<Vignette, () => Built> = { ...APP_SCENES, ...OPS_SCENES, ...BOOKING_SCENES, ...CONSOLE_SCENES };
+// Verify the phone (#681): a text message flies along a dotted trail to the phone.
+const SIGN_IN_SCENES: Record<"sms", () => Built> = {
+  sms: () => {
+    const [ex, ey] = project(0.4, 0.6, 2.3);
+    const [tx, ty] = project(2.68, 0.88, 2.05); // just above the phone
+    return {
+      shape: sh(
+        "g",
+        {},
+        ground(1.5, 0.1, 2.2, 1.4),
+        // The phone, standing on its edge, its screen facing the viewer.
+        box({ x: 2.2, y: 0.7, w: 0.95, d: 0.18, h: 1.9 }, { top: c("ink"), front: c("ink"), side: c("green-dark") }),
+        sh(
+          "g",
+          { transform: wallMatrix([2.2, 0.88, 1.9], "x") },
+          sh("rect", { x: 2, y: 3, width: 19, height: 36, rx: 2, fill: c("street-glass") }),
+          sh(
+            "g",
+            { class: "scene-drop", style: "animation-delay: 520ms" },
+            sh("rect", { x: 4, y: 9, width: 13, height: 6, rx: 3, fill: c("green") }),
+            sh("rect", { x: 7, y: 18, width: 12, height: 6, rx: 3, fill: c("lime") }),
+          ),
+        ),
+        sh("path", {
+          d: `M${(ex + 15).toFixed(2)} ${(ey - 2).toFixed(2)}Q${((ex + tx) / 2).toFixed(2)} ${(Math.min(ey, ty) - 22).toFixed(2)} ${tx.toFixed(2)} ${(ty - 4).toFixed(2)}`,
+          fill: "none",
+          stroke: c("green-dark"),
+          "stroke-width": 1.4,
+          "stroke-dasharray": "2 5",
+          "stroke-linecap": "round",
+          opacity: 0.6,
+        }),
+        sh(
+          "g",
+          {
+            class: "scene-drop",
+            style: "animation-delay: 150ms",
+            transform: `translate(${ex.toFixed(2)} ${ey.toFixed(2)}) rotate(-12)`,
+          },
+          sh("rect", {
+            x: -13,
+            y: -9,
+            width: 26,
+            height: 18,
+            rx: 2,
+            fill: c("paper"),
+            stroke: c("green-dark"),
+            "stroke-width": 1,
+          }),
+          sh("path", {
+            d: "M-13 -8l13 9l13-9",
+            fill: "none",
+            stroke: c("green-dark"),
+            "stroke-width": 1,
+            "stroke-linejoin": "round",
+          }),
+          sh("circle", { cx: 11, cy: -8, r: 4, fill: c("coral") }),
+        ),
+      ),
+      corners: [
+        [1.5, 0.1, 0],
+        [3.7, 0.1, 0],
+        [3.7, 1.5, 0],
+        [1.5, 1.5, 0],
+        [-0.45, 0.6, 2.75], // the envelope's left corner
+        [0.2, 0.4, 3],
+      ],
+    };
+  },
+};
+
+const SCENES: Record<Vignette, () => Built> = {
+  ...APP_SCENES,
+  ...OPS_SCENES,
+  ...BOOKING_SCENES,
+  ...CONSOLE_SCENES,
+  ...SIGN_IN_SCENES,
+};
 
 /** The vignette as an `<svg>` shape (hidden from assistive tech; size it with a class). */
 export function vignette(name: Vignette, className = ""): Shape {

@@ -23,6 +23,7 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
   // fields (ADR 0025, #462): the recipient is typed on each order.
   await page.locator('a[href="/app/addresses/new"]').click();
   await expect(page.getByRole("link", { name: m("privacyLink") })).toHaveAttribute("href", `/privacy#${lang}`); // #84
+  await expect(page.locator('svg[data-vignette="home"][aria-hidden="true"]')).toBeAttached(); // the form's scene (#681)
   await page.getByRole("button", { name: m("addressSave") }).click();
   for (const field of ["governorate", "landmark"]) {
     await expect(page.locator(`#${field}`)).toHaveAttribute("aria-invalid", "true");

@@ -1,3 +1,4 @@
+import { VignetteView } from "@workspace/ui/iso/react";
 import { cardClass, PageTitle } from "@workspace/ui";
 import { useState } from "react";
 import { useT } from "../../shared/i18n";
@@ -28,7 +29,7 @@ export function ProfileSetup({
   return (
     <div className="space-y-6">
       <header className="space-y-2">
-        <PageTitle>{t("setup.title")}</PageTitle>
+        <PageTitle scene={<VignetteView name="houses" />}>{t("setup.title")}</PageTitle>
         <p className="text-muted">{t("setup.intro")}</p>
         {phone && (
           <p className="text-sm text-muted">{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>

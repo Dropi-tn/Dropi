@@ -1,3 +1,4 @@
+import { VignetteView } from "@workspace/ui/iso/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ApiRequestError,
@@ -45,7 +46,7 @@ export default function CourierRoute() {
   return (
     <section className="space-y-6">
       <BackLink href="/account">{t("courier.back")}</BackLink>
-      <PageTitle>{t("courier.title")}</PageTitle>
+      <PageTitle scene={<VignetteView name="scooters" />}>{t("courier.title")}</PageTitle>
       {!config.data ? (
         // Not "closed": the settings did not load, so nobody knows (#672).
         <LoadError error={config.error} onRetry={config.refetch} />
