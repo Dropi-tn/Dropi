@@ -23,6 +23,7 @@ import { useLang, useT } from "../../shared/i18n";
 import { BackLink } from "../components/BackLink";
 import { SignInFirst } from "../components/ReturnTo";
 import { errorMessageId, type MessageId } from "../messages";
+import { LoadError } from "../components/LoadError";
 import { canApplyAgain, documentsComplete, documentState, DOCUMENTS, VEHICLES, type DocumentState } from "./logic";
 import { PhotoError, prepareDocumentPhoto } from "./photo";
 
@@ -60,7 +61,7 @@ function CourierPage({ phoneE164 }: { phoneE164: string }) {
   const [applyAgain, setApplyAgain] = useState(false);
   const never = mine.error instanceof ApiRequestError && mine.error.status === 404;
   if (mine.isPending) return <Loading>{t("loading")}</Loading>;
-  if (mine.isError && !never) return <Alert>{t(errorMessageId(apiReason(mine.error)))}</Alert>;
+  if (mine.isError && !never) return <LoadError error={mine.error} onRetry={mine.refetch} />;
   const application = mine.data;
   if (!application || applyAgain) return <ApplyForm phoneE164={phoneE164} onApplied={() => setApplyAgain(false)} />;
   return <Status application={application} onApplyAgain={() => setApplyAgain(true)} />;
