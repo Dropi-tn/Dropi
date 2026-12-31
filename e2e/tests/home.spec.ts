@@ -183,3 +183,31 @@ test("navigation: back buttons, the current tab on sub-pages, a booking way out,
   await page.getByRole("link", { name: m("book.leave") }).click();
   await expect(page).toHaveURL(/\/app\/?$/);
 });
+
+test("signed in, the landing page sends you to your account; signed out, it shows again (#653)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await signIn(page, lang);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/app\/?$/);
+  await page.goto("/?home");
+  await expect(page.locator("#waitlist-form")).toBeAttached(); // the landing, on request
+  // The app's logo stays in the app.
+  await page.goto("/app/account");
+  await page
+    .getByRole("link", { name: m("home") })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/app\/?$/);
+  // Signed out: the landing page again.
+  await page.goto("/app/account");
+  await page.getByRole("button", { name: m("signOut") }).click();
+  // Sign-out is asynchronous: wait until the hint is gone before opening the landing page.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("dropi.session"))).toBeNull();
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("#waitlist-form")).toBeAttached();
+});
