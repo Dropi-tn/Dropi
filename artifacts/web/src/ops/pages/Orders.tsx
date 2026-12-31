@@ -10,7 +10,7 @@ import {
   type OrderPayer,
   type OrderStatus,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
+import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -302,7 +302,7 @@ export default function OrdersPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    {o.courierId ? (courierName.get(o.courierId) ?? "…") : t("orders.noCourier")}
+                    {o.courierId ? isolate(courierName.get(o.courierId) ?? "…") : t("orders.noCourier")}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">{t(`orders.payer.${o.payer}`)}</td>
                   <td className="px-4 py-3 text-end whitespace-nowrap">
