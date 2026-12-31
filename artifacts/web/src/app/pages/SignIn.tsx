@@ -4,12 +4,14 @@ import { Redirect, useSearch } from "wouter";
 import { useAuth } from "../../shared/auth";
 import { useLang, useT } from "../../shared/i18n";
 import { totpChallenge } from "../../shared/mfa";
+import { readNext, withNext } from "../../shared/return-to";
 import { EmailForm } from "../components/EmailForm";
 import { PhoneVerification } from "../components/PhoneVerification";
 import { SecondFactorForm } from "../components/SecondFactorForm";
 import { useFinishSignIn } from "../finish-sign-in";
 import { Alert, buttonClass, Divider, Loading, PageTitle, SegmentedTabs } from "@workspace/ui";
 import { PrivacyLink } from "../components/PrivacyLink";
+import { ReturnTo } from "../components/ReturnTo";
 import { errorMessageId, firebaseCode, type MessageId } from "../messages";
 
 // /app/sign-in (#133, ADR 0016): Google, email/password or phone + SMS code,
@@ -38,7 +40,9 @@ export function SignInPage() {
   if (configError) return <p role="alert">{t("configError")}</p>;
   if (user === undefined || !auth) return <Loading>{t("loading")}</Loading>;
   // Already signed in (and not in the middle of signing in here): move on.
-  if (user && !inProgress.current) return <Redirect to={user.phoneNumber ? "/" : "/verify-phone"} replace />;
+  if (user && !inProgress.current) {
+    return user.phoneNumber ? <ReturnTo /> : <Redirect to={withNext("/verify-phone", readNext(search))} replace />;
+  }
 
   /** Takes over when Firebase asks for the second factor; false for any other error. */
   const onSecondFactor = (err: unknown): boolean => {
