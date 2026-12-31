@@ -2,4 +2,6 @@
    of the tracking page (not lib/ui's components), to keep the CSS small too. */
 @import "tailwindcss" source(none);
 @import "@workspace/ui/theme.css";
+/* The journey scene's motion (#648). */
+@import "../app/street/street.css";
 @source "./";

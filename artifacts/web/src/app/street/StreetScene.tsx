@@ -1,12 +1,13 @@
 import type { CSSProperties, ReactNode } from "react";
 import { boxFaces, points, project, TILE, viewBox, wallMatrix, type Box } from "@workspace/ui/iso";
+import { c, riderAt } from "@workspace/ui/iso";
+import { ShapeView } from "@workspace/ui/iso/react";
 
 // The sign-in street (#646): a Tunisian street in isometric view, drawn in code. Back row of
 // shops facing the road, the road with a crossing, a Dropi courier riding along it, and a
 // low front row (planters, palms, lamps) so the rider stays in view. Painted back to front.
 // Decorative only: the page says what it needs in words.
 
-const c = (name: string) => `var(--color-${name})`;
 const BACK_D = 3; // depth of the back row: shop fronts stand at y = 3
 const FRONT = BACK_D;
 
@@ -448,72 +449,19 @@ function Road() {
   );
 }
 
-/** The Dropi courier, drawn side-on in pixels (u forward, v down, wheels on v = 0). */
-function RiderProfile({ shade = false }: { shade?: boolean }) {
-  const body = shade ? c("green-dark") : c("green");
-  const jacket = shade ? c("street-terracotta-deep") : c("coral");
-  const box = shade ? c("street-leaf") : c("lime");
-  return (
-    <g strokeLinecap="round" strokeLinejoin="round">
-      <rect x="-24" y="-44" width="20" height="18" rx="2" fill={box} stroke={c("green-dark")} strokeWidth="1.2" />
-      {!shade && (
-        <path
-          d="M-14 -40l5 2.6v5.6l-5 2.6l-5-2.6v-5.6z M-19 -37.4l5 2.6l5-2.6 M-14 -34.8v5.6"
-          fill="none"
-          stroke={c("green-dark")}
-          strokeWidth="1.1"
-        />
-      )}
-      <path d="M-22 -12q0-14 12-14h12v14z" fill={body} />
-      <rect x="-16" y="-13" width="28" height="5" rx="2" fill={c("green-dark")} />
-      <path d="M10 -10l6-24" stroke={body} strokeWidth="4.5" />
-      <path d="M13 -35h7" stroke={c("ink")} strokeWidth="3" />
-      <path d="M8 -6q7-12 14 0" fill="none" stroke={body} strokeWidth="3.5" />
-      <circle cx="18" cy="-28" r="2.2" fill={c("lime")} />
-      {/* rider */}
-      <path d="M-2 -30l9 6v12" fill="none" stroke={c("ink")} strokeWidth="5" />
-      <path d="M-2 -30l3 -16" stroke={jacket} strokeWidth="10" />
-      <path d="M2 -43l12 7" stroke={jacket} strokeWidth="4.5" />
-      <circle cx="3" cy="-54" r="7" fill={c("green-dark")} />
-      <path d="M5 -57h5a3 3 0 0 1 0 6h-4" fill={shade ? c("green-dark") : c("lime")} />
-      {/* wheels */}
-      <circle cx="-14" cy="-6" r="6" fill={c("ink")} />
-      <circle cx="15" cy="-6" r="6" fill={c("ink")} />
-      <circle cx="-14" cy="-6" r="2" fill={c("street-wall-shade")} />
-      <circle cx="15" cy="-6" r="2" fill={c("street-wall-shade")} />
-    </g>
-  );
-}
-
 const RIDE_START = -4;
 const RIDE_LANE = 6.6;
 const [rideX, rideY] = project(24, 0, 0).map((v, i) => v - project(0, 0, 0)[i]);
 
 function Rider() {
   const [sx, sy] = project(RIDE_START + 0.2, RIDE_LANE + 0.6, 0);
-  const shadeShift = project(0, -0.4, 0);
-  const near = wallMatrix([RIDE_START, RIDE_LANE, 0]);
   return (
     <g
       className="street-ride"
       style={{ "--ride-x": `${rideX.toFixed(1)}px`, "--ride-y": `${rideY.toFixed(1)}px` } as CSSProperties}
     >
       <ellipse cx={sx} cy={sy} rx="26" ry="7" fill="rgb(0 0 0 / 0.22)" />
-      <g className="street-bob">
-        {/* The far side first, one step back across the street: the drawing gets thickness. */}
-        <g transform={`translate(${shadeShift[0].toFixed(2)} ${shadeShift[1].toFixed(2)})`}>
-          <g transform={near}>
-            <g transform="scale(0.85)">
-              <RiderProfile shade />
-            </g>
-          </g>
-        </g>
-        <g transform={near}>
-          <g transform="scale(0.85)">
-            <RiderProfile />
-          </g>
-        </g>
-      </g>
+      <ShapeView shape={riderAt(RIDE_START, RIDE_LANE)} />
     </g>
   );
 }
