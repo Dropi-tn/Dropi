@@ -137,3 +137,76 @@ test("courier application: a refusal shows its reason and allows a new applicati
   await page.getByRole("button", { name: m("courier.applyAgain") }).click();
   await expect(page.getByRole("button", { name: m("courier.apply") })).toBeVisible();
 });
+
+test("courier application: settings that fail to load can be retried, errors take the focus, photo buttons show it (#672)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
+  const m = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  // Everything about applications is stubbed here, so this test doesn't wait for the flags cache.
+  let down = false;
+  await page.route("**/api/v1/config", async (route) => {
+    if (down) return route.fulfill({ status: 503, json: { code: "unavailable", message: "x" } });
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), courierApplications: true } });
+  });
+  let applied = false;
+  await page.route(/\/api\/v1\/courier-applications\/me$/, (route) =>
+    applied
+      ? route.fulfill({
+          json: {
+            id: "00000000-0000-4000-8000-000000000003",
+            status: "submitted",
+            name: "Sami Ben Ali",
+            phoneE164: "+21620123456",
+            vehicle: "car",
+            zoneCode: null,
+            rejectionReason: null,
+            createdAt: "2026-12-20T09:00:00Z",
+            reviewedAt: null,
+            documents: [],
+          },
+        })
+      : route.fulfill({ status: 404, json: { code: "not_found", message: "x" } }),
+  );
+  await signIn(page, lang);
+
+  down = true;
+  await page.goto("/app/courier");
+  const retry = page.getByRole("button", { name: m("retry"), exact: true });
+  await expect(retry).toBeVisible();
+  await expect(page.getByText(m("courier.closed"))).toHaveCount(0);
+  down = false;
+  await retry.click();
+
+  // The first wrong field gets the focus and is on screen: the name, then the phone, then the vehicle.
+  const name = page.getByLabel(m("courier.name"));
+  const phone = page.getByLabel(m("courier.phone"));
+  const apply = page.getByRole("button", { name: m("courier.apply") });
+  await name.fill("S");
+  await phone.fill("123");
+  await apply.click();
+  await expect(name).toBeFocused();
+  await expect(name).toBeInViewport();
+  await expect(name).toHaveAccessibleDescription(m("courier.nameInvalid"));
+  await name.fill("Sami Ben Ali");
+  await apply.click();
+  await expect(phone).toBeFocused();
+  await phone.fill("20 123 456");
+  await apply.click();
+  await expect(page.getByRole("radio").first()).toBeFocused();
+  await expect(page.getByText(m("courier.vehicleRequired"))).toBeVisible();
+
+  // Reached with the keyboard, a photo button is outlined like every other control.
+  applied = true;
+  await page.reload();
+  const card = page.getByRole("listitem", { name: m("courier.document.national_id") });
+  const button = card.locator("label");
+  await expect(button).toHaveCSS("outline-style", "none");
+  for (let i = 0; i < 30 && !(await card.locator("input").evaluate((el) => el === document.activeElement)); i++)
+    await page.keyboard.press("Tab");
+  await expect(card.locator("input")).toBeFocused();
+  await expect(button).toHaveCSS("outline-style", "solid");
+  await expect(button).toHaveCSS("outline-width", "3px");
+});
