@@ -381,6 +381,7 @@
   "app.share.again": "Nouveau message (nouveau code)",
   "app.share.copied": "Message copié.",
   "app.share.copy": "Copier le message",
+  "app.share.copyFailed": "La copie n’a pas marché. Sélectionnez le message ci-dessus et copiez-le.",
   "app.share.create": "Préparer le message",
   "app.share.intro": "Pendant le pilote, Dropi n’envoie pas de SMS. Envoyez vous-même au destinataire le lien de suivi et son code de livraison.",
   "app.share.locked": "Le code de livraison est bloqué après trop d’essais. Appelez-nous.",

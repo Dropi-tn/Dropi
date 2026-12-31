@@ -381,6 +381,7 @@
   "app.share.again": "New message (new code)",
   "app.share.copied": "Message copied.",
   "app.share.copy": "Copy the message",
+  "app.share.copyFailed": "The message couldn’t be copied. Select the text above and copy it.",
   "app.share.create": "Prepare the message",
   "app.share.intro": "During the pilot, Dropi doesn’t send SMS. Send the recipient the tracking link and their delivery code yourself.",
   "app.share.locked": "The delivery code is locked after too many tries. Please call us.",

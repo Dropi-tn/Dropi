@@ -41,6 +41,8 @@ export function OrdersPage() {
               <OrderCard key={o.id} order={o} />
             ))}
           </ul>
+          {/* The next page failed: say so, keep the list and the button (#673). */}
+          {list.isFetchNextPageError && <Alert>{t(errorMessageId(apiReason(list.error)))}</Alert>}
           {list.hasNextPage && (
             <button
               type="button"
