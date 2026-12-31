@@ -2261,6 +2261,11 @@ export type ListOpsOrdersParams = {
   /** Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). */
   payer?: OrderPayer;
   /**
+   * The order with this public code (exact, in any letter case), at most one.
+   * @pattern ^[A-Za-z0-9-]{6,20}$
+   */
+  code?: string;
+  /**
    * A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */

@@ -1535,6 +1535,13 @@ paths:
           description: Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).
           schema:
             $ref: "#/components/schemas/OrderPayer"
+        - name: code
+          in: query
+          required: false
+          description: The order with this public code (exact, in any letter case), at most one.
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9-]{6,20}$"
         - name: date
           in: query
           required: false
