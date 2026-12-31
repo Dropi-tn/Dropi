@@ -59,9 +59,9 @@ artifacts/web/
 - Add a component only when an app needs it. `artifacts/mockup-sandbox` keeps its shadcn copy for design mockups only.
 
 ### Illustrations — isometric street (#646)
-Dropi's illustrations are drawn in code as SVG, never as image or animation files. The kit is in `artifacts/web/src/app/street/`:
+Dropi's illustrations are drawn in code as SVG, never as image or animation files. The kit is `lib/ui/src/iso/` (`@workspace/ui/iso`, plain TS, no React), the scenes are in `artifacts/web/src/app/street/`:
 - `iso.ts`: one projection, `project(x, y, z)`. Boxes (`boxFaces`) and polygons come from it, and `wallMatrix()` maps a flat drawing (sign, window, door, rider) onto a wall or the street axis, so its perspective comes for free. Pure TS, so the React-free tracking page can use it too.
-- `StreetScene.tsx`: the street (sign-in page).
+- `StreetScene.tsx` (app): the street (sign-in page).
 
 Colours are the `--color-street-*` tokens in `lib/ui/src/theme.css` (shapes only, never text). Drawings are decorative (`aria-hidden`) and use pictograms rather than words. Motion is CSS (`index.css`: `street-rise`, `street-ride`, `street-bob`), with a still version under `prefers-reduced-motion`. After sign-in, the next page grows as a circle from the tap (`shared/reveal.ts`, View Transitions API, plain navigation where unsupported).
 
