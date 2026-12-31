@@ -16,6 +16,7 @@ import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useT, type MessageId } from "../../shared/i18n";
 import { Alert, buttonClass, Hint, inputClass, Label, Loading, PageTitle } from "@workspace/ui";
+import { LoadError } from "../components/LoadError";
 import { PrivacyLink } from "../components/PrivacyLink";
 import { errorMessageId } from "../messages";
 import { LIST_PARAMS, sendHome } from "./AddressesPage";
@@ -39,7 +40,7 @@ export function AddressFormPage({ id }: { id?: string }) {
     const notFound = apiReason(existing.error) === "not_found";
     return (
       <section className="space-y-4">
-        <Alert>{t(notFound ? "addressNotFound" : errorMessageId(apiReason(existing.error)))}</Alert>
+        {notFound ? <Alert>{t("addressNotFound")}</Alert> : <LoadError error={existing.error} onRetry={existing.refetch} />}
         <BackLink href="/addresses">{t("addresses")}</BackLink>
       </section>
     );

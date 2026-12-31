@@ -55,6 +55,8 @@ test("support: find an order by phone or code, read its history, reveal and note
   await expect(panel.getByRole("heading", { name: m("support.timeline") })).toBeVisible();
   await expect(panel.getByText(m("orders.status.booked"), { exact: true }).last()).toBeVisible();
   await expect(panel.getByText(m("support.shareHint"))).toBeVisible();
+  // Masked initials are isolated: in Arabic "A. T." keeps its last period before the phone (#621).
+  await expect(panel.getByText(/\u2068A\. T\.\u2069 · /)).toBeVisible();
   // One result in words, not "commande(s)"; the slot's end shows its time only (#589).
   await expect(
     page.getByText({ fr: "1 commande trouvée", en: "1 order found", ar: "لقينا طلب واحد" }[lang], { exact: true }),

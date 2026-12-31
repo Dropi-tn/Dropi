@@ -69,7 +69,7 @@ test("ops orders: find, assign, then record pickup to delivery", async ({ page, 
   await dialog.getByLabel(m("orders.courier")).selectOption({ label: `${courier} (e2e-nord)` });
   await dialog.getByRole("button", { name: m("orders.assignButton") }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status")).toContainText(m("orders.done.assigned", { code, name: courier }));
+  await expect(page.getByRole("status")).toContainText(m("orders.done.assigned", { code, name: `\u2068${courier}\u2069` }));
   await expect(row.getByText(m("orders.status.assigned"), { exact: true })).toBeVisible();
   await expect(row.getByText(courier)).toBeVisible();
 
@@ -176,4 +176,32 @@ test("ops orders: live refresh updates rows in place, a stale change is explaine
   await dialog.getByRole("button", { name: m("orders.record") }).click();
   await expect(dialog.getByText(m("orders.err.stale"))).toBeVisible();
   await expect.poll(() => refreshes).toBe(before + 1);
+});
+
+test("ops orders: with a status filter, an order that moved on is updated, not left behind (#632)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
+  const { code, day } = seedOpsOrder(testInfo.project.name, "recipient");
+  const phone = await signIn(page, lang);
+  grantRole(await uidOf(phone), "ops");
+
+  await page.goto(`/ops/orders?date=${day}&zone=e2e-nord&status=booked`);
+  const row = page.getByRole("row", { name: new RegExp(code) });
+  await expect(row.getByText(m("orders.status.booked"), { exact: true })).toBeVisible();
+
+  // A colleague cancels it in another tab (real API); this list then refreshes.
+  const other = await page.context().newPage();
+  await other.goto(`/ops/orders?date=${day}&zone=e2e-nord`);
+  await other.getByRole("button", { name: m("orders.actionsFor", { code }) }).click();
+  const dialog = other.getByRole("dialog", { name: m("orders.dialogTitle", { code }) });
+  await dialog.getByLabel(m("orders.newStatus")).selectOption({ label: m("orders.status.cancelled") });
+  await dialog.getByRole("button", { name: m("orders.record") }).click();
+  await expect(dialog).toBeHidden();
+  await other.close();
+
+  await page.getByRole("button", { name: m("orders.refreshNow") }).click();
+  await expect(row.getByText(m("orders.status.cancelled"), { exact: true })).toBeVisible();
 });
