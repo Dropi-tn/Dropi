@@ -8,7 +8,7 @@ import {
   type CashOrderDayItemsItem,
   type OrderCash,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
+import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useState } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -116,7 +116,8 @@ export default function CashPage() {
                         {o.publicCode}
                       </h3>
                       <p className="text-sm text-muted">
-                        {line.courierName ?? "—"} · {t("cash.deliveredAt", { time: time(line.deliveredAt) })}
+                        {line.courierName ? isolate(line.courierName) : "—"} ·{" "}
+                        {t("cash.deliveredAt", { time: time(line.deliveredAt) })}
                       </p>
                     </div>
                     <span className={cx("rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap", STATE_STYLE[state])}>
@@ -258,7 +259,7 @@ export default function CashPage() {
                   {report.data.byCourier.map((c) => (
                     <tr key={c.courierId ?? "none"} className="border-t border-line">
                       <th scope="row" className="py-2 text-start font-normal">
-                        {c.courierName ?? "—"}
+                        {c.courierName ? isolate(c.courierName) : "—"}
                       </th>
                       <td className="py-2 text-end">{c.orders}</td>
                       <td className="py-2 text-end">{money(c.collectedMillimes)}</td>
