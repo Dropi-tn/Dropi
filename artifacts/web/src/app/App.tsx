@@ -11,6 +11,10 @@ import { useShowNav } from "./nav";
 import { HomePage } from "./pages/Home";
 import { SignInPage } from "./pages/SignIn";
 import { VerifyPhonePage } from "./pages/VerifyPhone";
+import { courierNav } from "../shared/page-transition";
+
+/** Every page change: the courier rides across and the new page is uncovered behind it (#652). */
+const PAGE_TRANSITION = courierNav("/app", 560);
 
 // Address book (#138): its own chunk, loaded on first visit.
 const AddressRoutes = lazy(() => import("./addresses"));
@@ -30,7 +34,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <LangProvider>
         <AuthProvider>
-          <Router base="/app">
+          <Router base="/app" aroundNav={PAGE_TRANSITION}>
             <Shell>
               <Switch>
                 <Route path="/" component={HomePage} />
