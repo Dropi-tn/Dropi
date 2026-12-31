@@ -18,8 +18,9 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
 import { buttonClass, ChevronIcon, cx, Label, Loading } from "@workspace/ui";
-import { VignetteView } from "@workspace/ui/iso/react";
+import { ShapeView, VignetteView } from "@workspace/ui/iso/react";
 import { useState, type FormEvent } from "react";
+import { cityBoard } from "@workspace/ui/iso";
 import { Link, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useOpsT } from "../../shared/i18n";
@@ -48,6 +49,8 @@ import {
   summarizeOrders,
   usagePercent,
   waitingForCourier,
+  zoneLoads,
+  type ZoneLoad,
 } from "../today/logic";
 
 // /ops/ — "Today": the console's start page, by role. Ops and admin see the day's
@@ -152,6 +155,15 @@ function OpsToday() {
         )}
       </Section>
 
+      <Section id="today-zones" title={t("today.zonesTitle")}>
+        <p className="text-sm text-muted">{t("today.zonesNote")}</p>
+        {orders.isPending ? (
+          <Skeleton className="h-56 w-full rounded-2xl" />
+        ) : orders.data ? (
+          <ZoneBoard loads={zoneLoads(orders.data.items)} date={date} zoneName={zoneName} />
+        ) : null}
+      </Section>
+
       <Section id="today-capacity" title={t("today.capacityTitle")}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <SlotsTile date={date} query={slots} />
@@ -205,6 +217,45 @@ function OpsToday() {
         )}
       </Section>
     </>
+  );
+}
+
+/**
+ * The city board (#669): the drawing (hidden from assistive tech) beside the list that says the
+ * same thing in words and numbers, each zone linking to its orders of the day.
+ */
+function ZoneBoard({ loads, date, zoneName }: { loads: ZoneLoad[]; date: string; zoneName: (code: string) => string }) {
+  const t = useOpsT();
+  if (loads.length === 0) return <EmptyState>{t("today.zonesEmpty")}</EmptyState>;
+  return (
+    <div
+      data-zone-board=""
+      className="grid items-center gap-4 rounded-2xl border border-line bg-white p-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+    >
+      <div className="overflow-hidden rounded-xl bg-paper-deep px-2 py-3">
+        <ShapeView shape={cityBoard(loads, "mx-auto block h-auto max-h-44 w-full sm:max-h-64")} />
+      </div>
+      <ol className="divide-y divide-line text-sm">
+        {loads.map((zone) => (
+          <li key={zone.code} className="flex items-center justify-between gap-3 py-2">
+            <Link
+              href={`/orders?zone=${encodeURIComponent(zone.code)}&date=${date}`}
+              className="font-bold text-green underline-offset-4 hover:underline"
+            >
+              {zoneName(zone.code)}
+            </Link>
+            <span className="flex items-center gap-2 tabular-nums">
+              <span data-parcels={zone.parcels}>{t("today.zoneParcels", { n: zone.parcels })}</span>
+              {zone.failed > 0 && (
+                <span data-missed={zone.failed} className="rounded-full bg-coral/10 px-2 py-0.5 text-xs font-bold text-coral">
+                  {t("today.zoneFailed", { n: zone.failed })}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

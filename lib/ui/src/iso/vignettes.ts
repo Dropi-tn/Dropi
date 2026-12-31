@@ -7,10 +7,10 @@ import { c, sh, type Shape } from "./shapes";
 
 export type Vignette = "parcels" | "houses" | "home" | "emptyPallet" | "roadblock" | "depot" | "allClear" | "clock" | "cash";
 
-type Faces = { top: string; front: string; side: string };
+export type Faces = { top: string; front: string; side: string };
 const STROKE = { stroke: c("green-dark"), "stroke-width": 0.8, "stroke-linejoin": "round" };
 
-function box(b: Box, faces: Faces, extra: Record<string, string | number> = {}): Shape {
+export function box(b: Box, faces: Faces, extra: Record<string, string | number> = {}): Shape {
   const f = boxFaces(b);
   return sh(
     "g",
@@ -25,7 +25,7 @@ const CARDBOARD: Faces = { top: c("street-sand"), front: c("street-sand-deep"), 
 const WOOD: Faces = { top: c("street-trunk"), front: c("street-trunk"), side: c("green-dark") };
 
 /** A parcel with its tape; `delay` (ms) staggers its drop. */
-function parcel(b: Box, delay?: number): Shape {
+export function parcel(b: Box, delay?: number): Shape {
   const t = (b.z ?? 0) + b.h;
   const mid = b.x + b.w / 2;
   return sh(
