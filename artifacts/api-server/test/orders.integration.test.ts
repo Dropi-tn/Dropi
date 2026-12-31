@@ -353,6 +353,49 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
       }
       expect((await get("alice", "/orders/not-a-uuid")).status).toBe(404);
     });
+
+    it("sums the caller's own figures for the dashboard, delivered by the time of the event (#645)", async () => {
+      const summary = async (who: Who) => {
+        const res = await get(who, "/orders/summary");
+        expect(res.status).toBe(200);
+        return res.body as Record<string, number>;
+      };
+      const before = await summary("alice");
+      const bobBefore = await summary("bob");
+      // Earlier tests leave rows (append-only history): compare differences.
+      const put = async (status: string, codMillimes: number, deliveredDaysAgo?: number) => {
+        const { id } = (await book("alice", await order())).body;
+        await q("update orders set status = $2, cod_millimes = $3 where id = $1", [id, status, codMillimes]);
+        if (deliveredDaysAgo !== undefined)
+          await q(
+            `insert into order_events (order_id, seq, from_status, to_status, actor_role, at)
+             values ($1, 2, 'in_transit', 'delivered', 'courier', now() - make_interval(days => $2))`,
+            [id, deliveredDaysAgo],
+          );
+      };
+      await put("booked", 10_000);
+      await put("in_transit", 20_000);
+      await put("failed_attempt", 5_000);
+      await put("delivered", 40_000, 3);
+      await put("delivered", 70_000, 45); // too old
+      await put("cancelled", 90_000);
+      const after = await summary("alice");
+      expect({
+        inProgress: after.inProgress - before.inProgress,
+        needsAttention: after.needsAttention - before.needsAttention,
+        deliveredLast30Days: after.deliveredLast30Days - before.deliveredLast30Days,
+        codInProgressMillimes: after.codInProgressMillimes - before.codInProgressMillimes,
+        codDeliveredLast30DaysMillimes: after.codDeliveredLast30DaysMillimes - before.codDeliveredLast30DaysMillimes,
+      }).toEqual({
+        inProgress: 2,
+        needsAttention: 1,
+        deliveredLast30Days: 1,
+        codInProgressMillimes: 35_000,
+        codDeliveredLast30DaysMillimes: 40_000,
+      });
+      expect(await summary("bob")).toEqual(bobBefore); // another user's orders never count
+      expect((await request(app).get("/api/v1/orders/summary")).status).toBe(401);
+    });
   });
 
   describe("typed recipient (ADR 0025, #462)", () => {

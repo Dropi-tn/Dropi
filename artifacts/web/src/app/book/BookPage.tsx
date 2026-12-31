@@ -5,6 +5,7 @@ import {
   createQuote,
   getGetConfigQueryKey,
   getGetMeQueryKey,
+  getGetOrdersSummaryQueryKey,
   getListAddressesQueryKey,
   getListSlotsQueryKey,
   getGetOrderQueryKey,
@@ -239,6 +240,7 @@ export function BookPage() {
     },
     onSuccess: async (order) => {
       await queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: getGetOrdersSummaryQueryKey() });
       navigate(`/orders/${order.id}?booked=1`);
     },
     onError: async (err) => {

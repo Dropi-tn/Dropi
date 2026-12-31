@@ -97,6 +97,7 @@ import type {
   OrderNoteInput,
   OrderNoteList,
   OrderShare,
+  OrdersSummary,
   PickupFeeReversalInput,
   PriceTable,
   PriceTableList,
@@ -5995,6 +5996,121 @@ export const useCreateOrder = <TError = ErrorType<ApiError | UnauthenticatedResp
       > => {
       return useMutation(getCreateOrderMutationOptions(options), queryClient);
     }
+
+export const getGetOrdersSummaryUrl = () => {
+
+
+
+
+  return `/api/v1/orders/summary`
+}
+
+/**
+ * Counts and cash-on-delivery totals over the caller's own orders. "Last 30 days" counts an order by the time of its `delivered` event. Amounts are `codMillimes`, the value of the goods the recipient pays for, never the delivery price.
+ * @summary The signed-in user's order figures, for the home dashboard (#645)
+ */
+export const getOrdersSummary = async ( options?: Parameters<typeof customFetch>[1]): Promise<OrdersSummary> => {
+
+  return customFetch<OrdersSummary>(getGetOrdersSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOrdersSummaryQueryKey = () => {
+    const queryKey = [
+    `/api/v1/orders/summary`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getOrdersSummary>>, ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>;
+    }
+
+
+export const getGetOrdersSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getOrdersSummary>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrdersSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOrdersSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOrdersSummary>>> = ({ signal }) => getOrdersSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOrdersSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOrdersSummary>>, TError> }
+}
+
+export type GetOrdersSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getOrdersSummary>>>
+export type GetOrdersSummaryQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Counts and cash-on-delivery totals over the caller's own orders. "Last 30 days" counts an order by the time of its `delivered` event. Amounts are `codMillimes`, the value of the goods the recipient pays for, never the delivery price.
+ * @summary The signed-in user's order figures, for the home dashboard (#645)
+ */
+export function useGetOrdersSummary<TData = Awaited<ReturnType<typeof getOrdersSummary>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrdersSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOrdersSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getOrdersSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOrdersSummary>>, TError> }
+/**
+ * Counts and cash-on-delivery totals over the caller's own orders. "Last 30 days" counts an order by the time of its `delivered` event. Amounts are `codMillimes`, the value of the goods the recipient pays for, never the delivery price.
+ * @summary The signed-in user's order figures, for the home dashboard (#645)
+ */
+export function useGetOrdersSummary<TData = Awaited<ReturnType<typeof getOrdersSummary>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrdersSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOrdersSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getOrdersSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOrdersSummary>>, TError> }
+/**
+ * Counts and cash-on-delivery totals over the caller's own orders. "Last 30 days" counts an order by the time of its `delivered` event. Amounts are `codMillimes`, the value of the goods the recipient pays for, never the delivery price.
+ * @summary The signed-in user's order figures, for the home dashboard (#645)
+ */
+export function useGetOrdersSummary<TData = Awaited<ReturnType<typeof getOrdersSummary>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrdersSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOrdersSummary>>, TError> }
+/**
+ * Counts and cash-on-delivery totals over the caller's own orders. "Last 30 days" counts an order by the time of its `delivered` event. Amounts are `codMillimes`, the value of the goods the recipient pays for, never the delivery price.
+ * @summary The signed-in user's order figures, for the home dashboard (#645)
+ */
+export function useGetOrdersSummary<TData = Awaited<ReturnType<typeof getOrdersSummary>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrdersSummary>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOrdersSummary>>, TError> } {
+
+  const queryOptions = getGetOrdersSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOrdersSummary>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetOrderUrl = (id: string,) => {
 

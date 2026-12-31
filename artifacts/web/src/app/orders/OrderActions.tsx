@@ -4,6 +4,7 @@ import {
   cancelOrder,
   getGetConfigQueryKey,
   getGetOrderQueryKey,
+  getGetOrdersSummaryQueryKey,
   getListOrderEventsQueryKey,
   getListSlotsQueryKey,
   rescheduleOrder,
@@ -79,6 +80,7 @@ export function OrderActions({ order }: { order: Order }) {
       setDone(c.kind === "cancel" ? "orderChange.cancelled" : "orderChange.rescheduled");
       void queryClient.invalidateQueries({ queryKey: getListOrderEventsQueryKey(order.id) });
       void queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: getGetOrdersSummaryQueryKey() });
       void queryClient.invalidateQueries({ queryKey: SLOTS_QUERY_KEY });
     },
     onError: async (err, c) => {

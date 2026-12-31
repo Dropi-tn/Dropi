@@ -85,6 +85,7 @@ const MATRIX: Record<string, Rule> = {
   "POST /v1/quotes": ANY_USER,
   "GET /v1/orders": ANY_USER,
   "POST /v1/orders": ANY_USER,
+  "GET /v1/orders/summary": ANY_USER, // own figures only (#645)
   "GET /v1/orders/{id}": ANY_USER,
   "GET /v1/orders/{id}/events": ANY_USER,
   // Courier app (#177): the courier caller has a courier profile (beforeAll).

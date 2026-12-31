@@ -128,6 +128,7 @@ export * from './orderNoteList';
 export * from './orderPayer';
 export * from './orderShare';
 export * from './orderSlot';
+export * from './ordersSummary';
 export * from './orderStatus';
 export * from './orderStatusChangedEvent';
 export * from './orderStatusChangedEventApiVersion';

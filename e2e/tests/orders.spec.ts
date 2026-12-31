@@ -80,6 +80,18 @@ async function stubOrders(page: Page) {
     if (!found) return route.fulfill({ status: 404, json: { code: "not_found", message: "Not found." } });
     return route.fulfill({ json: url.endsWith("/events") ? events(found.status) : found });
   });
+  // Registered last, so it wins over the `/orders/{id}` stub above (#645).
+  await page.route(/\/api\/v1\/orders\/summary$/, (route) =>
+    route.fulfill({
+      json: {
+        inProgress: 1,
+        needsAttention: 0,
+        deliveredLast30Days: 1,
+        codInProgressMillimes: 25_000,
+        codDeliveredLast30DaysMillimes: 40_000,
+      },
+    }),
+  );
   return calls;
 }
 
@@ -91,15 +103,27 @@ const setVisible = (page: Page, visible: boolean) =>
     document.dispatchEvent(new Event("visibilitychange"));
   }, visible);
 
-test("my orders: list, timeline, polling only while visible", async ({ page, lang, pageErrors: _ }, testInfo) => {
+test("my orders: list, timeline, polling only while visible", async ({ page, lang, isMobile, pageErrors: _ }, testInfo) => {
   const m = (id: string) => catalogs[lang][`app.${id}`];
   const calls = await stubOrders(page);
   await signIn(page, lang);
   // On Home once booking is open: the order still moving, not the delivered one (#152).
-  const active = page.getByRole("list", { name: m("dashboard.activeTitle") });
-  await expect(active.getByRole("listitem")).toHaveCount(1);
-  await expect(active.getByRole("listitem").filter({ hasText: "DRP-7K2M9Q" })).toContainText(m("orderStatusInTransit"));
-  await expect(active.getByRole("listitem")).toContainText("Amira"); // who it is for (#620)
+  // Phones: cards; from `md` a table with one row per order still moving (#645).
+  if (isMobile) {
+    const active = page.getByRole("list", { name: m("dashboard.activeTitle") });
+    await expect(active.getByRole("listitem")).toHaveCount(1);
+    await expect(active.getByRole("listitem").filter({ hasText: "DRP-7K2M9Q" })).toContainText(m("orderStatusInTransit"));
+    await expect(active.getByRole("listitem")).toContainText("Amira"); // who it is for (#620)
+  } else {
+    const table = page.getByRole("table", { name: m("dashboard.activeTitle") });
+    await expect(table.getByRole("row")).toHaveCount(2); // header + one order
+    await expect(table.getByRole("row").filter({ hasText: "DRP-7K2M9Q" })).toContainText(m("orderStatusInTransit"));
+    await expect(table.getByRole("row").filter({ hasText: "DRP-7K2M9Q" })).toContainText("Amira"); // who it is for (#620)
+  }
+  // The figures strip (#645): counts and the cash still to collect.
+  const figures = page.getByRole("region", { name: m("dashboard.figures.title") });
+  await expect(figures.getByRole("definition").first()).toHaveText("1");
+  await expect(figures).toContainText(m("dashboard.figures.codOut"));
 
   // Fake clock from here: a reload runs the app under it.
   await page.clock.install();

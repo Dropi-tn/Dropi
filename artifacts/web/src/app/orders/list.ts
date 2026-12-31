@@ -1,5 +1,5 @@
-import { infiniteQueryOptions } from "@tanstack/react-query";
-import { listOrders, type Order } from "@workspace/api-client-react";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { getOrdersSummary, getGetOrdersSummaryQueryKey, listOrders, type Order } from "@workspace/api-client-react";
 import { formatDateTime, ltr } from "@workspace/i18n";
 import { useLang, useT } from "../../shared/i18n";
 import { governorateMessage } from "../addresses/governorates";
@@ -19,6 +19,15 @@ export const ordersListQuery = () =>
     queryFn: ({ pageParam }) => listOrders({ limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchInterval: POLL_MS,
+    refetchIntervalInBackground: false,
+  });
+
+/** The home dashboard's figures (#645), on the same 30 s rhythm as the list; a booking or a change refreshes both. */
+export const ordersSummaryQuery = () =>
+  queryOptions({
+    queryKey: getGetOrdersSummaryQueryKey(),
+    queryFn: () => getOrdersSummary(),
     refetchInterval: POLL_MS,
     refetchIntervalInBackground: false,
   });

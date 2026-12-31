@@ -82,3 +82,38 @@ export async function listOrderEvents(customerId: string, orderId: string) {
     .orderBy(asc(orderEventsTable.seq));
   return { items };
 }
+
+const N = (q: SQL) => sql<number>`coalesce(${q}, 0)::int`.mapWith(Number);
+
+/** The caller's figures for the home dashboard (#645): two scans of their own orders, nothing else. */
+export async function summarizeOrders(customerId: string) {
+  const o = ordersTable;
+  const [open] = await db
+    .select({
+      inProgress: N(sql`count(*) filter (where ${o.status} in ('booked', 'assigned', 'picked_up', 'in_transit'))`),
+      needsAttention: N(sql`count(*) filter (where ${o.status} = 'failed_attempt')`),
+      codInProgressMillimes: N(
+        sql`sum(${o.codMillimes}) filter (where ${o.status} not in ('delivered', 'returned', 'cancelled'))`,
+      ),
+    })
+    .from(o)
+    .where(eq(o.customerId, customerId));
+  // Delivered in the last 30 days, by the time of the `delivered` event (not the last update of the row).
+  const [delivered] = await db
+    .select({ count: N(sql`count(*)`), codMillimes: N(sql`sum(${o.codMillimes})`) })
+    .from(o)
+    .where(
+      and(
+        eq(o.customerId, customerId),
+        eq(o.status, "delivered"),
+        sql`exists (select 1 from ${orderEventsTable} e where e.order_id = ${o.id} and e.to_status = 'delivered' and e.at >= now() - interval '30 days')`,
+      ),
+    );
+  return {
+    inProgress: open?.inProgress ?? 0,
+    needsAttention: open?.needsAttention ?? 0,
+    deliveredLast30Days: delivered?.count ?? 0,
+    codInProgressMillimes: open?.codInProgressMillimes ?? 0,
+    codDeliveredLast30DaysMillimes: delivered?.codMillimes ?? 0,
+  };
+}
