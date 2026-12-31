@@ -84,6 +84,19 @@ test("ops console: edit and activate a price table", async ({ page, lang, pageEr
   );
   await expect(page.getByRole("alert")).toHaveText(incomplete);
   await expect(review).toBeDisabled();
+  // On a 320 px phone each weight tab stays one line, its label inside it (#618).
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const weight of weights) {
+    const tab = page.getByRole("tab", { name: m(`weight${weight}`), exact: true });
+    const fit = await tab.evaluate((el) => ({
+      spill: el.scrollWidth - el.clientWidth,
+      height: el.getBoundingClientRect().height,
+    }));
+    expect(fit.spill, `${weight} label spills`).toBeLessThanOrEqual(0);
+    expect(fit.height, `${weight} tab wraps its label`).toBeLessThan(48);
+  }
+  await page.setViewportSize(viewport);
   // Fill every size × weight of both routes, tab by tab (#467).
   for (const [s, size] of sizes.entries()) {
     await page.getByRole("tab", { name: m(`size${size}`), exact: true }).click();

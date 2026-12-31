@@ -96,7 +96,8 @@ export function SegmentedTabs<V extends string>({
   onChange: (value: NoInfer<V>) => void;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 rounded-full border border-line p-1">
+    // Labels never wrap; on a narrow screen the options wrap onto a second row instead (#618).
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 rounded-3xl border border-line p-1">
       {options.map((option) => (
         <button
           key={option.value}
@@ -106,7 +107,7 @@ export function SegmentedTabs<V extends string>({
           aria-selected={value === option.value}
           aria-controls={`panel-${option.value}`}
           onClick={() => onChange(option.value)}
-          className="flex-1 cursor-pointer rounded-full px-4 py-2 text-sm font-bold text-muted aria-selected:bg-green aria-selected:text-paper"
+          className="flex-auto cursor-pointer rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap text-muted aria-selected:bg-green aria-selected:text-paper"
         >
           {option.label}
         </button>
