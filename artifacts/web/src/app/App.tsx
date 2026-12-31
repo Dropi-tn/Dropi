@@ -111,7 +111,8 @@ function Shell({ children }: { children: ReactNode }) {
   const showTabBar = showNav && !path.startsWith("/book");
   // Lists read better wider on tablets and desktops; forms keep a reading width.
   const wide = path === "/" || path === "/orders"; // the order detail keeps the reading width
-  const width = cx("mx-auto w-full max-w-md", wide && "md:max-w-2xl");
+  // The sign-in page sets its street beside the form on large screens (#646).
+  const width = cx("mx-auto w-full max-w-md", wide && "md:max-w-2xl", path === "/sign-in" && "sm:max-w-xl lg:max-w-5xl");
   return (
     <>
       <a href="#main" className="absolute -top-16 start-3 z-50 bg-lime px-4 py-3 focus:top-3">
