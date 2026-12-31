@@ -1,6 +1,12 @@
 import "../../shared/zod-csp";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-import { getOrdersSummary, getGetOrdersSummaryQueryKey, listOrders, type Order } from "@workspace/api-client-react";
+import {
+  getOrdersSummary,
+  getGetOrdersSummaryQueryKey,
+  listOrders,
+  type ListOrdersView,
+  type Order,
+} from "@workspace/api-client-react";
 import { GetOrdersSummaryResponse } from "@workspace/api-zod";
 import { formatDateTime, ltr } from "@workspace/i18n";
 import { useLang, useT } from "../../shared/i18n";
@@ -12,13 +18,15 @@ import { POLL_MS } from "./status";
 // OrdersPage.tsx so the home screen does not pull the orders chunk into the main bundle.
 
 const PAGE_SIZE = 20;
+/** The key every order list starts with: invalidating it refreshes all the views. */
 export const ORDERS_QUERY_KEY = ["orders", "list", PAGE_SIZE] as const;
 
-/** Newest first, 20 a page, refreshed every 30 s while the tab is visible. */
-export const ordersListQuery = () =>
+/** Newest first, 20 a page, refreshed every 30 s while the tab is visible. `view`: only part of them (#684). */
+export const ordersListQuery = (view?: ListOrdersView) =>
   infiniteQueryOptions({
-    queryKey: ORDERS_QUERY_KEY,
-    queryFn: ({ pageParam }) => listOrders({ limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) }),
+    queryKey: [...ORDERS_QUERY_KEY, view ?? "all"] as const,
+    queryFn: ({ pageParam }) =>
+      listOrders({ limit: PAGE_SIZE, ...(view ? { view } : {}), ...(pageParam ? { cursor: pageParam } : {}) }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     refetchInterval: POLL_MS,

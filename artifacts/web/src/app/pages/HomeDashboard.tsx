@@ -73,7 +73,7 @@ export function Figures() {
           tone={missed > 0 ? "alert" : undefined}
           sub={
             missed > 0 ? (
-              <Link href="/orders" className="font-bold text-coral underline">
+              <Link href="/orders?view=attention" className="font-bold text-coral underline">
                 {t("dashboard.figures.needsAttentionCta")}
               </Link>
             ) : undefined

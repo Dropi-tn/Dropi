@@ -354,6 +354,43 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
       expect((await get("alice", "/orders/not-a-uuid")).status).toBe(404);
     });
 
+    it("lists only the active orders, or those after a failed attempt, across pages (#684)", async () => {
+      const put = async (status: string) => {
+        const { id } = (await book("alice", await order())).body as { id: string };
+        await q("update orders set status = $2 where id = $1", [id, status]);
+        return id;
+      };
+      // The oldest one is still moving; newer ones are finished.
+      const moving = await put("in_transit");
+      const missed = await put("failed_attempt");
+      const finished = [await put("delivered"), await put("returned"), await put("cancelled")];
+      const all = async (view: string) => {
+        const items: { id: string; status: string }[] = [];
+        let cursor: string | null = null;
+        do {
+          const page = await get("alice", `/orders?limit=1&view=${view}${cursor ? `&cursor=${cursor}` : ""}`);
+          expect(page.status).toBe(200);
+          items.push(...page.body.items);
+          cursor = page.body.nextCursor;
+        } while (cursor);
+        expect(new Set(items.map((o) => o.id)).size).toBe(items.length); // no order twice
+        return items;
+      };
+      const active = await all("active");
+      expect(active.slice(0, 2).map((o) => o.id)).toEqual([missed, moving]); // newest first
+      expect(active.filter((o) => ["delivered", "returned", "cancelled"].includes(o.status))).toEqual([]);
+      const attention = await all("attention");
+      expect(attention[0]!.id).toBe(missed);
+      expect(new Set(attention.map((o) => o.status))).toEqual(new Set(["failed_attempt"]));
+      const everything = (await get("alice", "/orders?limit=5")).body.items.map((o: { id: string }) => o.id);
+      expect(everything).toEqual([...finished.reverse(), missed, moving]); // no view: as before
+      const bobs = (await get("bob", "/orders?view=active")).body.items.map((o: { id: string }) => o.id);
+      expect(bobs).not.toContain(moving);
+      const unknown = await get("alice", "/orders?view=late");
+      expect(unknown.status).toBe(400);
+      expect(unknown.body.details).toEqual({ invalid: ["view"] });
+    });
+
     it("sums the caller's own figures for the dashboard, delivered by the time of the event (#645)", async () => {
       const summary = async (who: Who) => {
         const res = await get(who, "/orders/summary");

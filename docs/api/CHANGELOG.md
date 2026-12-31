@@ -17,6 +17,7 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
 ## 2026-12-31
+- **Added:** `GET /api/v1/orders` takes `view` (#684): `active` (not yet delivered, returned or cancelled) or `attention` (after a failed attempt). Absent, it lists every order as before; same order and cursor.
 - **Added:** `GET /api/v1/ops/orders` takes `code` (#636): the order with this public code, exact, in any letter case. It combines with the other filters.
 - **Added:** `GET /api/v1/orders/summary` (#645), the signed-in user's figures for the home dashboard (`OrdersSummary`): `inProgress`, `needsAttention` (after a failed attempt), `deliveredLast30Days` (by the time of the `delivered` event), `codInProgressMillimes` and `codDeliveredLast30DaysMillimes`. Own orders only; read-only.
 

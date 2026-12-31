@@ -1,61 +1,85 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Alert, buttonClass, EmptyState, Loading, PageTitle } from "@workspace/ui";
-import { Link, Redirect } from "wouter";
+import { Alert, buttonClass, EmptyState, Loading, PageTitle, SegmentedTabs } from "@workspace/ui";
+import { Link, Redirect, useLocation, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
-import { errorMessageId } from "../messages";
+import { errorMessageId, type MessageId } from "../messages";
 import { ordersListQuery } from "./list";
 import { OrderCard } from "./OrderCard";
 import { VignetteView } from "@workspace/ui/iso/react";
 
+// The tabs (#684), kept in the address (`?view=`) so a link opens the right one. Unknown: all.
+const VIEWS = ["all", "active", "attention"] as const;
+type View = (typeof VIEWS)[number];
+const LABEL: Record<View, MessageId> = { all: "ordersView.all", active: "ordersView.active", attention: "ordersView.attention" };
+const EMPTY: Record<View, MessageId> = {
+  all: "ordersEmpty",
+  active: "ordersView.activeEmpty",
+  attention: "ordersView.attentionEmpty",
+};
+
 /** The customer's orders, newest first, refreshed every 30 s while the tab is visible. */
 export function OrdersPage() {
   const t = useT();
-  const list = useInfiniteQuery(ordersListQuery());
+  const [, navigate] = useLocation();
+  const asked = new URLSearchParams(useSearch()).get("view");
+  const view = VIEWS.find((v) => v === asked) ?? "all";
+  const list = useInfiniteQuery(ordersListQuery(view === "all" ? undefined : view));
 
   if (list.error && sendHome(list.error)) return <Redirect to="/" replace />;
   const orders = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <section className="space-y-6">
       <PageTitle scene={<VignetteView name="parcels" />}>{t("orders")}</PageTitle>
-      {list.isPending ? (
-        <Loading>{t("loading")}</Loading>
-      ) : list.isError && orders.length === 0 ? (
-        <div className="space-y-2">
-          <Alert>{t(errorMessageId(apiReason(list.error)))}</Alert>
-          <button type="button" onClick={() => void list.refetch()} className={buttonClass("link")}>
-            {t("retry")}
-          </button>
-        </div>
-      ) : orders.length === 0 ? (
-        <EmptyState scene={<VignetteView name="emptyPallet" />} title={t("ordersEmpty")}>
-          <Link href="/book/addresses" className={buttonClass("link")}>
-            {t("dashboard.firstOrderCta")}
-          </Link>
-        </EmptyState>
-      ) : (
-        <>
-          <p className="text-sm text-muted">{t("ordersRefreshing")}</p>
-          <ul className="space-y-3" aria-label={t("orders")}>
-            {orders.map((o) => (
-              <OrderCard key={o.id} order={o} />
-            ))}
-          </ul>
-          {/* The next page failed: say so, keep the list and the button (#673). */}
-          {list.isFetchNextPageError && <Alert>{t(errorMessageId(apiReason(list.error)))}</Alert>}
-          {list.hasNextPage && (
-            <button
-              type="button"
-              disabled={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-              className={buttonClass("secondary")}
-            >
-              {t("loadMore")}
+      <SegmentedTabs
+        label={t("ordersView.label")}
+        value={view}
+        // Replaced, not pushed: Back leaves the page rather than walk back through the tabs.
+        onChange={(v) => navigate(v === "all" ? "/orders" : `/orders?view=${v}`, { replace: true })}
+        options={VIEWS.map((v) => ({ value: v, label: t(LABEL[v]) }))}
+      />
+      <div role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`} className="space-y-6">
+        {list.isPending ? (
+          <Loading>{t("loading")}</Loading>
+        ) : list.isError && orders.length === 0 ? (
+          <div className="space-y-2">
+            <Alert>{t(errorMessageId(apiReason(list.error)))}</Alert>
+            <button type="button" onClick={() => void list.refetch()} className={buttonClass("link")}>
+              {t("retry")}
             </button>
-          )}
-        </>
-      )}
+          </div>
+        ) : orders.length === 0 ? (
+          <EmptyState scene={<VignetteView name="emptyPallet" />} title={t(EMPTY[view])}>
+            {view === "all" && (
+              <Link href="/book/addresses" className={buttonClass("link")}>
+                {t("dashboard.firstOrderCta")}
+              </Link>
+            )}
+          </EmptyState>
+        ) : (
+          <>
+            <p className="text-sm text-muted">{t("ordersRefreshing")}</p>
+            <ul className="space-y-3" aria-label={t("orders")}>
+              {orders.map((o) => (
+                <OrderCard key={o.id} order={o} />
+              ))}
+            </ul>
+            {/* The next page failed: say so, keep the list and the button (#673). */}
+            {list.isFetchNextPageError && <Alert>{t(errorMessageId(apiReason(list.error)))}</Alert>}
+            {list.hasNextPage && (
+              <button
+                type="button"
+                disabled={list.isFetchingNextPage}
+                onClick={() => void list.fetchNextPage()}
+                className={buttonClass("secondary")}
+              >
+                {t("loadMore")}
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

@@ -310,3 +310,67 @@ test("orders: a message that can't be prepared or copied, or a next page that fa
   await expect(panel.getByText(m("share.copied"))).toBeVisible();
   await expect(panel.getByRole("alert")).toHaveCount(0);
 });
+
+test("my orders: the home finds an old parcel still moving, and its missed deliveries open filtered (#684)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await stubOrders(page);
+  const MISSED = order("cccccccc-cccc-4ccc-8ccc-cccccccccccc", "DRP-5M1SSD", "failed_attempt", { deliveryAttempts: 1 });
+  // The newest page is all finished: only the filtered lists hold what still moves.
+  const views: Record<string, object[]> = { all: [DONE], active: [MISSED, MOVING], attention: [MISSED] };
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) => {
+    const view = new URL(route.request().url()).searchParams.get("view") ?? "all";
+    return route.fulfill({ json: { items: views[view], nextCursor: null } });
+  });
+  await page.route(/\/api\/v1\/orders\/summary$/, (route) =>
+    route.fulfill({
+      json: {
+        inProgress: 1,
+        needsAttention: 1,
+        deliveredLast30Days: 1,
+        codInProgressMillimes: 170_000,
+        codDeliveredLast30DaysMillimes: 0,
+      },
+    }),
+  );
+  await signIn(page, lang);
+  const active = page.getByRole("region", { name: m("dashboard.activeTitle") });
+  await expect(active.getByRole("link", { name: /DRP-7K2M9Q/ }).filter({ visible: true })).toHaveCount(1);
+  await expect(active.getByText("DRP-3XW8PL")).toHaveCount(0);
+
+  await page.getByRole("link", { name: m("dashboard.figures.needsAttentionCta") }).click();
+  await expect(page).toHaveURL(/\/app\/orders\?view=attention$/);
+  const tab = (id: string) => page.getByRole("tab", { name: m(`ordersView.${id}`), exact: true });
+  await expect(tab("attention")).toHaveAttribute("aria-selected", "true");
+  const cards = page.getByRole("list", { name: m("orders") }).getByRole("listitem");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("DRP-5M1SSD");
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  await tab("active").click();
+  await expect(page).toHaveURL(/view=active$/);
+  await expect(cards).toHaveCount(2);
+  await tab("all").click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("DRP-3XW8PL");
+
+  // An empty tab says so, without the "first parcel" link.
+  views.attention = [];
+  await page.goto("/app/orders?view=attention");
+  await expect(page.getByText(m("ordersView.attentionEmpty"))).toBeVisible();
+  await expect(page.getByRole("link", { name: m("dashboard.firstOrderCta") })).toHaveCount(0);
+
+  // 320 px: the tabs wrap inside the page.
+  await page.setViewportSize({ width: 320, height: 640 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, "page wider than the viewport").toBeLessThanOrEqual(0);
+
+  // The tabs replaced each other: Back leaves My orders for the home.
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/app\/?$/);
+});
