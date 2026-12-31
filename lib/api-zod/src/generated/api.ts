@@ -2045,6 +2045,31 @@ export const CreateOrderResponse = zod.object({
 
 
 /**
+ * Counts and cash-on-delivery totals over the caller's own orders. "Last 30 days" counts an order by the time of its `delivered` event. Amounts are `codMillimes`, the value of the goods the recipient pays for, never the delivery price.
+ * @summary The signed-in user's order figures, for the home dashboard (#645)
+ */
+export const getOrdersSummaryResponseInProgressMin = 0;
+
+export const getOrdersSummaryResponseNeedsAttentionMin = 0;
+
+export const getOrdersSummaryResponseDeliveredLast30DaysMin = 0;
+
+export const getOrdersSummaryResponseCodInProgressMillimesMin = 0;
+
+export const getOrdersSummaryResponseCodDeliveredLast30DaysMillimesMin = 0;
+
+
+
+export const GetOrdersSummaryResponse = zod.object({
+  "inProgress": zod.int().min(getOrdersSummaryResponseInProgressMin).describe('Orders booked, assigned, picked up or in transit.'),
+  "needsAttention": zod.int().min(getOrdersSummaryResponseNeedsAttentionMin).describe('Orders waiting after a failed delivery attempt.'),
+  "deliveredLast30Days": zod.int().min(getOrdersSummaryResponseDeliveredLast30DaysMin),
+  "codInProgressMillimes": zod.int().min(getOrdersSummaryResponseCodInProgressMillimesMin).describe('Cash on delivery on the orders that are not final yet (in progress or after a failed attempt).'),
+  "codDeliveredLast30DaysMillimes": zod.int().min(getOrdersSummaryResponseCodDeliveredLast30DaysMillimesMin).describe('Cash on delivery on the orders delivered in the last 30 days.')
+})
+
+
+/**
  * Another user's order answers 404, like a missing one.
  * @summary One of the signed-in user's orders (#148)
  */

@@ -1265,6 +1265,21 @@ Request body (`application/json`, required): [CreateOrderInput](#createorderinpu
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 503 | Booking is not open (`unavailable`, `details.reason = booking_disabled`) | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/orders/summary`
+
+The signed-in user's order figures, for the home dashboard (#645).
+
+Counts and cash-on-delivery totals over the caller's own orders. "Last 30 days" counts an order by the time of its `delivered` event. Amounts are `codMillimes`, the value of the goods the recipient pays for, never the delivery price.
+
+- Operation: `getOrdersSummary` · Tag: orders · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The figures | [OrdersSummary](#orderssummary) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/orders/{id}`
 
 One of the signed-in user's orders (#148).
@@ -2560,6 +2575,16 @@ Body of an `order.status_changed` delivery (ADR 0021). No personal data: read th
 | `apiVersion` | `2026-12-11` | yes |  |
 | `createdAt` | string (date-time) | yes |  |
 | `data` | object | yes |  |
+
+### OrdersSummary
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `inProgress` | integer | yes | Orders booked, assigned, picked up or in transit.; min `0` |
+| `needsAttention` | integer | yes | Orders waiting after a failed delivery attempt.; min `0` |
+| `deliveredLast30Days` | integer | yes | min `0` |
+| `codInProgressMillimes` | integer | yes | Cash on delivery on the orders that are not final yet (in progress or after a failed attempt).; min `0` |
+| `codDeliveredLast30DaysMillimes` | integer | yes | Cash on delivery on the orders delivered in the last 30 days.; min `0` |
 
 ### ParcelSize
 

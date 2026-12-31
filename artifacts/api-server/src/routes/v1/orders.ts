@@ -5,6 +5,7 @@ import {
   CreateOrderBody,
   CreateOrderResponse,
   GetOrderParams,
+  GetOrdersSummaryResponse,
   GetOrderResponse,
   ListOrderEventsResponse,
   ListOrdersQueryParams,
@@ -17,14 +18,14 @@ import { ApiHttpError, notFound } from "../../lib/api-error";
 import { flags } from "../../lib/flags";
 import { createOrder } from "../../lib/orders/create-order";
 import { cancelOwnOrder, rescheduleOwnOrder } from "../../lib/orders/customer-changes";
-import { getOrder, listOrderEvents, listOrders } from "../../lib/orders/read";
+import { getOrder, listOrderEvents, listOrders, summarizeOrders } from "../../lib/orders/read";
 import { shareOwnOrder } from "../../lib/orders/share";
 import { principalOf } from "../../middlewares/auth";
 import { idempotent } from "../../middlewares/idempotency";
 import { rateLimit } from "../../middlewares/rate-limit";
 
 // /api/v1/orders: book a delivery from a quote (#147), list and read the caller's
-// own orders and their timeline (#148), cancel or reschedule them before pickup (#153). Mounted in `userRoutes`; another user's
+// own orders and their timeline (#148), their dashboard figures (#645), cancel or reschedule them before pickup (#153). Mounted in `userRoutes`; another user's
 // order, quote or address answers 404. Logic in lib/orders.
 const router: IRouter = Router();
 
@@ -54,6 +55,11 @@ router.get("/orders", async (req, res) => {
   if (!parsed.success) throw validationFailed(parsed.error.issues.slice(0, 50).map((i) => i.path.join(".")));
   const page = await listOrders(principalOf(req).userId, parsed.data.limit ?? 20, parsed.data.cursor);
   res.json(ListOrdersResponse.parse(page));
+});
+
+// Before `/orders/:id`, which would read "summary" as an id (#645).
+router.get("/orders/summary", async (req, res) => {
+  res.json(GetOrdersSummaryResponse.parse(await summarizeOrders(principalOf(req).userId)));
 });
 
 router.get("/orders/:id", async (req, res) => {

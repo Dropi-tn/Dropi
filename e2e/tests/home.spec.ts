@@ -63,6 +63,39 @@ test("home: send card, empty state, navigation with the current page marked", as
   if (isMobile) await expect(nav).toHaveCount(0);
 });
 
+test("home: a malformed figures answer shows its error and Retry, and the rest of the home stays (#645)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await setBookingFlag(page, true);
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+  let healthy = false;
+  await page.route(/\/api\/v1\/orders\/summary$/, (route) =>
+    route.fulfill({
+      json: healthy
+        ? {
+            inProgress: 3,
+            needsAttention: 0,
+            deliveredLast30Days: 0,
+            codInProgressMillimes: 0,
+            codDeliveredLast30DaysMillimes: 0,
+          }
+        : { id: "not-a-summary" },
+    }),
+  );
+  await signIn(page, lang);
+  await expect(page.getByRole("link", { name: m("book.cta") })).toBeVisible();
+  await expect(page.getByText(m("dashboard.noOrdersTitle"))).toBeVisible();
+  const retry = page.getByRole("button", { name: m("retry") });
+  await expect(retry).toBeVisible();
+  healthy = true;
+  await retry.click();
+  const figures = page.getByRole("region", { name: m("dashboard.figures.title") });
+  await expect(figures.getByRole("definition").first()).toHaveText("3");
+});
+
 test("home: closed state while booking is off, no booking or orders links", async ({ page, lang, pageErrors: _ }) => {
   const m = (id: string) => catalogs[lang][`app.${id}`];
   await setBookingFlag(page, false);

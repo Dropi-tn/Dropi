@@ -2304,6 +2304,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/orders/summary:
+    get:
+      operationId: getOrdersSummary
+      tags: [orders]
+      summary: The signed-in user's order figures, for the home dashboard (#645)
+      description: >-
+        Counts and cash-on-delivery totals over the caller's own orders. "Last 30 days" counts an order by
+        the time of its `delivered` event. Amounts are `codMillimes`, the value of the goods the recipient
+        pays for, never the delivery price.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The figures
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrdersSummary"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/orders/{id}:
     parameters:
       - $ref: "#/components/parameters/OrderId"
@@ -4814,6 +4838,30 @@ components:
           description: >-
             What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for
             an order booked before the payer choice: its fee is taken from the delivery cash.
+    OrdersSummary:
+      type: object
+      additionalProperties: false
+      required: [inProgress, needsAttention, deliveredLast30Days, codInProgressMillimes, codDeliveredLast30DaysMillimes]
+      properties:
+        inProgress:
+          type: integer
+          minimum: 0
+          description: Orders booked, assigned, picked up or in transit.
+        needsAttention:
+          type: integer
+          minimum: 0
+          description: Orders waiting after a failed delivery attempt.
+        deliveredLast30Days:
+          type: integer
+          minimum: 0
+        codInProgressMillimes:
+          type: integer
+          minimum: 0
+          description: Cash on delivery on the orders that are not final yet (in progress or after a failed attempt).
+        codDeliveredLast30DaysMillimes:
+          type: integer
+          minimum: 0
+          description: Cash on delivery on the orders delivered in the last 30 days.
     OrderList:
       type: object
       additionalProperties: false

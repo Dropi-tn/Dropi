@@ -1293,6 +1293,31 @@ export interface Order {
   pickupFeeMillimes: number;
 }
 
+export interface OrdersSummary {
+  /**
+     * Orders booked, assigned, picked up or in transit.
+     * @minimum 0
+     */
+  inProgress: number;
+  /**
+     * Orders waiting after a failed delivery attempt.
+     * @minimum 0
+     */
+  needsAttention: number;
+  /** @minimum 0 */
+  deliveredLast30Days: number;
+  /**
+     * Cash on delivery on the orders that are not final yet (in progress or after a failed attempt).
+     * @minimum 0
+     */
+  codInProgressMillimes: number;
+  /**
+     * Cash on delivery on the orders delivered in the last 30 days.
+     * @minimum 0
+     */
+  codDeliveredLast30DaysMillimes: number;
+}
+
 export interface OrderList {
   items: Order[];
   /** @nullable */

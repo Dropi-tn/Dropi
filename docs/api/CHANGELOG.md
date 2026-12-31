@@ -18,6 +18,7 @@ Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, *
 
 ## 2026-12-31
 - **Added:** `GET /api/v1/ops/orders` takes `code` (#636): the order with this public code, exact, in any letter case. It combines with the other filters.
+- **Added:** `GET /api/v1/orders/summary` (#645), the signed-in user's figures for the home dashboard (`OrdersSummary`): `inProgress`, `needsAttention` (after a failed attempt), `deliveredLast30Days` (by the time of the `delivered` event), `codInProgressMillimes` and `codDeliveredLast30DaysMillimes`. Own orders only; read-only.
 
 ## 2026-12-30
 - **Added:** `GET /api/v1/ops/shops` (ops/admin, #605): every shop by name, with `active` and `owedMillimes`, what Dropi owes the shop now from its ledger account (the amount a payout is checked against). Inactive shops are listed too. Unpaginated, like `GET /api/v1/ops/couriers`. No contact data.

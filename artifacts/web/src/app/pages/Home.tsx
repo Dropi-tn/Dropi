@@ -23,6 +23,7 @@ import {
   cardClass,
   CheckIcon,
   ChevronIcon,
+  cx,
   EmptyState,
   ListIcon,
   Loading,
@@ -30,6 +31,7 @@ import {
   Notice,
   PageTitle,
   ParcelIcon,
+  PlusIcon,
   ShieldIcon,
   Skeleton,
   TruckIcon,
@@ -40,6 +42,7 @@ import { LIST_PARAMS } from "../addresses/list";
 import { ordersListQuery } from "../orders/list";
 import { OrderCard } from "../orders/OrderCard";
 import { activeOrders } from "../orders/status";
+import { ActiveOrdersTable, Figures } from "./HomeDashboard";
 
 // Shown once, to a new account; loaded only then (it brings the address form).
 const ProfileSetup = lazy(() => import("./ProfileSetup").then((m) => ({ default: m.ProfileSetup })));
@@ -120,21 +123,29 @@ function SignedIn() {
       }
     }
     return (
-      <div className="space-y-8">
-        <header className="space-y-1">
-          <PageTitle>{name ? t("dashboard.greetingName", { name }) : t("dashboard.greeting")}</PageTitle>
-          {phone && <p className="text-muted">{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>}
+      <div className="space-y-6">
+        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 space-y-1">
+            <PageTitle>{name ? t("dashboard.greetingName", { name }) : t("dashboard.greeting")}</PageTitle>
+            {phone && <p className="text-muted">{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>}
+          </div>
+          {booking && <SendButton />}
         </header>
         {booking ? (
           <>
             <SendHero />
-            <ActiveOrders />
+            <Figures />
           </>
         ) : (
           <Notice>{t("comingSoon")}</Notice>
         )}
-        <Shortcuts booking={booking} />
-        {canOpenOpsConsole(me.data) && <OpsConsoleCard />}
+        <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
+          {booking && <ActiveOrders />}
+          <aside className={cx("space-y-3", booking ? "lg:col-span-1" : "lg:col-span-3")}>
+            <Shortcuts booking={booking} />
+            {canOpenOpsConsole(me.data) && <OpsConsoleCard />}
+          </aside>
+        </div>
       </div>
     );
   }
@@ -160,9 +171,28 @@ function SignedIn() {
   return <Loading>{t("loading")}</Loading>;
 }
 
-/** The main action: send a parcel (the booking flow's first step). */
+/** True once the list is loaded and the sender has no order at all: the big banner shows then. */
+function useFirstOrder() {
+  const list = useInfiniteQuery(ordersListQuery());
+  return list.isSuccess && list.data.pages[0]?.items.length === 0;
+}
+
+/** The main action in the header, once the sender has orders (the banner takes over before). */
+function SendButton() {
+  const t = useT();
+  if (useFirstOrder()) return null;
+  return (
+    <Link href="/book/addresses" className={buttonClass("primary", "inline-flex items-center gap-2 no-underline")}>
+      <PlusIcon className="size-5" />
+      {t("book.cta")}
+    </Link>
+  );
+}
+
+/** The main action for a new sender: send a parcel (the booking flow's first step). */
 function SendHero() {
   const t = useT();
+  if (!useFirstOrder()) return null;
   return (
     <Link
       href="/book/addresses"
@@ -180,14 +210,14 @@ function SendHero() {
   );
 }
 
-/** Up to three orders still moving, from the same list (and cache) as My orders. */
+/** The orders still moving, from the same list (and cache) as My orders: three cards on phones, a table from `md`. */
 function ActiveOrders() {
   const t = useT();
   const list = useInfiniteQuery(ordersListQuery());
   const orders = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const active = activeOrders(orders, 3);
+  const active = activeOrders(orders, TABLE_ROWS);
   return (
-    <section aria-labelledby="home-active" className="space-y-3">
+    <section aria-labelledby="home-active" className="min-w-0 space-y-3 lg:col-span-2">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="home-active" className="text-lg font-bold">
           {t("dashboard.activeTitle")}
@@ -229,20 +259,26 @@ function ActiveOrders() {
       ) : active.length === 0 ? (
         <EmptyState icon={<CheckIcon />} title={t("dashboard.nothingActive")} />
       ) : (
-        <ul className="space-y-3" aria-labelledby="home-active">
-          {active.map((o) => (
-            <OrderCard key={o.id} order={o} headingLevel={3} />
-          ))}
-        </ul>
+        <>
+          <ul className="space-y-3 md:hidden" aria-labelledby="home-active">
+            {active.slice(0, 3).map((o) => (
+              <OrderCard key={o.id} order={o} headingLevel={3} />
+            ))}
+          </ul>
+          <ActiveOrdersTable orders={active} labelledBy="home-active" className="hidden md:block" />
+        </>
       )}
     </section>
   );
 }
 
+/** Rows of the wide-screen table; phones keep three cards. */
+const TABLE_ROWS = 8;
+
 const shortcut = cardClass(
   true,
   // min-w-0 + hyphens + overflow-wrap: a long word ("commandes") stays inside a ~90 px card on a 320 px phone (#610).
-  "flex min-h-24 min-w-0 flex-col items-start justify-between gap-3 p-2.5 text-sm font-bold hyphens-auto [overflow-wrap:anywhere] sm:p-4 sm:text-base",
+  "flex min-h-24 min-w-0 flex-col items-start justify-between gap-3 p-2.5 text-sm font-bold hyphens-auto [overflow-wrap:anywhere] sm:p-4 sm:text-base lg:min-h-0 lg:flex-row lg:items-center lg:justify-start lg:p-3",
 );
 const shortcutIcon = "grid size-10 place-items-center rounded-xl bg-paper-deep text-green";
 
@@ -250,7 +286,7 @@ const shortcutIcon = "grid size-10 place-items-center rounded-xl bg-paper-deep t
 function Shortcuts({ booking }: { booking: boolean }) {
   const t = useT();
   return (
-    <nav aria-label={t("dashboard.shortcuts")} className="grid grid-cols-3 gap-2 sm:gap-3">
+    <nav aria-label={t("dashboard.shortcuts")} className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-1 lg:gap-2">
       {booking && (
         <>
           <Link href="/orders" className={shortcut}>
