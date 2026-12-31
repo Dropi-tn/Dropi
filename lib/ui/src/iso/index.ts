@@ -12,4 +12,5 @@ export {
   type OrderStatus,
 } from "./journey";
 export { vignette, VIGNETTES, type Vignette } from "./vignettes";
+export { cityBoard, CITY_COLUMNS, STACK_MAX, stackHeight, type CityZone } from "./city";
 export { boxFaces, byDepth, points, project, TILE, viewBox, wallMatrix, type Box, type Pt } from "./iso";

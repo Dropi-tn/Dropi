@@ -31,6 +31,27 @@ export function summarizeOrders(orders: readonly Pick<OpsOrder, "status">[]): Or
   return s;
 }
 
+/** One delivery zone of the day on the city board (#669). */
+export type ZoneLoad = { code: string; parcels: number; failed: number };
+
+/**
+ * The day's parcels by delivery zone, the busiest first (then by code), at most `limit` zones.
+ * Cancelled orders don't count; a failed attempt counts as a parcel and as a missed delivery.
+ */
+export function zoneLoads(orders: readonly Pick<OpsOrder, "status" | "deliveryZoneCode">[], limit = 8): ZoneLoad[] {
+  const byZone = new Map<string, ZoneLoad>();
+  for (const { status, deliveryZoneCode: code } of orders) {
+    if (status === "cancelled") continue;
+    const zone = byZone.get(code) ?? { code, parcels: 0, failed: 0 };
+    zone.parcels++;
+    if (status === "failed_attempt") zone.failed++;
+    byZone.set(code, zone);
+  }
+  return [...byZone.values()]
+    .sort((a, b) => b.parcels - a.parcels || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
+    .slice(0, limit);
+}
+
 const startOf = (o: Pick<OpsOrder, "slot" | "createdAt">) => o.slot?.startsAt ?? o.createdAt;
 
 /** Booked orders still without a courier, the earliest pickup first (then the oldest booking). */

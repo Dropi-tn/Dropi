@@ -2,6 +2,7 @@ import { ltr } from "@workspace/i18n";
 import type { OpsOrder, OrderStatus } from "@workspace/api-client-react";
 import { describe, expect, it } from "vitest";
 import {
+  zoneLoads,
   cashToRecord,
   isCurrentPath,
   maskPhone,
@@ -135,5 +136,35 @@ describe("collectPages (review #530)", () => {
   });
   it("one page without a cursor is complete", async () => {
     expect(await collectPages(pages(1))).toEqual({ items: [0], truncated: false });
+  });
+});
+
+describe("zoneLoads (#669)", () => {
+  const o = (status: OrderStatus, deliveryZoneCode: string) => ({ status, deliveryZoneCode });
+
+  it("groups by delivery zone, busiest first, and counts missed deliveries", () => {
+    expect(
+      zoneLoads([
+        o("booked", "tunis"),
+        o("delivered", "ariana"),
+        o("failed_attempt", "ariana"),
+        o("in_transit", "ariana"),
+        o("cancelled", "ben-arous"),
+        o("assigned", "tunis"),
+      ]),
+    ).toEqual([
+      { code: "ariana", parcels: 3, failed: 1 },
+      { code: "tunis", parcels: 2, failed: 0 },
+    ]);
+  });
+
+  it("breaks ties by code and keeps the busiest `limit` zones", () => {
+    const orders = ["c", "b", "a", "a"].map((z) => o("booked", z));
+    expect(zoneLoads(orders).map((z) => z.code)).toEqual(["a", "b", "c"]);
+    expect(zoneLoads(orders, 2).map((z) => z.code)).toEqual(["a", "b"]);
+  });
+
+  it("is empty without orders", () => {
+    expect(zoneLoads([])).toEqual([]);
   });
 });
