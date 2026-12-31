@@ -7,6 +7,7 @@ import {
   type OpsOrderChange,
   type OrderStatus,
 } from "@workspace/api-client-react";
+import { isolate } from "@workspace/i18n";
 import { Alert, buttonClass, Dialog, Label } from "@workspace/ui";
 import { useRef, useState } from "react";
 import { createKeyRing } from "../../app/book/logic";
@@ -73,7 +74,10 @@ export function OrderActionsDialog({
     onSuccess: (result, c) => {
       const message =
         c.kind === "assign"
-          ? t("orders.done.assigned", { code: order.publicCode, name: couriers.find((x) => x.id === c.courierId)?.name ?? "" })
+          ? t("orders.done.assigned", {
+              code: order.publicCode,
+              name: isolate(couriers.find((x) => x.id === c.courierId)?.name ?? ""),
+            })
           : t("orders.done.status", { code: order.publicCode, status: t(STATUS_LABEL[result.status]) });
       onChanged(result, message);
     },

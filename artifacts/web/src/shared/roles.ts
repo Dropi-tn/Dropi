@@ -19,14 +19,14 @@ export const consoleAreas = (me: Pick<Me, "roles">) => ({
 });
 
 /** A page of the ops console's navigation (#141). */
-export type ConsolePage = "today" | "orders" | "slots" | "cash" | "couriers" | "anomalies" | "support" | "priceTables";
+export type ConsolePage = "today" | "orders" | "slots" | "cash" | "shops" | "couriers" | "anomalies" | "support" | "priceTables";
 /** The console's navigation groups, by job. */
 export type ConsoleGroupId = "today" | "operations" | "care" | "configuration";
 export type ConsoleGroup = { id: ConsoleGroupId; pages: readonly ConsolePage[] };
 
 /**
  * The console's navigation for the roles held (GET /v1/me): *Today* for every staff
- * member; *Operations* (orders, pickup slots, cash, courier applications, anomalies) and *Configuration* (price tables)
+ * member; *Operations* (orders, pickup slots, cash, shop payouts, courier applications, anomalies) and *Configuration* (price tables)
  * for ops and admin; *Customer care* (support) for support and admin. Empty without a
  * console role. Only decides what to render: the API checks every role again (ADR 0007).
  */
@@ -34,7 +34,7 @@ export function consoleNav(me: Pick<Me, "roles">): ConsoleGroup[] {
   if (!canOpenOpsConsole(me)) return [];
   const areas = consoleAreas(me);
   const groups: ConsoleGroup[] = [{ id: "today", pages: ["today"] }];
-  if (areas.ops) groups.push({ id: "operations", pages: ["orders", "slots", "cash", "couriers", "anomalies"] });
+  if (areas.ops) groups.push({ id: "operations", pages: ["orders", "slots", "cash", "shops", "couriers", "anomalies"] });
   if (areas.support) groups.push({ id: "care", pages: ["support"] });
   if (areas.ops) groups.push({ id: "configuration", pages: ["priceTables"] });
   return groups;

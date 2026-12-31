@@ -9,10 +9,11 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cardClass, Loading, PageTitle } from "@workspace/ui";
-import { Redirect, useSearch } from "wouter";
+import { Link, Redirect, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
+import { againState } from "../book/again";
 import { governorateMessage } from "../addresses/governorates";
 import { errorMessageId, WEIGHT_LABEL } from "../messages";
 import { formatPhone } from "../phone";
@@ -129,6 +130,12 @@ function OrderDetail({
       {!isFinal(order.status) && <p className="text-sm text-muted">{t("ordersRefreshing")}</p>}
 
       <NextStepCard order={order} />
+      {/* A finished order leads to the next one: same recipient, checked again in the booking (#622). */}
+      {isFinal(order.status) && (
+        <Link href="/book/addresses" state={againState(order.id)} className={buttonClass("primary", "text-center no-underline")}>
+          {t("orderSendAgain")}
+        </Link>
+      )}
 
       <dl className="space-y-3 rounded-xl border border-line bg-white p-4">
         {order.slot && <Row label={t("orderSlot")}>{slotRange(order.slot)}</Row>}

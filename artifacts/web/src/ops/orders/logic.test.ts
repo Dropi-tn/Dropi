@@ -1,6 +1,17 @@
 import type { OpsOrder } from "@workspace/api-client-react";
 import { describe, expect, it } from "vitest";
-import { canAssign, mergeOrders, MOVE_REASONS, movesFor, OPS_MOVES, sortOrders, stillMatches, tunisToday } from "./logic";
+import {
+  canAssign,
+  mergeOrders,
+  MOVE_REASONS,
+  movesFor,
+  OPS_MOVES,
+  orderByCodePath,
+  readOrderCode,
+  sortOrders,
+  stillMatches,
+  tunisToday,
+} from "./logic";
 
 const o = (id: string, version: number, extra: Partial<OpsOrder> = {}): OpsOrder => ({
   id,
@@ -118,4 +129,13 @@ describe("refresh of a filtered list (#632)", () => {
     expect(stillMatches(o("a", 1), { date: day })).toBe(false);
     expect(stillMatches(o("a", 1), {})).toBe(true);
   });
+});
+
+describe("finding an order by its code (#636)", () => {
+  it("reads a typed or pasted code, and refuses anything else", () => {
+    expect(readOrderCode("  drp-7k3m9q ")).toBe("DRP-7K3M9Q");
+    for (const bad of ["", "DRP", "DRP 7K3M9Q", "DRP_7K3M9Q", "x".repeat(21), "+216 20 123 456"])
+      expect(readOrderCode(bad)).toBeNull();
+  });
+  it("links to the orders page", () => expect(orderByCodePath("DRP-7K3M9Q")).toBe("/orders?code=DRP-7K3M9Q"));
 });

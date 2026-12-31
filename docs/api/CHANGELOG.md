@@ -16,7 +16,11 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-31
+- **Added:** `GET /api/v1/ops/orders` takes `code` (#636): the order with this public code, exact, in any letter case. It combines with the other filters.
+
 ## 2026-12-30
+- **Added:** `GET /api/v1/ops/shops` (ops/admin, #605): every shop by name, with `active` and `owedMillimes`, what Dropi owes the shop now from its ledger account (the amount a payout is checked against). Inactive shops are listed too. Unpaginated, like `GET /api/v1/ops/couriers`. No contact data.
 - **Added:** `CourierJob.weightBracket`, the weight bracket the sender booked (#540), next to `size`, so the courier can check the parcel at pickup (runbook §3a). Always present; an app that doesn't read it is unaffected.
 - **Added:** courier applications and identity documents (#176, ADR 0019). Applicants: `POST /api/v1/courier-applications`, `GET /api/v1/courier-applications/me`, `PUT /api/v1/courier-applications/me/documents/{type}` (`national_id` | `driving_licence`; the body is the JPEG or WebP image, at most 2 MB, metadata stripped). Ops and admin: `GET /api/v1/ops/courier-applications`, `GET …/{id}` (audited), `GET …/{id}/documents/{documentId}` (the image, streamed with `Cache-Control: private, no-store`, audited) and `POST …/{id}/decision` (audited; approval creates the courier profile and grants the role). Applying and uploading answer 503 `unavailable` (`applications_closed`) until the new client-visible setting `courierApplications` is on. New `ErrorCode` value `unsupported_media_type` (415).
 

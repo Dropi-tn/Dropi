@@ -1508,6 +1508,18 @@ export interface OpsCourier {
   zoneCode: string | null;
 }
 
+export interface OpsShop {
+  id: string;
+  name: string;
+  active: boolean;
+  /** What Dropi owes the shop now (ledger), in millimes; 0 when nothing is owed. */
+  owedMillimes: number;
+}
+
+export interface OpsShopList {
+  items: OpsShop[];
+}
+
 export interface OpsCourierList {
   items: OpsCourier[];
 }
@@ -2260,6 +2272,11 @@ export type ListOpsOrdersParams = {
   zone?: string;
   /** Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). */
   payer?: OrderPayer;
+  /**
+   * The order with this public code (exact, in any letter case), at most one.
+   * @pattern ^[A-Za-z0-9-]{6,20}$
+   */
+  code?: string;
   /**
    * A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
