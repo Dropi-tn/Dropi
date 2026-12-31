@@ -67,13 +67,27 @@ export function Alert({ tone = "error", children }: { tone?: "error" | "status";
 }
 
 /** The page's heading; `scene`, a vignette (#654), sits at the inline end, beside it on phones too. */
-export function PageTitle({ children, scene }: { children: ReactNode; scene?: ReactNode }) {
+/** `compact` (the console, #677): a smaller scene, left out on phones so the tables come first. */
+export const SCENE_SIZE = {
+  page: "shrink-0 [&>svg]:h-16 [&>svg]:w-auto sm:[&>svg]:h-20 lg:[&>svg]:h-28",
+  compact: "hidden shrink-0 sm:block [&>svg]:h-16 [&>svg]:w-auto lg:[&>svg]:h-20",
+} as const;
+
+export function PageTitle({
+  children,
+  scene,
+  size = "page",
+}: {
+  children: ReactNode;
+  scene?: ReactNode;
+  size?: keyof typeof SCENE_SIZE;
+}) {
   const title = <h1 className="font-serif text-4xl tracking-tight">{children}</h1>;
   if (!scene) return title;
   return (
     <div className="flex items-end justify-between gap-4">
       {title}
-      <span className="shrink-0 [&>svg]:h-16 [&>svg]:w-auto sm:[&>svg]:h-20 lg:[&>svg]:h-28">{scene}</span>
+      <span className={SCENE_SIZE[size]}>{scene}</span>
     </div>
   );
 }

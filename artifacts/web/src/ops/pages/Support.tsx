@@ -11,6 +11,7 @@ import {
   type SupportSearchInput,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
+import { VignetteView } from "@workspace/ui/iso/react";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { apiReason } from "../../shared/api";
@@ -91,7 +92,9 @@ export default function SupportPage() {
 
   return (
     <div className="space-y-6">
-      <PageTitle>{t("support.title")}</PageTitle>
+      <PageTitle size="compact" scene={<VignetteView name="kiosk" />}>
+        {t("support.title")}
+      </PageTitle>
       <form onSubmit={submit} role="search" className="flex max-w-2xl flex-wrap items-end gap-3" noValidate>
         <div className="min-w-64 flex-1 space-y-1">
           <Label htmlFor="support-q">{t("support.searchLabel")}</Label>

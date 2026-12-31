@@ -74,7 +74,7 @@ export default function AnomaliesPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title={t("anomalies.title")} intro={t("anomalies.intro")} />
+      <PageHeader title={t("anomalies.title")} intro={t("anomalies.intro")} scene={<VignetteView name="roadblock" />} />
 
       <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-4" aria-label={t("anomalies.periodLabel")}>
         <div className="space-y-1">

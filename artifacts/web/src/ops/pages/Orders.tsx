@@ -11,6 +11,7 @@ import {
   type OrderStatus,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
+import { VignetteView } from "@workspace/ui/iso/react";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
@@ -184,7 +185,9 @@ export default function OrdersPage() {
   return (
     <div className="space-y-6">
       <header className="space-y-2">
-        <PageTitle>{t("orders.title")}</PageTitle>
+        <PageTitle size="compact" scene={<VignetteView name="depot" />}>
+          {t("orders.title")}
+        </PageTitle>
         <p className="max-w-3xl text-muted">{t("orders.intro")}</p>
       </header>
 
