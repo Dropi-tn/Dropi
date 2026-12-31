@@ -374,3 +374,47 @@ test("my orders: the home finds an old parcel still moving, and its missed deliv
   await page.goBack();
   await expect(page).toHaveURL(/\/app\/?$/);
 });
+
+test("home: large amounts are never cut off, and each order code stays on one line (#687)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await stubOrders(page);
+  await page.route(/\/api\/v1\/orders\/summary$/, (route) =>
+    route.fulfill({
+      json: {
+        inProgress: 128,
+        needsAttention: 12,
+        deliveredLast30Days: 1204,
+        codInProgressMillimes: 125_400_000,
+        codDeliveredLast30DaysMillimes: 340_500_000,
+      },
+    }),
+  );
+  await signIn(page, lang);
+  const figures = page.getByRole("region", { name: m("dashboard.figures.title") });
+  await expect(figures.getByRole("definition").first()).toHaveText("128");
+  for (const width of [320, 360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    // Every figure's text, measured on its own box, stays inside its cell.
+    const spills = await figures.locator("dl > div").evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const box = cell.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(cell);
+        return [...text.getClientRects()]
+          .filter((r) => r.left < box.left - 0.5 || r.right > box.right + 0.5)
+          .map(() => cell.textContent);
+      }),
+    );
+    expect(spills, `figures cut off at ${width} px`).toEqual([]);
+  }
+  // 1280 px: the table.
+  const table = page.getByRole("table");
+  const code = table.getByRole("link", { name: "DRP-7K2M9Q" });
+  expect(await code.evaluate((el) => el.getClientRects().length)).toBe(1);
+  const scroll = await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
+  expect(scroll, "the table scrolls sideways").toBeLessThanOrEqual(0);
+});
