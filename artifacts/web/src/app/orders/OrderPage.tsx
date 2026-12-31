@@ -24,6 +24,8 @@ import { isFinal, nextStep, POLL_MS, statusMessage } from "./status";
 import { StatusChip } from "./StatusChip";
 import { BackLink } from "../components/BackLink";
 import { LoadError } from "../components/LoadError";
+import { journeyShape } from "@workspace/ui/iso";
+import { ShapeView } from "@workspace/ui/iso/react";
 
 /** One order and its timeline. Refreshes every 30 s while visible, until a final status. */
 export function OrderPage({ id }: { id: string }) {
@@ -128,6 +130,11 @@ function OrderDetail({
       </div>
       <p className="font-bold">{useRouteLabel(order)}</p>
       {!isFinal(order.status) && <p className="text-sm text-muted">{t("ordersRefreshing")}</p>}
+
+      {/* The parcel's journey (#662): the tracking page's street, the courier placed by status. Decorative. */}
+      <div data-journey={order.status} className="h-40 overflow-hidden rounded-2xl bg-paper-deep sm:h-52 lg:h-60">
+        <ShapeView shape={journeyShape(order.status)} />
+      </div>
 
       <NextStepCard order={order} />
       {/* A finished order leads to the next one: same recipient, checked again in the booking (#622). */}
