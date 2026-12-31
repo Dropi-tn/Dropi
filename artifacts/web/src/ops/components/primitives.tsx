@@ -4,7 +4,6 @@ import { Link } from "wouter";
 import { useOpsT } from "../../shared/i18n";
 import { errorText } from "../errors";
 import { AlertIcon, ForwardIcon } from "./icons";
-import { VignetteView } from "@workspace/ui/iso/react";
 
 // Small building blocks of the console's pages (tiles, sections, loading and empty
 // states). Console-only for now; promote to lib/ui once another app needs them.
@@ -145,11 +144,14 @@ export function LoadError({
   );
 }
 
-/** Nothing to show, in plain words, with an optional next step: a queue that is all clear (#658). */
-export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
+/**
+ * Nothing to show, in plain words, with an optional next step. `scene`: a small drawing above the text
+ * (#658); pass `allClear` only where empty is good news (a queue with nothing left to do).
+ */
+export function EmptyState({ children, action, scene }: { children: ReactNode; action?: ReactNode; scene?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line bg-white/60 p-6 text-center text-muted">
-      <VignetteView name="allClear" className="h-16 w-auto" />
+      {scene}
       <p>{children}</p>
       {action && <div className="mt-3">{action}</div>}
     </div>
