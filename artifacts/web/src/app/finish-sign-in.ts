@@ -3,6 +3,7 @@ import { getGetMeQueryKey, useProvisionMe } from "@workspace/api-client-react";
 import { useCallback, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { apiReason } from "../shared/api";
+import { revealTo } from "../shared/reveal";
 import { useAuth } from "../shared/auth";
 import { useLang } from "../shared/i18n";
 import { needsProfile, readNext, withNext } from "../shared/return-to";
@@ -50,7 +51,8 @@ export function useFinishSignIn() {
       await user.getIdToken(true); // the token must carry the (newly linked) phone_number
       const me = await provision.mutateAsync({ data: { lang } });
       queryClient.setQueryData(getGetMeQueryKey(), me);
-      returnTo(next && !me.name && needsProfile(next) ? null : next);
+      // The next page grows as a circle from the tap that signed in (#646).
+      revealTo(() => returnTo(next && !me.name && needsProfile(next) ? null : next));
     } catch (err) {
       const reason = apiReason(err) ?? firebaseCode(err);
       setError(errorMessageId(reason));
