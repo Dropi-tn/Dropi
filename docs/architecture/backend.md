@@ -49,7 +49,7 @@ artifacts/api-server/
                             `cod_remitted`, return fees (#468) as `return_fee`; closes.ts: declareClose,
                             confirmClose (a second person, same count; posts `cash_handover`; a discrepancy is audited
                             and logged at ERROR), closesForDay, eveningCloseCheck (scheduled `cashCloseCheck`, 21:30)
-  src/routes/v1/ops-shop-payouts.ts GET /v1/ops/shop-statement (+ /export CSV), POST /v1/ops/shops/{shopId}/payouts:
+  src/routes/v1/ops-shop-payouts.ts GET /v1/ops/shops (what each shop is owed, #605), GET /v1/ops/shop-statement (+ /export CSV), POST /v1/ops/shops/{shopId}/payouts:
                             ops/admin (#192); lib/payouts: statements from `payable:shop:<id>`, payouts as ledger journals
                             (never above what is owed, advisory lock per shop, audited), `shop_payouts` setting
   src/routes/v1/ops-anomalies.ts GET /v1/ops/anomalies: fraud-review signals, ops/admin (#108); logic in

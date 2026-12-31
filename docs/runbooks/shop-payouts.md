@@ -4,9 +4,17 @@ Shops are paid the cash collected for them by Dropi's couriers. The amount is wh
 
 > **Not live yet.** Recording payouts needs the `shop_payouts` setting, which stays **off** until the cash-handling sign-off (E2, decision #52). Until then the endpoint answers 503 `payouts_disabled`. Collections reach the ledger once #180 posts them.
 
+## In the console
+Ops use **Opérations → Boutiques** (`/ops/shops`, #605). It lists every shop with what is owed now, most owed first (from `GET /api/v1/ops/shops`). Open a shop to:
+- read its statement for a period (this month by default), with the four totals and one line per movement;
+- download it as CSV;
+- **Enregistrer un paiement**: amount and reference. The console refuses an amount above what is owed, and a reference with anything other than letters, digits and `. _ / -`, before asking the API. It reuses one `Idempotency-Key` per dialog, so pressing again after an error never pays twice.
+
+The API calls below do the same thing, for scripts or when the console is unavailable.
+
 ## Read a statement
 - `GET /api/v1/ops/shop-statement?shopId=<uuid>&from=YYYY-MM-DD&to=YYYY-MM-DD` (roles `ops`, `admin`): the amount owed at the start of `from`, one line per ledger journal of the period and the amount owed at the end of `to`. Days are business days in Tunis; a period is at most 366 days.
-- Line kinds: `cod_collected` (cash collected for the shop, net of the fee: owed more), `shop_payout` (paid: owed less), `reversal` (a correction, #107).
+- Line kinds: `cod_collected` (cash collected for the shop, net of the fee: owed more), `shop_payout` (paid: owed less), `reversal` (a correction, #107). The console also labels `fee_collected`, `return_fee` and `cod_remitted`, and shows any other kind by its code.
 - `GET /api/v1/ops/shop-statement/export?…` gives the same statement as CSV for the shop or the accountant. Amounts are in dinars with 3 decimals.
 
 ## Pay a shop

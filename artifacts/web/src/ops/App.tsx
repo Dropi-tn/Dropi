@@ -24,6 +24,8 @@ const SlotsPage = lazy(() => import("./pages/Slots"));
 const CourierApplicationsPage = lazy(() => import("./pages/CourierApplications"));
 const AnomaliesPage = lazy(() => import("./pages/Anomalies"));
 const ActiveCouriersPage = lazy(() => import("./pages/ActiveCouriers"));
+const ShopsPage = lazy(() => import("./pages/Shops"));
+const ShopPage = lazy(() => import("./pages/Shop"));
 const CourierApplicationPage = lazy(() => import("./pages/CourierApplication"));
 const TodayPage = lazy(() => import("./pages/Today"));
 
@@ -45,6 +47,8 @@ export function OpsApp() {
                     <Route path="/support" component={SupportPage} />
                     <Route path="/cash" component={CashPage} />
                     <Route path="/slots" component={SlotsPage} />
+                    <Route path="/shops" component={ShopsPage} />
+                    <Route path="/shops/:id" component={ShopPage} />
                     <Route path="/couriers" component={CourierApplicationsPage} />
                     {/* Before /couriers/:id, or "active" would be read as an application id (#601). */}
                     <Route path="/couriers/active" component={ActiveCouriersPage} />

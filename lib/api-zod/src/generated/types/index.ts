@@ -111,6 +111,8 @@ export * from './opsCourierList';
 export * from './opsOrder';
 export * from './opsOrderChange';
 export * from './opsOrderList';
+export * from './opsShop';
+export * from './opsShopList';
 export * from './opsSlot';
 export * from './opsSlotList';
 export * from './opsStatusInput';

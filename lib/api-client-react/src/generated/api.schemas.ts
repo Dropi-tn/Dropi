@@ -1508,6 +1508,18 @@ export interface OpsCourier {
   zoneCode: string | null;
 }
 
+export interface OpsShop {
+  id: string;
+  name: string;
+  active: boolean;
+  /** What Dropi owes the shop now (ledger), in millimes; 0 when nothing is owed. */
+  owedMillimes: number;
+}
+
+export interface OpsShopList {
+  items: OpsShop[];
+}
+
 export interface OpsCourierList {
   items: OpsCourier[];
 }

@@ -85,6 +85,7 @@ import type {
   OpsCourierList,
   OpsOrderChange,
   OpsOrderList,
+  OpsShopList,
   OpsSlot,
   OpsSlotList,
   OpsStatusInput,
@@ -3030,6 +3031,121 @@ export const useRecordCashRemittance = <TError = ErrorType<ValidationFailedRespo
       > => {
       return useMutation(getRecordCashRemittanceMutationOptions(options), queryClient);
     }
+
+export const getListOpsShopsUrl = () => {
+
+
+
+
+  return `/api/v1/ops/shops`
+}
+
+/**
+ * Every shop, by name, with `owedMillimes`: what Dropi owes the shop now, read from its ledger account (`payable:shop:<shopId>`, the same amount `POST /v1/ops/shops/{shopId}/payouts` checks against). Inactive shops are listed too, since money can still be owed to them. Unpaginated, like `GET /v1/ops/couriers`: the pilot has few shops. No contact data. Roles `ops`, `admin`.
+ * @summary Shops and what Dropi owes each now, for payouts (#605)
+ */
+export const listOpsShops = async ( options?: Parameters<typeof customFetch>[1]): Promise<OpsShopList> => {
+
+  return customFetch<OpsShopList>(getListOpsShopsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOpsShopsQueryKey = () => {
+    const queryKey = [
+    `/api/v1/ops/shops`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listOpsShops>>, ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>;
+    }
+
+
+export const getListOpsShopsQueryOptions = <TData = Awaited<ReturnType<typeof listOpsShops>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsShops>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpsShopsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpsShops>>> = ({ signal }) => listOpsShops({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpsShops>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsShops>>, TError> }
+}
+
+export type ListOpsShopsQueryResult = NonNullable<Awaited<ReturnType<typeof listOpsShops>>>
+export type ListOpsShopsQueryError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>
+
+
+/**
+ * Every shop, by name, with `owedMillimes`: what Dropi owes the shop now, read from its ledger account (`payable:shop:<shopId>`, the same amount `POST /v1/ops/shops/{shopId}/payouts` checks against). Inactive shops are listed too, since money can still be owed to them. Unpaginated, like `GET /v1/ops/couriers`: the pilot has few shops. No contact data. Roles `ops`, `admin`.
+ * @summary Shops and what Dropi owes each now, for payouts (#605)
+ */
+export function useListOpsShops<TData = Awaited<ReturnType<typeof listOpsShops>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsShops>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpsShops>>,
+          TError,
+          Awaited<ReturnType<typeof listOpsShops>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsShops>>, TError> }
+/**
+ * Every shop, by name, with `owedMillimes`: what Dropi owes the shop now, read from its ledger account (`payable:shop:<shopId>`, the same amount `POST /v1/ops/shops/{shopId}/payouts` checks against). Inactive shops are listed too, since money can still be owed to them. Unpaginated, like `GET /v1/ops/couriers`: the pilot has few shops. No contact data. Roles `ops`, `admin`.
+ * @summary Shops and what Dropi owes each now, for payouts (#605)
+ */
+export function useListOpsShops<TData = Awaited<ReturnType<typeof listOpsShops>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsShops>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpsShops>>,
+          TError,
+          Awaited<ReturnType<typeof listOpsShops>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsShops>>, TError> }
+/**
+ * Every shop, by name, with `owedMillimes`: what Dropi owes the shop now, read from its ledger account (`payable:shop:<shopId>`, the same amount `POST /v1/ops/shops/{shopId}/payouts` checks against). Inactive shops are listed too, since money can still be owed to them. Unpaginated, like `GET /v1/ops/couriers`: the pilot has few shops. No contact data. Roles `ops`, `admin`.
+ * @summary Shops and what Dropi owes each now, for payouts (#605)
+ */
+export function useListOpsShops<TData = Awaited<ReturnType<typeof listOpsShops>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsShops>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsShops>>, TError> }
+/**
+ * Every shop, by name, with `owedMillimes`: what Dropi owes the shop now, read from its ledger account (`payable:shop:<shopId>`, the same amount `POST /v1/ops/shops/{shopId}/payouts` checks against). Inactive shops are listed too, since money can still be owed to them. Unpaginated, like `GET /v1/ops/couriers`: the pilot has few shops. No contact data. Roles `ops`, `admin`.
+ * @summary Shops and what Dropi owes each now, for payouts (#605)
+ */
+export function useListOpsShops<TData = Awaited<ReturnType<typeof listOpsShops>>, TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | AppVersionUnsupportedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpsShops>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsShops>>, TError> } {
+
+  const queryOptions = getListOpsShopsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOpsShops>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetShopStatementUrl = (params: GetShopStatementParams,) => {
   const normalizedParams = new URLSearchParams();
