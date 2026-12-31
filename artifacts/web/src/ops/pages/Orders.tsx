@@ -177,7 +177,7 @@ export default function OrdersPage() {
         <p className="max-w-3xl text-muted">{t("orders.intro")}</p>
       </header>
 
-      <CodeSearch key={code ?? ""} code={code} />
+      <CodeSearch code={code} />
       {/* One order found by its code: the day's filters would not apply to it. */}
       <form
         hidden={code !== null}
@@ -387,6 +387,11 @@ function CodeSearch({ code }: { code: string | null }) {
   const [, navigate] = useLocation();
   const [text, setText] = useState(code ?? "");
   const [invalid, setInvalid] = useState(false);
+  // Follows the URL (a link here, Back, "show the day's orders") without remounting: the focus stays.
+  useEffect(() => {
+    setText(code ?? "");
+    setInvalid(false);
+  }, [code]);
   function submit(e: FormEvent) {
     e.preventDefault();
     const typed = readOrderCode(text);

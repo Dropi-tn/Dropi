@@ -223,9 +223,11 @@ test("ops orders: find an order by its code, whatever its day (#636)", async ({ 
   await expect(page.getByRole("alert")).toHaveText(m("orders.codeInvalid"));
 
   await box.fill(` ${code.toLowerCase()} `);
-  await page.getByRole("button", { name: m("orders.codeFind"), exact: true }).click();
+  await box.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/ops/orders\\?code=${code}$`));
   await expect(row).toBeVisible();
+  await expect(box).toBeFocused(); // the search keeps the focus, ready for the next code
+  await expect(box).toHaveValue(code);
   await expect(page.getByLabel(m("orders.filterDate"))).toBeHidden();
   await expect(row.getByRole("button", { name: m("orders.actionsFor", { code }) })).toBeVisible();
   expect(await axeSerious(page)).toEqual([]);
