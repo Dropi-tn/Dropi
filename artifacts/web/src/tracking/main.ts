@@ -54,6 +54,8 @@ type State = {
   problem: LoadProblem | null;
   loading: boolean;
   config: ClientConfig | null;
+  /** When the API last answered about this parcel. */
+  checkedAt: Date | null;
 };
 
 const state: State = {
@@ -64,6 +66,7 @@ const state: State = {
   problem: null,
   loading: true,
   config: null,
+  checkedAt: null,
 };
 
 function initialLang(): Lang {
@@ -134,6 +137,7 @@ function header(): HTMLElement {
           {
             type: "button",
             lang,
+            "data-focus": `lang-${lang}`,
             "aria-pressed": String(lang === state.lang),
             class:
               "min-h-11 min-w-11 cursor-pointer rounded-full px-3 text-sm font-bold " +
@@ -153,6 +157,7 @@ function problemView(problem: LoadProblem): HTMLElement {
     "button",
     {
       type: "button",
+      "data-focus": "refresh",
       class:
         "inline-flex cursor-pointer items-center justify-center rounded-full bg-green px-5 py-3 font-bold text-paper hover:bg-green-dark",
     },
@@ -203,7 +208,7 @@ function contact(): HTMLElement | null {
       { class: "flex flex-wrap gap-x-4 gap-y-2" },
       h(
         "a",
-        { href: `tel:${phone}`, class: "font-bold text-green underline underline-offset-4" },
+        { href: `tel:${phone}`, "data-focus": "call", class: "font-bold text-green underline underline-offset-4" },
         t("contactCall", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) }),
       ),
       state.config?.supportWhatsapp
@@ -211,6 +216,7 @@ function contact(): HTMLElement | null {
             "a",
             {
               href: `https://wa.me/${phone.slice(1)}`,
+              "data-focus": "whatsapp",
               target: "_blank",
               rel: "noopener noreferrer",
               class: "font-bold text-green underline underline-offset-4",
@@ -228,7 +234,7 @@ function parcelView(parcel: TrackedParcel): HTMLElement {
   const toPay = amountToPay(parcel);
   const refreshButton = h(
     "button",
-    { type: "button", class: "cursor-pointer font-bold text-green underline underline-offset-4" },
+    { type: "button", "data-focus": "refresh", class: "cursor-pointer font-bold text-green underline underline-offset-4" },
     t("refresh"),
   );
   refreshButton.addEventListener("click", () => void refresh(true));
@@ -254,7 +260,6 @@ function parcelView(parcel: TrackedParcel): HTMLElement {
       "section",
       {
         class: "space-y-4 rounded-xl border p-5 " + (problem ? "border-coral bg-coral-tint" : "border-line bg-white"),
-        "aria-live": "polite",
       },
       h("p", { class: "text-sm font-bold text-muted" }, t("statusNow")),
       h("p", { class: "font-serif text-2xl font-bold", "data-status": parcel.status }, t(`status.${key}`)),
@@ -315,15 +320,25 @@ function parcelView(parcel: TrackedParcel): HTMLElement {
       "p",
       { class: "flex flex-wrap items-center gap-x-3 text-sm text-muted" },
       h("span", {}, t("updated", { time: time(parcel.updatedAt) })),
+      // Says the page is alive when nothing changed (#641); nothing to check after a final status.
+      FINAL_STATUSES.has(parcel.status) ? null : h("span", { "data-checked": true }, checkedText()),
       FINAL_STATUSES.has(parcel.status) ? null : refreshButton,
     ),
     contact(),
   );
 }
 
+const checkedText = () =>
+  state.checkedAt ? t("checked", { time: formatDateTime(state.checkedAt, state.lang, { timeStyle: "medium" }) }) : "";
+
+/** Screen readers announce changes inside a region that stays in the page, so it lives outside `#root`. */
+const announcer = h("p", { role: "status", class: "sr-only" });
+
+/** Rebuilds the page; the focused control (`data-focus`) gets the focus back (#641). */
 function render() {
   const root = document.getElementById("root");
   if (!root) return;
+  const focused = root.contains(document.activeElement) ? document.activeElement?.getAttribute("data-focus") : null;
   let body: HTMLElement;
   if (!state.token) body = problemView("notFound");
   else if (state.parcel) {
@@ -338,6 +353,7 @@ function render() {
   } else if (state.problem) body = h("div", { class: "space-y-4" }, problemView(state.problem), contact());
   else body = h("p", { role: "status", class: "text-muted" }, t("loading"));
   root.replaceChildren(header(), h("main", { class: "mx-auto max-w-xl px-4 pb-10" }, body));
+  if (focused) root.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus({ preventScroll: true });
 }
 
 // --- Data --------------------------------------------------------------------
@@ -356,6 +372,8 @@ async function refresh(manual: boolean) {
   if (!manual && document.visibilityState === "hidden") return; // resumes on visibilitychange
   let etag: string | null = null;
   let retryAfter: string | null = null;
+  const before = { status: state.parcel?.status, problem: state.problem };
+  let unchanged = false;
   try {
     const parcel = await trackParcel(
       { token: state.token },
@@ -370,14 +388,25 @@ async function refresh(manual: boolean) {
     state.parcel = parcel;
     state.etag = etag;
     state.problem = null;
+    state.checkedAt = new Date();
   } catch (error) {
     const problem = classifyError(error, navigator.onLine);
     state.problem = problem === "notModified" ? null : problem;
+    if (problem === "notModified") {
+      state.checkedAt = new Date();
+      unchanged = before.problem === null;
+    }
     if (problem === "notFound") state.parcel = null;
     if (!(error instanceof ApiError) && !(error instanceof TypeError)) console.error(error);
   }
   state.loading = false;
-  render();
+  const checked = document.querySelector("[data-checked]");
+  if (unchanged && checked)
+    checked.textContent = checkedText(); // the rest of the page is already right
+  else render();
+  const status = state.parcel?.status;
+  if (status && before.status && status !== before.status) announcer.textContent = t(`status.${statusKey(status)}`);
+  else if (manual && before.status && state.problem === null) announcer.textContent = checkedText();
   schedule(nextDelayMs(state.problem, retryAfter));
 }
 
@@ -399,6 +428,7 @@ async function setUpAppCheck() {
 
 async function start() {
   await activate(state.lang);
+  document.body.append(announcer);
   render();
   if (!state.token) return;
   try {

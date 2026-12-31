@@ -100,16 +100,29 @@ test("tracking: status, progress, code hint, contact; token in the body; polling
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 
+  // The language button just pressed keeps the focus, although the page was rebuilt (#641).
+  await expect(
+    page.getByRole("button", { name: { fr: "Français", ar: "العربية", en: "English" }[lang], exact: true }),
+  ).toBeFocused();
+
   // 30 s later: 304 keeps the page as it is, sending the ETag back.
   const before = lookups.length;
+  const call = page.locator('a[href="tel:+21671000000"]');
+  await call.focus();
+  const checked = page.locator("[data-checked]");
+  const checkedBefore = await checked.textContent();
   await page.clock.runFor(30_000);
   await expect.poll(() => lookups.length).toBe(before + 1);
   expect(lookups.at(-1)?.ifNoneMatch).toBe('W/"v1"');
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.inTransit"));
+  await expect(checked).not.toHaveText(checkedBefore!); // the page says it checked again
+  await expect(call).toBeFocused();
 
   // Next poll: delivered. Then polling stops (final status).
   await page.clock.runFor(30_000);
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.delivered"));
+  await expect(page.getByRole("status")).toHaveText(message(lang, "t.status.delivered")); // announced
+  await expect(call).toBeFocused();
   await expect(page.getByRole("heading", { name: message(lang, "t.codeTitle") })).toHaveCount(0);
   await expect(page.locator("[data-to-pay]")).toHaveCount(0); // nothing left to pay
   const final = lookups.length;
