@@ -1,6 +1,5 @@
 import type { OrderStatus } from "@workspace/api-client-react/fetch";
-import { boxFaces, points, project, viewBox, wallMatrix, type Box } from "../app/street/iso";
-import { c, riderAt, sh, toSvg, type Shape } from "../app/street/shapes";
+import { boxFaces, c, points, project, riderAt, sh, toSvg, viewBox, wallMatrix, type Box, type Shape } from "@workspace/ui/iso";
 
 // The parcel's journey on the tracking page (#648): the sender's shop at one end of a short
 // street, the recipient's house at the other, the courier placed by status. Decorative: the

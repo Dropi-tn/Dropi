@@ -1,6 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { boxFaces, points, project, TILE, viewBox, wallMatrix, type Box } from "@workspace/ui/iso";
-import { c, riderAt } from "@workspace/ui/iso";
+import { boxFaces, c, points, project, riderAt, TILE, viewBox, wallMatrix, type Box } from "@workspace/ui/iso";
 import { ShapeView } from "@workspace/ui/iso/react";
 
 // The sign-in street (#646): a Tunisian street in isometric view, drawn in code. Back row of

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "@workspace/ui/theme.css";
 /* The isometric street's motion, shared with the tracking page (#646, #648). */
-@import "./app/street/street.css";
+@import "@workspace/ui/street.css";
 /* Generate the classes used by the shared components. */
 @source "../../../lib/ui/src";
 

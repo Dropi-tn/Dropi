@@ -3,5 +3,5 @@
 @import "tailwindcss" source(none);
 @import "@workspace/ui/theme.css";
 /* The journey scene's motion (#648). */
-@import "../app/street/street.css";
+@import "@workspace/ui/street.css";
 @source "./";
