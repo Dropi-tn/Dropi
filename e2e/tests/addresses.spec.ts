@@ -82,7 +82,7 @@ test("address book: hidden while the booking flag is off", async ({ page, lang, 
 test("address book: signed out goes to sign-in", async ({ page, pageErrors: _ }) => {
   await enableBooking(page);
   await page.goto("/app/addresses/new");
-  await expect(page).toHaveURL(/\/app\/sign-in$/);
+  await expect(page).toHaveURL(/\/app\/sign-in\?next=%2Fapp%2Faddresses%2Fnew$/); // to come back after (#633)
 });
 
 test("address book: goes home when the config cannot be loaded", async ({ page, pageErrors: _ }) => {

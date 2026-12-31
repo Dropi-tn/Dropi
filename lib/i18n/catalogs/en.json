@@ -667,6 +667,7 @@
   "ops.unsaved": "Unsaved changes.",
   "ops.zoneInactive": "{code} (inactive)",
   "t.attempt": "Delivery attempt {n} of {max}",
+  "t.checked": "Checked at {time}",
   "t.codeBody": "The sender sent it to you. Give it to the courier only once the parcel is in your hands.",
   "t.codeTitle": "Your delivery code",
   "t.contactBody": "Call Dropi, not the courier.",

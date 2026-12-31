@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 import { expect, setBookingFlag, test } from "./fixtures";
 import { catalogs, message, signIn } from "./session";
 
@@ -437,6 +437,42 @@ test("booking: asks the sender's name once before the first booking (#496)", asy
   await next.click();
   // The size step starts with the weight (#467): focus goes to its question.
   await expect(page.getByRole("heading", { name: t("book.weight.legend") })).toBeFocused();
+});
+
+test("booking: addresses or slots that fail to load can be retried in place (#640)", async ({ page, lang, pageErrors: _ }) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await stubBooking(page);
+  await signIn(page, lang);
+  // The API is down for a moment: every load fails until `down` is false.
+  let down = true;
+  const failing = async (route: Route) =>
+    down ? route.fulfill({ status: 503, json: { error: "Unavailable.", code: "unavailable" } }) : route.fallback();
+  await page.route(/\/api\/v1\/addresses(\?.*)?$/, failing);
+  await page.route(/\/api\/v1\/slots\?/, failing);
+  await page.goto("/app/book");
+
+  const retry = page.getByRole("button", { name: t("retry"), exact: true });
+  const from = page.getByRole("radiogroup", { name: t("book.from") }).getByRole("radio");
+  await expect(retry).toBeVisible();
+  await expect(from).toHaveCount(0);
+  down = false;
+  await retry.click();
+  await pick(from.nth(0));
+  await expect(retry).toHaveCount(0);
+
+  await fillRecipient(page);
+  const next = page.getByRole("button", { name: t("book.next") });
+  await next.click();
+  await pick(sizeStep(page, t).weights.nth(0));
+  await pick(sizeStep(page, t).sizes.nth(0));
+  down = true;
+  await next.click();
+  await expect(page.getByRole("heading", { name: t("book.step.slot") })).toBeVisible();
+  await expect(retry).toBeVisible();
+  down = false;
+  await retry.click();
+  await expect(page.getByRole("radio").nth(0)).toBeVisible();
+  await expect(retry).toHaveCount(0);
 });
 
 test("booking: a full slot sends back to the slots", async ({ page, lang, pageErrors: _ }) => {
