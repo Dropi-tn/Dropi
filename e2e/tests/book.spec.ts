@@ -205,6 +205,8 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   // Addresses: the pickup is one of my addresses (one without a zone can't be chosen);
   // the recipient is typed, and its errors show on the first "Next".
   await expect(page.getByRole("heading", { name: t("book.from") })).toBeFocused();
+  // Each step has its scene beside the title (#664), hidden from assistive tech.
+  await expect(page.locator('svg[data-vignette="houses"][aria-hidden="true"]')).toBeAttached();
   const from = page.getByRole("radiogroup", { name: t("book.from") });
   await expect(from.getByRole("radio")).toHaveCount(3);
   await expect(from.getByRole("radio").nth(2)).toBeDisabled();
@@ -232,6 +234,8 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   // shows its server price for the chosen weight, and changes with it.
   const { weights, sizes } = sizeStep(page, t);
   await expect(page.getByRole("heading", { name: t("book.weight.legend") })).toBeFocused();
+  await expect(page.locator('svg[data-vignette="parcels"]')).toBeAttached();
+  await expect(page.locator('svg[data-vignette="houses"]')).toHaveCount(0);
   await expect(weights).toHaveCount(5);
   await expect(sizes).toHaveCount(0);
   await expect(page.getByText(t("book.weight.first"))).toBeVisible();
@@ -270,6 +274,7 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await expect(page.getByRole("radio")).toHaveCount(2);
   await expect(page.getByRole("radio").nth(1)).toBeDisabled();
   await expect(page.getByText(t("book.slot.fewLeft", { n: 2 }))).toBeVisible();
+  await expect(page.locator('svg[data-vignette="clock"]')).toBeAttached();
   // All 7 pickup days are visible at 360 px with no horizontal scroll (#504), also in RTL.
   await page.setViewportSize({ width: 360, height: 780 });
   const days = page.getByRole("group", { name: t("book.day") });
@@ -305,6 +310,7 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await expect(next).toBeDisabled();
   await page.getByLabel(t("book.value.amount")).fill("85,5");
   await expect(amount("book.pay.recipient")).toContainText(/94[.,]500/);
+  await expect(page.locator('svg[data-vignette="cash"]')).toBeAttached();
   const payerAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   await testInfo.attach(`axe-book-payer-${lang}.json`, { body: JSON.stringify(payerAxe.violations, null, 2) });
   expect(payerAxe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
@@ -320,6 +326,7 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await expect(amount("book.pay.recipient")).toContainText(/94[.,]500/);
   await expect(page.getByText(/85[.,]500/)).toHaveCount(0);
   const confirm = page.getByRole("button", { name: t("book.confirm") });
+  await expect(page.locator('svg[data-vignette="home"]')).toBeAttached();
   await expect(confirm).toBeDisabled();
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   await testInfo.attach(`axe-book-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });

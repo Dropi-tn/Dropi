@@ -83,3 +83,18 @@
     animation: none;
   }
 }
+
+/* The booking's clock (#664): the minute hand turns once. */
+@keyframes scene-turn {
+  from {
+    transform: rotate(-300deg);
+  }
+}
+.scene-turn {
+  animation: scene-turn 900ms cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-turn {
+    animation: none;
+  }
+}
