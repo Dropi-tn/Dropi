@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 import { expect, setBookingFlag, test } from "./fixtures";
 import { catalogs, message, signIn } from "./session";
 
@@ -439,6 +439,42 @@ test("booking: asks the sender's name once before the first booking (#496)", asy
   await expect(page.getByRole("heading", { name: t("book.weight.legend") })).toBeFocused();
 });
 
+test("booking: addresses or slots that fail to load can be retried in place (#640)", async ({ page, lang, pageErrors: _ }) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await stubBooking(page);
+  await signIn(page, lang);
+  // The API is down for a moment: every load fails until `down` is false.
+  let down = true;
+  const failing = async (route: Route) =>
+    down ? route.fulfill({ status: 503, json: { error: "Unavailable.", code: "unavailable" } }) : route.fallback();
+  await page.route(/\/api\/v1\/addresses(\?.*)?$/, failing);
+  await page.route(/\/api\/v1\/slots\?/, failing);
+  await page.goto("/app/book");
+
+  const retry = page.getByRole("button", { name: t("retry"), exact: true });
+  const from = page.getByRole("radiogroup", { name: t("book.from") }).getByRole("radio");
+  await expect(retry).toBeVisible();
+  await expect(from).toHaveCount(0);
+  down = false;
+  await retry.click();
+  await pick(from.nth(0));
+  await expect(retry).toHaveCount(0);
+
+  await fillRecipient(page);
+  const next = page.getByRole("button", { name: t("book.next") });
+  await next.click();
+  await pick(sizeStep(page, t).weights.nth(0));
+  await pick(sizeStep(page, t).sizes.nth(0));
+  down = true;
+  await next.click();
+  await expect(page.getByRole("heading", { name: t("book.step.slot") })).toBeVisible();
+  await expect(retry).toBeVisible();
+  down = false;
+  await retry.click();
+  await expect(page.getByRole("radio").nth(0)).toBeVisible();
+  await expect(retry).toHaveCount(0);
+});
+
 test("booking: a full slot sends back to the slots", async ({ page, lang, pageErrors: _ }) => {
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
   const posted = await stubBooking(page);
@@ -707,6 +743,73 @@ test("booking: a reload or a link to a later step lands on the first incomplete 
   await page.reload();
   await expect(page).toHaveURL(/\/app\/book\/addresses$/);
   await expect(page.locator("#recipient-name")).toHaveValue("");
+});
+
+test("booking: send again to the recipient of a finished order (#622)", async ({ page, lang, pageErrors: _ }) => {
+  const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
+  await stubBooking(page);
+  let status = "in_transit";
+  await page.route(/\/api\/v1\/orders\/[^/?]+$/, async (route) =>
+    route.fulfill({
+      json: {
+        id: ORDER_ID,
+        publicCode: "DRP-BOOK01",
+        status,
+        version: 3,
+        pickupZoneCode: "e2e-nord",
+        deliveryZoneCode: "e2e-sud",
+        pickup: { ...HOME, lat: null, lng: null },
+        delivery: {
+          governorate: "Sousse",
+          delegation: null,
+          area: "Khezama",
+          landmark: RECIPIENT.landmark,
+          street: null,
+          lat: null,
+          lng: null,
+          recipientName: RECIPIENT.name,
+          recipientPhoneE164: "+21698765432",
+        },
+        slot: null,
+        size: "medium",
+        weightBracket: "w2",
+        priceMillimes: 9000,
+        codMillimes: 0,
+        deliveryAttempts: 1,
+        maxDeliveryAttempts: 3,
+        returnFeeMillimes: null,
+        payer: "sender",
+        amountDueMillimes: 0,
+        pickupFeeMillimes: 9000,
+        createdAt: "2026-12-11T09:00:00Z",
+        updatedAt: "2026-12-11T10:00:00Z",
+      },
+    }),
+  );
+  await signIn(page, lang);
+  const again = page.getByRole("link", { name: t("orderSendAgain") });
+  await page.goto(`/app/orders/${ORDER_ID}`);
+  await expect(page.getByText(RECIPIENT.name)).toBeVisible();
+  await expect(again).toHaveCount(0); // still moving
+  for (status of ["cancelled", "returned", "delivered"]) {
+    await page.reload();
+    await expect(again).toBeVisible();
+  }
+
+  await again.click();
+  await expect(page).toHaveURL(/\/app\/book\/addresses$/); // no recipient detail, no order id
+  await expect(page.getByText(/DRP-BOOK01/)).toBeVisible();
+  await expect(page.locator("#recipient-name")).toHaveValue(RECIPIENT.name);
+  await expect(page.locator("#recipient-phone")).toHaveValue(RECIPIENT.phone);
+  await expect(page.locator("#recipient-governorate")).toHaveValue("Sousse");
+  await expect(page.locator("#recipient-zoneCode")).toHaveValue("e2e-sud");
+  await expect(page.locator("#recipient-landmark")).toHaveValue(RECIPIENT.landmark);
+  // Still the sender's to change, and complete: the next step opens.
+  await page.locator("#recipient-name").fill("Leila");
+  await page.getByRole("button", { name: t("book.next") }).click();
+  await expect(page).toHaveURL(/\/app\/book\/size$/);
+  await page.goBack();
+  await expect(page.locator("#recipient-name")).toHaveValue("Leila"); // filled once, never again
 });
 
 test("booking: hidden while the booking flag is off", async ({ page, lang, pageErrors: _ }) => {

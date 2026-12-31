@@ -33,3 +33,28 @@ export function closeState(close: Pick<CashClose, "confirmed"> | null): CloseSta
   if (!close) return "open";
   return close.confirmed ? "confirmed" : "declared";
 }
+
+/** Why a pickup fee is reversed (#607): codes for the audit log, never free text. */
+export const PICKUP_FEE_REVERSAL_REASONS = ["recorded_by_mistake", "sender_did_not_pay", "other"] as const;
+export type PickupFeeReversalReason = (typeof PICKUP_FEE_REVERSAL_REASONS)[number];
+
+/** The API's 409 reasons for a pickup fee (#464), as console messages. */
+export const PICKUP_FEE_ERRORS = {
+  recipient_pays: "cash.fee.error.recipient_pays",
+  fee_at_delivery: "cash.fee.error.fee_at_delivery",
+  not_picked_up: "cash.fee.error.not_picked_up",
+  cash_already_recorded: "cash.fee.error.cash_already_recorded",
+  no_pickup_fee: "cash.fee.error.no_pickup_fee",
+  already_remitted: "cash.fee.error.already_remitted",
+} as const;
+export const isPickupFeeError = (reason: string | null): reason is keyof typeof PICKUP_FEE_ERRORS =>
+  reason !== null && reason in PICKUP_FEE_ERRORS;
+
+/** The pickup fee state of a card (#607): only orders where the sender pays have one. */
+export function pickupFeeState(
+  order: Pick<OrderCash, "payer" | "pickupFeeMillimes" | "pickupFeeCollectedAt" | "remittedAt">,
+): "none" | "missing" | "recorded" | "final" {
+  if (order.payer !== "sender" || order.pickupFeeMillimes <= 0) return "none";
+  if (order.pickupFeeCollectedAt === null) return order.remittedAt === null ? "missing" : "final";
+  return order.remittedAt === null ? "recorded" : "final";
+}

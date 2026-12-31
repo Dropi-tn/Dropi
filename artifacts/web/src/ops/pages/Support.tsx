@@ -10,7 +10,7 @@ import {
   type OrderEvent,
   type SupportSearchInput,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
+import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { apiReason } from "../../shared/api";
@@ -197,11 +197,11 @@ function OrderPanel({ order }: { order: OpsOrder }) {
 
       <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
         <Field label={t("support.sender")}>
-          {order.pickup.recipientName} · {ltr(order.pickup.recipientPhone)}
+          {isolate(order.pickup.recipientName)} · {ltr(order.pickup.recipientPhone)}
           <span className="block text-muted">{[order.pickup.area, order.pickup.governorate].filter(Boolean).join(", ")}</span>
         </Field>
         <Field label={t("support.recipient")}>
-          {order.delivery.recipientName} · {ltr(order.delivery.recipientPhone)}
+          {isolate(order.delivery.recipientName)} · {ltr(order.delivery.recipientPhone)}
           <span className="block text-muted">{[order.delivery.area, order.delivery.governorate].filter(Boolean).join(", ")}</span>
         </Field>
         {/* A slot never spans days: the end shows its time only (#589). */}

@@ -9,10 +9,11 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cardClass, Loading, PageTitle } from "@workspace/ui";
-import { Redirect, useSearch } from "wouter";
+import { Link, Redirect, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useT } from "../../shared/i18n";
 import { sendHome } from "../addresses/AddressesPage";
+import { againState } from "../book/again";
 import { governorateMessage } from "../addresses/governorates";
 import { errorMessageId, WEIGHT_LABEL } from "../messages";
 import { formatPhone } from "../phone";
@@ -22,6 +23,7 @@ import { useRouteLabel, useSlotRange } from "./list";
 import { isFinal, nextStep, POLL_MS, statusMessage } from "./status";
 import { StatusChip } from "./StatusChip";
 import { BackLink } from "../components/BackLink";
+import { LoadError } from "../components/LoadError";
 
 /** One order and its timeline. Refreshes every 30 s while visible, until a final status. */
 export function OrderPage({ id }: { id: string }) {
@@ -60,7 +62,14 @@ export function OrderPage({ id }: { id: string }) {
       </section>
     );
   }
-  return <OrderDetail order={order.data} events={events.data?.items} eventsFailed={events.isError} back={back} />;
+  return (
+    <OrderDetail
+      order={order.data}
+      events={events.data?.items}
+      eventsError={events.isError ? { error: events.error, retry: events.refetch } : null}
+      back={back}
+    />
+  );
 }
 
 /**
@@ -94,12 +103,12 @@ function NextStepCard({ order }: { order: Order }) {
 function OrderDetail({
   order,
   events,
-  eventsFailed,
+  eventsError,
   back,
 }: {
   order: Order;
   events: OrderEvent[] | undefined;
-  eventsFailed: boolean;
+  eventsError: { error: unknown; retry: () => unknown } | null;
   back: React.ReactNode;
 }) {
   const t = useT();
@@ -121,6 +130,12 @@ function OrderDetail({
       {!isFinal(order.status) && <p className="text-sm text-muted">{t("ordersRefreshing")}</p>}
 
       <NextStepCard order={order} />
+      {/* A finished order leads to the next one: same recipient, checked again in the booking (#622). */}
+      {isFinal(order.status) && (
+        <Link href="/book/addresses" state={againState(order.id)} className={buttonClass("primary", "text-center no-underline")}>
+          {t("orderSendAgain")}
+        </Link>
+      )}
 
       <dl className="space-y-3 rounded-xl border border-line bg-white p-4">
         {order.slot && <Row label={t("orderSlot")}>{slotRange(order.slot)}</Row>}
@@ -160,8 +175,9 @@ function OrderDetail({
         <h2 id="timeline" className="text-lg font-bold">
           {t("orderTimeline")}
         </h2>
-        {eventsFailed ? (
-          <Alert>{t("genericError")}</Alert>
+        {/* A failed refresh keeps the timeline on screen; it polls again by itself. */}
+        {events === undefined && eventsError ? (
+          <LoadError error={eventsError.error} onRetry={eventsError.retry} />
         ) : events === undefined ? (
           <Loading>{t("loading")}</Loading>
         ) : (

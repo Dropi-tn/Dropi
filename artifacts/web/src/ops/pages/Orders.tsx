@@ -318,7 +318,7 @@ export default function OrdersPage() {
                       {o.pickupZoneCode} → {o.deliveryZoneCode}
                     </span>
                     <span className="block text-xs text-muted">
-                      {o.pickup.recipientName} · {ltr(o.pickup.recipientPhone)}
+                      {isolate(o.pickup.recipientName)} · {ltr(o.pickup.recipientPhone)}
                     </span>
                     {/* What was booked: the courier checks the parcel against it at pickup (#540). */}
                     <span className="block text-xs text-muted">

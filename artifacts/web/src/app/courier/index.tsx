@@ -16,13 +16,14 @@ import {
 import { formatDateTime, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Hint, inputClass, Label, Loading, PageTitle } from "@workspace/ui";
 import { useId, useState, type ChangeEvent, type FormEvent } from "react";
-import { Redirect } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
 import { BackLink } from "../components/BackLink";
+import { SignInFirst } from "../components/ReturnTo";
 import { errorMessageId, type MessageId } from "../messages";
+import { LoadError } from "../components/LoadError";
 import { canApplyAgain, documentsComplete, documentState, DOCUMENTS, VEHICLES, type DocumentState } from "./logic";
 import { PhotoError, prepareDocumentPhoto } from "./photo";
 
@@ -39,8 +40,8 @@ export default function CourierRoute() {
   const config = useClientConfigQuery();
   if (error) return <Alert>{t("configError")}</Alert>;
   if (user === undefined || config.isPending) return <Loading>{t("loading")}</Loading>;
-  if (!user) return <Redirect to="/" replace />;
-  if (!user.phoneNumber) return <Redirect to="/verify-phone" replace />;
+  if (!user) return <SignInFirst />;
+  if (!user.phoneNumber) return <SignInFirst to="/verify-phone" />;
   return (
     <section className="space-y-6">
       <BackLink href="/account">{t("courier.back")}</BackLink>
@@ -60,7 +61,7 @@ function CourierPage({ phoneE164 }: { phoneE164: string }) {
   const [applyAgain, setApplyAgain] = useState(false);
   const never = mine.error instanceof ApiRequestError && mine.error.status === 404;
   if (mine.isPending) return <Loading>{t("loading")}</Loading>;
-  if (mine.isError && !never) return <Alert>{t(errorMessageId(apiReason(mine.error)))}</Alert>;
+  if (mine.isError && !never) return <LoadError error={mine.error} onRetry={mine.refetch} />;
   const application = mine.data;
   if (!application || applyAgain) return <ApplyForm phoneE164={phoneE164} onApplied={() => setApplyAgain(false)} />;
   return <Status application={application} onApplyAgain={() => setApplyAgain(true)} />;

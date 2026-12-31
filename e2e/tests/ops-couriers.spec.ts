@@ -154,3 +154,60 @@ test("courier applications: approving a complete application", async ({ page, la
   expect(calls.decisions.map((d) => d.body)).toEqual([{ decision: "approve" }]);
   await expect(page.getByText(m("couriers.status.approved"), { exact: true })).toBeVisible();
 });
+
+test("active couriers: deactivating one asks for a reason, then says how many orders to reassign (#601)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
+  const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
+  const KARIM = { id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d", name: "Karim Ben Ali", zoneCode: "tun-ariana" };
+  const SAMI = { id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e", name: "Sami Trabelsi", zoneCode: null };
+  let active = [KARIM, SAMI];
+  const calls: { key: string | undefined; body: unknown }[] = [];
+  await page.route("**/api/v1/ops/couriers", (route) => route.fulfill({ json: { items: active } }));
+  await page.route(`**/api/v1/ops/couriers/${KARIM.id}/deactivation`, (route) => {
+    calls.push({ key: route.request().headers()["idempotency-key"], body: route.request().postDataJSON() });
+    active = [SAMI];
+    return route.fulfill({
+      json: { courierId: KARIM.id, active: false, alreadyInactive: false, roleRemoved: true, sessionsRevoked: true, openJobs: 2 },
+    });
+  });
+  const phone = await signIn(page, lang);
+  grantRole(await uidOf(phone), "ops");
+
+  // From the applications view to the active couriers, by the view switch.
+  await page.goto("/ops/couriers");
+  const views = page.getByRole("navigation", { name: m("couriers.viewLabel") });
+  await expect(views.getByRole("link", { name: m("couriers.view.applications") })).toHaveAttribute("aria-current", "page");
+  await views.getByRole("link", { name: m("couriers.view.active") }).click();
+  await expect(page).toHaveURL(/\/ops\/couriers\/active$/);
+  await expect(page.getByRole("heading", { level: 1, name: m("couriers.activeTitle") })).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(3);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, "page wider than the viewport").toBeLessThanOrEqual(0);
+  const axe = await new AxeBuilder({ page }).analyze();
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  // The reason is required; the dialog says what happens.
+  await page.getByRole("row").filter({ hasText: KARIM.name }).getByRole("button").click();
+  const dialog = page.getByRole("dialog", { name: m("couriers.deactivateTitle", { name: `\u2068${KARIM.name}\u2069` }) });
+  await expect(dialog).toContainText(m("couriers.deactivateEffectSignedOut"));
+  await dialog.getByRole("button", { name: m("couriers.deactivateConfirm") }).click();
+  await expect(dialog.getByLabel(m("couriers.reasonLabel"))).toHaveAttribute("aria-invalid", "true");
+  expect(calls).toHaveLength(0);
+  await dialog.getByLabel(m("couriers.reasonLabel")).selectOption("left");
+  await dialog.getByRole("button", { name: m("couriers.deactivateConfirm") }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(calls).toEqual([{ key: expect.stringMatching(/^[0-9a-f-]{36}$/), body: { reason: "left" } }]);
+
+  // Gone from the list; the two open orders are named. (ICU plural: the text per language;
+  // the name is isolated, U+2068…U+2069.)
+  await expect(page.getByRole("row").filter({ hasText: KARIM.name })).toHaveCount(0);
+  const reassign = {
+    fr: "\u2068Karim Ben Ali\u2069 est désactivé. 2 commandes lui sont encore assignées : réassignez-les.",
+    en: "\u2068Karim Ben Ali\u2069 is deactivated. 2 orders are still assigned to them: reassign them.",
+    ar: "حساب \u2068Karim Ben Ali\u2069 تسكّر. مازال عندو طلبين: عاود عطيهم لغيرو.",
+  }[lang];
+  await expect(page.getByRole("status").filter({ hasText: KARIM.name })).toHaveText(reassign);
+});

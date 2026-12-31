@@ -7,8 +7,10 @@ import {
   getGetMeQueryKey,
   getListAddressesQueryKey,
   getListSlotsQueryKey,
+  getGetOrderQueryKey,
   getListZonesQueryKey,
   useGetMe,
+  useGetOrder,
   useListAddresses,
   useListZones,
   type Address,
@@ -46,7 +48,9 @@ import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, WEIGHT_LABEL, type MessageId } from "../messages";
 import { ORDERS_QUERY_KEY } from "../orders/list";
+import { LoadError } from "../components/LoadError";
 import { PrivacyLink } from "../components/PrivacyLink";
+import { readAgain } from "./again";
 import {
   allSizesNotServedMessage,
   amountsFor,
@@ -63,6 +67,7 @@ import {
 import {
   EMPTY_RECIPIENT,
   recipientServerErrors,
+  recipientOf,
   toDropoff,
   validateRecipient,
   withGovernorate,
@@ -136,6 +141,20 @@ export function BookPage() {
   const [showRecipientErrors, setShowRecipientErrors] = useState(false);
   const [serverRecipientErrors, setServerRecipientErrors] = useState<RecipientErrors>({});
   const zones = useListZones({ query: { queryKey: getListZonesQueryKey() } });
+  // "Send again" from a finished order (#622): its recipient fills the empty form, once.
+  const [againId] = useState(() => readAgain(window.history.state));
+  const againOrder = useGetOrder(againId ?? "", {
+    query: { queryKey: getGetOrderQueryKey(againId ?? ""), enabled: againId !== null },
+  });
+  const [filledFrom, setFilledFrom] = useState<string | null>(null); // that order's code
+  const againDone = useRef(false);
+  useEffect(() => {
+    if (againDone.current || !againOrder.data || !zones.data) return;
+    againDone.current = true;
+    if (Object.values(recipient).some((v) => v.trim())) return; // never over what was typed meanwhile
+    setRecipient(recipientOf(againOrder.data, zones.data.items));
+    setFilledFrom(againOrder.data.publicCode);
+  }, [againOrder.data, zones.data, recipient]);
   const [pickedSize, setSize] = useState<ParcelSize | null>(null);
   const [weight, setWeight] = useState<WeightChoice | null>(null);
   const bracket = weight === null || weight === "over" ? null : weight;
@@ -380,7 +399,7 @@ export function BookPage() {
           {addresses.isPending ? (
             <Loading>{t("loading")}</Loading>
           ) : addresses.isError ? (
-            <Alert>{t(errorMessageId(apiReason(addresses.error)))}</Alert>
+            <LoadError error={addresses.error} onRetry={addresses.refetch} />
           ) : list.length === 0 ? (
             <Notice>{t("book.needAddress")}</Notice>
           ) : (
@@ -407,6 +426,8 @@ export function BookPage() {
           <h3 id="to-title" className="pt-2 text-xl font-bold">
             {t("book.to")}
           </h3>
+          {filledFrom && <Notice>{t("book.again.filled", { code: ltr(filledFrom) })}</Notice>}
+          {againOrder.isError && <Alert>{t("book.again.failed")}</Alert>}
           <RecipientFields
             values={recipient}
             errors={showRecipientErrors ? { ...recipientErrors, ...serverRecipientErrors } : {}}
@@ -415,12 +436,7 @@ export function BookPage() {
               zones.isPending ? (
                 <Loading>{t("loading")}</Loading>
               ) : zones.isError ? (
-                <div className="space-y-2">
-                  <Alert>{t(errorMessageId(apiReason(zones.error)))}</Alert>
-                  <button type="button" onClick={() => void zones.refetch()} className={buttonClass("link")}>
-                    {t("retry")}
-                  </button>
-                </div>
+                <LoadError error={zones.error} onRetry={zones.refetch} />
               ) : null
             }
             onChange={(field, value) => {
