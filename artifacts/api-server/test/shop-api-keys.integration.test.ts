@@ -35,8 +35,13 @@ describe.skipIf(!hasDb)("shop API keys (#193)", () => {
   const keys = (shopId: string) => `/api/v1/shops/${shopId}/api-keys`;
   const create = (shopId: string, who: Who, body: object = { name: "WooCommerce", scopes: ["orders:read"] }) =>
     request(app).post(keys(shopId)).set("Authorization", as(who)).send(body);
-  const callShopApi = (secret: string | null) => {
-    const r = request(app).get("/api/shop-api/v1/shop").set("X-Forwarded-For", freshIp());
+  // The failure counter of an address outlives a run: CI runs these tests twice on one database
+  // within its 10-minute window, and a random address can repeat the one the 429 test filled (#581).
+  const clearFailures = (ip: string) => q("delete from rate_limits where key = $1", [sha256(`shop-api-fail:${ip}`)]); // = hashKey()
+  const callShopApi = async (secret: string | null) => {
+    const ip = freshIp();
+    await clearFailures(ip);
+    const r = request(app).get("/api/shop-api/v1/shop").set("X-Forwarded-For", ip);
     return secret === null ? r : r.set("Authorization", `Bearer ${secret}`);
   };
 
@@ -184,11 +189,16 @@ describe.skipIf(!hasDb)("shop API keys (#193)", () => {
 
   it("too many failed keys from one IP address -> 429 with Retry-After", async () => {
     const ip = freshIp();
+    await clearFailures(ip);
     const statuses: number[] = [];
-    for (let i = 0; i < 21; i++) {
-      statuses.push(
-        (await request(app).get("/api/shop-api/v1/shop").set("X-Forwarded-For", ip).set("Authorization", "Bearer nope")).status,
-      );
+    try {
+      for (let i = 0; i < 21; i++) {
+        statuses.push(
+          (await request(app).get("/api/shop-api/v1/shop").set("X-Forwarded-For", ip).set("Authorization", "Bearer nope")).status,
+        );
+      }
+    } finally {
+      await clearFailures(ip); // no full counter left behind for a later run on this database
     }
     expect(statuses.slice(0, 20).every((s) => s === 401)).toBe(true);
     expect(statuses[20]).toBe(429);

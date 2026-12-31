@@ -2,6 +2,7 @@ import { onIdTokenChanged, signOut as firebaseSignOut, type Auth, type User } fr
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { firebaseClients } from "./firebase";
+import { setSessionHint } from "./session-hint";
 
 // Firebase sign-in state for the React tree. `user` is undefined while Firebase
 // restores the session, null when signed out. Roles and profile come from the
@@ -27,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setAuth(clients.auth);
         unsubscribe = onIdTokenChanged(clients.auth, (next) => {
+          setSessionHint(next !== null); // for the landing page (#653)
           setUser(next);
           setVersion((v) => v + 1);
         });
@@ -49,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       error,
       signOut: async () => {
+        setSessionHint(false); // first: the landing page must not send a signing-out visitor back (#653)
         if (auth) await firebaseSignOut(auth);
         queryClient.clear(); // no cached personal data survives a sign-out
       },

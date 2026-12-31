@@ -138,3 +138,17 @@ export const orderByCodePath = (code: string) => `/orders?code=${encodeURICompon
 /** Today in Tunis, YYYY-MM-DD: the default day filter. */
 export const tunisToday = (now = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+
+/**
+ * An order another console page (the Today list) asks the orders page to open (#626). Its id
+ * travels in history state and is used once, like the support search handoff. Returns the id, or null.
+ */
+export type OrderHandoff = { openOrder: string };
+
+export const orderHandoff = (id: string): OrderHandoff => ({ openOrder: id });
+
+export function readOrderHandoff(state: unknown): string | null {
+  if (typeof state !== "object" || state === null) return null;
+  const id = (state as Partial<OrderHandoff>).openOrder;
+  return typeof id === "string" && id ? id : null;
+}

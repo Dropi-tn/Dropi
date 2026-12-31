@@ -119,7 +119,8 @@ function Shell({ children }: { children: ReactNode }) {
         {t("skip")}
       </a>
       <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper/95 px-5 backdrop-blur">
-        <a
+        {/* The app's home, not the landing page (#653). */}
+        <Link
           href="/"
           aria-label={t("home")}
           className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-tight no-underline"
@@ -131,7 +132,7 @@ function Shell({ children }: { children: ReactNode }) {
             </svg>
           </span>
           dropi
-        </a>
+        </Link>
         {showNav && (
           <nav aria-label={t("nav.label")} className="ms-4 hidden items-center gap-1 md:flex">
             {NAV.map(({ href, label, Icon, active }) => (
