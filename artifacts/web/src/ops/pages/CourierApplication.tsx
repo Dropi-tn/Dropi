@@ -10,7 +10,7 @@ import {
   type CourierDocument,
   type DecideCourierApplicationInput,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
+import { formatDateTime, formatPhone, isolate, ltr, nationalDigits } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Dialog, Label, Loading } from "@workspace/ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "wouter";
@@ -81,7 +81,7 @@ export default function CourierApplicationPage() {
     <div className="space-y-8">
       {back}
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="font-serif text-4xl tracking-tight">{a.name}</h1>
+        <h1 className="font-serif text-4xl tracking-tight">{isolate(a.name)}</h1>
         <span
           className={cx(
             "rounded-full px-3 py-1 text-sm font-bold",
@@ -152,7 +152,7 @@ export default function CourierApplicationPage() {
           <div className="flex flex-wrap items-end gap-3">
             <button
               type="button"
-              className={buttonClass("primary", "w-auto! px-6")}
+              className={buttonClass("primary", "w-auto px-6")}
               disabled={missing.length > 0}
               onClick={() => {
                 decide.reset();
@@ -163,7 +163,7 @@ export default function CourierApplicationPage() {
             </button>
             <button
               type="button"
-              className={buttonClass("secondary", "w-auto! px-6")}
+              className={buttonClass("secondary", "w-auto px-6")}
               onClick={() => {
                 decide.reset();
                 setReason("");
@@ -182,12 +182,12 @@ export default function CourierApplicationPage() {
           <p>{t("couriers.approveBody")}</p>
           {decide.isError && <Alert>{decisionError ? t(decisionError) : errorText(t, decide.error)}</Alert>}
           <div className="flex flex-wrap justify-end gap-3">
-            <button type="button" className={buttonClass("secondary", "w-auto! px-5")} onClick={() => setAsking(null)}>
+            <button type="button" className={buttonClass("secondary", "w-auto px-5")} onClick={() => setAsking(null)}>
               {t("cancel")}
             </button>
             <button
               type="button"
-              className={buttonClass("primary", "w-auto! px-5")}
+              className={buttonClass("primary", "w-auto px-5")}
               disabled={decide.isPending}
               onClick={() => decide.mutate({ decision: "approve" })}
             >
@@ -239,12 +239,12 @@ export default function CourierApplicationPage() {
             </div>
             {decide.isError && <Alert>{decisionError ? t(decisionError) : errorText(t, decide.error)}</Alert>}
             <div className="flex flex-wrap justify-end gap-3">
-              <button type="button" className={buttonClass("secondary", "w-auto! px-5")} onClick={() => setAsking(null)}>
+              <button type="button" className={buttonClass("secondary", "w-auto px-5")} onClick={() => setAsking(null)}>
                 {t("cancel")}
               </button>
               <button
                 type="submit"
-                className={buttonClass("secondary", "w-auto! border-coral! px-5 text-coral!")}
+                className={buttonClass("secondary", "w-auto border-coral px-5 text-coral")}
                 disabled={decide.isPending}
               >
                 {t("couriers.rejectConfirm")}

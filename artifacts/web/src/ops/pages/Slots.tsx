@@ -135,26 +135,27 @@ export default function SlotsPage() {
             <h2 id={`zone-${code}`} className="text-xl font-extrabold">
               {zoneName(code)}
             </h2>
-            {/* Scrolls sideways on a phone instead of squeezing the cells (or widening the page). */}
+            {/* On a phone each slot is a stacked block, so every control is on screen (#596). The explicit
+                roles keep the table semantics that `display: block/grid` can drop. */}
             <div className="max-w-3xl overflow-x-auto">
-              <table className="w-full min-w-[34rem] text-sm">
-                <thead className="text-muted">
-                  <tr>
-                    <th scope="col" className="py-2 text-start">
+              <table role="table" className="w-full text-sm max-sm:block sm:min-w-[34rem]">
+                <thead role="rowgroup" className="text-muted max-sm:sr-only">
+                  <tr role="row">
+                    <th role="columnheader" scope="col" className="py-2 text-start">
                       {t("slots.colWindow")}
                     </th>
-                    <th scope="col" className="py-2 text-end">
+                    <th role="columnheader" scope="col" className="py-2 text-end">
                       {t("slots.colBooked")}
                     </th>
-                    <th scope="col" className="py-2 text-start ps-4">
+                    <th role="columnheader" scope="col" className="py-2 text-start ps-4">
                       {t("slots.colCapacity")}
                     </th>
-                    <th scope="col" className="py-2 text-start">
+                    <th role="columnheader" scope="col" className="py-2 text-start">
                       {t("slots.colState")}
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup" className="max-sm:block">
                   {list.map((s) => (
                     <SlotRow
                       // Remounts (fresh input) when the server's capacity or state changes, e.g. after Generate.
@@ -222,13 +223,22 @@ function SlotRow({
   const inputId = `capacity-${slot.id}`;
   const errorId = `${inputId}-error`;
   return (
-    <tr className="border-t border-line align-top">
-      <th scope="row" className="py-2 text-start font-bold">
+    <tr role="row" className="border-t border-line align-top max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-x-4 max-sm:py-2">
+      <th role="rowheader" scope="row" className="py-2 text-start font-bold">
         {window}
       </th>
-      <td className="py-2 text-end">{slot.booked}</td>
-      <td className="py-2 ps-4">
+      <td role="cell" className="py-2 text-end">
+        {/* The column headers are hidden on a phone; screen readers still get them. */}
+        <span aria-hidden="true" className="text-muted sm:hidden">
+          {t("slots.colBooked")}{" "}
+        </span>
+        {slot.booked}
+      </td>
+      <td role="cell" className="py-2 max-sm:col-span-2 sm:ps-4">
         <div className="flex flex-wrap items-center gap-2">
+          <span aria-hidden="true" className="flex-1 text-muted sm:hidden">
+            {t("slots.colCapacity")}
+          </span>
           <label htmlFor={inputId} className="sr-only">
             {t("slots.capacityLabel", { slot: label })}
           </label>
@@ -245,14 +255,14 @@ function SlotRow({
               save.reset();
               setCapacity(e.target.value);
             }}
-            className="w-24 rounded-lg border border-line bg-white px-2 py-1"
+            className="min-h-11 w-24 rounded-lg border border-line bg-white px-2 py-1 aria-invalid:border-coral"
             dir="ltr"
           />
           <button
             type="button"
             disabled={Boolean(inputError) || save.isPending || value === slot.capacity}
             onClick={() => save.mutate({ capacity: value })}
-            className={buttonClass("secondary", "w-auto px-3 py-1 text-sm")}
+            className={buttonClass("secondary", "min-h-11 w-auto! px-4 py-1! text-sm")}
           >
             {t("save")}
             <span className="sr-only"> {label}</span>
@@ -264,8 +274,8 @@ function SlotRow({
           </p>
         )}
       </td>
-      <td className="py-2">
-        <div className="flex flex-wrap items-center gap-2">
+      <td role="cell" className="py-2 max-sm:col-span-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:justify-between">
           <span
             className={cx(
               "rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap",
@@ -279,7 +289,7 @@ function SlotRow({
             disabled={save.isPending}
             onClick={() => save.mutate({ closed: !slot.closed })}
             aria-label={t(slot.closed ? "slots.reopenLabel" : "slots.closeLabel", { slot: label })}
-            className={buttonClass("link", cx("text-sm", !slot.closed && "text-coral"))}
+            className={buttonClass("link", cx("min-h-11 text-sm", !slot.closed && "text-coral"))}
           >
             {t(slot.closed ? "slots.reopen" : "slots.close")}
           </button>

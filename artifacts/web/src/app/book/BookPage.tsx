@@ -504,20 +504,18 @@ export function BookPage() {
                         checked={size === s}
                         onChange={() => setSize(s)}
                       />
-                      <span className="flex-1">
+                      <span className="min-w-0 flex-1">
                         <span className="block font-bold">{t(SIZE_LABEL[s])}</span>
                         <span className="block text-sm text-muted">{t(SIZE_HINT[s])}</span>
                         <span className="block text-xs text-muted">{t("book.size.dims", { dims: ltr(SIZE_DIMS[s]) })}</span>
+                        {/* Under the description, not beside it: a narrow card keeps the description readable (#614). */}
+                        {unavailable && <span className="mt-1 block text-sm font-bold">{t("book.size.unavailable")}</span>}
                       </span>
-                      <span className="font-bold">
-                        {q.isPending ? (
-                          <Loading>{t("loading")}</Loading>
-                        ) : q.data ? (
-                          money(q.data.totalMillimes)
-                        ) : (
-                          t("book.size.unavailable")
-                        )}
-                      </span>
+                      {!unavailable && (
+                        <span className="shrink-0 font-bold">
+                          {q.isPending ? <Loading>{t("loading")}</Loading> : q.data ? money(q.data.totalMillimes) : null}
+                        </span>
+                      )}
                     </label>
                   );
                 })}
@@ -676,13 +674,9 @@ export function BookPage() {
 
       <div className="flex gap-3 border-t border-line pt-4">
         {idx > 0 && (
-          // Back takes its own width, the main action the rest: with `w-full` on both (`cx` doesn't merge, hence `w-auto!`), Back won the
+          // Back takes its own width, the main action the rest: with `w-full` on both, Back won the
           // flex row and squeezed Confirm onto two lines (#572).
-          <button
-            type="button"
-            onClick={() => back(STEPS[idx - 1])}
-            className={buttonClass("secondary", "w-auto! shrink-0 px-6")}
-          >
+          <button type="button" onClick={() => back(STEPS[idx - 1])} className={buttonClass("secondary", "w-auto shrink-0 px-6")}>
             {t("book.back")}
           </button>
         )}

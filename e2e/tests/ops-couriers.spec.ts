@@ -99,6 +99,8 @@ test("courier applications: the queue, one application with its documents, a rej
   await expect(page).toHaveURL(/\/ops\/couriers$/);
   await expect(page.getByRole("heading", { level: 1, name: m("couriers.title") })).toBeVisible();
   const row = page.getByRole("row").filter({ hasText: "S. T." });
+  // Isolated (FSI…PDI), so the trailing period stays at the end in Arabic: never ".S. T" (#616).
+  await expect(row.getByRole("rowheader")).toContainText("\u2068S. T.\u2069");
   await expect(row).toContainText(m("couriers.documentsMissing", { list: m("couriers.document.driving_licence") }));
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, "page wider than the viewport").toBeLessThanOrEqual(0);

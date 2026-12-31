@@ -233,6 +233,14 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await expect(page.getByText(/10[.,]000/)).toBeVisible(); // medium, 2 to 5 kg
   await pick(weights.nth(3));
   await expect(sizes.nth(2)).toBeDisabled(); // large is not priced at 10–20 kg on this route
+  // Said under the description, which keeps the card's width even on a 320 px phone (#614).
+  const largeCard = sizes.nth(2).locator("xpath=ancestor::label[1]");
+  await expect(largeCard).toContainText(t("book.size.unavailable"));
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  const [card, hint] = await Promise.all([largeCard.boundingBox(), largeCard.getByText(t("book.size.largeHint")).boundingBox()]);
+  expect(hint!.width, "the description keeps most of the card").toBeGreaterThan(card!.width * 0.5);
+  await page.setViewportSize(viewport);
   await expect(sizes.nth(1)).toBeEnabled();
   await pick(weights.nth(0));
   await expect(page.getByText(/9[.,]000/)).toBeVisible(); // medium, up to 2 kg
@@ -311,6 +319,10 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   await expect(page.getByText(t("book.done.title"))).toBeVisible();
   // The "what happens next" card (#544) says what to do before the courier comes.
   await expect(page.getByText(t("next.booked.title"))).toBeVisible();
+  // The card's text sits inside it, clear of the accent border (#614).
+  const nextCard = page.locator('section[aria-labelledby="next-step"]');
+  const inset = await nextCard.evaluate((el) => parseFloat(getComputedStyle(el).paddingInlineStart));
+  expect(inset).toBeGreaterThanOrEqual(12);
   await expect(page.getByText(t("next.pickup.share"))).toBeVisible();
   expect(posted).toHaveLength(1);
   expect(posted[0].key).toMatch(/^[0-9a-f-]{36}$/);

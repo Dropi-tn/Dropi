@@ -75,7 +75,7 @@ function NextStepCard({ order }: { order: Order }) {
   const justBooked = new URLSearchParams(useSearch()).get("booked") === "1" && order.status === "booked";
   const step = nextStep(order);
   return (
-    <section aria-labelledby="next-step" className={cardClass(false, "space-y-2 border-s-4 border-s-green")}>
+    <section aria-labelledby="next-step" className={cardClass(false, "space-y-2 border-s-4 border-s-green p-4")}>
       <h2 id="next-step" className="text-lg font-bold">
         {justBooked ? t("book.done.title") : t(step.title, step.titleValues)}
       </h2>
