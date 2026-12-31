@@ -395,6 +395,21 @@ describe.skipIf(!hasDb)("POST /api/v1/orders (#147)", () => {
       });
       expect(await summary("bob")).toEqual(bobBefore); // another user's orders never count
       expect((await request(app).get("/api/v1/orders/summary")).status).toBe(401);
+      // More cash than int4 holds (about 2.1 billion millimes, 215 orders at the cap): a big shop must not get a 500.
+      const { id } = (await book("alice", await order())).body;
+      const copies = await q<{ id: string }>(
+        `insert into orders select c.* from orders o, generate_series(1, 220) n,
+           jsonb_populate_record(null::orders, to_jsonb(o) || jsonb_build_object(
+             'id', gen_random_uuid(), 'quote_id', null, 'public_code', 'DRP-SUM' || lpad(n::text, 4, '0'),
+             'cod_millimes', 10000000)) c
+         where o.id = $1 returning id`,
+        [id],
+      );
+      try {
+        expect((await summary("alice")).codInProgressMillimes).toBeGreaterThanOrEqual(2_200_000_000);
+      } finally {
+        await q("delete from orders where id = any($1)", [copies.rows.map((r) => r.id)]);
+      }
     });
   });
 

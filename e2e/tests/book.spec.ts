@@ -175,6 +175,18 @@ async function stubBooking(page: Page, opts: { name?: string | null } = {}) {
         : order,
     }),
   );
+  // Registered last, so it wins over the `/orders/{id}` stub above (#645).
+  await page.route(/\/api\/v1\/orders\/summary$/, (route) =>
+    route.fulfill({
+      json: {
+        inProgress: 1,
+        needsAttention: 0,
+        deliveredLast30Days: 0,
+        codInProgressMillimes: 85_500,
+        codDeliveredLast30DaysMillimes: 0,
+      },
+    }),
+  );
   return posted;
 }
 
@@ -749,7 +761,7 @@ test("booking: send again to the recipient of a finished order (#622)", async ({
   const t = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
   await stubBooking(page);
   let status = "in_transit";
-  await page.route(/\/api\/v1\/orders\/[^/?]+$/, async (route) =>
+  await page.route(/\/api\/v1\/orders\/(?!summary$)[^/?]+$/, async (route) =>
     route.fulfill({
       json: {
         id: ORDER_ID,

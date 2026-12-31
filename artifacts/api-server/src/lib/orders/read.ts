@@ -83,7 +83,8 @@ export async function listOrderEvents(customerId: string, orderId: string) {
   return { items };
 }
 
-const N = (q: SQL) => sql<number>`coalesce(${q}, 0)::int`.mapWith(Number);
+// bigint, not int: a large shop's cash over 30 days can pass int4's 2.1 billion millimes.
+const N = (q: SQL) => sql<number>`coalesce(${q}, 0)::bigint`.mapWith(Number);
 
 /** The caller's figures for the home dashboard (#645): two scans of their own orders, nothing else. */
 export async function summarizeOrders(customerId: string) {
