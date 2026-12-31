@@ -51,8 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       error,
       signOut: async () => {
+        setSessionHint(false); // first: the landing page must not send a signing-out visitor back (#653)
         if (auth) await firebaseSignOut(auth);
-        setSessionHint(false);
         queryClient.clear(); // no cached personal data survives a sign-out
       },
     }),

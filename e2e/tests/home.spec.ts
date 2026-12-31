@@ -205,6 +205,8 @@ test("signed in, the landing page sends you to your account; signed out, it show
   // Signed out: the landing page again.
   await page.goto("/app/account");
   await page.getByRole("button", { name: m("signOut") }).click();
+  // Sign-out is asynchronous: wait until the hint is gone before opening the landing page.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("dropi.session"))).toBeNull();
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("#waitlist-form")).toBeAttached();
