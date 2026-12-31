@@ -46,7 +46,9 @@ export default function AccountRoute() {
 function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
   const t = useT();
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
-  const booking = useClientConfig()?.booking === true;
+  const config = useClientConfig();
+  const booking = config?.booking === true;
+  const courierApplications = config?.courierApplications === true;
   const showNav = useShowNav();
   if (me.error && sendHome(me.error)) return <Redirect to="/" replace />;
   if (me.isPending) return <Loading>{t("loading")}</Loading>;
@@ -69,6 +71,8 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
       <LanguageSection saved={me.data.lang ?? null} />
       {/* The address book is behind `booking` (#138), like the link on the home page. */}
       {booking && <AddressesSection />}
+      {/* Applying to deliver for Dropi (#588), while applications are open. */}
+      {courierApplications && <CourierSection />}
       <ExportSection />
       <SignOutSection />
       <DeleteSection onClosed={onClosed} />
@@ -92,6 +96,21 @@ function AddressesSection() {
       <p className="text-sm text-muted">{t("account.addressesHint")}</p>
       <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
         {t("account.addressesLink")}
+      </Link>
+    </section>
+  );
+}
+
+function CourierSection() {
+  const t = useT();
+  return (
+    <section className={box} aria-labelledby="account-courier">
+      <h2 id="account-courier" className="text-lg font-bold">
+        {t("account.courierTitle")}
+      </h2>
+      <p className="text-sm text-muted">{t("account.courierHint")}</p>
+      <Link href="/courier" className={buttonClass("secondary", "no-underline")}>
+        {t("account.courierLink")}
       </Link>
     </section>
   );

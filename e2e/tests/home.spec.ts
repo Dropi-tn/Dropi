@@ -42,6 +42,17 @@ test("home: send card, empty state, navigation with the current page marked", as
   await testInfo.attach(`axe-home-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
 
+  // The smallest phones: every shortcut's words stay inside its card (#610).
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  const shortcuts = page.getByRole("navigation", { name: m("dashboard.shortcuts") }).getByRole("link");
+  await expect(shortcuts).toHaveCount(3);
+  for (const card of await shortcuts.all()) {
+    const spill = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(spill, `${await card.innerText()} spills out of its card`).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize(viewport);
+
   await nav.getByRole("link", { name: m("nav.orders") }).click();
   await expect(page).toHaveURL(/\/app\/orders$/);
   await expect(nav.getByRole("link", { name: m("nav.orders") })).toHaveAttribute("aria-current", "page");
