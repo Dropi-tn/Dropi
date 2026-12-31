@@ -20,6 +20,8 @@ const OrderRoutes = lazy(() => import("./orders"));
 const BookRoutes = lazy(() => import("./book"));
 // Account settings (#166).
 const AccountRoute = lazy(() => import("./account"));
+// Become a courier (#588).
+const CourierRoute = lazy(() => import("./courier"));
 
 // Customer app, served at /app/* (Hosting rewrite /app/** -> /app/index.html).
 export function App() {
@@ -53,6 +55,11 @@ export function App() {
                 <Route path="/account">
                   <Lazy>
                     <AccountRoute />
+                  </Lazy>
+                </Route>
+                <Route path="/courier">
+                  <Lazy>
+                    <CourierRoute />
                   </Lazy>
                 </Route>
                 <Route path="/orders">
