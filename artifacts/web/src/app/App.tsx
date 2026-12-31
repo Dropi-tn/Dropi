@@ -12,6 +12,7 @@ import { HomePage } from "./pages/Home";
 import { SignInPage } from "./pages/SignIn";
 import { VerifyPhonePage } from "./pages/VerifyPhone";
 import { courierNav } from "../shared/page-transition";
+import { VignetteView } from "@workspace/ui/iso/react";
 
 /** Every page change: the courier rides across and the new page is uncovered behind it (#652). */
 const PAGE_TRANSITION = courierNav("/app", 560);
@@ -242,7 +243,8 @@ function LazyOrders() {
 function NotFound() {
   const t = useT();
   return (
-    <section className="space-y-4">
+    <section className="flex flex-col items-start gap-4">
+      <VignetteView name="roadblock" className="h-28 w-auto" />
       <p>{t("notFound")}</p>
       <Link href="/" className="font-bold text-green underline">
         {t("backHome")}
