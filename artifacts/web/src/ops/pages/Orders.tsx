@@ -22,6 +22,7 @@ import {
   mergeOrders,
   orderByCodePath,
   readOrderCode,
+  readOrderHandoff,
   sortOrders,
   stillMatches,
   tunisToday,
@@ -167,6 +168,16 @@ export default function OrdersPage() {
 
   const [acting, setActing] = useState<OpsOrder | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // An order opened from the Today list (#626): its actions show once the list is up to date,
+  // unless it left the list meanwhile. Used once, so a reload does not open it again.
+  const handedOver = useRef(readOrderHandoff(window.history.state));
+  useEffect(() => {
+    if (!handedOver.current || !first.data || first.isFetching) return;
+    const order = first.data.items.find((o) => o.id === handedOver.current);
+    handedOver.current = null;
+    window.history.replaceState(null, "");
+    if (order) setActing(order);
+  }, [first.data, first.isFetching]);
   const shown = sort ? sortOrders(rows, sort.key, sort.dir) : rows;
   const time = (iso: string) => ltr(formatDateTime(new Date(iso), lang, { timeStyle: "short" }));
 

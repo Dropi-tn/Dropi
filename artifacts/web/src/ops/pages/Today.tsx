@@ -17,9 +17,9 @@ import {
   type OpsSlotList,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
-import { Alert, buttonClass, cx, Label, Loading } from "@workspace/ui";
+import { Alert, buttonClass, ChevronIcon, cx, Label, Loading } from "@workspace/ui";
 import { useState, type FormEvent } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useOpsT } from "../../shared/i18n";
 import { consoleAreas } from "../../shared/roles";
@@ -35,7 +35,7 @@ import {
   TileSkeleton,
 } from "../components/primitives";
 import { errorText } from "../errors";
-import { tunisToday } from "../orders/logic";
+import { orderHandoff, tunisToday } from "../orders/logic";
 import { readSupportSearch, supportHandoff } from "../support/logic";
 import {
   cashToRecord,
@@ -179,17 +179,24 @@ function OpsToday() {
         ) : (
           <ol className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
             {waiting.map((o) => (
-              <li
-                key={o.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
-              >
-                <span className="font-mono font-bold">{ltr(o.publicCode)}</span>
-                <span className="order-last text-sm text-muted sm:order-none">
-                  {o.slot ? ltr(`${time(o.slot.startsAt)} – ${time(o.slot.endsAt)}`) : t("today.noSlot")}
-                </span>
-                <span className="text-end text-sm">
-                  {t("today.route", { from: zoneName(o.pickupZoneCode), to: zoneName(o.deliveryZoneCode) })}
-                </span>
+              <li key={o.id}>
+                {/* Opens this order's actions on the orders page, to assign it (#626). */}
+                <Link
+                  href="/orders?status=booked"
+                  state={orderHandoff(o.id)}
+                  className="flex min-h-11 items-center gap-3 px-4 py-3 text-ink no-underline transition hover:bg-paper-deep focus-visible:-outline-offset-2"
+                >
+                  <span className="grid min-w-0 flex-1 items-center gap-x-4 gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                    <span className="font-mono font-bold whitespace-nowrap">{ltr(o.publicCode)}</span>
+                    <span className="text-sm text-muted">
+                      {o.slot ? ltr(`${time(o.slot.startsAt)} – ${time(o.slot.endsAt)}`) : t("today.noSlot")}
+                    </span>
+                    <span className="text-sm sm:text-end">
+                      {t("today.route", { from: zoneName(o.pickupZoneCode), to: zoneName(o.deliveryZoneCode) })}
+                    </span>
+                  </span>
+                  <ChevronIcon className="size-5 shrink-0 text-muted" />
+                </Link>
               </li>
             ))}
           </ol>
