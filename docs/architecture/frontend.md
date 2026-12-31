@@ -59,6 +59,13 @@ artifacts/web/
 - **Contrast:** `lib/ui/src/contrast.test.ts` computes the WCAG ratio of every text/background pair the components use (AA: 4.5:1 for text, 3:1 for the focus ring and brand mark). The axe scan comes with Playwright (#71).
 - Add a component only when an app needs it. `artifacts/mockup-sandbox` keeps its shadcn copy for design mockups only.
 
+### Illustrations — isometric street (#646)
+Dropi's illustrations are drawn in code as SVG, never as image or animation files. The kit is `lib/ui/src/iso/` (`@workspace/ui/iso`, plain TS, no React), the scenes are in `artifacts/web/src/app/street/`:
+- `iso.ts`: one projection, `project(x, y, z)`. Boxes (`boxFaces`) and polygons come from it, and `wallMatrix()` maps a flat drawing (sign, window, door, rider) onto a wall or the street axis, so its perspective comes for free. Pure TS, so the React-free tracking page can use it too.
+- `StreetScene.tsx` (app): the street (sign-in page).
+
+Colours are the `--color-street-*` tokens in `lib/ui/src/theme.css` (shapes only, never text). Drawings are decorative (`aria-hidden`) and use pictograms rather than words. Motion is CSS (`index.css`: `street-rise`, `street-ride`, `street-bob`), with a still version under `prefers-reduced-motion`. After sign-in, the next page grows as a circle from the tap (`shared/reveal.ts`, View Transitions API, plain navigation where unsupported).
+
 ## Translations — `lib/i18n` (#134)
 - **Catalogs:** `lib/i18n/catalogs/{fr,ar,en}.json`, flat `{ "<id>": "<ICU message>" }`. Ids are explicit and namespaced by surface (`app.*`, later `t.*`, `ops.*`, `landing.*`, `common.*`), so the landing page can reuse them.
 - **Build:** `linguiCatalogs()` (`lib/i18n/src/vite-plugin.ts`) compiles a catalog imported as `…/fr.json?lingui` into Lingui's compiled format, so no ICU parser ships. A malformed message fails the build. Each language is its own chunk (about 1.5 KB gzip), loaded when chosen.

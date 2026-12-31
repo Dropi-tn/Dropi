@@ -10,7 +10,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { Link, Redirect, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useAuth } from "../../shared/auth";
-import { useClientConfig } from "../../shared/config";
+import { useClientConfigQuery } from "../../shared/config";
 import { canOpenOpsConsole } from "../../shared/roles";
 import { useLang, useT } from "../../shared/i18n";
 import { errorMessageId } from "../messages";
@@ -74,7 +74,8 @@ function SignedIn() {
   const { signOut } = useAuth();
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
-  const config = useClientConfig(); // the address book is behind `booking` (#138)
+  const configQuery = useClientConfigQuery();
+  const config = configQuery.data; // the address book is behind `booking` (#138)
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
   const provision = useProvisionMe({
     mutation: { onSuccess: (data) => queryClient.setQueryData(getGetMeQueryKey(), data) },
@@ -97,6 +98,9 @@ function SignedIn() {
     }
   }, [reason, signOut, navigate]);
 
+  // Wait for the config too: until it is known, the setup can't be told from the home, and the
+  // home would show for a moment before the setup replaced it (#646, seen once sign-in reveals).
+  if (me.data && configQuery.isPending) return <Loading>{t("loading")}</Loading>;
   if (me.data) {
     const phone = me.data.phoneE164;
     const name = firstName(me.data.name);
