@@ -22,6 +22,7 @@ import { useRouteLabel, useSlotRange } from "./list";
 import { isFinal, nextStep, POLL_MS, statusMessage } from "./status";
 import { StatusChip } from "./StatusChip";
 import { BackLink } from "../components/BackLink";
+import { LoadError } from "../components/LoadError";
 
 /** One order and its timeline. Refreshes every 30 s while visible, until a final status. */
 export function OrderPage({ id }: { id: string }) {
@@ -60,7 +61,14 @@ export function OrderPage({ id }: { id: string }) {
       </section>
     );
   }
-  return <OrderDetail order={order.data} events={events.data?.items} eventsFailed={events.isError} back={back} />;
+  return (
+    <OrderDetail
+      order={order.data}
+      events={events.data?.items}
+      eventsError={events.isError ? { error: events.error, retry: events.refetch } : null}
+      back={back}
+    />
+  );
 }
 
 /**
@@ -94,12 +102,12 @@ function NextStepCard({ order }: { order: Order }) {
 function OrderDetail({
   order,
   events,
-  eventsFailed,
+  eventsError,
   back,
 }: {
   order: Order;
   events: OrderEvent[] | undefined;
-  eventsFailed: boolean;
+  eventsError: { error: unknown; retry: () => unknown } | null;
   back: React.ReactNode;
 }) {
   const t = useT();
@@ -160,8 +168,9 @@ function OrderDetail({
         <h2 id="timeline" className="text-lg font-bold">
           {t("orderTimeline")}
         </h2>
-        {eventsFailed ? (
-          <Alert>{t("genericError")}</Alert>
+        {/* A failed refresh keeps the timeline on screen; it polls again by itself. */}
+        {events === undefined && eventsError ? (
+          <LoadError error={eventsError.error} onRetry={eventsError.retry} />
         ) : events === undefined ? (
           <Loading>{t("loading")}</Loading>
         ) : (

@@ -667,6 +667,7 @@
   "ops.unsaved": "Modifications non enregistrées.",
   "ops.zoneInactive": "{code} (inactive)",
   "t.attempt": "Tentative de livraison {n} sur {max}",
+  "t.checked": "Vérifié à {time}",
   "t.codeBody": "L’expéditeur vous l’a envoyé. Donnez-le au coursier seulement quand vous avez le colis en main.",
   "t.codeTitle": "Votre code de livraison",
   "t.contactBody": "Appelez Dropi, pas le coursier.",

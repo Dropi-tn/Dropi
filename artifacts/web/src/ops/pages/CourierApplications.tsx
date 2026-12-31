@@ -34,7 +34,7 @@ export default function CourierApplicationsPage() {
     <div className="space-y-8">
       <PageHeader title={t("couriers.title")} intro={t("couriers.intro")} />
 
-      <div className="max-w-2xl overflow-x-auto">
+      <div className="max-w-2xl">
         <SegmentedTabs
           label={t("couriers.statusLabel")}
           value={status}
