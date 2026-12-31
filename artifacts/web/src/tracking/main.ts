@@ -25,7 +25,7 @@ import {
   tokenFromPath,
   type LoadProblem,
 } from "./logic";
-import { journeySvg } from "./journey";
+import { journeySvg } from "@workspace/ui/iso";
 import "./tracking.css";
 
 // Recipient tracking page /t/:token (#162, ADR 0023): plain DOM, no React, no Firebase

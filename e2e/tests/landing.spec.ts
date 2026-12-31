@@ -40,7 +40,8 @@ test.describe("with JavaScript", () => {
       .first()
       .evaluate((svg) => getComputedStyle(svg).transform);
     expect(arrow).toBe(lang === "ar" ? "matrix(-1, 0, 0, 1, 0, 0)" : "none");
-    await expect(page.locator('[data-i18n="routeLabel"]')).toContainText(lang === "ar" ? "←" : "→");
+    // The hero's street (#659) is drawn, and hidden from assistive tech (the frame's label says it).
+    await expect(page.locator("[data-hero-street] svg[aria-hidden=true]")).toBeAttached();
   });
 
   test("links to the privacy notice next to the waitlist form and in the footer, in the chosen language (#84)", async ({

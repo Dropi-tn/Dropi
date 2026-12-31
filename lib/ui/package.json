@@ -8,7 +8,8 @@
     "./iso": "./src/iso/index.ts",
     "./iso/react": "./src/iso/react.tsx",
     "./street.css": "./src/iso/street.css",
-    "./theme.css": "./src/theme.css"
+    "./theme.css": "./src/theme.css",
+    "./palette.css": "./src/iso/palette.css"
   },
   "scripts": {
     "test": "vitest run"
