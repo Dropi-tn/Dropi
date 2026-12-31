@@ -5,6 +5,7 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, isolate, ltr } from "@workspace/i18n";
 import { buttonClass, SegmentedTabs } from "@workspace/ui";
+import { VignetteView } from "@workspace/ui/iso/react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useLang, useOpsT } from "../../shared/i18n";
 import { EmptyState, LoadError, PageHeader, Skeleton } from "../components/primitives";
@@ -53,7 +54,9 @@ export default function CourierApplicationsPage() {
         ) : list.isError ? (
           <LoadError query={list} />
         ) : items.length === 0 ? (
-          <EmptyState>{t(status === "submitted" ? "couriers.emptyQueue" : "couriers.empty")}</EmptyState>
+          <EmptyState scene={status === "submitted" ? <VignetteView name="allClear" className="h-16 w-auto" /> : undefined}>
+            {t(status === "submitted" ? "couriers.emptyQueue" : "couriers.empty")}
+          </EmptyState>
         ) : (
           <div className={TABLE_BOX}>
             <table className="w-full min-w-[46rem] text-sm">

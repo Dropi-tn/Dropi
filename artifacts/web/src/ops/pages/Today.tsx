@@ -18,6 +18,7 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
 import { buttonClass, ChevronIcon, cx, Label, Loading } from "@workspace/ui";
+import { VignetteView } from "@workspace/ui/iso/react";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
@@ -176,7 +177,7 @@ function OpsToday() {
         ) : orders.isError && !orders.data ? (
           <LoadError query={orders} message={t("today.waitingError")} />
         ) : waiting.length === 0 ? (
-          <EmptyState>{t("today.waitingEmpty")}</EmptyState>
+          <EmptyState scene={<VignetteView name="allClear" className="h-16 w-auto" />}>{t("today.waitingEmpty")}</EmptyState>
         ) : (
           <ol className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
             {waiting.map((o) => (

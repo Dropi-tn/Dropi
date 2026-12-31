@@ -5,7 +5,7 @@ import { c, sh, type Shape } from "./shapes";
 // street's palette. Plain shape data (React via ShapeView, DOM via toSvg); never text. The pieces
 // marked `scene-drop` fall into place once on arrival (street.css), still under reduced motion.
 
-export type Vignette = "parcels" | "houses" | "home" | "emptyPallet" | "roadblock";
+export type Vignette = "parcels" | "houses" | "home" | "emptyPallet" | "roadblock" | "depot" | "allClear";
 
 type Faces = { top: string; front: string; side: string };
 const STROKE = { stroke: c("green-dark"), "stroke-width": 0.8, "stroke-linejoin": "round" };
@@ -106,7 +106,7 @@ const ground = (x: number, y: number, w: number, d: number, fill = c("street-san
 
 type Built = { shape: Shape; corners: [number, number, number][] };
 
-const SCENES: Record<Vignette, () => Built> = {
+const APP_SCENES: Record<Exclude<Vignette, "depot" | "allClear">, () => Built> = {
   // My orders: parcels stacked on a pallet.
   parcels: () => ({
     shape: sh(
@@ -250,6 +250,93 @@ const SCENES: Record<Vignette, () => Built> = {
     };
   },
 };
+
+const OPS_SCENES: Record<"depot" | "allClear", () => Built> = {
+  // The console's wall (signed out, not staff): the Dropi depot, roller door down.
+  depot: () => {
+    const slats = Array.from({ length: 6 }, (_, i) =>
+      sh("rect", { x: 0, y: i * 7, width: 46, height: 5, fill: c("street-wall-shade") }),
+    );
+    return {
+      shape: sh(
+        "g",
+        {},
+        ground(-0.3, -0.3, 4.2, 2.9),
+        box(
+          { x: 0, y: 0, w: 3.4, d: 1.8, h: 1.9 },
+          { top: c("street-asphalt"), front: c("street-sand"), side: c("street-sand-deep") },
+        ),
+        sh(
+          "g",
+          { transform: wallMatrix([0.6, 1.8, 1.55], "x") },
+          sh("rect", { x: -2, y: -2, width: 50, height: 41, fill: c("street-asphalt-deep") }),
+          ...slats,
+        ),
+        sh(
+          "g",
+          { transform: wallMatrix([2.55, 1.8, 1.75], "x") },
+          sh("rect", { x: 0, y: 0, width: 14, height: 14, rx: 3, fill: c("green") }),
+          sh("path", { d: "M3 6l4-2.5 4 2.5v4l-4 2.5-4-2.5z", fill: "none", stroke: c("lime"), "stroke-width": 1.4 }),
+        ),
+      ),
+      corners: [
+        [-0.3, -0.3, 0],
+        [3.9, -0.3, 0],
+        [3.9, 2.6, 0],
+        [-0.3, 2.6, 0],
+        [0, 0, 2.2],
+      ],
+    };
+  },
+  // Nothing waiting: an open road with a green check on a post.
+  allClear: () => {
+    const [px, py] = project(2.6, 0.6, 1.6);
+    return {
+      shape: sh(
+        "g",
+        {},
+        sh("polygon", { points: points([0, 0.8, 0], [4.4, 0.8, 0], [4.4, 2.4, 0], [0, 2.4, 0]), fill: c("street-asphalt") }),
+        sh("polyline", {
+          points: points([0.2, 1.6, 0], [4.2, 1.6, 0]),
+          stroke: c("paper"),
+          "stroke-width": 1.5,
+          "stroke-dasharray": "6 6",
+          opacity: 0.7,
+        }),
+        box(
+          { x: 2.55, y: 0.55, w: 0.1, d: 0.1, h: 1.6 },
+          { top: c("paper"), front: c("street-wall-shade"), side: c("street-wall-shade") },
+        ),
+        sh(
+          "g",
+          {
+            class: "scene-drop",
+            style: "animation-delay: 200ms",
+            transform: `translate(${px.toFixed(2)} ${(py - 8).toFixed(2)})`,
+          },
+          sh("circle", { r: 11, fill: c("green"), stroke: c("green-dark"), "stroke-width": 0.8 }),
+          sh("path", {
+            d: "M-5 0l3.5 3.5L5.5-4",
+            fill: "none",
+            stroke: c("lime"),
+            "stroke-width": 2.4,
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+          }),
+        ),
+      ),
+      corners: [
+        [0, 0.8, 0],
+        [4.4, 0.8, 0],
+        [4.4, 2.4, 0],
+        [0, 2.4, 0],
+        [2.6, 0.6, 2.6],
+      ],
+    };
+  },
+};
+
+const SCENES: Record<Vignette, () => Built> = { ...APP_SCENES, ...OPS_SCENES };
 
 /** The vignette as an `<svg>` shape (hidden from assistive tech; size it with a class). */
 export function vignette(name: Vignette, className = ""): Shape {

@@ -1,6 +1,7 @@
 import { getGetAnomalyReportQueryKey, useGetAnomalyReport, type Anomaly, type AnomalyType } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
 import { buttonClass, Label } from "@workspace/ui";
+import { VignetteView } from "@workspace/ui/iso/react";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useLang, useOpsT } from "../../shared/i18n";
@@ -120,7 +121,7 @@ export default function AnomaliesPage() {
       ) : report.isError ? (
         <LoadError query={report} />
       ) : groups.length === 0 ? (
-        <EmptyState>{t("anomalies.empty")}</EmptyState>
+        <EmptyState scene={<VignetteView name="allClear" className="h-16 w-auto" />}>{t("anomalies.empty")}</EmptyState>
       ) : (
         groups.map(({ type, items }) => (
           <section key={type} aria-labelledby={`anomaly-${type}`} className="space-y-3">

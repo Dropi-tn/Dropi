@@ -144,10 +144,14 @@ export function LoadError({
   );
 }
 
-/** Nothing to show, in plain words, with an optional next step. */
-export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
+/**
+ * Nothing to show, in plain words, with an optional next step. `scene`: a small drawing above the text
+ * (#658); pass `allClear` only where empty is good news (a queue with nothing left to do).
+ */
+export function EmptyState({ children, action, scene }: { children: ReactNode; action?: ReactNode; scene?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-white/60 p-6 text-center text-muted">
+    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line bg-white/60 p-6 text-center text-muted">
+      {scene}
       <p>{children}</p>
       {action && <div className="mt-3">{action}</div>}
     </div>
