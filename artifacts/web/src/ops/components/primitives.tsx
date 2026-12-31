@@ -1,7 +1,8 @@
-import { buttonClass, cx } from "@workspace/ui";
+import { Alert, buttonClass, cx } from "@workspace/ui";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { useOpsT } from "../../shared/i18n";
+import { errorText } from "../errors";
 import { AlertIcon, ForwardIcon } from "./icons";
 
 // Small building blocks of the console's pages (tiles, sections, loading and empty
@@ -113,6 +114,30 @@ export function TileError({ label, message, onRetry }: { label: string; message?
         {message ?? t("today.tileError")}
       </span>
       <button type="button" onClick={onRetry} className={buttonClass("link", "mt-auto min-h-11 self-start text-sm")}>
+        {t("retry")}
+      </button>
+    </div>
+  );
+}
+
+/** A page or a section that could not load: says why and offers to try again, without losing the rest of the page (#670). */
+export function LoadError({
+  query,
+  message,
+}: {
+  query: { error: unknown; isFetching: boolean; refetch: () => unknown };
+  message?: string;
+}) {
+  const t = useOpsT();
+  return (
+    <div className="space-y-2">
+      <Alert>{message ?? errorText(t, query.error)}</Alert>
+      <button
+        type="button"
+        aria-busy={query.isFetching}
+        onClick={() => void query.refetch()}
+        className={buttonClass("link", "min-h-11 aria-busy:opacity-60")}
+      >
         {t("retry")}
       </button>
     </div>

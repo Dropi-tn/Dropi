@@ -11,7 +11,7 @@ import { isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, Dialog, Label } from "@workspace/ui";
 import { useState } from "react";
 import { useOpsT } from "../../shared/i18n";
-import { EmptyState, PageHeader, Skeleton } from "../components/primitives";
+import { EmptyState, LoadError, PageHeader, Skeleton } from "../components/primitives";
 import { CouriersTabs } from "../couriers/CouriersTabs";
 import { DEACTIVATION_REASONS } from "../couriers/logic";
 import { errorText } from "../errors";
@@ -69,7 +69,7 @@ export default function ActiveCouriersPage() {
           <Skeleton className="h-14" />
         </div>
       ) : couriers.isError ? (
-        <Alert>{errorText(t, couriers.error)}</Alert>
+        <LoadError query={couriers} />
       ) : items.length === 0 ? (
         <EmptyState>{t("couriers.activeEmpty")}</EmptyState>
       ) : (

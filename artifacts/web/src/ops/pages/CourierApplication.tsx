@@ -17,7 +17,7 @@ import { Link, useParams } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useOpsT, type OpsMessageId } from "../../shared/i18n";
 import { BackIcon } from "../components/icons";
-import { Section, Skeleton } from "../components/primitives";
+import { LoadError, Section, Skeleton } from "../components/primitives";
 import { currentDocuments, missingDocuments, REJECTION_REASONS, REQUIRED_DOCUMENTS } from "../couriers/logic";
 import { errorText } from "../errors";
 
@@ -65,7 +65,7 @@ export default function CourierApplicationPage() {
     return (
       <div className="space-y-4">
         {back}
-        <Alert>{errorText(t, application.error)}</Alert>
+        <LoadError query={application} />
       </div>
     );
 
@@ -268,7 +268,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 /** One document's image, fetched with the staff session and shown from an in-memory URL. */
 function DocumentImage({ applicationId, doc, alt }: { applicationId: string; doc: CourierDocument; alt: string }) {
-  const t = useOpsT();
   const image = useGetOpsCourierDocument(applicationId, doc.id, {
     // Each view is audited and rate-limited (120 an hour): fetch once, never refetch on focus.
     query: {
@@ -295,7 +294,7 @@ function DocumentImage({ applicationId, doc, alt }: { applicationId: string; doc
     };
   }, [image.data]);
 
-  if (image.isError) return <Alert>{errorText(t, image.error)}</Alert>;
+  if (image.isError) return <LoadError query={image} />;
   if (!url) return <Skeleton className="aspect-[3/2]" />;
   return <img src={url} alt={alt} className="max-h-96 w-full rounded-lg object-contain" />;
 }

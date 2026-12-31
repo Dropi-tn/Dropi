@@ -18,7 +18,7 @@ import { CashDialog, type CashAction } from "../cash/CashDialog";
 import { CloseSection } from "../cash/CloseSection";
 import { PickupFeeDialog, type PickupFeeAction } from "../cash/PickupFeeDialog";
 import { cashState, pickupFeeState, type CashState } from "../cash/logic";
-import { errorText } from "../errors";
+import { LoadError } from "../components/primitives";
 import { tunisToday } from "../orders/logic";
 
 // Cash page (#449): the pilot's cash path in the console (runbook pilot-ops §5–6, API
@@ -99,7 +99,7 @@ export default function CashPage() {
         {orders.isPending ? (
           <Loading>{t("loading")}</Loading>
         ) : orders.isError ? (
-          <Alert>{errorText(t, orders.error)}</Alert>
+          <LoadError query={orders} />
         ) : items.length === 0 ? (
           <p className="text-muted">{t("cash.none")}</p>
         ) : (
@@ -220,7 +220,7 @@ export default function CashPage() {
         {report.isPending ? (
           <Loading>{t("loading")}</Loading>
         ) : report.isError ? (
-          <Alert>{errorText(t, report.error)}</Alert>
+          <LoadError query={report} />
         ) : (
           <>
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

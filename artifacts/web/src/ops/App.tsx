@@ -9,6 +9,7 @@ import { LangProvider, useOpsT } from "../shared/i18n";
 import { currentPage, withNext } from "../shared/return-to";
 import { canOpenOpsConsole } from "../shared/roles";
 import { ConsoleLayout } from "./components/ConsoleLayout";
+import { LoadError } from "./components/primitives";
 import { StaffMfa } from "./StaffMfa";
 
 // Ops console, served at /ops/* (Hosting rewrite /ops/** -> /ops/index.html, ADR 0013).
@@ -85,16 +86,7 @@ function StaffOnly({ children }: { children: ReactNode }) {
   if (!user) return <SignedOut signInHref={withNext("/app/sign-in", currentPage())} />;
   // Signed in but no Dropi account yet: the customer app's home creates it, so no way straight back.
   if (apiReason(me.error) === "not_provisioned") return <SignedOut signInHref="/app/sign-in" />;
-  if (me.isError) {
-    return (
-      <section className="space-y-4">
-        <Alert>{t("errorGeneric")}</Alert>
-        <button type="button" onClick={() => void me.refetch()} className={buttonClass("link")}>
-          {t("retry")}
-        </button>
-      </section>
-    );
-  }
+  if (me.isError) return <LoadError query={me} message={t("errorGeneric")} />;
   if (!me.data) return <OpsLoading />;
   if (!canOpenOpsConsole(me.data)) return <NotStaff />;
   // Staff MFA (#104): the API refuses ops routes until this session has a second factor.
