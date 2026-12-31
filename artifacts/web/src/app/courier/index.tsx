@@ -46,7 +46,10 @@ export default function CourierRoute() {
     <section className="space-y-6">
       <BackLink href="/account">{t("courier.back")}</BackLink>
       <PageTitle>{t("courier.title")}</PageTitle>
-      {config.data?.courierApplications ? (
+      {!config.data ? (
+        // Not "closed": the settings did not load, so nobody knows (#672).
+        <LoadError error={config.error} onRetry={config.refetch} />
+      ) : config.data.courierApplications ? (
         <CourierPage phoneE164={user.phoneNumber} />
       ) : (
         <Alert tone="status">{t("courier.closed")}</Alert>
@@ -101,6 +104,8 @@ function ApplyForm({ phoneE164, onApplied }: { phoneE164: string; onApplied: () 
     event.preventDefault();
     if (!nameOk || !phoneOk || !vehicle) {
       setShowErrors(true);
+      // The first wrong field, which may be above the screen on a phone (#672).
+      document.getElementById(`${id}-${!nameOk ? "name" : !phoneOk ? "phone" : `vehicle-${VEHICLES[0]}`}`)?.focus();
       return;
     }
     apply.mutate();
@@ -172,7 +177,14 @@ function ApplyForm({ phoneE164, onApplied }: { phoneE164: string; onApplied: () 
                 key={v}
                 className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line px-4 has-[:checked]:border-green has-[:checked]:bg-lime"
               >
-                <input type="radio" name={`${id}-vehicle`} value={v} checked={vehicle === v} onChange={() => setVehicle(v)} />
+                <input
+                  id={`${id}-vehicle-${v}`}
+                  type="radio"
+                  name={`${id}-vehicle`}
+                  value={v}
+                  checked={vehicle === v}
+                  onChange={() => setVehicle(v)}
+                />
                 {t(`courier.vehicles.${v}`)}
               </label>
             ))}
@@ -308,7 +320,14 @@ function DocumentCard({ type, state }: { type: CourierDocumentType; state: Docum
       <p className={cx("text-sm font-bold", DOCUMENT_TONE[state])}>{t(`courier.documentState.${state}`)}</p>
       {state === "rejected" && <p className="text-sm">{t("courier.documentRejectedHint")}</p>}
       {/* A real file input in a label: the phone offers its camera or its photos. */}
-      <label className={cx(buttonClass(state === "missing" ? "primary" : "secondary"), busy && "pointer-events-none opacity-60")}>
+      <label
+        className={cx(
+          buttonClass(state === "missing" ? "primary" : "secondary"),
+          // The input is visually hidden, so its focus outline is drawn here (#672).
+          "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3 has-[:focus-visible]:outline-coral",
+          busy && "pointer-events-none opacity-60",
+        )}
+      >
         <input
           type="file"
           accept="image/*"
