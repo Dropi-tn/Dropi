@@ -16,9 +16,9 @@ import {
 import * as Application from "expo-application";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Linking } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { apiBaseUrl, clientHeader } from "./client";
+import { apiBaseUrl, applyUrl, clientHeader } from "./client";
 import { setUpFirebase } from "./firebase";
 import { LangProvider, useLang } from "./i18n";
 import { clearJobs, loadJobs, saveJobs } from "./jobs/cache";
@@ -33,7 +33,8 @@ import { colors } from "./theme";
 import { Body, Button, Centered, Title } from "./ui";
 
 // Courier app shell (#173, ADR 0014). Base URL, client header and Firebase are set once.
-setBaseUrl(apiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL, { allowHttp: __DEV__ }));
+const BASE_URL = apiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL, { allowHttp: __DEV__ });
+setBaseUrl(BASE_URL);
 setClientHeader(clientHeader(Application.nativeApplicationVersion, Application.nativeBuildVersion));
 setUpFirebase({
   authEmulator: __DEV__ ? process.env.EXPO_PUBLIC_AUTH_EMULATOR : undefined,
@@ -178,6 +179,10 @@ function Root() {
       <Title>{i18n._(title)}</Title>
       {body ? <Body>{i18n._(body)}</Body> : null}
       {state.kind === "error" ? <Button label={i18n._("courier.retry")} busy={refreshing} onPress={refresh} /> : null}
+      {/* Not a courier yet: applying happens on the web app, with the same phone number (#612). */}
+      {state.kind === "notCourier" ? (
+        <Button label={i18n._("courier.notCourier.apply")} onPress={() => void Linking.openURL(applyUrl(BASE_URL))} />
+      ) : null}
       <Button variant="secondary" label={i18n._("courier.signOut")} onPress={leave} />
     </Centered>
   );
