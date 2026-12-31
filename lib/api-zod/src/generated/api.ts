@@ -1180,6 +1180,7 @@ export const ConfirmCashCloseResponse = zod.object({
  * @summary All orders for the ops console, filtered, with masked contacts (#156)
  */
 export const listOpsOrdersQueryZoneRegExp = new RegExp('^[A-Za-z0-9_-]{1,40}$');
+export const listOpsOrdersQueryCodeRegExp = new RegExp('^[A-Za-z0-9-]{6,20}$');
 export const listOpsOrdersQueryDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 export const listOpsOrdersQueryLimitDefault = 20;
 export const listOpsOrdersQueryLimitMin = 1;
@@ -1191,6 +1192,7 @@ export const ListOpsOrdersQueryParams = zod.object({
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']).optional(),
   "zone": zod.coerce.string().regex(listOpsOrdersQueryZoneRegExp).optional().describe('A zone code; matches orders picked up or delivered in that zone.'),
   "payer": zod.enum(['sender', 'recipient']).optional().describe('Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).'),
+  "code": zod.coerce.string().regex(listOpsOrdersQueryCodeRegExp).optional().describe('The order with this public code (exact, in any letter case), at most one.'),
   "date": zod.coerce.string().regex(listOpsOrdersQueryDateRegExp).optional().describe('A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).'),
   "updatedSince": zod.date().optional().describe('Only orders changed at or after this time (the `asOf` of a previous list).'),
   "limit": zod.coerce.number().int().min(listOpsOrdersQueryLimitMin).max(listOpsOrdersQueryLimitMax).default(listOpsOrdersQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),

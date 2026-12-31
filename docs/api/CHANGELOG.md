@@ -16,6 +16,9 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-31
+- **Added:** `GET /api/v1/ops/orders` takes `code` (#636): the order with this public code, exact, in any letter case. It combines with the other filters.
+
 ## 2026-12-30
 - **Added:** `GET /api/v1/ops/shops` (ops/admin, #605): every shop by name, with `active` and `owedMillimes`, what Dropi owes the shop now from its ledger account (the amount a payout is checked against). Inactive shops are listed too. Unpaginated, like `GET /api/v1/ops/couriers`. No contact data.
 - **Added:** `CourierJob.weightBracket`, the weight bracket the sender booked (#540), next to `size`, so the courier can check the parcel at pickup (runbook §3a). Always present; an app that doesn't read it is unaffected.

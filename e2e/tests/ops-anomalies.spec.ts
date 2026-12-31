@@ -63,6 +63,8 @@ test("anomalies: the last 7 days by kind with their rules, a wrong period refuse
   const shortfall = page.getByRole("region", { name: new RegExp(m("type.cash_shortfall")) });
   await expect(shortfall.getByRole("row").nth(1)).toContainText("DRP-7K2M9Q");
   await expect(shortfall.getByRole("row").nth(1)).toContainText("Sami T.");
+  // The order is one click away (#636).
+  await expect(shortfall.getByRole("link", { name: "DRP-7K2M9Q" })).toHaveAttribute("href", "/ops/orders?code=DRP-7K2M9Q");
   await expect(page.getByText(m("rule.repeated_failed_attempts", { attempts: 3 }))).toBeVisible();
   await expect(page.getByText(m("rule.courier_failure_rate", { courierAttempts: 5, percent: 30 }))).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

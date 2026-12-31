@@ -99,6 +99,7 @@ test("my orders: list, timeline, polling only while visible", async ({ page, lan
   const active = page.getByRole("list", { name: m("dashboard.activeTitle") });
   await expect(active.getByRole("listitem")).toHaveCount(1);
   await expect(active.getByRole("listitem").filter({ hasText: "DRP-7K2M9Q" })).toContainText(m("orderStatusInTransit"));
+  await expect(active.getByRole("listitem")).toContainText("Amira"); // who it is for (#620)
 
   // Fake clock from here: a reload runs the app under it.
   await page.clock.install();
@@ -159,6 +160,29 @@ test("my orders: list, timeline, polling only while visible", async ({ page, lan
   // Someone else's (or no) order: the same "not found".
   await page.goto("/app/orders/cccccccc-cccc-4ccc-8ccc-cccccccccccc");
   await expect(page.getByRole("alert")).toHaveText(m("orderNotFound"));
+});
+
+test("order cards name their recipient, and a long name wraps on a 320 px phone (#620)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  const long = "Mohamed-Abderrahmane-Ben-Abdelkader-Trabelsi-Bouzguenda";
+  await stubOrders(page);
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) =>
+    route.fulfill({ json: { items: [MOVING, { ...DONE, delivery: snapshot("Sousse", long) }], nextCursor: null } }),
+  );
+  await signIn(page, lang);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/app/orders");
+  const cards = page.getByRole("list", { name: m("orders") }).getByRole("listitem");
+  const nameOf = (name: string) => m("orderRecipient").replace("{name}", `\u2068${name}\u2069`);
+  await expect(cards.filter({ hasText: "DRP-7K2M9Q" }).getByText(nameOf("Amira"), { exact: true })).toBeVisible();
+  const wrapped = cards.filter({ hasText: "DRP-3XW8PL" }).getByText(nameOf(long), { exact: true });
+  await expect(wrapped).toBeVisible();
+  expect(await wrapped.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test("tell the recipient: link and code by WhatsApp, none for a finished order (ADR 0024)", async ({
