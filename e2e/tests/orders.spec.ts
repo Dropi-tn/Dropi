@@ -227,3 +227,59 @@ test("tell the recipient: link and code by WhatsApp, none for a finished order (
   await expect(page.getByText("DRP-3XW8PL")).toBeVisible();
   await expect(page.getByRole("region", { name: m("share.title") })).toHaveCount(0);
 });
+
+test("orders: a message that can't be prepared or copied, or a next page that fails, says so (#673)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await stubOrders(page);
+  let down = true;
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) => {
+    if (!new URL(route.request().url()).searchParams.has("cursor"))
+      return route.fulfill({ json: { items: [MOVING], nextCursor: "page-2" } });
+    if (down) return route.fulfill({ status: 503, json: { code: "unavailable", message: "x" } });
+    return route.fulfill({ json: { items: [DONE], nextCursor: null } });
+  });
+  await page.route(/\/api\/v1\/orders\/[^/?]+\/share$/, (route) =>
+    down
+      ? route.abort("internetdisconnected")
+      : route.fulfill({ json: { trackingToken: "tok_e2e-123", deliveryCode: "482915" } }),
+  );
+  await signIn(page, lang);
+
+  await page.goto("/app/orders");
+  const cards = page.getByRole("list", { name: m("orders") }).getByRole("listitem");
+  const more = page.getByRole("button", { name: m("loadMore") });
+  await more.click();
+  await expect(page.getByRole("alert")).toHaveText(m("genericError"));
+  await expect(cards).toHaveCount(1);
+  down = false;
+  await more.click();
+  await expect(cards).toHaveCount(2);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  down = true;
+  await page.goto(`/app/orders/${MOVING.id}`);
+  const panel = page.getByRole("region", { name: m("share.title") });
+  await panel.getByRole("button", { name: m("share.create") }).click();
+  await expect(panel.getByRole("alert")).toHaveText(m("network"));
+  down = false;
+  await panel.getByRole("button", { name: m("share.create") }).click();
+  await expect(panel.getByTestId("share-message")).toContainText("482915");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+
+  // The browser refuses the clipboard, then accepts it.
+  await page.evaluate(() => {
+    let calls = 0;
+    const writeText = () => (calls++ === 0 ? Promise.reject(new DOMException("no", "NotAllowedError")) : Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  });
+  await panel.getByRole("button", { name: m("share.copy") }).click();
+  await expect(panel.getByRole("alert")).toHaveText(m("share.copyFailed"));
+  await expect(panel.getByText(m("share.copied"))).toHaveCount(0);
+  await panel.getByRole("button", { name: m("share.copy") }).click();
+  await expect(panel.getByText(m("share.copied"))).toBeVisible();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+});
