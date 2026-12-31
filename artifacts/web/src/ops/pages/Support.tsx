@@ -15,6 +15,7 @@ import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { apiReason } from "../../shared/api";
 import { useLang, useOpsT, type OpsMessageId } from "../../shared/i18n";
+import { LoadError } from "../components/primitives";
 import { errorText } from "../errors";
 import { OrderStatusBadge, STATUS_LABEL } from "../orders/StatusBadge";
 import { RevealContactDialog } from "../support/RevealContactDialog";
@@ -254,7 +255,7 @@ function Timeline({ orderId }: { orderId: string }) {
       {events.isPending ? (
         <Loading>{t("loading")}</Loading>
       ) : events.isError ? (
-        <Alert>{errorText(t, events.error)}</Alert>
+        <LoadError query={events} />
       ) : events.data.items.length === 0 ? (
         <p className="text-muted">{t("support.noEvents")}</p>
       ) : (
@@ -311,7 +312,7 @@ function Notes({ orderId }: { orderId: string }) {
       {notes.isPending ? (
         <Loading>{t("loading")}</Loading>
       ) : notes.isError ? (
-        <Alert>{errorText(t, notes.error)}</Alert>
+        <LoadError query={notes} />
       ) : notes.data.items.length === 0 ? (
         <p className="text-muted">{t("support.noNotes")}</p>
       ) : (

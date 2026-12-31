@@ -1,12 +1,11 @@
 import { getGetAnomalyReportQueryKey, useGetAnomalyReport, type Anomaly, type AnomalyType } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
-import { Alert, buttonClass, Label } from "@workspace/ui";
+import { buttonClass, Label } from "@workspace/ui";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useLang, useOpsT } from "../../shared/i18n";
 import { groupByType, MAX_PERIOD_DAYS, periodError, periodFromSearch, type Period } from "../anomalies/logic";
-import { EmptyState, PageHeader, Skeleton } from "../components/primitives";
-import { errorText } from "../errors";
+import { EmptyState, LoadError, PageHeader, Skeleton } from "../components/primitives";
 import { orderByCodePath, tunisToday } from "../orders/logic";
 
 // /ops/anomalies (#597): the courier and cash anomalies of a period (API #397, #108/#402).
@@ -119,7 +118,7 @@ export default function AnomaliesPage() {
           <Skeleton className="h-14" />
         </div>
       ) : report.isError ? (
-        <Alert>{errorText(t, report.error)}</Alert>
+        <LoadError query={report} />
       ) : groups.length === 0 ? (
         <EmptyState>{t("anomalies.empty")}</EmptyState>
       ) : (

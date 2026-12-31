@@ -17,7 +17,7 @@ import {
   type OpsSlotList,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
-import { Alert, buttonClass, ChevronIcon, cx, Label, Loading } from "@workspace/ui";
+import { buttonClass, ChevronIcon, cx, Label, Loading } from "@workspace/ui";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { apiReason } from "../../shared/api";
@@ -26,6 +26,7 @@ import { consoleAreas } from "../../shared/roles";
 import { SearchIcon, ShieldIcon } from "../components/icons";
 import {
   EmptyState,
+  LoadError,
   PageHeader,
   Section,
   SectionLink,
@@ -173,7 +174,7 @@ function OpsToday() {
             ))}
           </div>
         ) : orders.isError && !orders.data ? (
-          <Alert>{t("today.waitingError")}</Alert>
+          <LoadError query={orders} message={t("today.waitingError")} />
         ) : waiting.length === 0 ? (
           <EmptyState>{t("today.waitingEmpty")}</EmptyState>
         ) : (

@@ -16,7 +16,7 @@ import { Link, useLocation, useParams, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useOpsT } from "../../shared/i18n";
 import { BackIcon } from "../components/icons";
-import { EmptyState, Skeleton } from "../components/primitives";
+import { EmptyState, LoadError, Skeleton } from "../components/primitives";
 import { errorText } from "../errors";
 import { tunisToday } from "../orders/logic";
 import {
@@ -89,7 +89,7 @@ export default function ShopPage() {
     </Link>
   );
   if (shops.isPending) return <Loading>{t("loading")}</Loading>;
-  if (shops.isError) return <Alert>{errorText(t, shops.error)}</Alert>;
+  if (shops.isError) return <LoadError query={shops} />;
   if (!shop)
     return (
       <div className="space-y-4">
@@ -177,7 +177,7 @@ export default function ShopPage() {
         {urlError ? null : statement.isPending ? (
           <Skeleton className="h-40" />
         ) : statement.isError ? (
-          <Alert>{errorText(t, statement.error)}</Alert>
+          <LoadError query={statement} />
         ) : s ? (
           <>
             <dl className="grid gap-3 sm:grid-cols-4">

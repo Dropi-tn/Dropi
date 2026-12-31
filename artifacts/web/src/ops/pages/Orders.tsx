@@ -15,7 +15,7 @@ import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useLang, useOpsT } from "../../shared/i18n";
-import { errorText } from "../errors";
+import { LoadError } from "../components/primitives";
 import { OrderActionsDialog } from "../orders/OrderActionsDialog";
 import { OrderStatusBadge, STATUS_LABEL } from "../orders/StatusBadge";
 import {
@@ -274,12 +274,7 @@ export default function OrdersPage() {
       {first.isPending ? (
         <Loading>{t("loading")}</Loading>
       ) : first.isError ? (
-        <section className="space-y-3">
-          <Alert>{errorText(t, first.error)}</Alert>
-          <button type="button" onClick={() => void first.refetch()} className={buttonClass("link")}>
-            {t("retry")}
-          </button>
-        </section>
+        <LoadError query={first} />
       ) : rows.length === 0 ? (
         <p className="text-muted">{code ? t("orders.codeNotFound", { code: ltr(code) }) : t("orders.empty")}</p>
       ) : (

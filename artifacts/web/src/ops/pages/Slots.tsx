@@ -17,6 +17,7 @@ import { useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useLang, useOpsT } from "../../shared/i18n";
+import { LoadError } from "../components/primitives";
 import { errorText } from "../errors";
 import { tunisToday } from "../orders/logic";
 
@@ -121,12 +122,7 @@ export default function SlotsPage() {
       {slots.isPending ? (
         <Loading>{t("loading")}</Loading>
       ) : slots.isError ? (
-        <div className="space-y-2">
-          <Alert>{errorText(t, slots.error)}</Alert>
-          <button type="button" onClick={() => void slots.refetch()} className={buttonClass("link")}>
-            {t("retry")}
-          </button>
-        </div>
+        <LoadError query={slots} />
       ) : items.length === 0 ? (
         <p className="text-muted">{t("slots.none")}</p>
       ) : (

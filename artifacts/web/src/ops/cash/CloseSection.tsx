@@ -12,6 +12,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { createKeyRing } from "../../app/book/logic";
 import { apiReason } from "../../shared/api";
 import { useLang, useOpsT, type OpsMessageId } from "../../shared/i18n";
+import { LoadError } from "../components/primitives";
 import { errorText } from "../errors";
 import { formatTnd } from "../grid";
 import { closeState, parseCollected, type CloseState } from "./logic";
@@ -52,7 +53,7 @@ export function CloseSection({ date }: { date: string }) {
       {closes.isPending ? (
         <Loading>{t("loading")}</Loading>
       ) : closes.isError ? (
-        <Alert>{errorText(t, closes.error)}</Alert>
+        <LoadError query={closes} />
       ) : items.length === 0 ? (
         <p className="text-muted">{t("cash.close.none")}</p>
       ) : (

@@ -4,13 +4,12 @@ import {
   type CourierApplicationStatus,
 } from "@workspace/api-client-react";
 import { formatDateTime, isolate, ltr } from "@workspace/i18n";
-import { Alert, buttonClass, SegmentedTabs } from "@workspace/ui";
+import { buttonClass, SegmentedTabs } from "@workspace/ui";
 import { Link, useLocation, useSearch } from "wouter";
 import { useLang, useOpsT } from "../../shared/i18n";
-import { EmptyState, PageHeader, Skeleton } from "../components/primitives";
+import { EmptyState, LoadError, PageHeader, Skeleton } from "../components/primitives";
 import { CouriersTabs } from "../couriers/CouriersTabs";
 import { APPLICATION_STATUSES, REQUIRED_DOCUMENTS, statusFromSearch } from "../couriers/logic";
-import { errorText } from "../errors";
 
 // /ops/couriers (#176, ADR 0019): the queue of courier applications, oldest first, with the
 // applicant masked (#104). Opening one shows the full details and documents (audited).
@@ -52,7 +51,7 @@ export default function CourierApplicationsPage() {
             <Skeleton className="h-14" />
           </div>
         ) : list.isError ? (
-          <Alert>{errorText(t, list.error)}</Alert>
+          <LoadError query={list} />
         ) : items.length === 0 ? (
           <EmptyState>{t(status === "submitted" ? "couriers.emptyQueue" : "couriers.empty")}</EmptyState>
         ) : (

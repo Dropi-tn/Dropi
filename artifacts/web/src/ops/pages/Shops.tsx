@@ -1,10 +1,9 @@
 import { getListOpsShopsQueryKey, useListOpsShops } from "@workspace/api-client-react";
 import { formatMillimes, ltr } from "@workspace/i18n";
-import { Alert, buttonClass } from "@workspace/ui";
+import { buttonClass } from "@workspace/ui";
 import { Link } from "wouter";
 import { useLang, useOpsT } from "../../shared/i18n";
-import { EmptyState, PageHeader, Skeleton } from "../components/primitives";
-import { errorText } from "../errors";
+import { EmptyState, LoadError, PageHeader, Skeleton } from "../components/primitives";
 import { byOwed } from "../shops/logic";
 
 // /ops/shops (#605): the shops and what Dropi owes each now (cash collected on delivery,
@@ -31,7 +30,7 @@ export default function ShopsPage() {
           <Skeleton className="h-14" />
         </div>
       ) : shops.isError ? (
-        <Alert>{errorText(t, shops.error)}</Alert>
+        <LoadError query={shops} />
       ) : items.length === 0 ? (
         <EmptyState>{t("shops.empty")}</EmptyState>
       ) : (
