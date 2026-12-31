@@ -128,7 +128,7 @@ function Shell({ children }: { children: ReactNode }) {
       <a href="#main" className="absolute -top-16 start-3 z-50 bg-lime px-4 py-3 focus:top-3">
         {t("skip")}
       </a>
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper/95 px-5 backdrop-blur">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-paper/95 px-5 lg:gap-4 backdrop-blur">
         {/* The app's home, not the landing page (#653). */}
         <Link
           href="/"
@@ -144,7 +144,7 @@ function Shell({ children }: { children: ReactNode }) {
           dropi
         </Link>
         {showNav && (
-          // Tighter below `lg`: the longest labels (French) must fit an upright tablet (#689).
+          // Below `lg` (an upright tablet), labels only, no icons: the French ones must fit (#689).
           <nav aria-label={t("nav.label")} className="hidden items-center gap-1 md:flex lg:ms-4">
             {NAV.map(({ href, label, Icon, active }) => (
               <Link
@@ -153,7 +153,7 @@ function Shell({ children }: { children: ReactNode }) {
                 aria-current={active(path) ? "page" : undefined}
                 className="inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-bold text-muted no-underline lg:px-3 transition hover:text-ink aria-[current=page]:bg-paper-deep aria-[current=page]:text-green"
               >
-                <Icon className="size-5" />
+                <Icon className="hidden size-5 lg:block" />
                 {t(label)}
               </Link>
             ))}
