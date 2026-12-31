@@ -4,6 +4,7 @@ import { useAuth } from "../shared/auth";
 import { useClientConfigQuery } from "../shared/config";
 import { useT } from "../shared/i18n";
 import { Loading } from "@workspace/ui";
+import { SignInFirst } from "./components/ReturnTo";
 
 /**
  * Screens that only exist once booking is open (address book #138, orders #152).
@@ -21,13 +22,13 @@ export function BookingGate({ children }: { children: ReactNode }) {
   return <SignedInOnly>{children}</SignedInOnly>;
 }
 
-/** Signed out -> sign-in; no verified phone yet -> /verify-phone (ADR 0016). */
+/** Signed out -> sign-in; no verified phone yet -> /verify-phone (ADR 0016). Both come back here (#633). */
 function SignedInOnly({ children }: { children: ReactNode }) {
   const t = useT();
   const { user, error } = useAuth();
   if (error) return <p role="alert">{t("configError")}</p>;
   if (user === undefined) return <Loading>{t("loading")}</Loading>;
-  if (!user) return <Redirect to="/sign-in" replace />;
-  if (!user.phoneNumber) return <Redirect to="/verify-phone" replace />;
+  if (!user) return <SignInFirst />;
+  if (!user.phoneNumber) return <SignInFirst to="/verify-phone" />;
   return <>{children}</>;
 }
