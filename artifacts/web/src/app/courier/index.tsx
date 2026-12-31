@@ -205,7 +205,7 @@ function ApplyForm({ phoneE164, onApplied }: { phoneE164: string; onApplied: () 
         </div>
       </div>
       {applyError && <Alert>{t(applyError)}</Alert>}
-      <button type="submit" disabled={apply.isPending} className={buttonClass("primary")}>
+      <button type="submit" disabled={apply.isPending} aria-busy={apply.isPending} className={buttonClass("primary")}>
         {t("courier.apply")}
       </button>
     </form>

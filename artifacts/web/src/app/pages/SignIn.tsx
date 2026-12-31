@@ -115,7 +115,13 @@ export function SignInPage() {
         <p className="text-muted">{t("signInIntro")}</p>
         {arrivalError && <Alert>{t(arrivalError)}</Alert>}
 
-        <button type="button" onClick={() => void onGoogle()} disabled={googleBusy} className={buttonClass("secondary")}>
+        <button
+          type="button"
+          onClick={() => void onGoogle()}
+          disabled={googleBusy}
+          aria-busy={googleBusy}
+          className={buttonClass("secondary")}
+        >
           <svg viewBox="0 0 48 48" className="size-5" aria-hidden="true">
             <path
               fill="#EA4335"

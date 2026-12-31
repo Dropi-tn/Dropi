@@ -333,9 +333,21 @@ test("booking: full journey, one order on a double tap", async ({ page, lang, pa
   const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id);
   expect(blocking).toEqual([]);
   await page.getByRole("checkbox", { name: t("book.terms") }).check(); // by name: the previous step may still show (#652)
+  // Booked: the order grows as a circle from the tap (#651); this notes whether the reveal ran.
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    new MutationObserver(() => {
+      if (root.classList.contains("reveal")) root.dataset.revealed = "1";
+    }).observe(root, { attributes: true, attributeFilter: ["class"] });
+  });
   await confirm.dblclick();
+  // While it books, the button closes in to a turning ring; its name stays for screen readers (#651).
+  const busy = page.getByRole("button", { name: t("book.confirming") });
+  await expect(busy).toHaveAttribute("aria-busy", "true");
+  expect(await busy.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("spin");
   await expect(page).toHaveURL(new RegExp(`/app/orders/${ORDER_ID}\\?booked=1$`));
   await expect(page.getByText(t("book.done.title"))).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-revealed", "1");
   // The "what happens next" card (#544) says what to do before the courier comes.
   await expect(page.getByText(t("next.booked.title"))).toBeVisible();
   // The card's text sits inside it, clear of the accent border (#614).
