@@ -122,6 +122,7 @@ test("tracking: status, progress, code hint, contact; token in the body; polling
   await page.clock.runFor(30_000);
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.delivered"));
   await expect(page.getByRole("status")).toHaveText(message(lang, "t.status.delivered")); // announced
+  await expect(page.locator('[data-journey="delivered"] svg')).toBeVisible(); // the scene follows the status (#648)
   await expect(call).toBeFocused();
   await expect(page.getByRole("heading", { name: message(lang, "t.codeTitle") })).toHaveCount(0);
   await expect(page.locator("[data-to-pay]")).toHaveCount(0); // nothing left to pay
@@ -137,6 +138,11 @@ test("tracking: after a failed delivery, the attempt number is shown (#468)", as
   await page.goto(`/t/${TOKEN}`);
   await chooseLang(page, lang);
   await expect(page.getByText(message(lang, "t.attempt", { n: 2, max: 3 }))).toBeVisible();
+  // The journey (#648): a drawing of this status, hidden from assistive tech, with no words in it.
+  const journey = page.locator('[data-journey="failed_attempt"] svg');
+  await expect(journey).toBeVisible();
+  await expect(journey).toHaveAttribute("aria-hidden", "true");
+  await expect(journey.locator("text")).toHaveCount(0);
   expect(await cspViolations(page)).toEqual([]);
 });
 

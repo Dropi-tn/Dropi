@@ -1,0 +1,28 @@
+import { createElement, type ReactElement } from "react";
+import type { Shape } from "./shapes";
+
+// React rendering of the shared drawings (#648): SVG attribute names become React props
+// (`stroke-width` → `strokeWidth`, `class` → `className`; `aria-*` and `data-*` unchanged; `style` as an object).
+
+const prop = (name: string) =>
+  name === "class"
+    ? "className"
+    : /^(aria|data)-/.test(name)
+      ? name
+      : name.replace(/-([a-z])/g, (_, l: string) => l.toUpperCase());
+
+/** `"--ride-x: 3px; opacity: 1"` → `{ "--ride-x": "3px", opacity: "1" }` (custom properties keep their name). */
+const styleObject = (css: string): Record<string, string> =>
+  Object.fromEntries(
+    css
+      .split(";")
+      .map((rule) => rule.split(":").map((part) => part.trim()))
+      .filter(([k, v]) => k && v)
+      .map(([k, v]) => [k.startsWith("--") ? k : prop(k), v]),
+  );
+
+export function ShapeView({ shape }: { shape: Shape }): ReactElement {
+  const props: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(shape.attrs)) props[prop(key)] = key === "style" ? styleObject(String(value)) : value;
+  return createElement(shape.tag, props, ...(shape.children ?? []).map((child, i) => <ShapeView key={i} shape={child} />));
+}

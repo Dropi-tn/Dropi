@@ -25,6 +25,7 @@ import {
   tokenFromPath,
   type LoadProblem,
 } from "./logic";
+import { journeySvg } from "./journey";
 import "./tracking.css";
 
 // Recipient tracking page /t/:token (#162, ADR 0023): plain DOM, no React, no Firebase
@@ -195,6 +196,16 @@ function progress(parcel: TrackedParcel): HTMLElement {
   );
 }
 
+/** The parcel's journey as a small street (#648), across the top of the status card. Decorative. */
+function journey(status: OrderStatus): HTMLElement {
+  const frame = h("div", {
+    class: "-mx-5 -mt-5 h-44 overflow-hidden rounded-t-xl bg-paper-deep sm:h-52",
+    "data-journey": status,
+  });
+  frame.append(journeySvg(status));
+  return frame;
+}
+
 function contact(): HTMLElement | null {
   const phone = state.config?.supportPhone;
   if (!phone) return null;
@@ -261,6 +272,7 @@ function parcelView(parcel: TrackedParcel): HTMLElement {
       {
         class: "space-y-4 rounded-xl border p-5 " + (problem ? "border-coral bg-coral-tint" : "border-line bg-white"),
       },
+      journey(parcel.status),
       h("p", { class: "text-sm font-bold text-muted" }, t("statusNow")),
       h("p", { class: "font-serif text-2xl font-bold", "data-status": parcel.status }, t(`status.${key}`)),
       h("p", {}, t(`hint.${key}`)),

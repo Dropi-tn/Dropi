@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "@workspace/ui/theme.css";
+/* The isometric street's motion, shared with the tracking page (#646, #648). */
+@import "@workspace/ui/street.css";
 /* Generate the classes used by the shared components. */
 @source "../../../lib/ui/src";
 
@@ -13,47 +15,6 @@
 }
 body {
   padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
-}
-
-/*
- * The isometric street (#646). Buildings rise one after another on arrival, then the courier
- * rides along the road on a loop. Reduced motion: everything in place, the rider parked
- * on the road.
- */
-@keyframes street-rise {
-  from {
-    transform: translateY(40px);
-    opacity: 0;
-  }
-}
-.street-rise {
-  animation: street-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-@keyframes street-ride {
-  to {
-    transform: translate(var(--ride-x), var(--ride-y));
-  }
-}
-.street-ride {
-  animation: street-ride 11s linear 900ms infinite;
-}
-@keyframes street-bob {
-  to {
-    transform: translateY(-1.6px);
-  }
-}
-.street-bob {
-  animation: street-bob 360ms ease-in-out infinite alternate;
-}
-@media (prefers-reduced-motion: reduce) {
-  .street-rise,
-  .street-bob {
-    animation: none;
-  }
-  .street-ride {
-    animation: none;
-    transform: translate(calc(var(--ride-x) / 3), calc(var(--ride-y) / 3));
-  }
 }
 
 /*
