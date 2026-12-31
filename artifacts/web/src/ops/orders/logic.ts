@@ -51,9 +51,15 @@ export const ASSIGN_REASONS = ["dispatch", "courier_unavailable", "rebalance"] a
  * Applies a refresh to the rows on screen **without reordering them** (the issue: no
  * auto-reorder while someone is reading): known orders are updated in place, keeping
  * the highest `version` (the API overlaps refreshes), and new ones go to the end.
+ * `joins` decides which unknown orders are added (default: all): a refresh also brings
+ * orders outside the filters (see `stillMatches`), and those must not appear.
  * Returns the rows and the ids that changed, to highlight them.
  */
-export function mergeOrders(current: readonly OpsOrder[], incoming: readonly OpsOrder[]) {
+export function mergeOrders(
+  current: readonly OpsOrder[],
+  incoming: readonly OpsOrder[],
+  joins: (order: OpsOrder) => boolean = () => true,
+) {
   const latest = new Map<string, OpsOrder>();
   for (const o of incoming) {
     const seen = latest.get(o.id);
@@ -70,6 +76,7 @@ export function mergeOrders(current: readonly OpsOrder[], incoming: readonly Ops
     return o;
   });
   for (const o of latest.values()) {
+    if (!joins(o)) continue;
     changed.add(o.id);
     rows.push(o);
   }
@@ -109,6 +116,15 @@ export function sortOrders(rows: readonly OpsOrder[], key: SortKey, dir: SortDir
     return x < y ? -sign : x > y ? sign : 0;
   });
 }
+
+/**
+ * The filters an order can leave while someone reads the list: its status, and its day when the
+ * slot is moved (#154). A refresh asks the API without them, or an order that left would never
+ * come back and its row would keep the old status (#632); this then tells which orders belong.
+ */
+export const stillMatches = (o: OpsOrder, filters: { status?: OrderStatus; date?: string }) =>
+  (!filters.status || o.status === filters.status) &&
+  (!filters.date || (o.slot !== null && tunisToday(new Date(o.slot.startsAt)) === filters.date));
 
 /** Today in Tunis, YYYY-MM-DD: the default day filter. */
 export const tunisToday = (now = new Date()) =>

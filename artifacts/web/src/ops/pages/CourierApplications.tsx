@@ -8,6 +8,7 @@ import { Alert, buttonClass, SegmentedTabs } from "@workspace/ui";
 import { Link, useLocation, useSearch } from "wouter";
 import { useLang, useOpsT } from "../../shared/i18n";
 import { EmptyState, PageHeader, Skeleton } from "../components/primitives";
+import { CouriersTabs } from "../couriers/CouriersTabs";
 import { APPLICATION_STATUSES, REQUIRED_DOCUMENTS, statusFromSearch } from "../couriers/logic";
 import { errorText } from "../errors";
 
@@ -33,8 +34,9 @@ export default function CourierApplicationsPage() {
   return (
     <div className="space-y-8">
       <PageHeader title={t("couriers.title")} intro={t("couriers.intro")} />
+      <CouriersTabs current="applications" />
 
-      <div className="max-w-2xl overflow-x-auto">
+      <div className="max-w-2xl">
         <SegmentedTabs
           label={t("couriers.statusLabel")}
           value={status}

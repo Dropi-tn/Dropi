@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashState, closeState, isRemittanceRef, parseCollected } from "./logic";
+import { cashState, closeState, isRemittanceRef, parseCollected, pickupFeeState } from "./logic";
 
 describe("cash page logic (#449)", () => {
   it("tells what is left to do for an order", () => {
@@ -30,5 +30,27 @@ describe("cash page logic (#449)", () => {
     expect(closeState(null)).toBe("open");
     expect(closeState({ confirmed: false })).toBe("declared");
     expect(closeState({ confirmed: true })).toBe("confirmed");
+  });
+});
+
+describe("pickup fee state (#607)", () => {
+  const order = (over: object) => ({
+    payer: "sender" as const,
+    pickupFeeMillimes: 7500,
+    pickupFeeCollectedAt: null,
+    remittedAt: null,
+    ...over,
+  });
+  it("has none when the recipient pays or there is no fee", () => {
+    expect(pickupFeeState(order({ payer: "recipient" }))).toBe("none");
+    expect(pickupFeeState(order({ pickupFeeMillimes: 0 }))).toBe("none");
+  });
+  it("is missing until recorded, then can be reversed, and is final once the sender is paid", () => {
+    expect(pickupFeeState(order({}))).toBe("missing");
+    expect(pickupFeeState(order({ pickupFeeCollectedAt: "2026-12-30T08:20:00Z" }))).toBe("recorded");
+    expect(pickupFeeState(order({ pickupFeeCollectedAt: "2026-12-30T08:20:00Z", remittedAt: "2026-12-30T18:00:00Z" }))).toBe(
+      "final",
+    );
+    expect(pickupFeeState(order({ remittedAt: "2026-12-30T18:00:00Z" }))).toBe("final");
   });
 });

@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { getListSlotsQueryKey, listSlots, type Slot } from "@workspace/api-client-react";
 import { formatDateTime, ltr } from "@workspace/i18n";
-import { Alert, cx, Loading, Notice } from "@workspace/ui";
+import { cx, Loading, Notice } from "@workspace/ui";
 import { useMemo } from "react";
-import { apiReason } from "../../shared/api";
 import { useLang, useT } from "../../shared/i18n";
 import { dayAsDate, tunisDays } from "../book/logic";
-import { errorMessageId, type MessageId } from "../messages";
+import type { MessageId } from "../messages";
+import { LoadError } from "./LoadError";
 
 /** A day, then one of the zone's pickup slots that day. Used to book (#151) and to reschedule (#154). */
 export function SlotPicker({
@@ -57,7 +57,7 @@ export function SlotPicker({
       {slots.isPending ? (
         <Loading>{t("loading")}</Loading>
       ) : slots.isError ? (
-        <Alert>{t(errorMessageId(apiReason(slots.error)))}</Alert>
+        <LoadError error={slots.error} onRetry={slots.refetch} />
       ) : slots.data.items.length === 0 ? (
         <Notice>{t("book.slot.none")}</Notice>
       ) : (

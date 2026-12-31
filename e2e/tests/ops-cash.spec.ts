@@ -78,3 +78,45 @@ test("cash: record, correct with a reason, pay the sender, read the day", async 
   const perCourier = page.getByRole("table", { name: m("cash.byCourier") });
   await expect(perCourier.getByRole("row", { name: new RegExp(courier) })).toBeVisible();
 });
+
+test("cash: the sender's pickup fee, missing, recorded on the courier's behalf, then reversed with a reason (#607)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
+  // The sender pays the delivery (7.5) at pickup; the courier never recorded it.
+  const { code, courier } = seedOpsOrder(`${testInfo.project.name}-fee`, "sender");
+  deliverForCash(code, courier);
+  flagSetAt ||= Date.now();
+  const phone = await signIn(page, lang);
+  grantRole(await uidOf(phone), "ops");
+  await page.waitForTimeout(Math.max(0, flagSetAt + FLAGS_TTL_MS + 2_000 - Date.now()));
+
+  await page.goto("/ops/cash");
+  const row = page.getByRole("listitem", { name: code });
+  await expect(row).toContainText(m("cash.fee.missing"));
+  await expect(row).toContainText(/7[.,]500/);
+  expect(await axeSerious(page)).toEqual([]);
+
+  // Record it: nothing to type, the server knows the price.
+  await row.getByRole("button", { name: `${m("cash.fee.record")} ${code}` }).click();
+  const record = page.getByRole("dialog", { name: m("cash.fee.recordTitle", { code }) });
+  expect(await axeSerious(page, "dialog")).toEqual([]);
+  await record.getByRole("button", { name: m("cash.fee.recordSave") }).click();
+  await expect(record).toBeHidden();
+  await expect(row).not.toContainText(m("cash.fee.missing"));
+  await expect(row.getByRole("button", { name: `${m("cash.fee.reverse")} ${code}` })).toBeVisible();
+
+  // Reverse it: a reason is required, then the fee is missing again.
+  await row.getByRole("button", { name: `${m("cash.fee.reverse")} ${code}` }).click();
+  const reverse = page.getByRole("dialog", { name: m("cash.fee.reverseTitle", { code }) });
+  await reverse.getByRole("button", { name: m("cash.fee.reverseSave") }).click();
+  await expect(reverse.getByText(m("cash.fee.reasonRequired"))).toBeVisible();
+  await reverse.getByLabel(m("cash.dialog.reason")).selectOption("recorded_by_mistake");
+  await reverse.getByRole("button", { name: m("cash.fee.reverseSave") }).click();
+  await expect(reverse).toBeHidden();
+  await expect(row).toContainText(m("cash.fee.missing"));
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, "page wider than the viewport").toBeLessThanOrEqual(0);
+});
