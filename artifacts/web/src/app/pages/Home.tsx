@@ -237,7 +237,8 @@ function ActiveOrders() {
 
 const shortcut = cardClass(
   true,
-  "flex min-h-24 flex-col items-start justify-between gap-3 p-3 text-sm font-bold sm:p-4 sm:text-base",
+  // min-w-0 + hyphens + overflow-wrap: a long word ("commandes") stays inside a ~90 px card on a 320 px phone (#610).
+  "flex min-h-24 min-w-0 flex-col items-start justify-between gap-3 p-2.5 text-sm font-bold hyphens-auto [overflow-wrap:anywhere] sm:p-4 sm:text-base",
 );
 const shortcutIcon = "grid size-10 place-items-center rounded-xl bg-paper-deep text-green";
 
@@ -245,7 +246,7 @@ const shortcutIcon = "grid size-10 place-items-center rounded-xl bg-paper-deep t
 function Shortcuts({ booking }: { booking: boolean }) {
   const t = useT();
   return (
-    <nav aria-label={t("dashboard.shortcuts")} className="grid grid-cols-3 gap-3">
+    <nav aria-label={t("dashboard.shortcuts")} className="grid grid-cols-3 gap-2 sm:gap-3">
       {booking && (
         <>
           <Link href="/orders" className={shortcut}>
