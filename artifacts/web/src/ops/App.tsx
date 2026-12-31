@@ -12,6 +12,7 @@ import { ConsoleLayout } from "./components/ConsoleLayout";
 import { LoadError } from "./components/primitives";
 import { StaffMfa } from "./StaffMfa";
 import { courierNav } from "../shared/page-transition";
+import { VignetteView } from "@workspace/ui/iso/react";
 
 /** Every page change: the courier rides across and the new page is uncovered behind it (#652). */
 const PAGE_TRANSITION = courierNav("/ops", 420);
@@ -102,7 +103,7 @@ function SignedOut({ signInHref }: { signInHref: string }) {
   const t = useOpsT();
   return (
     <section className="max-w-md space-y-6">
-      <PageTitle>{t("signedOutTitle")}</PageTitle>
+      <PageTitle scene={<VignetteView name="depot" />}>{t("signedOutTitle")}</PageTitle>
       <p className="text-muted">{t("signedOutText")}</p>
       <a href={signInHref} className={buttonClass("primary", "no-underline")}>
         {t("signedOutCta")}
@@ -115,7 +116,7 @@ function NotStaff() {
   const t = useOpsT();
   return (
     <section className="max-w-md space-y-6">
-      <PageTitle>{t("notStaffTitle")}</PageTitle>
+      <PageTitle scene={<VignetteView name="depot" />}>{t("notStaffTitle")}</PageTitle>
       <p className="text-muted">{t("notStaffText")}</p>
       <a href="/app/" className={buttonClass("secondary", "no-underline")}>
         {t("backToApp")}
