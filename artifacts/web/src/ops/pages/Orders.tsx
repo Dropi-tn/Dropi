@@ -10,7 +10,7 @@ import {
   type OrderPayer,
   type OrderStatus,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
+import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -18,7 +18,7 @@ import { useLang, useOpsT } from "../../shared/i18n";
 import { errorText } from "../errors";
 import { OrderActionsDialog } from "../orders/OrderActionsDialog";
 import { OrderStatusBadge, STATUS_LABEL } from "../orders/StatusBadge";
-import { mergeOrders, sortOrders, tunisToday, type SortDir, type SortKey } from "../orders/logic";
+import { mergeOrders, sortOrders, stillMatches, tunisToday, type SortDir, type SortKey } from "../orders/logic";
 import { SIZE_LABEL, WEIGHT_LABEL } from "./PriceTableEditor";
 
 // /ops/orders (#159): every order of a day, filterable, refreshed live without
@@ -99,21 +99,25 @@ export default function OrdersPage() {
   const [refreshError, setRefreshError] = useState<unknown>(null);
   const refreshing = useRef(false);
 
-  /** Orders changed since the last refresh (every page of them), merged in place. */
+  /**
+   * Orders changed since the last refresh (every page of them), merged in place. Asked without
+   * the status and day filters, so a row that no longer matches them is updated too (#632).
+   */
   const refresh = useCallback(async () => {
     if (refreshing.current || !asOf.current) return;
     refreshing.current = true;
+    const { status, date, ...lasting } = filters;
     try {
-      let page = await listOpsOrders({ ...filters, updatedSince: asOf.current, limit: PAGE });
+      let page = await listOpsOrders({ ...lasting, updatedSince: asOf.current, limit: PAGE });
       const nextAsOf = page.asOf;
       const incoming = [...page.items];
       while (page.nextCursor) {
-        page = await listOpsOrders({ ...filters, updatedSince: asOf.current, limit: PAGE, cursor: page.nextCursor });
+        page = await listOpsOrders({ ...lasting, updatedSince: asOf.current, limit: PAGE, cursor: page.nextCursor });
         incoming.push(...page.items);
       }
       asOf.current = nextAsOf;
       setRows((current) => {
-        const merged = mergeOrders(current, incoming);
+        const merged = mergeOrders(current, incoming, (o) => stillMatches(o, { status, date }));
         setChanged(merged.changed);
         return merged.rows;
       });
@@ -302,7 +306,7 @@ export default function OrdersPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    {o.courierId ? (courierName.get(o.courierId) ?? "…") : t("orders.noCourier")}
+                    {o.courierId ? isolate(courierName.get(o.courierId) ?? "…") : t("orders.noCourier")}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">{t(`orders.payer.${o.payer}`)}</td>
                   <td className="px-4 py-3 text-end whitespace-nowrap">
