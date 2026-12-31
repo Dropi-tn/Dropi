@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { message, signIn } from "./session";
-import { enableSetting, hasDatabase } from "./staff";
+import { enableSetting, hasDatabase, seedBooking } from "./staff";
 
 // Becoming a courier from the customer web app (#588): the form and the application go
 // through the real API. The emulators have no Storage bucket, so the document PUT alone is
@@ -41,6 +41,9 @@ test("courier application: apply from the account page, then send a document pho
 }) => {
   const m = (id: string, values?: Record<string, string | number>) => message(lang, `app.${id}`, values);
   if (!enabledAt) {
+    // The name comes from the profile setup, shown only while booking is on: seed it here rather
+    // than rely on another spec having run first (#665).
+    seedBooking();
     enableSetting("courier_applications");
     enabledAt = Date.now();
   }

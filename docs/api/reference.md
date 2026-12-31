@@ -599,6 +599,21 @@ Request body (`application/json`, required): [CashRemittanceInput](#cashremittan
 | 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
 | 503 | The `pilot_cash` setting is off (`details.reason = cash_disabled`). | [ApiError](#apierror) (`application/json`) |
 
+### `GET /api/v1/ops/shops`
+
+Shops and what Dropi owes each now, for payouts (#605).
+
+Every shop, by name, with `owedMillimes`: what Dropi owes the shop now, read from its ledger account (`payable:shop:<shopId>`, the same amount `POST /v1/ops/shops/{shopId}/payouts` checks against). Inactive shops are listed too, since money can still be owed to them. Unpaginated, like `GET /v1/ops/couriers`: the pilot has few shops. No contact data. Roles `ops`, `admin`.
+
+- Operation: `listOpsShops` · Tag: ops · Auth: Firebase ID token (`Authorization: Bearer …`)
+
+| Status | Meaning | Body |
+|---|---|---|
+| 200 | The shops, by name | [OpsShopList](#opsshoplist) (`application/json`) |
+| 401 | Missing, invalid or expired ID token, or a deleted account | [ApiError](#apierror) (`application/json`) |
+| 403 | Signed in but not allowed (`details.reason = not_provisioned` until POST /v1/me; `mfa_required` on staff routes when staff MFA is on and the session has no second factor, #104) | [ApiError](#apierror) (`application/json`) |
+| 426 | The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`. | [ApiError](#apierror) (`application/json`) |
+
 ### `GET /api/v1/ops/shop-statement`
 
 A shop's cash-on-delivery statement for a period, from the ledger (#192).
@@ -2375,6 +2390,21 @@ All of: [CourierApplication](#courierapplication), object.
 | `items` | [OpsOrder](#opsorder)[] | yes |  |
 | `nextCursor` | string \| null | yes |  |
 | `asOf` | string (date-time) | yes | Send as `updatedSince` on the next poll (already includes a safety overlap). |
+
+### OpsShop
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `active` | boolean | yes |  |
+| `owedMillimes` | integer | yes | What Dropi owes the shop now (ledger), in millimes; 0 when nothing is owed. |
+
+### OpsShopList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [OpsShop](#opsshop)[] | yes |  |
 
 ### OpsSlot
 

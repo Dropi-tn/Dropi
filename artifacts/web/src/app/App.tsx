@@ -111,14 +111,16 @@ function Shell({ children }: { children: ReactNode }) {
   const showTabBar = showNav && !path.startsWith("/book");
   // Lists read better wider on tablets and desktops; forms keep a reading width.
   const wide = path === "/" || path === "/orders"; // the order detail keeps the reading width
-  const width = cx("mx-auto w-full max-w-md", wide && "md:max-w-2xl");
+  // The sign-in page sets its street beside the form on large screens (#646).
+  const width = cx("mx-auto w-full max-w-md", wide && "md:max-w-2xl", path === "/sign-in" && "sm:max-w-xl lg:max-w-5xl");
   return (
     <>
       <a href="#main" className="absolute -top-16 start-3 z-50 bg-lime px-4 py-3 focus:top-3">
         {t("skip")}
       </a>
       <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper/95 px-5 backdrop-blur">
-        <a
+        {/* The app's home, not the landing page (#653). */}
+        <Link
           href="/"
           aria-label={t("home")}
           className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-tight no-underline"
@@ -130,7 +132,7 @@ function Shell({ children }: { children: ReactNode }) {
             </svg>
           </span>
           dropi
-        </a>
+        </Link>
         {showNav && (
           <nav aria-label={t("nav.label")} className="ms-4 hidden items-center gap-1 md:flex">
             {NAV.map(({ href, label, Icon, active }) => (

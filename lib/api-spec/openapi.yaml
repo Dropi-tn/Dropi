@@ -1050,6 +1050,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/ops/shops:
+    get:
+      operationId: listOpsShops
+      tags: [ops]
+      summary: Shops and what Dropi owes each now, for payouts (#605)
+      description: >-
+        Every shop, by name, with `owedMillimes`: what Dropi owes the shop now, read from its ledger
+        account (`payable:shop:<shopId>`, the same amount `POST /v1/ops/shops/{shopId}/payouts`
+        checks against). Inactive shops are listed too, since money can still be owed to them.
+        Unpaginated, like `GET /v1/ops/couriers`: the pilot has few shops. No contact data.
+        Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The shops, by name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsShopList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/ops/shop-statement:
     get:
       operationId: getShopStatement
@@ -5084,6 +5110,30 @@ components:
         zoneCode:
           type: [string, "null"]
           description: The courier's home zone, if any.
+    OpsShop:
+      type: object
+      additionalProperties: false
+      required: [id, name, active, owedMillimes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        active:
+          type: boolean
+        owedMillimes:
+          type: integer
+          description: What Dropi owes the shop now (ledger), in millimes; 0 when nothing is owed.
+    OpsShopList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpsShop"
     OpsCourierList:
       type: object
       additionalProperties: false
