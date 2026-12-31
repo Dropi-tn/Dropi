@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, orderEventsTable, ordersTable, slotsTable, zonesTable } from "@workspace/db";
 import { ApiHttpError, notFound } from "../api-error";
@@ -32,12 +32,22 @@ type Row = Awaited<ReturnType<typeof selectOrders>>[number];
 const view = (r: Row) =>
   toOrderView(r.order, { pickupZoneCode: r.pickupZoneCode, deliveryZoneCode: r.deliveryZoneCode, slot: r.slot });
 
-export async function listOrders(customerId: string, limit: number, cursor?: string) {
+/** Part of the customer's orders (#684): still moving, or waiting after a failed attempt. */
+export type OrdersView = "active" | "attention";
+const inView = (which: OrdersView | undefined) =>
+  which === "active"
+    ? notInArray(ordersTable.status, ["delivered", "returned", "cancelled"])
+    : which === "attention"
+      ? eq(ordersTable.status, "failed_attempt")
+      : undefined;
+
+export async function listOrders(customerId: string, limit: number, cursor?: string, which?: OrdersView) {
   const after = cursor === undefined ? undefined : decodeCursor(cursor);
   if (after === null) throw new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: ["cursor"] });
   const rows = await selectOrders(
     and(
       eq(ordersTable.customerId, customerId),
+      inView(which),
       after
         ? or(
             lt(createdMs(), after.createdAt.toISOString()),

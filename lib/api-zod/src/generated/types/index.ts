@@ -97,6 +97,7 @@ export * from './listOpsCourierApplicationsParams';
 export * from './listOpsOrdersParams';
 export * from './listOpsSlotsParams';
 export * from './listOrdersParams';
+export * from './listOrdersView';
 export * from './listPriceTablesParams';
 export * from './listSlotsParams';
 export * from './maskedAddress';

@@ -1229,6 +1229,7 @@ The signed-in user's orders, newest first (#148).
 
 | Parameter | In | Type | Required | Notes |
 |---|---|---|---|---|
+| `view` | query | `active`, `attention` | no | Only part of the orders (#684): `active`, not yet delivered, returned or cancelled; `attention`, waiting after a failed delivery attempt. Absent: every order. |
 | `limit` | query | integer | no | Page size for cursor pagination (ADR 0006).; min `1`, max `100`, default `20` |
 | `cursor` | query | string | no | Opaque cursor from a previous page's `nextCursor`. |
 

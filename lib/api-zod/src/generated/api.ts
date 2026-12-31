@@ -1861,6 +1861,7 @@ export const listOrdersQueryLimitMax = 100;
 
 
 export const ListOrdersQueryParams = zod.object({
+  "view": zod.enum(['active', 'attention']).optional().describe('Only part of the orders (#684): `active`, not yet delivered, returned or cancelled; `attention`, waiting after a failed delivery attempt. Absent: every order.'),
   "limit": zod.coerce.number().int().min(listOrdersQueryLimitMin).max(listOrdersQueryLimitMax).default(listOrdersQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
   "cursor": zod.coerce.string().optional().describe('Opaque cursor from a previous page\'s `nextCursor`.')
 })

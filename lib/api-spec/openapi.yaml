@@ -2226,6 +2226,15 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: view
+          in: query
+          required: false
+          description: >-
+            Only part of the orders (#684): `active`, not yet delivered, returned or cancelled;
+            `attention`, waiting after a failed delivery attempt. Absent: every order.
+          schema:
+            type: string
+            enum: [active, attention]
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:

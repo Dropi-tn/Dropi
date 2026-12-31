@@ -210,10 +210,13 @@ function SendHero() {
   );
 }
 
-/** The orders still moving, from the same list (and cache) as My orders: three cards on phones, a table from `md`. */
+/** The orders still moving, the "in progress" tab of My orders (same cache): three cards on phones, a table from `md`. */
 function ActiveOrders() {
   const t = useT();
-  const list = useInfiniteQuery(ordersListQuery());
+  const all = useInfiniteQuery(ordersListQuery());
+  const firstOrder = all.isSuccess && all.data.pages[0]?.items.length === 0;
+  // Asked from the server (#684): among the newest orders alone, an older one still moving would be missed.
+  const list = useInfiniteQuery(ordersListQuery("active"));
   const orders = list.data?.pages.flatMap((p) => p.items) ?? [];
   const active = activeOrders(orders, TABLE_ROWS);
   return (
@@ -222,13 +225,13 @@ function ActiveOrders() {
         <h2 id="home-active" className="text-lg font-bold">
           {t("dashboard.activeTitle")}
         </h2>
-        {orders.length > 0 && (
+        {!firstOrder && (
           <Link href="/orders" className={buttonClass("link", "inline-flex min-h-11 items-center text-sm")}>
             {t("dashboard.seeAll")}
           </Link>
         )}
       </div>
-      {list.isPending ? (
+      {list.isPending || all.isPending ? (
         <div aria-busy="true" className="space-y-3">
           <span className="sr-only">{t("loading")}</span>
           {[0, 1].map((i) => (
@@ -249,7 +252,7 @@ function ActiveOrders() {
             {t("retry")}
           </button>
         </div>
-      ) : orders.length === 0 ? (
+      ) : firstOrder ? (
         <EmptyState scene={<VignetteView name="emptyPallet" />} title={t("dashboard.noOrdersTitle")}>
           <p className="text-sm text-muted">{t("dashboard.noOrdersText")}</p>
           <Link href="/book/addresses" className={buttonClass("link", "inline-flex min-h-11 items-center")}>

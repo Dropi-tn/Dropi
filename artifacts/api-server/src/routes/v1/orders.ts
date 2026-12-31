@@ -53,7 +53,7 @@ const idOf = (params: unknown) => {
 router.get("/orders", async (req, res) => {
   const parsed = ListOrdersQueryParams.safeParse(req.query);
   if (!parsed.success) throw validationFailed(parsed.error.issues.slice(0, 50).map((i) => i.path.join(".")));
-  const page = await listOrders(principalOf(req).userId, parsed.data.limit ?? 20, parsed.data.cursor);
+  const page = await listOrders(principalOf(req).userId, parsed.data.limit ?? 20, parsed.data.cursor, parsed.data.view);
   res.json(ListOrdersResponse.parse(page));
 });
 

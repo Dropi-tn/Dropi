@@ -2343,6 +2343,8 @@ export type ListAddressesParams = {
 };
 
 export type ListOrdersParams = {
+  /** Only part of the orders (#684): `active`, not yet delivered, returned or cancelled; `attention`, waiting after a failed delivery attempt. Absent: every order. */
+  view?: ListOrdersView;
   /**
    * Page size for cursor pagination (ADR 0006).
    * @minimum 1
@@ -2352,4 +2354,12 @@ export type ListOrdersParams = {
   /** Opaque cursor from a previous page's `nextCursor`. */
   cursor?: CursorParameter;
 };
+
+export type ListOrdersView = typeof ListOrdersView[keyof typeof ListOrdersView];
+
+
+export const ListOrdersView = {
+  active: 'active',
+  attention: 'attention',
+} as const;
 
