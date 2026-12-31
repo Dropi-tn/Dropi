@@ -5,7 +5,7 @@ import { c, sh, type Shape } from "./shapes";
 // street's palette. Plain shape data (React via ShapeView, DOM via toSvg); never text. The pieces
 // marked `scene-drop` fall into place once on arrival (street.css), still under reduced motion.
 
-export type Vignette = "parcels" | "houses" | "home" | "emptyPallet" | "roadblock" | "depot" | "allClear";
+export type Vignette = "parcels" | "houses" | "home" | "emptyPallet" | "roadblock" | "depot" | "allClear" | "clock" | "cash";
 
 type Faces = { top: string; front: string; side: string };
 const STROKE = { stroke: c("green-dark"), "stroke-width": 0.8, "stroke-linejoin": "round" };
@@ -106,7 +106,7 @@ const ground = (x: number, y: number, w: number, d: number, fill = c("street-san
 
 type Built = { shape: Shape; corners: [number, number, number][] };
 
-const APP_SCENES: Record<Exclude<Vignette, "depot" | "allClear">, () => Built> = {
+const APP_SCENES: Record<Exclude<Vignette, "depot" | "allClear" | "clock" | "cash">, () => Built> = {
   // My orders: parcels stacked on a pallet.
   parcels: () => ({
     shape: sh(
@@ -336,7 +336,93 @@ const OPS_SCENES: Record<"depot" | "allClear", () => Built> = {
   },
 };
 
-const SCENES: Record<Vignette, () => Built> = { ...APP_SCENES, ...OPS_SCENES };
+const BOOKING_SCENES: Record<"clock" | "cash", () => Built> = {
+  // The time slot: a clock on the shop's wall, its hands turning once.
+  clock: () => {
+    const face = (r: number, fill: string) =>
+      sh("circle", { cx: 29, cy: 24, r, fill, stroke: c("green-dark"), "stroke-width": 1 });
+    return {
+      shape: sh(
+        "g",
+        {},
+        ground(-0.3, -0.3, 3.4, 2.8),
+        box(
+          { x: 0, y: 0, w: 2.4, d: 1.6, h: 2.0 },
+          { top: c("street-sand-deep"), front: c("street-wall"), side: c("street-wall-shade") },
+        ),
+        sh(
+          "g",
+          { transform: wallMatrix([0.1, 1.6, 2.0], "x") },
+          face(21, c("street-ochre")),
+          face(16.5, c("paper")),
+          ...Array.from({ length: 12 }, (_, i) => {
+            const a = (i * Math.PI) / 6;
+            return sh("circle", {
+              cx: (29 + Math.sin(a) * 13.5).toFixed(2),
+              cy: (24 - Math.cos(a) * 13.5).toFixed(2),
+              r: 1.1,
+              fill: c("green-dark"),
+            });
+          }),
+          sh(
+            "g",
+            { class: "scene-turn", style: "transform-box: fill-box; transform-origin: 50% 100%" },
+            sh("path", { d: "M29 24V12", stroke: c("green-dark"), "stroke-width": 1.8, "stroke-linecap": "round" }),
+          ),
+          sh("path", { d: "M29 24l7.5 4", stroke: c("coral"), "stroke-width": 2.2, "stroke-linecap": "round" }),
+          sh("circle", { cx: 29, cy: 24, r: 2, fill: c("green-dark") }),
+        ),
+        parcel({ x: 1.5, y: 1.95, w: 0.7, d: 0.6, h: 0.5 }, 150),
+      ),
+      corners: [
+        [-0.3, -0.3, 0],
+        [3.1, -0.3, 0],
+        [3.1, 2.5, 0],
+        [-0.3, 2.5, 0],
+        [0, 0, 2.2],
+      ],
+    };
+  },
+  // Who pays: cash on delivery, banknotes stacked beside the parcel.
+  cash: () => {
+    const NOTE: Faces = { top: c("street-leaf"), front: c("street-leaf-deep"), side: c("green-dark") };
+    const note = (z: number, dx: number, delay: number) =>
+      sh(
+        "g",
+        { class: "scene-drop", style: `animation-delay: ${delay}ms` },
+        box({ x: 1.6 + dx, y: 0.5, w: 1.3, d: 0.7, h: 0.1, z }, NOTE),
+        sh("ellipse", {
+          cx: project(2.25 + dx, 0.85, z + 0.1)[0].toFixed(2),
+          cy: project(2.25 + dx, 0.85, z + 0.1)[1].toFixed(2),
+          rx: 5,
+          ry: 2.6,
+          fill: "none",
+          stroke: c("lime"),
+          "stroke-width": 1,
+        }),
+      );
+    return {
+      shape: sh(
+        "g",
+        {},
+        ground(-0.3, -0.3, 3.6, 2.6),
+        parcel({ x: 0, y: 0.3, w: 1.3, d: 1.1, h: 1.0 }),
+        note(0, 0, 100),
+        note(0.1, 0.05, 220),
+        note(0.2, -0.04, 340),
+      ),
+      corners: [
+        [-0.3, -0.3, 0],
+        [3.3, -0.3, 0],
+        [3.3, 2.3, 0],
+        [-0.3, 2.3, 0],
+        [0, 0.3, 1.4],
+      ],
+    };
+  },
+};
+
+const SCENES: Record<Vignette, () => Built> = { ...APP_SCENES, ...OPS_SCENES, ...BOOKING_SCENES };
 
 /** The vignette as an `<svg>` shape (hidden from assistive tech; size it with a class). */
 export function vignette(name: Vignette, className = ""): Shape {
