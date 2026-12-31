@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Alert, buttonClass, EmptyState, ListIcon, Loading, PageTitle } from "@workspace/ui";
+import { Alert, buttonClass, EmptyState, Loading, PageTitle } from "@workspace/ui";
 import { Link, Redirect } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useT } from "../../shared/i18n";
@@ -7,6 +7,7 @@ import { sendHome } from "../addresses/AddressesPage";
 import { errorMessageId } from "../messages";
 import { ordersListQuery } from "./list";
 import { OrderCard } from "./OrderCard";
+import { VignetteView } from "@workspace/ui/iso/react";
 
 /** The customer's orders, newest first, refreshed every 30 s while the tab is visible. */
 export function OrdersPage() {
@@ -17,7 +18,7 @@ export function OrdersPage() {
   const orders = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <section className="space-y-6">
-      <PageTitle>{t("orders")}</PageTitle>
+      <PageTitle scene={<VignetteView name="parcels" />}>{t("orders")}</PageTitle>
       {list.isPending ? (
         <Loading>{t("loading")}</Loading>
       ) : list.isError && orders.length === 0 ? (
@@ -28,7 +29,7 @@ export function OrdersPage() {
           </button>
         </div>
       ) : orders.length === 0 ? (
-        <EmptyState icon={<ListIcon />} title={t("ordersEmpty")}>
+        <EmptyState scene={<VignetteView name="emptyPallet" />} title={t("ordersEmpty")}>
           <Link href="/book/addresses" className={buttonClass("link")}>
             {t("dashboard.firstOrderCta")}
           </Link>

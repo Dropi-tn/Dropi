@@ -1,5 +1,6 @@
 import { createElement, type ReactElement } from "react";
 import type { Shape } from "./shapes";
+import { vignette, type Vignette } from "./vignettes";
 
 // React rendering of the shared drawings (#648): SVG attribute names become React props
 // (`stroke-width` → `strokeWidth`, `class` → `className`; `aria-*` and `data-*` unchanged; `style` as an object).
@@ -25,4 +26,9 @@ export function ShapeView({ shape }: { shape: Shape }): ReactElement {
   const props: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(shape.attrs)) props[prop(key)] = key === "style" ? styleObject(String(value)) : value;
   return createElement(shape.tag, props, ...(shape.children ?? []).map((child, i) => <ShapeView key={i} shape={child} />));
+}
+
+/** A page vignette (#654), sized by `className` (e.g. `h-20 w-auto`). Hidden from assistive tech. */
+export function VignetteView({ name, className }: { name: Vignette; className?: string }): ReactElement {
+  return <ShapeView shape={vignette(name, className)} />;
 }

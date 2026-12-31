@@ -1,0 +1,264 @@
+import { boxFaces, points, project, viewBox, wallMatrix, type Box } from "./iso";
+import { c, sh, type Shape } from "./shapes";
+
+// Page vignettes (#654): small isometric scenes for page titles, empty states and errors, in the
+// street's palette. Plain shape data (React via ShapeView, DOM via toSvg); never text. The pieces
+// marked `scene-drop` fall into place once on arrival (street.css), still under reduced motion.
+
+export type Vignette = "parcels" | "houses" | "home" | "emptyPallet" | "roadblock";
+
+type Faces = { top: string; front: string; side: string };
+const STROKE = { stroke: c("green-dark"), "stroke-width": 0.8, "stroke-linejoin": "round" };
+
+function box(b: Box, faces: Faces, extra: Record<string, string | number> = {}): Shape {
+  const f = boxFaces(b);
+  return sh(
+    "g",
+    extra,
+    sh("polygon", { points: f.front, fill: faces.front, ...STROKE }),
+    sh("polygon", { points: f.side, fill: faces.side, ...STROKE }),
+    sh("polygon", { points: f.top, fill: faces.top, ...STROKE }),
+  );
+}
+
+const CARDBOARD: Faces = { top: c("street-sand"), front: c("street-sand-deep"), side: c("street-ochre-deep") };
+const WOOD: Faces = { top: c("street-trunk"), front: c("street-trunk"), side: c("green-dark") };
+
+/** A parcel with its tape; `delay` (ms) staggers its drop. */
+function parcel(b: Box, delay?: number): Shape {
+  const t = (b.z ?? 0) + b.h;
+  const mid = b.x + b.w / 2;
+  return sh(
+    "g",
+    delay === undefined ? {} : { class: "scene-drop", style: `animation-delay: ${delay}ms` },
+    box(b, CARDBOARD),
+    sh("polyline", {
+      points: points([mid, b.y, t], [mid, b.y + b.d, t], [mid, b.y + b.d, t - b.h * 0.45]),
+      fill: "none",
+      stroke: c("street-ochre"),
+      "stroke-width": 2.2,
+    }),
+  );
+}
+
+function pallet(x: number, y: number, w: number, d: number): Shape {
+  return box({ x, y, w, d, h: 0.22 }, WOOD);
+}
+
+/** A house with a pitched roof (ridge along y), wall colours `faces`, roof `roof`. */
+function house(b: Box, faces: Faces, roof: string, door = true): Shape {
+  const { x, y, w, d, h } = b;
+  const r = w * 0.45;
+  const ridge = (yy: number) => [x + w / 2, yy, h + r] as const;
+  return sh(
+    "g",
+    {},
+    box(b, faces),
+    door
+      ? sh(
+          "g",
+          { transform: wallMatrix([x + w * 0.3, y + d, h * 0.62], "x") },
+          sh("rect", { x: 0, y: 0, width: w * 24 * 0.32, height: h * 24 * 0.62, fill: c("green"), rx: 1.5 }),
+        )
+      : sh("g"),
+    sh("polygon", { points: points([x, y, h], ridge(y), ridge(y + d), [x, y + d, h]), fill: roof, ...STROKE }),
+    sh("polygon", { points: points([x, y + d, h], [x + w, y + d, h], ridge(y + d)), fill: faces.top, ...STROKE }),
+    sh("polygon", {
+      points: points(ridge(y), [x + w, y, h], [x + w, y + d, h], ridge(y + d)),
+      fill: roof,
+      ...STROKE,
+      opacity: 0.85,
+    }),
+  );
+}
+
+/** A map pin standing on the world point, drawn upright in screen space. */
+function pin(x: number, y: number, z: number): Shape {
+  const [px, py] = project(x, y, z);
+  return sh(
+    "g",
+    { class: "scene-drop", style: "animation-delay: 450ms" },
+    sh("ellipse", { cx: px, cy: py, rx: 5, ry: 2, fill: "rgb(0 0 0 / 0.2)" }),
+    sh(
+      "g",
+      { transform: `translate(${px.toFixed(2)} ${py.toFixed(2)})` },
+      sh("path", { d: "M0 0C-3-6-10-11-10-18a10 10 0 0 1 20 0c0 7-7 12-10 18z", fill: c("coral"), ...STROKE }),
+      sh("circle", { cx: 0, cy: -18, r: 3.6, fill: c("paper") }),
+    ),
+  );
+}
+
+/** A traffic cone at a world point. */
+function cone(x: number, y: number): Shape {
+  const [px, py] = project(x, y, 0);
+  const at = (dx: number, dy: number) => `${(px + dx).toFixed(2)},${(py + dy).toFixed(2)}`;
+  return sh(
+    "g",
+    {},
+    sh("polygon", { points: [at(-8, 0), at(0, 4), at(8, 0), at(0, -4)].join(" "), fill: c("street-terracotta-deep") }),
+    sh("polygon", { points: [at(-5.5, -1), at(5.5, -1), at(0.8, -20), at(-0.8, -20)].join(" "), fill: c("coral"), ...STROKE }),
+    sh("polygon", { points: [at(-3.6, -8), at(3.6, -8), at(2.6, -12), at(-2.6, -12)].join(" "), fill: c("paper") }),
+  );
+}
+
+const ground = (x: number, y: number, w: number, d: number, fill = c("street-sand")): Shape =>
+  sh("polygon", { points: points([x, y, 0], [x + w, y, 0], [x + w, y + d, 0], [x, y + d, 0]), fill, opacity: 0.6 });
+
+type Built = { shape: Shape; corners: [number, number, number][] };
+
+const SCENES: Record<Vignette, () => Built> = {
+  // My orders: parcels stacked on a pallet.
+  parcels: () => ({
+    shape: sh(
+      "g",
+      {},
+      ground(-0.4, -0.4, 3.6, 3.2),
+      pallet(0, 0, 2.8, 2.4),
+      parcel({ x: 0.15, y: 0.15, w: 1.3, d: 1.1, h: 0.95, z: 0.22 }, 0),
+      parcel({ x: 1.55, y: 0.2, w: 1.1, d: 1.0, h: 0.8, z: 0.22 }, 120),
+      parcel({ x: 0.3, y: 1.35, w: 1.2, d: 0.9, h: 0.7, z: 0.22 }, 240),
+      parcel({ x: 0.35, y: 0.3, w: 0.95, d: 0.8, h: 0.7, z: 1.17 }, 380),
+    ),
+    corners: [
+      [-0.4, -0.4, 0],
+      [3.2, -0.4, 0],
+      [3.2, 2.8, 0],
+      [-0.4, 2.8, 0],
+      [0.35, 0.3, 2.6],
+    ],
+  }),
+  // Addresses: a row of houses, a pin dropping on one.
+  houses: () => ({
+    shape: sh(
+      "g",
+      {},
+      ground(-0.3, -0.3, 6.6, 2.4),
+      house(
+        { x: 0, y: 0, w: 1.6, d: 1.6, h: 1.2 },
+        { top: c("street-wall"), front: c("street-wall"), side: c("street-wall-shade") },
+        c("street-blue"),
+      ),
+      house(
+        { x: 2.1, y: 0, w: 1.8, d: 1.6, h: 1.5 },
+        { top: c("street-sand"), front: c("street-sand"), side: c("street-sand-deep") },
+        c("street-terracotta"),
+      ),
+      house(
+        { x: 4.4, y: 0, w: 1.6, d: 1.6, h: 1.1 },
+        { top: c("street-wall"), front: c("street-wall"), side: c("street-wall-shade") },
+        c("street-leaf-deep"),
+      ),
+      pin(3, 0.8, 2.4),
+    ),
+    corners: [
+      [-0.3, -0.3, 0],
+      [6.3, -0.3, 0],
+      [6.3, 2.1, 0],
+      [-0.3, 2.1, 0],
+      [3, 0.8, 3.9],
+    ],
+  }),
+  // Account and booking: a front door with a parcel waiting on the step.
+  home: () => ({
+    shape: sh(
+      "g",
+      {},
+      ground(-0.3, -0.3, 3.6, 3.4),
+      house(
+        { x: 0, y: 0, w: 2.4, d: 1.8, h: 1.7 },
+        { top: c("street-wall"), front: c("street-wall"), side: c("street-wall-shade") },
+        c("street-terracotta"),
+      ),
+      box(
+        { x: 0.5, y: 1.8, w: 1.3, d: 0.4, h: 0.12 },
+        { top: c("street-sand-deep"), front: c("street-trunk"), side: c("street-trunk") },
+      ),
+      parcel({ x: 1.95, y: 2.05, w: 0.75, d: 0.65, h: 0.55 }, 200),
+    ),
+    corners: [
+      [-0.3, -0.3, 0],
+      [3.3, -0.3, 0],
+      [3.3, 3.1, 0],
+      [-0.3, 3.1, 0],
+      [1.2, 0, 3],
+    ],
+  }),
+  // No orders yet: an empty pallet waiting for its first parcel.
+  emptyPallet: () => ({
+    shape: sh(
+      "g",
+      {},
+      ground(-0.4, -0.4, 3.4, 3),
+      pallet(0, 0, 2.6, 2.2),
+      sh(
+        "g",
+        { class: "scene-drop", style: "animation-delay: 150ms" },
+        ...Object.values(boxFaces({ x: 0.55, y: 0.45, w: 1.5, d: 1.3, h: 1.05, z: 0.22 })).map((p) =>
+          sh("polygon", { points: p, fill: "none", stroke: c("green"), "stroke-width": 1.4, "stroke-dasharray": "4 3" }),
+        ),
+      ),
+    ),
+    corners: [
+      [-0.4, -0.4, 0],
+      [3, -0.4, 0],
+      [3, 2.6, 0],
+      [-0.4, 2.6, 0],
+      [0.55, 0.45, 1.6],
+    ],
+  }),
+  // Something went wrong: the road is closed, a barrier and cones.
+  roadblock: () => {
+    const bar = (u: number) => sh("rect", { x: u, y: 0, width: 9, height: 9, fill: c("paper") });
+    return {
+      shape: sh(
+        "g",
+        {},
+        sh("polygon", { points: points([0, 0, 0], [4, 0, 0], [4, 2.4, 0], [0, 2.4, 0]), fill: c("street-asphalt") }),
+        sh("polyline", {
+          points: points([0, 1.2, 0], [4, 1.2, 0]),
+          stroke: c("paper"),
+          "stroke-width": 1.5,
+          "stroke-dasharray": "6 6",
+          opacity: 0.7,
+        }),
+        box(
+          { x: 0.6, y: 1.0, w: 0.14, d: 0.14, h: 1.0 },
+          { top: c("paper"), front: c("street-wall-shade"), side: c("street-wall-shade") },
+        ),
+        box(
+          { x: 3.0, y: 1.0, w: 0.14, d: 0.14, h: 1.0 },
+          { top: c("paper"), front: c("street-wall-shade"), side: c("street-wall-shade") },
+        ),
+        sh(
+          "g",
+          { transform: wallMatrix([0.45, 1.14, 0.95], "x") },
+          sh("rect", { x: 0, y: 0, width: 66, height: 9, fill: c("coral"), stroke: c("green-dark"), "stroke-width": 0.8 }),
+          bar(9),
+          bar(27),
+          bar(45),
+        ),
+        cone(0.4, 2.0),
+        cone(3.6, 2.0),
+      ),
+      corners: [
+        [0, 0, 0],
+        [4, 0, 0],
+        [4, 2.4, 0],
+        [0, 2.4, 0],
+        [0.45, 1.14, 1.4],
+      ],
+    };
+  },
+};
+
+/** The vignette as an `<svg>` shape (hidden from assistive tech; size it with a class). */
+export function vignette(name: Vignette, className = ""): Shape {
+  const { shape, corners } = SCENES[name]();
+  return sh(
+    "svg",
+    { viewBox: viewBox(corners, 6), class: className, "aria-hidden": "true", focusable: "false", "data-vignette": name },
+    shape,
+  );
+}
+
+export const VIGNETTES = Object.keys(SCENES) as Vignette[];
