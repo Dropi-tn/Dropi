@@ -35,6 +35,7 @@ Write an ADR for decisions that are expensive to reverse or that every contribut
 | [0019](0019-file-uploads-through-the-api.md) | Proof photos and courier documents: uploaded through the API to private Cloud Storage buckets, deny-all Storage rules | Accepted |
 | [0020](0020-shop-api-keys.md) | Shop API keys: hashed, scoped, on a separate `/api/shop-api/v1` router without App Check | Accepted |
 | [0021](0021-shop-webhooks.md) | Shop webhooks: Standard Webhooks signatures, secrets derived from a Secret Manager key, delivered by the outbox relay | Accepted |
+| [0022](0022-shop-order-import.md) | Shop orders: synchronous CSV import (≤ 100 rows until measured, dry run, per-row results, shop's own pickup address) and shop API booking, through the customer booking path | Proposed |
 | [0023](0023-tracking-page-without-react.md) | The tracking page is a framework-free entry of `artifacts/web` (React alone measures 69 KB gzip against the 50 KB budget of #162) | Accepted |
 | [0024](0024-zero-cost-pilot.md) | Zero-cost pilot: senders share link and code by WhatsApp (no SMS), courier app via Firebase App Distribution, Brevo free without a domain | Accepted |
 | [0025](0025-product-decisions-2026-12.md) | Product decisions of 2026-12-13: individual senders first, sender or recipient pays (one amount), own addresses only, price by size × weight × route, 3 attempts then return with a fee of half the price, standard pickup slots, Grand Tunis, relay points later | Accepted |
