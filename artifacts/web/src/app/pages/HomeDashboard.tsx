@@ -13,27 +13,38 @@ import { StatusChip } from "../orders/StatusChip";
 // The home dashboard's dense parts (#645): the sender's figures at a glance, and the orders
 // still moving as a table on wide screens (cards stay on phones, in Home.tsx).
 
-/** One figure: label above, value below; `tone="alert"` when it needs the sender. */
+/**
+ * One figure: label above, value below; `tone="alert"` when it needs the sender. `row`: on phones it
+ * takes a full row, label and value side by side, so a large amount is never cut off (#687).
+ */
 function Figure({
   label,
   value,
   sub,
   tone,
+  row,
   pending,
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
   tone?: "alert";
+  row?: boolean;
   pending: boolean;
 }) {
   return (
-    <div className={cx("flex min-w-0 flex-col gap-1 p-4", tone === "alert" ? "bg-coral-tint text-coral" : "bg-white")}>
+    <div
+      className={cx(
+        "flex min-w-0 flex-col gap-1 p-4",
+        row && "max-md:col-span-2 max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-baseline max-md:gap-x-3",
+        tone === "alert" ? "bg-coral-tint text-coral" : "bg-white",
+      )}
+    >
       <dt className={cx("text-sm hyphens-auto [overflow-wrap:anywhere]", tone === "alert" ? "font-bold" : "text-muted")}>
         {label}
       </dt>
       <dd className="text-2xl font-extrabold tabular-nums sm:text-3xl">{pending ? <Skeleton className="h-8 w-16" /> : value}</dd>
-      {sub && !pending && <dd className="text-sm">{sub}</dd>}
+      {sub && !pending && <dd className={cx("text-sm", row && "max-md:col-span-2")}>{sub}</dd>}
     </div>
   );
 }
@@ -64,7 +75,7 @@ export function Figures() {
       <h2 id="home-figures" className="sr-only">
         {t("dashboard.figures.title")}
       </h2>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4">
         <Figure pending={pending} label={t("dashboard.figures.inProgress")} value={s?.inProgress} />
         <Figure
           pending={pending}
@@ -79,11 +90,14 @@ export function Figures() {
             ) : undefined
           }
         />
-        <Figure pending={pending} label={t("dashboard.figures.delivered30")} value={s?.deliveredLast30Days} />
+        <Figure row pending={pending} label={t("dashboard.figures.delivered30")} value={s?.deliveredLast30Days} />
         <Figure
+          row
           pending={pending}
           label={t("dashboard.figures.codOut")}
-          value={s ? <span className="text-xl sm:text-2xl">{money(s.codInProgressMillimes)}</span> : null}
+          value={
+            s ? <span className="text-xl whitespace-nowrap sm:text-2xl lg:text-xl">{money(s.codInProgressMillimes)}</span> : null
+          }
           sub={
             s && s.codDeliveredLast30DaysMillimes > 0 ? (
               <span className="text-muted">
@@ -100,13 +114,13 @@ export function Figures() {
 function Row({ order }: { order: Order }) {
   const t = useT();
   const { lang } = useLang();
-  const cell = "px-4 py-2.5";
+  const cell = "px-3 py-2.5";
   return (
     <tr className="transition hover:bg-paper">
       <th scope="row" className={cx(cell, "text-start font-normal")}>
         <Link
           href={`/orders/${order.id}`}
-          className="font-mono font-bold text-green underline-offset-4 hover:underline"
+          className="font-mono font-bold whitespace-nowrap text-green underline-offset-4 hover:underline"
           dir="ltr"
         >
           {order.publicCode}
@@ -122,7 +136,7 @@ function Row({ order }: { order: Order }) {
           ? ltr(formatDateTime(new Date(order.slot.startsAt), lang, { dateStyle: "medium", timeStyle: "short" }))
           : t("dashboard.table.noSlot")}
       </td>
-      <td className={cx(cell, "text-end tabular-nums")}>
+      <td className={cx(cell, "text-end whitespace-nowrap tabular-nums")}>
         {order.codMillimes > 0 ? (
           ltr(formatMillimes(order.codMillimes, lang))
         ) : (
@@ -144,7 +158,7 @@ export function ActiveOrdersTable({
   className?: string;
 }) {
   const t = useT();
-  const head = "px-4 py-2 text-start text-xs font-bold text-muted";
+  const head = "px-3 py-2 text-start text-xs font-bold text-muted";
   return (
     <div className={cx("overflow-x-auto rounded-2xl border border-line bg-white", className)}>
       <table aria-labelledby={labelledBy} className="w-full border-collapse text-sm">
