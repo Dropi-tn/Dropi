@@ -42,6 +42,7 @@ import { Link, Redirect, useLocation, useRoute } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
+import { revealTo, trackTaps } from "../../shared/reveal";
 import { NameSection } from "../account/NameSection";
 import { AddressForm } from "../addresses/AddressFormPage";
 import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
@@ -186,6 +187,7 @@ export function BookPage() {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), [step]);
+  useEffect(trackTaps, []); // where the circle reveal starts once booked (#651)
 
   const list = addresses.data?.items ?? [];
   const from = list.find((a) => a.id === fromId) ?? null;
@@ -252,7 +254,8 @@ export function BookPage() {
     onSuccess: async (order) => {
       await queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: getGetOrdersSummaryQueryKey() });
-      navigate(`/orders/${order.id}?booked=1`);
+      // Booked: the order grows as a circle from the Confirm button (#651).
+      revealTo(() => navigate(`/orders/${order.id}?booked=1`));
     },
     onError: async (err) => {
       inFlight.current = false; // before onSettled: a renewed quote is submitted from here

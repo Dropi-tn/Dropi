@@ -74,7 +74,7 @@ export function SecondFactorForm({ resolver, onSignedIn, onCancel, error: outerE
         <Hint id="totp-hint">{t("mfaHint")}</Hint>
         {shownError && <Alert>{t(shownError)}</Alert>}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy} aria-busy={busy}>
             {busy ? t("verifying") : t("verify")}
           </Button>
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
