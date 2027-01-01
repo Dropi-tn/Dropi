@@ -182,7 +182,7 @@ function SendButton() {
   const t = useT();
   if (useFirstOrder()) return null;
   return (
-    <Link href="/book/addresses" className={buttonClass("primary", "inline-flex items-center gap-2 no-underline")}>
+    <Link href="/book/addresses" className={buttonClass("primary", "inline-flex items-center gap-2 no-underline sm:w-auto")}>
       <PlusIcon className="size-5" />
       {t("book.cta")}
     </Link>
