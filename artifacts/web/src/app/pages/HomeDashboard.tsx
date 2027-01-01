@@ -95,7 +95,9 @@ export function Figures() {
           row
           pending={pending}
           label={t("dashboard.figures.codOut")}
-          value={s ? <span className="text-xl whitespace-nowrap sm:text-2xl">{money(s.codInProgressMillimes)}</span> : null}
+          value={
+            s ? <span className="text-xl whitespace-nowrap sm:text-2xl lg:text-xl">{money(s.codInProgressMillimes)}</span> : null
+          }
           sub={
             s && s.codDeliveredLast30DaysMillimes > 0 ? (
               <span className="text-muted">
