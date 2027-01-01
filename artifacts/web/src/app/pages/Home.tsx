@@ -126,7 +126,7 @@ function SignedIn() {
       <div className="space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 space-y-1">
-            <PageTitle>{name ? t("dashboard.greetingName", { name }) : t("dashboard.greeting")}</PageTitle>
+            <PageTitle tab={t("nav.home")}>{name ? t("dashboard.greetingName", { name }) : t("dashboard.greeting")}</PageTitle>
             {phone && <p className="text-muted">{t("signedInAs", { phone: ltr(formatPhone(phone.replace(/^\+216/, ""))) })}</p>}
           </div>
           {booking && <SendButton />}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { cx } from "./cx";
 
 // The few components the Dropi apps use (#132). Logical directions only
@@ -70,6 +70,34 @@ export function Alert({ tone = "error", children }: { tone?: "error" | "status";
   );
 }
 
+// The name in the page's HTML ("Dropi", "Dropi ops"): what the tab reads while no heading is shown.
+const siteTitle = typeof document === "undefined" ? "" : document.title;
+
+/**
+ * The page's `h1`, which also names the browser tab: "My orders · Dropi" (#696). Every page's heading
+ * goes through it. Browsers keep titles in their history: when the heading holds a person's name,
+ * pass a neutral `tab`.
+ */
+export function Heading({ children, tab }: { children: ReactNode; tab?: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  // After every render: the text follows the language and the loaded data.
+  useEffect(() => {
+    document.title = `${tab ?? ref.current?.textContent ?? ""} · ${siteTitle}`;
+  });
+  // Leaving: never keep this page's name over one that is loading or has no heading.
+  useEffect(
+    () => () => {
+      document.title = siteTitle;
+    },
+    [],
+  );
+  return (
+    <h1 ref={ref} className="font-serif text-4xl tracking-tight">
+      {children}
+    </h1>
+  );
+}
+
 /** The page's heading; `scene`, a vignette (#654), sits at the inline end, beside it on phones too. */
 /** `compact` (the console, #677): a smaller scene, left out on phones so the tables come first. */
 export const SCENE_SIZE = {
@@ -81,12 +109,15 @@ export function PageTitle({
   children,
   scene,
   size = "page",
+  tab,
 }: {
   children: ReactNode;
   scene?: ReactNode;
+  /** The browser tab's name, when it can't be the heading (personal data). */
+  tab?: string;
   size?: keyof typeof SCENE_SIZE;
 }) {
-  const title = <h1 className="font-serif text-4xl tracking-tight">{children}</h1>;
+  const title = <Heading tab={tab}>{children}</Heading>;
   if (!scene) return title;
   return (
     <div className="flex items-end justify-between gap-4">

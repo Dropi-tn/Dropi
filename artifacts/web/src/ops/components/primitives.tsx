@@ -1,4 +1,4 @@
-import { Alert, buttonClass, cx, SCENE_SIZE } from "@workspace/ui";
+import { Alert, buttonClass, cx, Heading, SCENE_SIZE } from "@workspace/ui";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { useOpsT } from "../../shared/i18n";
@@ -24,7 +24,7 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-2">
-        <h1 className="font-serif text-4xl tracking-tight">{title}</h1>
+        <Heading>{title}</Heading>
         {intro && <p className="max-w-3xl text-muted">{intro}</p>}
       </div>
       {(actions || scene) && (
