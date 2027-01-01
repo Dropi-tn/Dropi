@@ -20,7 +20,9 @@ export type Vignette =
   | "scooters"
   | "signboard"
   | "kiosk"
-  | "sms";
+  | "sms"
+  | "deadEnd"
+  | "idCard";
 
 export type Faces = { top: string; front: string; side: string };
 const STROKE = { stroke: c("green-dark"), "stroke-width": 0.8, "stroke-linejoin": "round" };
@@ -712,12 +714,129 @@ const SIGN_IN_SCENES: Record<"sms", () => Built> = {
   },
 };
 
+// Page not found and the account (#693): the road ends at a barrier under a dead-end sign; an ID
+// card standing on its edge with the door key in front of it.
+const LAST_SCENES: Record<"deadEnd" | "idCard", () => Built> = {
+  deadEnd: () => {
+    const [sx, sy] = project(3.35, 0.35, 1.55); // the sign's centre, upright in screen space
+    const stripe = (u: number) => sh("rect", { x: u, y: 0, width: 8, height: 8, fill: c("paper") });
+    return {
+      shape: sh(
+        "g",
+        {},
+        ground(-0.3, -0.5, 4.4, 3.2),
+        sh("polygon", { points: points([0, 0.3, 0], [3, 0.3, 0], [3, 2.1, 0], [0, 2.1, 0]), fill: c("street-asphalt") }),
+        sh("polyline", {
+          points: points([0, 1.2, 0], [2.4, 1.2, 0]),
+          stroke: c("paper"),
+          "stroke-width": 1.5,
+          "stroke-dasharray": "6 6",
+          opacity: 0.7,
+        }),
+        // The barrier across the road's end.
+        box(
+          { x: 2.95, y: 0.35, w: 0.12, d: 0.12, h: 0.75 },
+          { top: c("paper"), front: c("street-wall-shade"), side: c("street-wall-shade") },
+        ),
+        box(
+          { x: 2.95, y: 1.95, w: 0.12, d: 0.12, h: 0.75 },
+          { top: c("paper"), front: c("street-wall-shade"), side: c("street-wall-shade") },
+        ),
+        sh(
+          "g",
+          { transform: wallMatrix([3.07, 0.3, 0.72], "y") },
+          sh("rect", { x: 0, y: 0, width: 46, height: 8, fill: c("coral"), stroke: c("green-dark"), "stroke-width": 0.8 }),
+          stripe(8),
+          stripe(24),
+          stripe(40),
+        ),
+        // The sign: a pole and a blue square, a white road ending at a red bar.
+        box(
+          { x: 3.3, y: 0.3, w: 0.08, d: 0.08, h: 1.4 },
+          { top: c("street-wall-shade"), front: c("street-wall-shade"), side: c("green-dark") },
+        ),
+        sh(
+          "g",
+          { class: "scene-drop", style: "animation-delay: 200ms", transform: `translate(${sx.toFixed(2)} ${sy.toFixed(2)})` },
+          sh("rect", {
+            x: -11,
+            y: -11,
+            width: 22,
+            height: 22,
+            rx: 3,
+            fill: c("street-blue"),
+            stroke: c("green-dark"),
+            "stroke-width": 0.8,
+          }),
+          sh("path", { d: "M0 -4v11", stroke: c("paper"), "stroke-width": 3.4, "stroke-linecap": "round" }),
+          sh("path", { d: "M-7 -5h14", stroke: c("coral"), "stroke-width": 3.4, "stroke-linecap": "round" }),
+        ),
+      ),
+      corners: [
+        [-0.3, -0.5, 0],
+        [4.1, -0.5, 0],
+        [4.1, 2.7, 0],
+        [-0.3, 2.7, 0],
+        [3.35, 0.35, 2.1],
+      ],
+    };
+  },
+  idCard: () => {
+    const [kx, ky] = project(1.7, 1.75, 0.05); // where the key lies
+    return {
+      shape: sh(
+        "g",
+        {},
+        ground(-0.2, 0.2, 3.4, 2.4),
+        // The card, standing on its long edge, its face to the viewer.
+        box({ x: 0.2, y: 0.8, w: 2.4, d: 0.1, h: 1.5 }, { top: c("paper"), front: c("paper"), side: c("street-wall-shade") }),
+        sh(
+          "g",
+          { transform: wallMatrix([0.2, 0.9, 1.5], "x") },
+          sh("rect", { x: 0, y: 0, width: 57.6, height: 8, fill: c("green") }),
+          sh("rect", { x: 5, y: 12, width: 15, height: 18, rx: 2, fill: c("street-sand") }),
+          sh("circle", { cx: 12.5, cy: 19, r: 4, fill: c("street-trunk") }),
+          sh("rect", { x: 24, y: 14, width: 26, height: 4, rx: 2, fill: c("street-wall-shade") }),
+          sh("rect", { x: 24, y: 22, width: 18, height: 4, rx: 2, fill: c("street-wall-shade") }),
+        ),
+        // The key, lying in front of the card.
+        sh(
+          "g",
+          {
+            class: "scene-drop",
+            style: "animation-delay: 250ms",
+            transform: `translate(${kx.toFixed(2)} ${ky.toFixed(2)}) rotate(-24)`,
+          },
+          sh("ellipse", { cx: 4, cy: 3, rx: 16, ry: 3, fill: "rgb(0 0 0 / 0.15)" }),
+          sh("circle", { cx: -10, cy: 0, r: 6, fill: c("street-ochre"), stroke: c("green-dark"), "stroke-width": 0.8 }),
+          sh("circle", { cx: -10, cy: 0, r: 2.2, fill: c("paper") }),
+          sh("path", {
+            d: "M-4 -1.6h20v3.2h-3v3h-3v-3h-2.5v2.5h-3v-2.5H-4z",
+            fill: c("street-ochre"),
+            stroke: c("green-dark"),
+            "stroke-width": 0.8,
+            "stroke-linejoin": "round",
+          }),
+        ),
+      ),
+      corners: [
+        [-0.2, 0.2, 0],
+        [3.2, 0.2, 0],
+        [3.2, 2.6, 0],
+        [-0.2, 2.6, 0],
+        [0.2, 0.8, 2],
+      ],
+    };
+  },
+};
+
 const SCENES: Record<Vignette, () => Built> = {
   ...APP_SCENES,
   ...OPS_SCENES,
   ...BOOKING_SCENES,
   ...CONSOLE_SCENES,
   ...SIGN_IN_SCENES,
+  ...LAST_SCENES,
 };
 
 /** The vignette as an `<svg>` shape (hidden from assistive tech; size it with a class). */
