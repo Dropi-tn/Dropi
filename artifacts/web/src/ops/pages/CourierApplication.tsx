@@ -11,7 +11,7 @@ import {
   type DecideCourierApplicationInput,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatPhone, isolate, ltr, nationalDigits } from "@workspace/i18n";
-import { Alert, buttonClass, cx, Dialog, Label, Loading } from "@workspace/ui";
+import { Alert, buttonClass, cx, Dialog, Heading, Label, Loading } from "@workspace/ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "wouter";
 import { apiReason } from "../../shared/api";
@@ -81,7 +81,7 @@ export default function CourierApplicationPage() {
     <div className="space-y-8">
       {back}
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="font-serif text-4xl tracking-tight">{isolate(a.name)}</h1>
+        <Heading tab={t("couriers.title")}>{isolate(a.name)}</Heading>
         <span
           className={cx(
             "rounded-full px-3 py-1 text-sm font-bold",

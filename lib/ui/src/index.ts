@@ -14,6 +14,7 @@ export {
   Loading,
   navIconClass,
   Notice,
+  Heading,
   PageTitle,
   SCENE_SIZE,
   SegmentedTabs,

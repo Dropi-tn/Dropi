@@ -10,7 +10,7 @@ import {
   type ShopPayout,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
-import { Alert, buttonClass, Dialog, Label, Loading } from "@workspace/ui";
+import { Alert, buttonClass, Dialog, Heading, Label, Loading } from "@workspace/ui";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
@@ -104,7 +104,7 @@ export default function ShopPage() {
       {back}
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
-          <h1 className="font-serif text-4xl tracking-tight">{shop.name}</h1>
+          <Heading>{shop.name}</Heading>
           <p className="text-lg">
             {t("shops.owedNow")} <strong className="font-extrabold">{money(shop.owedMillimes)}</strong>
           </p>
