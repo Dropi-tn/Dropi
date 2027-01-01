@@ -9,6 +9,42 @@ import { E2E_ZONES, hasDatabase, seedZones } from "./staff";
 // page marked. The booking flow hides the tab bar so its own button stays in reach.
 // A new account first sets up its name and pickup address (#562); signIn() completes it.
 
+// One order still moving, enough for the home to show its header button instead of the first-parcel banner.
+const place = (governorate: string) => ({
+  governorate,
+  delegation: null,
+  area: "Ennasr 2",
+  landmark: "En face de la pharmacie",
+  street: null,
+  lat: null,
+  lng: null,
+  recipientName: "Amira",
+  recipientPhoneE164: "+21620123456",
+});
+const ORDER = {
+  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  publicCode: "DRP-7K2M9Q",
+  status: "in_transit",
+  version: 2,
+  pickupZoneCode: "tun-ariana",
+  deliveryZoneCode: "sousse",
+  pickup: place("Ariana"),
+  delivery: place("Sousse"),
+  slot: null,
+  size: "medium",
+  weightBracket: "w2",
+  priceMillimes: 9000,
+  codMillimes: 85000,
+  deliveryAttempts: 0,
+  maxDeliveryAttempts: 3,
+  returnFeeMillimes: null,
+  payer: "recipient",
+  amountDueMillimes: 94000,
+  pickupFeeMillimes: 0,
+  createdAt: "2026-12-11T09:00:00Z",
+  updatedAt: "2026-12-11T10:00:00Z",
+};
+
 test("home: send card, empty state, navigation with the current page marked", async ({
   page,
   lang,
@@ -253,4 +289,29 @@ test("an unknown app address shows the dead-end sign and the way home (#693)", a
   await expect(page.locator('svg[data-vignette="deadEnd"][aria-hidden="true"]')).toBeAttached();
   await page.getByRole("link", { name: m("backHome") }).click();
   await expect(page).toHaveURL(/\/app\/$/);
+});
+
+test("home: an upright tablet does not scroll sideways, and the send button sits beside the greeting (#689)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await setBookingFlag(page, true);
+  await page.route(/\/api\/v1\/orders(\?.*)?$/, (route) => route.fulfill({ json: { items: [ORDER], nextCursor: null } }));
+  await signIn(page, lang);
+  const send = page.getByRole("main").getByRole("link", { name: m("book.cta") });
+  await expect(send).toBeVisible();
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(page.getByRole("banner").getByRole("navigation", { name: m("nav.label") })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, "page wider than the tablet").toBeLessThanOrEqual(0);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+  const button = (await send.boundingBox())!;
+  expect(button.width).toBeLessThan(400);
+  expect(button.y, "the button is under the greeting").toBeLessThan(title.y + title.height + 40);
+  expect(lang === "ar" ? button.x + button.width < title.x : button.x > title.x + title.width).toBe(true);
 });
