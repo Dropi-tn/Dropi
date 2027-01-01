@@ -92,6 +92,7 @@ export function ShareWithRecipient({ order }: { order: Order }) {
         type="button"
         className={buttonClass(message ? "link" : "primary")}
         disabled={share.isPending}
+        aria-busy={share.isPending}
         onClick={() => {
           if (inFlight.current) return; // a double tap would issue two codes
           inFlight.current = true;

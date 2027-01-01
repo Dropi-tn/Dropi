@@ -164,7 +164,7 @@ export function AddressForm({ address, inline }: AddressFormProps) {
       ) : (
         <div className="space-y-4">
           <BackLink href="/addresses">{t("addresses")}</BackLink>
-          <PageTitle scene={<VignetteView name="home" />}>{t(address ? "addressEditTitle" : "addressNewTitle")}</PageTitle>
+          <PageTitle scene={<VignetteView name="numberPlate" />}>{t(address ? "addressEditTitle" : "addressNewTitle")}</PageTitle>
         </div>
       )}
       <form noValidate onSubmit={(e) => void onSubmit(e)} className="space-y-5">
@@ -246,7 +246,7 @@ export function AddressForm({ address, inline }: AddressFormProps) {
         <p>
           <PrivacyLink />
         </p>
-        <button type="submit" disabled={saving} className={buttonClass("primary")}>
+        <button type="submit" disabled={saving} aria-busy={saving} className={buttonClass("primary")}>
           {t("addressSave")}
         </button>
         {inline ? (

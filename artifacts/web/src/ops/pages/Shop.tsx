@@ -368,7 +368,12 @@ function PayoutDialog({
           <button type="button" className={buttonClass("secondary", "w-auto! px-5")} onClick={onClose}>
             {t("cancel")}
           </button>
-          <button type="submit" className={buttonClass("primary", "w-auto! px-5")} disabled={pay.isPending}>
+          <button
+            type="submit"
+            className={buttonClass("primary", "w-auto! px-5")}
+            disabled={pay.isPending}
+            aria-busy={pay.isPending}
+          >
             {t("shops.payoutConfirm")}
           </button>
         </div>

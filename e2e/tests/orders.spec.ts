@@ -136,6 +136,15 @@ test("my orders: list, timeline, polling only while visible", async ({ page, lan
   await expect(moving).toContainText(m("gov.sousse"));
   await expect(list.getByRole("listitem").filter({ hasText: "DRP-3XW8PL" })).toContainText(m("orderStatusDelivered"));
 
+  // The rows have arrived (#695): axe would read half-faded text as poor contrast.
+  await expect
+    .poll(() =>
+      list
+        .getByRole("listitem")
+        .last()
+        .evaluate((el) => getComputedStyle(el).opacity),
+    )
+    .toBe("1");
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   await testInfo.attach(`axe-orders-${lang}.json`, { body: JSON.stringify(results.violations, null, 2) });
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
@@ -348,12 +357,21 @@ test("my orders: the home finds an old parcel still moving, and its missed deliv
   const cards = page.getByRole("list", { name: m("orders") }).getByRole("listitem");
   await expect(cards).toHaveCount(1);
   await expect(cards).toContainText("DRP-5M1SSD");
+  // First load: the row arrives (#695), and holds still under reduced motion.
+  await expect(cards).toHaveClass("row-arrive");
+  const animation = () => cards.evaluate((el) => getComputedStyle(el).animationName);
+  expect(await animation()).toBe("row-arrive");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await animation()).toBe("none");
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   await tab("active").click();
   await expect(page).toHaveURL(/view=active$/);
   await expect(cards).toHaveCount(2);
+  await expect(page.locator(".row-arrive")).toHaveCount(0); // another tab's rows are just there
   await tab("all").click();
   await expect(cards).toHaveCount(1);
   await expect(cards).toContainText("DRP-3XW8PL");

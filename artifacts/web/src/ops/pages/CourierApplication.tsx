@@ -189,6 +189,7 @@ export default function CourierApplicationPage() {
               type="button"
               className={buttonClass("primary", "w-auto px-5")}
               disabled={decide.isPending}
+              aria-busy={decide.isPending}
               onClick={() => decide.mutate({ decision: "approve" })}
             >
               {t("couriers.approveConfirm")}
@@ -246,6 +247,7 @@ export default function CourierApplicationPage() {
                 type="submit"
                 className={buttonClass("secondary", "w-auto border-coral px-5 text-coral")}
                 disabled={decide.isPending}
+                aria-busy={decide.isPending}
               >
                 {t("couriers.rejectConfirm")}
               </button>

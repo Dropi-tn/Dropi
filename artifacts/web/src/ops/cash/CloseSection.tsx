@@ -219,7 +219,12 @@ function CloseDialog({
           </Alert>
         )}
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={save.isPending} className={buttonClass("primary", "w-auto px-6")}>
+          <button
+            type="submit"
+            disabled={save.isPending}
+            aria-busy={save.isPending}
+            className={buttonClass("primary", "w-auto px-6")}
+          >
             {t(action === "declare" ? "cash.close.declare" : "cash.close.confirm")}
           </button>
           <button type="button" onClick={onClose} disabled={save.isPending} className={buttonClass("link")}>
