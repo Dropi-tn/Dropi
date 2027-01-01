@@ -218,6 +218,7 @@ function ExportSection() {
       <button
         type="button"
         disabled={download.isPending}
+        aria-busy={download.isPending}
         onClick={() => download.mutate()}
         className={buttonClass("secondary", "sm:w-auto")}
       >
@@ -329,6 +330,7 @@ function DeleteSection({ onClosed }: { onClosed: (d: AccountDeletion) => void })
             <button
               type="button"
               disabled={close.isPending}
+              aria-busy={close.isPending}
               onClick={() => {
                 if (inFlight.current) return;
                 inFlight.current = true;

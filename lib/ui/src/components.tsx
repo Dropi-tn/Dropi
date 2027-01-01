@@ -13,7 +13,7 @@ type ButtonVariant = "primary" | "secondary" | "link";
 // pill around its middle (clip-path, so nothing around it moves) and a ring turns there. At rest the
 // clip sits half a rem outside the box: the focus ring stays whole, and the two insets interpolate.
 const BUSY =
-  "relative aria-busy:text-transparent aria-busy:opacity-100 aria-busy:[clip-path:inset(0_max(0px,calc(50%-1.75rem))_round_9999px)] aria-busy:after:absolute aria-busy:after:inset-0 aria-busy:after:m-auto aria-busy:after:size-5 aria-busy:after:animate-spin aria-busy:after:rounded-full aria-busy:after:border-2 aria-busy:after:content-['']";
+  "[:where(&)]:relative aria-busy:text-transparent aria-busy:opacity-100 aria-busy:[clip-path:inset(0_max(0px,calc(50%-1.75rem))_round_9999px)] aria-busy:after:absolute aria-busy:after:inset-0 aria-busy:after:m-auto aria-busy:after:size-5 aria-busy:after:animate-spin aria-busy:after:rounded-full aria-busy:after:border-2 aria-busy:after:content-['']";
 const FILLED = `inline-flex min-h-11 [:where(&)]:w-full cursor-pointer items-center justify-center gap-3 rounded-full [:where(&)]:px-5 [:where(&)]:py-3.5 font-bold [clip-path:inset(-0.5rem_round_9999px)] [transition-property:color,background-color,border-color,opacity,clip-path] duration-300 ease-out motion-reduce:transition-none disabled:cursor-wait disabled:opacity-70 ${BUSY}`;
 const BUTTON: Record<ButtonVariant, string> = {
   primary: `${FILLED} bg-green [:where(&)]:text-paper hover:bg-green-dark aria-busy:after:border-paper/40 aria-busy:after:border-t-paper`,

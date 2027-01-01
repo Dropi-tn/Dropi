@@ -155,7 +155,12 @@ export function CashDialog({
         </div>
         {save.isError && <Alert>{errorText(t, save.error)}</Alert>}
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={save.isPending} className={buttonClass("primary", "w-auto px-6")}>
+          <button
+            type="submit"
+            disabled={save.isPending}
+            aria-busy={save.isPending}
+            className={buttonClass("primary", "w-auto px-6")}
+          >
             {t(`cash.dialog.${action}Save` as OpsMessageId)}
           </button>
           <button type="button" onClick={onClose} disabled={save.isPending} className={buttonClass("link")}>

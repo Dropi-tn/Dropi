@@ -167,7 +167,12 @@ export default function ActiveCouriersPage() {
               <button type="button" className={buttonClass("secondary", "w-auto! px-5")} onClick={() => setAsking(null)}>
                 {t("cancel")}
               </button>
-              <button type="submit" className={buttonClass("primary", "w-auto! px-5")} disabled={deactivate.isPending}>
+              <button
+                type="submit"
+                className={buttonClass("primary", "w-auto! px-5")}
+                disabled={deactivate.isPending}
+                aria-busy={deactivate.isPending}
+              >
                 {t("couriers.deactivateConfirm")}
               </button>
             </div>

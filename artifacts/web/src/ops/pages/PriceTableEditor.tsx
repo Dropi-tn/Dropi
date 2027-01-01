@@ -353,7 +353,7 @@ function Review({ table, onCancel, zoneName }: { table: PriceTable; onCancel: ()
       {activate.isError && <Alert>{errorText(t, activate.error)}</Alert>}
       <div className="flex flex-wrap gap-3">
         <div className="w-56">
-          <Button onClick={() => activate.mutate({ id: table.id })} disabled={activate.isPending}>
+          <Button onClick={() => activate.mutate({ id: table.id })} disabled={activate.isPending} aria-busy={activate.isPending}>
             {activate.isPending ? t("activating") : t("activate")}
           </Button>
         </div>

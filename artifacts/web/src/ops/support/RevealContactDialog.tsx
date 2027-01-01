@@ -50,7 +50,12 @@ export function RevealContactDialog({ order, onClose }: { order: OpsOrder; onClo
                 </option>
               ))}
             </select>
-            <button type="submit" disabled={reveal.isPending} className={buttonClass("primary", "w-auto px-6")}>
+            <button
+              type="submit"
+              disabled={reveal.isPending}
+              aria-busy={reveal.isPending}
+              className={buttonClass("primary", "w-auto px-6")}
+            >
               {t("support.revealButton")}
             </button>
             {reveal.isError && (

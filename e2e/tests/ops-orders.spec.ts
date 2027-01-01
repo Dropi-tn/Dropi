@@ -67,7 +67,16 @@ test("ops orders: find, assign, then record pickup to delivery", async ({ page, 
   await expect(dialog).toBeVisible();
   expect(await axeSerious(page, "dialog")).toEqual([]);
   await dialog.getByLabel(m("orders.courier")).selectOption({ label: `${courier} (e2e-nord)` });
+  // While it saves, only the pressed button turns (#695).
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/v1\/ops\/orders\//, async (route) => {
+    if (route.request().method() !== "GET") await held;
+    await route.continue();
+  });
   await dialog.getByRole("button", { name: m("orders.assignButton") }).click();
+  await expect(dialog.locator('button[aria-busy="true"]')).toHaveText(m("orders.assignButton"));
+  release();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("status")).toContainText(m("orders.done.assigned", { code, name: `\u2068${courier}\u2069` }));
   await expect(row.getByText(m("orders.status.assigned"), { exact: true })).toBeVisible();

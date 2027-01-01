@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Alert, buttonClass, EmptyState, Loading, PageTitle, SegmentedTabs } from "@workspace/ui";
+import { useState } from "react";
 import { Link, Redirect, useLocation, useSearch } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useT } from "../../shared/i18n";
@@ -19,6 +20,9 @@ const EMPTY: Record<View, MessageId> = {
   attention: "ordersView.attentionEmpty",
 };
 
+// Roughly a screenful: rows below the fold are already in place when scrolled to.
+const ARRIVING_ROWS = 8;
+
 /** The customer's orders, newest first, refreshed every 30 s while the tab is visible. */
 export function OrdersPage() {
   const t = useT();
@@ -26,6 +30,10 @@ export function OrdersPage() {
   const asked = new URLSearchParams(useSearch()).get("view");
   const view = VIEWS.find((v) => v === asked) ?? "all";
   const list = useInfiniteQuery(ordersListQuery(view === "all" ? undefined : view));
+
+  // The first page's rows arrive one by one, once: the page opened without a cached list, and the
+  // person has not changed tab since (#695). Later rows (refresh, "load more") just appear.
+  const [arriving, setArriving] = useState(list.isPending);
 
   if (list.error && sendHome(list.error)) return <Redirect to="/" replace />;
   const orders = list.data?.pages.flatMap((p) => p.items) ?? [];
@@ -36,7 +44,10 @@ export function OrdersPage() {
         label={t("ordersView.label")}
         value={view}
         // Replaced, not pushed: Back leaves the page rather than walk back through the tabs.
-        onChange={(v) => navigate(v === "all" ? "/orders" : `/orders?view=${v}`, { replace: true })}
+        onChange={(v) => {
+          setArriving(false);
+          navigate(v === "all" ? "/orders" : `/orders?view=${v}`, { replace: true });
+        }}
         options={VIEWS.map((v) => ({ value: v, label: t(LABEL[v]) }))}
       />
       <div role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`} className="space-y-6">
@@ -61,8 +72,8 @@ export function OrdersPage() {
           <>
             <p className="text-sm text-muted">{t("ordersRefreshing")}</p>
             <ul className="space-y-3" aria-label={t("orders")}>
-              {orders.map((o) => (
-                <OrderCard key={o.id} order={o} />
+              {orders.map((o, i) => (
+                <OrderCard key={o.id} order={o} arrival={arriving && i < ARRIVING_ROWS ? i : undefined} />
               ))}
             </ul>
             {/* The next page failed: say so, keep the list and the button (#673). */}
@@ -71,6 +82,7 @@ export function OrdersPage() {
               <button
                 type="button"
                 disabled={list.isFetchingNextPage}
+                aria-busy={list.isFetchingNextPage}
                 onClick={() => void list.fetchNextPage()}
                 className={buttonClass("secondary")}
               >

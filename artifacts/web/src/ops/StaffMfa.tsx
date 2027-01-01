@@ -106,7 +106,7 @@ function Enrol({ user, onDone, signOut }: { user: User; onDone: () => Promise<un
           {recentLogin ? (
             <Button onClick={() => void signOut()}>{t("mfaSignInAgainCta")}</Button>
           ) : (
-            <Button onClick={() => void onStart()} disabled={busy}>
+            <Button onClick={() => void onStart()} disabled={busy} aria-busy={busy}>
               {busy ? t("loading") : t("mfaEnrolStart")}
             </Button>
           )}
@@ -146,7 +146,7 @@ function Enrol({ user, onDone, signOut }: { user: User; onDone: () => Promise<un
             </li>
           </ol>
           {error && <Alert>{t(error)}</Alert>}
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy} aria-busy={busy}>
             {busy ? t("loading") : t("mfaEnrolConfirm")}
           </Button>
         </form>

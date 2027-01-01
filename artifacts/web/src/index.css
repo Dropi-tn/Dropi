@@ -17,6 +17,22 @@ body {
   padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
 }
 
+/* A list's rows arrive one after another on its first load (#695), each with its own delay. */
+@keyframes row-arrive {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+.row-arrive {
+  animation: row-arrive 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-arrive {
+    animation: none;
+  }
+}
+
 /*
  * The circle reveal (#646): the next page grows as a circle from where the person tapped.
  * Only while `html.reveal` is set (shared/reveal.ts); the clip-path animation runs from script.

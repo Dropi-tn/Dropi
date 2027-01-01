@@ -153,6 +153,7 @@ export function OrderActionsDialog({
               <button
                 type="submit"
                 disabled={change.isPending || !courierId || courierId === order.courierId}
+                aria-busy={change.isPending && change.variables.kind === "assign"}
                 className={buttonClass("primary")}
               >
                 {order.courierId ? t("orders.reassignButton") : t("orders.assignButton")}
@@ -201,7 +202,12 @@ export function OrderActionsDialog({
             </select>
           </div>
           {to === "delivered" && <p className="text-sm text-muted">{t("orders.deliveredNote")}</p>}
-          <button type="submit" disabled={change.isPending || !to || !reason} className={buttonClass("primary")}>
+          <button
+            type="submit"
+            disabled={change.isPending || !to || !reason}
+            aria-busy={change.isPending && change.variables.kind === "status"}
+            className={buttonClass("primary")}
+          >
             {change.isPending ? t("orders.saving") : t("orders.record")}
           </button>
         </form>

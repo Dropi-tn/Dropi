@@ -6,14 +6,21 @@ import { useLang, useT } from "../../shared/i18n";
 import { useRouteLabel } from "./list";
 import { StatusChip } from "./StatusChip";
 
-/** One order as a tappable card (a list item): code, status, recipient, route and pickup slot. */
-export function OrderCard({ order, headingLevel = 2 }: { order: Order; headingLevel?: 2 | 3 }) {
+/**
+ * One order as a tappable card (a list item): code, status, recipient, route and pickup slot.
+ * `arrival`: its place in the line when the rows arrive one by one (#695); without it, it is just there.
+ */
+export function OrderCard({ order, headingLevel = 2, arrival }: { order: Order; headingLevel?: 2 | 3; arrival?: number }) {
   const t = useT();
   const { lang } = useLang();
   const headingId = `order-${order.id}`;
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
-    <li aria-labelledby={headingId}>
+    <li
+      aria-labelledby={headingId}
+      className={arrival === undefined ? undefined : "row-arrive"}
+      style={arrival === undefined ? undefined : { animationDelay: `${arrival * 60}ms` }}
+    >
       <Link href={`/orders/${order.id}`} className={cardClass(true, "flex items-center gap-3 p-4")}>
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">

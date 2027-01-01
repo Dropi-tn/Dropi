@@ -85,6 +85,7 @@ export function NameSection({
       <button
         type="submit"
         disabled={save.isPending || (name !== null && name === saved)}
+        aria-busy={save.isPending}
         className={embedded ? buttonClass("primary") : buttonClass("secondary", "w-auto px-5")}
       >
         {t("account.nameSave")}

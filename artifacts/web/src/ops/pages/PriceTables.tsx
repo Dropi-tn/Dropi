@@ -169,7 +169,7 @@ function NewDraft({ active }: { active: { id: string; name: string } | null }) {
       )}
       {create.isError && <Alert>{errorText(t, create.error)}</Alert>}
       <div className="max-w-xs">
-        <Button type="submit" disabled={create.isPending}>
+        <Button type="submit" disabled={create.isPending} aria-busy={create.isPending}>
           {t("newDraftCreate")}
         </Button>
       </div>

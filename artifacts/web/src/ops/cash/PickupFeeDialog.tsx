@@ -90,7 +90,12 @@ export function PickupFeeDialog({
         )}
         {save.isError && <Alert>{isPickupFeeError(known) ? t(PICKUP_FEE_ERRORS[known]) : errorText(t, save.error)}</Alert>}
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={save.isPending} className={buttonClass("primary", "w-auto px-6")}>
+          <button
+            type="submit"
+            disabled={save.isPending}
+            aria-busy={save.isPending}
+            className={buttonClass("primary", "w-auto px-6")}
+          >
             {t(action === "record" ? "cash.fee.recordSave" : "cash.fee.reverseSave")}
           </button>
           <button type="button" onClick={onClose} disabled={save.isPending} className={buttonClass("link")}>

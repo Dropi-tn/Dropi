@@ -9,6 +9,7 @@ export type Vignette =
   | "parcels"
   | "houses"
   | "home"
+  | "numberPlate"
   | "emptyPallet"
   | "roadblock"
   | "depot"
@@ -90,11 +91,11 @@ function house(b: Box, faces: Faces, roof: string, door = true): Shape {
 }
 
 /** A map pin standing on the world point, drawn upright in screen space. */
-function pin(x: number, y: number, z: number): Shape {
+function pin(x: number, y: number, z: number, delay = 450): Shape {
   const [px, py] = project(x, y, z);
   return sh(
     "g",
-    { class: "scene-drop", style: "animation-delay: 450ms" },
+    { class: "scene-drop", style: `animation-delay: ${delay}ms` },
     sh("ellipse", { cx: px, cy: py, rx: 5, ry: 2, fill: "rgb(0 0 0 / 0.2)" }),
     sh(
       "g",
@@ -123,7 +124,7 @@ const ground = (x: number, y: number, w: number, d: number, fill = c("street-san
 
 type Built = { shape: Shape; corners: [number, number, number][] };
 
-const APP_SCENES: Record<"parcels" | "houses" | "home" | "emptyPallet" | "roadblock", () => Built> = {
+const APP_SCENES: Record<"parcels" | "houses" | "home" | "numberPlate" | "emptyPallet" | "roadblock", () => Built> = {
   // My orders: parcels stacked on a pallet.
   parcels: () => ({
     shape: sh(
@@ -144,7 +145,7 @@ const APP_SCENES: Record<"parcels" | "houses" | "home" | "emptyPallet" | "roadbl
       [0.35, 0.3, 2.6],
     ],
   }),
-  // Addresses: a row of houses, a pin dropping on one.
+  // Addresses: a row of houses, a pin dropping on each in turn.
   houses: () => ({
     shape: sh(
       "g",
@@ -165,13 +166,16 @@ const APP_SCENES: Record<"parcels" | "houses" | "home" | "emptyPallet" | "roadbl
         { top: c("street-wall"), front: c("street-wall"), side: c("street-wall-shade") },
         c("street-leaf-deep"),
       ),
-      pin(3, 0.8, 2.4),
+      pin(0.8, 0.8, 2, 250),
+      pin(3, 0.8, 2.4, 450),
+      pin(5.2, 0.8, 1.9, 650),
     ),
     corners: [
       [-0.3, -0.3, 0],
       [6.3, -0.3, 0],
       [6.3, 2.1, 0],
       [-0.3, 2.1, 0],
+      [0.8, 0.8, 3.5],
       [3, 0.8, 3.9],
     ],
   }),
@@ -198,6 +202,38 @@ const APP_SCENES: Record<"parcels" | "houses" | "home" | "emptyPallet" | "roadbl
       [3.3, 3.1, 0],
       [-0.3, 3.1, 0],
       [1.2, 0, 3],
+    ],
+  }),
+  // Address form: the house gets its number plate (a pin and dashes, no digits: every address is new).
+  numberPlate: () => ({
+    shape: sh(
+      "g",
+      {},
+      ground(-0.3, -0.3, 3.9, 2.8),
+      house(
+        { x: 0, y: 0, w: 3, d: 1.8, h: 1.8 },
+        { top: c("street-wall"), front: c("street-wall"), side: c("street-wall-shade") },
+        c("street-terracotta"),
+      ),
+      sh(
+        "g",
+        { class: "scene-drop", style: "animation-delay: 350ms" },
+        sh(
+          "g",
+          { transform: wallMatrix([1.96, 1.8, 1.45], "x") },
+          sh("rect", { x: 0, y: 0, width: 23, height: 17, rx: 2.5, fill: c("street-blue"), ...STROKE }),
+          sh("rect", { x: 2, y: 2, width: 19, height: 13, rx: 1.5, fill: "none", stroke: c("paper"), "stroke-width": 1 }),
+          sh("path", { d: "M8 13C7 11 4.8 9.6 4.8 7.4a3.2 3.2 0 0 1 6.4 0C11.2 9.6 9 11 8 13z", fill: c("paper") }),
+          sh("path", { d: "M13.2 7h5.5M13.2 10.5h5.5", stroke: c("paper"), "stroke-width": 1.6, "stroke-linecap": "round" }),
+        ),
+      ),
+    ),
+    corners: [
+      [-0.3, -0.3, 0],
+      [3.6, -0.3, 0],
+      [3.6, 2.5, 0],
+      [-0.3, 2.5, 0],
+      [1.5, 0, 3.25],
     ],
   }),
   // No orders yet: an empty pallet waiting for its first parcel.

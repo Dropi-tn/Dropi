@@ -79,6 +79,7 @@ export default function SlotsPage() {
         <button
           type="button"
           disabled={generate.isPending}
+          aria-busy={generate.isPending}
           onClick={() => {
             setStatus("");
             generate.mutate();

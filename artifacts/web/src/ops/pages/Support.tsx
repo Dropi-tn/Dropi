@@ -113,7 +113,12 @@ export default function SupportPage() {
             {t("support.searchHint")}
           </p>
         </div>
-        <button type="submit" disabled={search.isPending} className={buttonClass("primary", "w-auto px-6")}>
+        <button
+          type="submit"
+          disabled={search.isPending}
+          aria-busy={search.isPending}
+          className={buttonClass("primary", "w-auto px-6")}
+        >
           {t("support.searchButton")}
         </button>
       </form>

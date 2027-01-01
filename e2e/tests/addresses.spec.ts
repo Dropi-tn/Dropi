@@ -23,7 +23,7 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
   // fields (ADR 0025, #462): the recipient is typed on each order.
   await page.locator('a[href="/app/addresses/new"]').click();
   await expect(page.getByRole("link", { name: m("privacyLink") })).toHaveAttribute("href", `/privacy#${lang}`); // #84
-  await expect(page.locator('svg[data-vignette="home"][aria-hidden="true"]')).toBeAttached(); // the form's scene (#681)
+  await expect(page.locator('svg[data-vignette="numberPlate"][aria-hidden="true"]')).toBeAttached(); // the form's scene (#695)
   await page.getByRole("button", { name: m("addressSave") }).click();
   for (const field of ["governorate", "landmark"]) {
     await expect(page.locator(`#${field}`)).toHaveAttribute("aria-invalid", "true");
@@ -41,7 +41,18 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
   await page.locator("#governorate").selectOption("Ariana");
   await page.locator("#area").fill("Ennasr 2");
   await page.locator("#landmark").fill("En face de la pharmacie");
-  await page.getByRole("button", { name: m("addressSave") }).click();
+  // While it saves, the button turns and keeps its name for screen readers (#695).
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/v1\/addresses$/, async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  const save = page.getByRole("button", { name: m("addressSave") });
+  await save.click();
+  await expect(save).toHaveAttribute("aria-busy", "true");
+  expect(await save.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("spin");
+  release();
 
   await expect(page).toHaveURL(/\/app\/addresses\?done=saved$/);
   await expect(page.getByRole("status")).toHaveText(m("addressSaved"));
