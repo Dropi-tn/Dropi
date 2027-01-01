@@ -244,3 +244,13 @@ test("signed in, the landing page sends you to your account; signed out, it show
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("#waitlist-form")).toBeAttached();
 });
+
+test("an unknown app address shows the dead-end sign and the way home (#693)", async ({ page, lang, pageErrors: _ }) => {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  await signIn(page, lang);
+  await page.goto("/app/no-such-page");
+  await expect(page.getByText(m("notFound"))).toBeVisible();
+  await expect(page.locator('svg[data-vignette="deadEnd"][aria-hidden="true"]')).toBeAttached();
+  await page.getByRole("link", { name: m("backHome") }).click();
+  await expect(page).toHaveURL(/\/app\/$/);
+});

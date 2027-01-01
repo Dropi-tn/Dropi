@@ -67,7 +67,7 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
     <section className="space-y-8">
       {/* A tab of its own when the navigation shows; otherwise the way back home (#564). */}
       {!showNav && <BackLink href="/">{t("account.back")}</BackLink>}
-      <PageTitle scene={<VignetteView name="home" />}>{t("account.title")}</PageTitle>
+      <PageTitle scene={<VignetteView name="idCard" />}>{t("account.title")}</PageTitle>
       <NameSection saved={me.data.name ?? null} />
       <LanguageSection saved={me.data.lang ?? null} />
       {/* The address book is behind `booking` (#138), like the link on the home page. */}

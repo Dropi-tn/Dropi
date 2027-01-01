@@ -244,7 +244,7 @@ function NotFound() {
   const t = useT();
   return (
     <section className="flex flex-col items-start gap-4">
-      <VignetteView name="roadblock" className="h-28 w-auto" />
+      <VignetteView name="deadEnd" className="h-28 w-auto" />
       <p>{t("notFound")}</p>
       <Link href="/" className="font-bold text-green underline">
         {t("backHome")}
