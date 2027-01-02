@@ -23,8 +23,8 @@ describe("catalogs (#134)", () => {
     }
   });
 
-  it("ids are namespaced by surface (app., landing., t., ops.); segments may mirror API snake_case codes", () => {
-    for (const id of Object.keys(fr)) expect(id).toMatch(/^(app|landing|t|ops|common|courier)\.[A-Za-z0-9_.]+$/);
+  it("ids are namespaced by surface (app., landing., t., u., ops.); segments may mirror API snake_case codes", () => {
+    for (const id of Object.keys(fr)) expect(id).toMatch(/^(app|landing|t|u|ops|common|courier)\.[A-Za-z0-9_.]+$/);
   });
 
   it("?lingui=t keeps one namespace only (#162)", () => {

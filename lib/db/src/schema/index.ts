@@ -46,3 +46,4 @@ export * from "./payments";
 export * from "./courier-cash-closes";
 export * from "./email-deliveries";
 export * from "./email-suppressions";
+export * from "./email-unsubscribe-tokens";

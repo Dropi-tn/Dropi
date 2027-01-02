@@ -100,12 +100,12 @@ describe.skipIf(!hasDb)("email enqueue and relay (#226)", () => {
   it("creates one mail document per row, even when run twice", async () => {
     const prefix = `${run}:twice:`;
     await enqueue(`${prefix}a`);
-    await enqueue(`${prefix}b`, { locale: "en", category: "marketing", data: { link: "https://x.test/u" } });
+    await enqueue(`${prefix}b`, { locale: "en", data: { link: "https://x.test/u" } });
     const mem = memoryQueue();
     const first = await email.runEmailRelay({ queue: mem.queue, flags: on, dedupeKeyPrefix: prefix });
     const second = await email.runEmailRelay({ queue: mem.queue, flags: on, dedupeKeyPrefix: prefix });
-    expect(first).toEqual({ disabled: false, relayed: 2, retried: 0, failed: 0, suppressed: 0 });
-    expect(second).toEqual({ disabled: false, relayed: 0, retried: 0, failed: 0, suppressed: 0 });
+    expect(first).toEqual({ disabled: false, relayed: 2, retried: 0, failed: 0, suppressed: 0, unsubscribed: 0 });
+    expect(second).toEqual({ disabled: false, relayed: 0, retried: 0, failed: 0, suppressed: 0, unsubscribed: 0 });
     expect(mem.docs.size).toBe(2);
     expect(mem.creates()).toBe(2);
     const a = await row(`${prefix}a`);
@@ -143,6 +143,7 @@ describe.skipIf(!hasDb)("email enqueue and relay (#226)", () => {
       retried: 0,
       failed: 0,
       suppressed: 0,
+      unsubscribed: 0,
     });
     expect(mem.creates()).toBe(0);
     expect((await row(key))?.status).toBe("pending");

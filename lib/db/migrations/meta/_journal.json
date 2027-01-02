@@ -267,6 +267,13 @@
       "when": 1798903128899,
       "tag": "0037_email_deliveries",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798903465862,
+      "tag": "0038_email_unsubscribe_tokens",
+      "breakpoints": true
     }
   ]
 }

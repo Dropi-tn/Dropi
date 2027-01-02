@@ -68,6 +68,9 @@ What Trigger Email did with each email the relay handed to the Firestore `mail` 
 ### `email_suppressions` — `lib/db/src/schema/email-suppressions.ts` (#228)
 Addresses not to send to again: `address_sha256` (primary key, SHA-256 of the trimmed, lower-cased address, CHECK 64 hex characters), `reason` (`bounce`), `smtp_code`, `outbox_id` (the failed email, no FK), `created_at`. Added on a permanent recipient failure (SMTP 5.1.1, 5.1.2, 5.1.3, 5.1.6, 5.1.10, 5.2.1, or all recipients rejected; never 5.1.7/5.1.8, which are sender errors); the relay checks every recipient against it and fails a match with `last_error = suppressed` without handing it over. Never the address itself (retention register).
 
+### `email_unsubscribe_tokens` — `lib/db/src/schema/email-unsubscribe-tokens.ts` (#229)
+One row per **optional** email: `token_sha256` (primary key, CHECK 64 hex characters; the email carries the random 256-bit token itself, never stored), `waitlist_signup_id` (FK **ON DELETE SET NULL**: unsubscribing deletes the signup and the row stays to answer "already unsubscribed"), `outbox_id` (no FK), `created_at`, `used_at`. Written by `enqueueEmail()` in the producer's transaction; read by `/api/email/unsubscribe`. Users join with a new nullable column once they have verified addresses (#233).
+
 ### `users` — `lib/db/src/schema/users.ts` (#95, ADR 0007)
 | Column | Type | Notes |
 |---|---|---|

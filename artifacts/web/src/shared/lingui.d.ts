@@ -10,3 +10,10 @@ declare module "*.json?lingui=t" {
   const messages: Messages;
   export default messages;
 }
+
+/** The unsubscribe page's namespace (`?lingui=u`, #229). */
+declare module "*.json?lingui=u" {
+  import type { Messages } from "@lingui/core";
+  const messages: Messages;
+  export default messages;
+}

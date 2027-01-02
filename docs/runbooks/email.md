@@ -41,3 +41,11 @@ where address_sha256 = encode(sha256(convert_to(lower(btrim('<address>')), 'UTF8
 ```
 
 Run it through the usual audited support path, never with the address in a ticket or log.
+
+## Unsubscribe links (#229)
+- **Transactional** emails (receipts, security, something the person just asked for) always go out and carry no unsubscribe link. **Optional** emails (news, reports) each carry their own link, `/u/<token>`, plus `List-Unsubscribe` headers, so mail clients show their own button.
+- A click (page button or the mail client's one-click POST) deletes every waitlist row of that address; queued optional emails to it then end `failed` with `last_error = unsubscribed` and never go out.
+- Someone says the link doesn't work: the page shows "link not found" for an unknown or malformed token. Ask them to open it again from the email (some clients cut long links). There is no way to look a token up from the address, by design.
+- Someone asks to unsubscribe by email instead: delete their waitlist rows through the usual audited support path (the same effect as the link).
+- **Rate limit:** Gmail's and Outlook's one-click POSTs come from their own servers, which many recipients share, so `POST /api/email/unsubscribe` is limited **per token** (10 per 10 minutes, keyed on the token's SHA-256), with a per-IP backstop of 600 per 10 minutes against floods of guessed tokens (#510 review). The page's status check (`/status`) stays at 30 per 10 minutes per IP: it comes from the person's browser. `req.ip` is the real client behind Hosting and the direct function URL (`trust proxy` in `src/lib/http-config.ts`, measured on production in #78). If a large optional send still hits the backstop, the mail client shows its usual message and the page link still works; check it with the monitoring of #231.
+- **Where the token is:** only its SHA-256 stays in Postgres once the email is handed over or its row ends failed (the relay removes the link and headers from the outbox payload in the same update); the Firestore `mail` document keeps it until its 7-day TTL. Cloud Run's and Hosting's request logs record the full one-click URL (`?t=`), not the app's logs.

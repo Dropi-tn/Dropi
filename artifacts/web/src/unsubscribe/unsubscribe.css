@@ -1,0 +1,5 @@
+/* Unsubscribe page /u (#229): Tailwind with the shared theme, generating only the classes
+   of this page (not lib/ui's components), like the tracking page. */
+@import "tailwindcss" source(none);
+@import "@workspace/ui/theme.css";
+@source "./";
