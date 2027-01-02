@@ -69,15 +69,15 @@ The relay that already writes `mail/<id>` sends the email through Brevo's SMTP r
 **Option C**, chosen by the product owner on 2026-12-30 (see below). Had the `mail` contract been kept, the fallback would have been B, not A: A depends on a release candidate and on IAM our deployer doesn't have. Re-check the kit's status before choosing B.
 
 ### How C works
-1. **Adapter:** `src/lib/email/transport.ts` exposes `EmailTransport.send(message) → sent | retry | failed | unknown`, as `src/lib/sms/provider.ts` does for SMS. The Brevo implementation uses `nodemailer` over `smtp-relay.brevo.com:587` with STARTTLS required, created lazily (the bundle loads without credentials, ADR 0001). It never logs the address or the content. Errors carry the class and SMTP code only (#509's `classifySmtpError`).
+1. **Adapter:** `src/lib/email/transport.ts` exposes `EmailTransport.send(message) → sent | retry | failed | unknown`, as `src/lib/sms/provider.ts` does for SMS. The Brevo implementation uses `nodemailer` over `smtp-relay.brevo.com:587` with STARTTLS required, `tls.minVersion: "TLSv1.2"` and a socket timeout (so a server that stalls after `DATA` ends as `unknown` instead of hanging the function), created lazily (the bundle loads without credentials, ADR 0001). It never logs the address or the content. Errors carry the class and SMTP code only (#509's `classifySmtpError`).
 2. **Templates (#227):** Handlebars files in the repo, bundled with the function and rendered by the relay just before sending. Rendered content stays in memory, never in Postgres or logs. The template folder layout, locales and snapshot tests of ADR 0011 §3 are unchanged; only the deploy-time sync to Firestore goes.
 3. **No double sending: the SMS sender's claim, reused** (`src/lib/sms/index.ts`). The relay never holds a Postgres transaction open during the SMTP call:
    - claim due rows (`FOR UPDATE SKIP LOCKED`), set them to outbox status `processing`, then commit;
    - send each one, then record the outcome in `email_deliveries` and the outbox row;
    - a row still `processing` after its stale delay has an **unknown** outcome and is never resent (`failed`, `unknown_outcome`). That is the same rule as the extension's lease expiry (ADR 0011 §1) and as the SMS sender.
    - Only failures before the message was handed over (connection refused, greeting or connection timeout, SMTP 4xx) are retried, through the outbox's `attempts` and `next_attempt_at`, at most 5 sends (#509's cap). A timeout after `DATA` is unknown, like the SMS `timeout_unknown_outcome`.
-4. **When it runs:** unchanged from the ADR 0011 amendment of 2026-12-15. `relayEnqueuedEmails()` right after the producer's commit, plus the 30-minute `outboxSweep`. On the request path: one SMTP connection, a 5-second connection deadline and 10 seconds in all, stopping at the first timeout. The sweep sends what is left.
-5. **Secret:** one Secret Manager secret for the Brevo SMTP key, named for what it is (proposed: `SMTP_PASSWORD`), added to `FUNCTION_SECRETS` in `infra/bootstrap.sh` (ADR 0008). It is attached to `api` and `outboxSweep`. The login, sender and reply-to are plain runtime settings, not secrets.
+4. **When it runs:** unchanged from the ADR 0011 amendment of 2026-12-15. `relayEnqueuedEmails()` right after the producer's commit, plus the 30-minute `outboxSweep`. On the request path: one SMTP connection, a 5-second connection deadline and about 6 seconds in all, stopping at the first timeout (a landing-page form waits for the answer). The sweep sends what is left.
+5. **Secret:** one Secret Manager secret for the Brevo SMTP key, named for what it is: `BREVO_SMTP_KEY`, added to `FUNCTION_SECRETS` in `infra/bootstrap.sh` (ADR 0008). It is attached to `api` and `outboxSweep`. The login, sender and reply-to are plain runtime settings, not secrets.
 6. **Flag:** sending stays behind the `email` flag. `EMAIL_EXTENSION` goes away.
 
 ### What changes in the open PRs
@@ -115,7 +115,7 @@ The relay that already writes `mail/<id>` sends the email through Brevo's SMTP r
 ## Open points, with the proposed default
 1. **Order with #509 and #510:** merge them as they are (tested, and nothing sends email yet), then adapt them in #232's implementation.
 2. **Firestore after C:** remove the database, rules and TTL policy in a follow-up issue. They cost nothing while idle.
-3. **Request-path deadline:** accept up to about 10 seconds on the requests that send email (waitlist sign-up, calculator report), with a 5-second connection deadline. Anything that fails is left to the sweep.
+3. **Request-path deadline:** about 6 seconds in all on the requests that send email (waitlist sign-up, calculator report), with a 5-second connection deadline and a stop at the first timeout. Anything left goes to the sweep. (Was 10 seconds; shortened after review on #550.)
 
 ## Affected components
 `artifacts/api-server/src/lib/email/` (transport, relay, templates), `artifacts/api-server/src/function.ts` (secret on `api` and `outboxSweep`), `artifacts/api-server/package.json` (`nodemailer`, `handlebars`), `firebase.json` (`extensions`), `extensions/`, `.github/workflows/_deploy.yml`, `infra/bootstrap.sh`, `infra/validate-firebase-config.mjs`, ADR 0011, ADR 0018, [integrations](../architecture/integrations.md), [firebase-deployment.md](../firebase-deployment.md) (Trigger Email section), the email runbook (#231), the retention register.
