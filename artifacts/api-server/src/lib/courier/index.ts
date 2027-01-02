@@ -76,6 +76,7 @@ const toJob =
     delivery: order.dropoff,
     slot: slot ? { id: String(slot.id), startsAt: slot.startsAt, endsAt: slot.endsAt } : null,
     size: order.size,
+    weightBracket: order.weightBracket,
     codMillimes: order.codMillimes,
     payer: order.payer,
     collectAtPickupMillimes: pickupFeeMillimes(order),

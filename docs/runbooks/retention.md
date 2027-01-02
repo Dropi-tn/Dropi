@@ -9,8 +9,11 @@ Only rows marked **Decided** in the register:
 |---|---|---|
 | `waitlist-24-months` | `waitlist_signups` | `updated_at` older than 24 months |
 | `webhook-deliveries-30-days` | `webhook_deliveries` | `created_at` older than 30 days |
+| `courier-documents-90-days-after-offboarding` | `courier_documents` (object in `<project>-courier-docs`) | courier inactive with `deactivated_at` older than 90 days; deletes the object, then sets `deleted_at` (the row stays) |
 
-Rules still **Proposed** (quotes, outbox, order anonymisation, payment event payloads, courier applications, shops) and the append-only `audit_events` purge (needs a migration-owned function) are **not** in the job. Add each in its own PR once the register confirms it.
+**Courier documents need a delete permission the job doesn't have yet.** `retentionPurge` runs as the runtime service account, which has only `objectCreator` and `objectViewer` on the documents bucket (ADR 0019 §4). Dry runs count correctly, but with `retention_apply` on the documents rule fails (403) and marks nothing, so the run ends red. Before turning `retention_apply` on, give the purge its own service account with `roles/storage.objectAdmin` on the documents bucket only (a reviewed `infra/bootstrap.sh` change, #115), or delete the counted objects by hand and set `deleted_at` (two people, noted in the incident log).
+
+Rules still **Proposed** (quotes, outbox, order anonymisation, payment event payloads, courier applications and the documents of applications not approved, shops) and the append-only `audit_events` purge (needs a migration-owned function) are **not** in the job. Add each in its own PR once the register confirms it.
 
 ## Dry run first (default)
 The runtime flag `retention_apply` is off by default: the job only counts. Read the report in Cloud Logging:

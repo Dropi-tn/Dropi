@@ -1,4 +1,62 @@
 @import "tailwindcss";
 @import "@workspace/ui/theme.css";
+/* The isometric street's motion, shared with the tracking page (#646, #648). */
+@import "@workspace/ui/street.css";
 /* Generate the classes used by the shared components. */
 @source "../../../lib/ui/src";
+
+/*
+ * Notched phones in landscape (viewport-fit=cover, #531): keep content and the fixed tab bar
+ * clear of the side insets. The insets are physical sides but the rule must stay logical
+ * (rtl.test.ts), so both sides take the larger inset: whichever side the notch is on is clear.
+ */
+@utility safe-x {
+  padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+}
+body {
+  padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+}
+
+/*
+ * The circle reveal (#646): the next page grows as a circle from where the person tapped.
+ * Only while `html.reveal` is set (shared/reveal.ts); the clip-path animation runs from script.
+ */
+html.reveal::view-transition-old(root),
+html.reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.reveal::view-transition-new(root) {
+  z-index: 1;
+}
+
+/*
+ * Page transitions (#652, shared/page-transition.ts): the courier rides across the bottom of
+ * the screen and the new page is uncovered behind it; the old page stays still meanwhile.
+ */
+.page-courier {
+  position: fixed;
+  inset-block-end: max(5.5rem, env(safe-area-inset-bottom));
+  inset-inline-start: 0;
+  z-index: 60;
+  pointer-events: none;
+  transform: translateX(-200vw); /* parked off-screen: only its snapshot shows, during the transition */
+  view-transition-name: dropi-courier;
+}
+html.courier-nav::view-transition-old(root),
+html.courier-nav::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.courier-nav::view-transition-new(root) {
+  z-index: 1;
+}
+html.courier-nav::view-transition-group(dropi-courier) {
+  animation: none;
+  z-index: 2;
+}
+html.courier-nav::view-transition-old(dropi-courier),
+html.courier-nav::view-transition-new(dropi-courier) {
+  animation: none;
+  opacity: 1;
+}

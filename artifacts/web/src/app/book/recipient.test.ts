@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_RECIPIENT,
+  recipientOf,
   recipientServerErrors,
   toDropoff,
   validateRecipient,
@@ -74,6 +75,24 @@ describe("zone and governorate (#490)", () => {
     expect(zonesFor(zones, "Tunis").map((z) => z.code)).toEqual(["tunis-centre", "unlisted"]);
     expect(zonesFor(zones, "Sfax").map((z) => z.code)).toEqual(["unlisted"]);
     expect(zonesFor(zones, "")).toHaveLength(3);
+  });
+
+  it("fills the form from an earlier order, without a zone no longer offered (#622)", () => {
+    const delivery = {
+      governorate: "Ariana",
+      delegation: null,
+      area: "Ennasr 2",
+      landmark: "Derrière la pharmacie",
+      street: null,
+      lat: null,
+      lng: null,
+      recipientName: "Sami Trabelsi",
+      recipientPhoneE164: "+21698765432",
+    };
+    const again = recipientOf({ delivery, deliveryZoneCode: "ariana" }, zones);
+    expect(again).toMatchObject({ name: "Sami Trabelsi", phone: "98 765 432", governorate: "Ariana", zoneCode: "ariana" });
+    expect(validateRecipient(again)).toEqual({});
+    expect(recipientOf({ delivery: { ...delivery, governorate: "Sfax" }, deliveryZoneCode: "closed" }, []).zoneCode).toBe("");
   });
 
   it("clears a zone that no longer covers the governorate and picks the only covering one", () => {

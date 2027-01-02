@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { dirOf, formatDateTime, formatMillimes, isLang, LANGS, ltr } from "./index";
+import { dirOf, formatDateTime, formatMillimes, isLang, isolate, LANGS, ltr } from "./index";
 import { compileCatalog, pickNamespace } from "./vite-plugin";
 
 const catalog = (lang: string) =>
@@ -60,6 +60,34 @@ describe("formatting", () => {
     expect(at("2026-12-13T23:00:00Z")).toBe("00:00"); // not "24:00"
     expect(formatDateTime(new Date("2026-12-14T07:00:00Z"), "ar")).toMatch(/08:00$/);
     expect(formatDateTime(new Date("2026-12-14T07:00:00Z"), "ar", { dateStyle: "medium" })).not.toContain(":");
+  });
+
+  it("writes French and English times on the 24-hour clock too (#554)", () => {
+    for (const lang of ["fr", "en"] as const) {
+      const at = (iso: string) => formatDateTime(new Date(iso), lang, { timeStyle: "short" });
+      expect(at("2026-12-14T07:00:00Z"), lang).toBe("08:00");
+      expect(at("2026-12-14T13:30:00Z"), lang).toBe("14:30");
+      expect(at("2026-12-13T23:00:00Z"), lang).toBe("00:00");
+      expect(formatDateTime(new Date("2026-12-14T13:30:00Z"), lang), lang).not.toMatch(/AM|PM/i);
+    }
+  });
+
+  it("puts no bidi marks in dates, which would scramble them inside ltr() (#558)", () => {
+    const text = formatDateTime(new Date("2026-12-29T09:00:00Z"), "ar", { dateStyle: "medium" });
+    expect(text).toBe("29/12/2026");
+    for (const lang of LANGS) expect(formatDateTime(new Date("2026-12-29T09:00:00Z"), lang), lang).not.toMatch(/[\u200e\u200f]/);
+  });
+
+  it("isolates user text by its own first letter, unlike ltr() (#570)", () => {
+    expect(isolate("A. B.")).toBe("\u2068A. B.\u2069");
+    expect(isolate("س. ب.")).toBe("\u2068س. ب.\u2069");
+    expect(ltr("A. B.")).not.toBe(isolate("A. B."));
+  });
+
+  it("Arabic messages isolate spaced numbers, whose groups would otherwise be laid out right to left (#595)", () => {
+    for (const [id, message] of Object.entries(catalog("ar"))) {
+      expect(message.replace(/\u2066[^\u2069]*\u2069/g, ""), id).not.toMatch(/\d+(?: \d{3})+/);
+    }
   });
 
   it("direction and helpers", () => {

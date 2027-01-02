@@ -26,18 +26,22 @@ test("support: find an order by phone or code, read its history, reveal and note
   const phone = await signIn(page, lang);
   grantRole(await uidOf(phone), "support");
 
-  // A support-only agent lands on the support page, and sees no ops pages.
+  // A support-only agent lands on Today with the search box first, and sees no ops pages.
   await page.goto("/ops/");
-  await expect(page).toHaveURL(/\/ops\/support/);
-  await expect(page.getByRole("heading", { level: 1, name: m("support.title") })).toBeVisible();
-  await expect(page.getByRole("link", { name: m("navOrders") })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: m("today.title") })).toBeVisible();
+  await expect(page.getByRole("link", { name: m("navOrders"), exact: true })).toHaveCount(0);
+  await expect(page.getByText(m("today.privacyTitle"))).toBeVisible();
 
-  // The number as a caller reads it out: spaces, no country code.
+  // The number as a caller reads it out: spaces, no country code. Searched from Today, it
+  // opens the support page with the results, and never travels in the URL.
   const national = recipientPhone.slice(4);
   const spoken = `${national.slice(0, 2)} ${national.slice(2, 5)} ${national.slice(5)}`;
-  const box = page.getByLabel(m("support.searchLabel"));
-  await box.fill(spoken);
+  await page.getByLabel(m("support.searchLabel")).fill(spoken);
   await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/ops\/support$/);
+  await expect(page.getByRole("heading", { level: 1, name: m("support.title") })).toBeVisible();
+  const box = page.getByLabel(m("support.searchLabel"));
+  await expect(box).toHaveValue(spoken);
   const results = page.getByRole("list", { name: m("support.resultsLabel") });
   await expect(results.getByRole("button", { name: new RegExp(code) })).toBeVisible();
   await expect(page.locator("main")).not.toContainText("Trabelsi"); // masked until revealed
@@ -51,6 +55,13 @@ test("support: find an order by phone or code, read its history, reveal and note
   await expect(panel.getByRole("heading", { name: m("support.timeline") })).toBeVisible();
   await expect(panel.getByText(m("orders.status.booked"), { exact: true }).last()).toBeVisible();
   await expect(panel.getByText(m("support.shareHint"))).toBeVisible();
+  // Masked initials are isolated: in Arabic "A. T." keeps its last period before the phone (#621).
+  await expect(panel.getByText(/\u2068A\. T\.\u2069 · /)).toBeVisible();
+  // One result in words, not "commande(s)"; the slot's end shows its time only (#589).
+  await expect(
+    page.getByText({ fr: "1 commande trouvée", en: "1 order found", ar: "لقينا طلب واحد" }[lang], { exact: true }),
+  ).toBeVisible();
+  await expect(panel.getByText(/\d{1,2}:\d{2} – \d{1,2}:\d{2}/)).toBeVisible();
 
   // Reveal the full contact, with a reason.
   await panel.getByRole("button", { name: m("support.reveal") }).click();

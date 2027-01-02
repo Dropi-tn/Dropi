@@ -80,6 +80,7 @@ test("phone verification after an email sign-up links to the privacy notice (#84
   await page.locator("#password").fill("e2e-password-123");
   await page.getByRole("button", { name: t("emailSignUp"), exact: true }).click();
   await expect(page).toHaveURL(/\/app\/verify-phone$/); // a new email account has no number yet (ADR 0016)
+  await expect(page.locator('svg[data-vignette="sms"][aria-hidden="true"]')).toBeAttached(); // the title's scene (#681)
   await expect(page.getByRole("link", { name: t("privacyLink") })).toHaveAttribute("href", `/privacy#${lang}`);
   await expectNoSeriousViolations(page, testInfo, `app-verify-phone-${lang}`);
 });

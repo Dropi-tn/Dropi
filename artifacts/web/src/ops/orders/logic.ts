@@ -51,9 +51,15 @@ export const ASSIGN_REASONS = ["dispatch", "courier_unavailable", "rebalance"] a
  * Applies a refresh to the rows on screen **without reordering them** (the issue: no
  * auto-reorder while someone is reading): known orders are updated in place, keeping
  * the highest `version` (the API overlaps refreshes), and new ones go to the end.
+ * `joins` decides which unknown orders are added (default: all): a refresh also brings
+ * orders outside the filters (see `stillMatches`), and those must not appear.
  * Returns the rows and the ids that changed, to highlight them.
  */
-export function mergeOrders(current: readonly OpsOrder[], incoming: readonly OpsOrder[]) {
+export function mergeOrders(
+  current: readonly OpsOrder[],
+  incoming: readonly OpsOrder[],
+  joins: (order: OpsOrder) => boolean = () => true,
+) {
   const latest = new Map<string, OpsOrder>();
   for (const o of incoming) {
     const seen = latest.get(o.id);
@@ -70,6 +76,7 @@ export function mergeOrders(current: readonly OpsOrder[], incoming: readonly Ops
     return o;
   });
   for (const o of latest.values()) {
+    if (!joins(o)) continue;
     changed.add(o.id);
     rows.push(o);
   }
@@ -110,6 +117,38 @@ export function sortOrders(rows: readonly OpsOrder[], key: SortKey, dir: SortDir
   });
 }
 
+/**
+ * The filters an order can leave while someone reads the list: its status, and its day when the
+ * slot is moved (#154). A refresh asks the API without them, or an order that left would never
+ * come back and its row would keep the old status (#632); this then tells which orders belong.
+ */
+export const stillMatches = (o: OpsOrder, filters: { status?: OrderStatus; date?: string }) =>
+  (!filters.status || o.status === filters.status) &&
+  (!filters.date || (o.slot !== null && tunisToday(new Date(o.slot.startsAt)) === filters.date));
+
+/** An order code as typed or pasted (spaces around, any letter case), or null when it cannot be one (the API's pattern). */
+export function readOrderCode(raw: string): string | null {
+  const code = raw.trim().toUpperCase();
+  return /^[A-Z0-9-]{6,20}$/.test(code) ? code : null;
+}
+
+/** The orders page showing this one order, whatever its day (#636). */
+export const orderByCodePath = (code: string) => `/orders?code=${encodeURIComponent(code)}`;
+
 /** Today in Tunis, YYYY-MM-DD: the default day filter. */
 export const tunisToday = (now = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+
+/**
+ * An order another console page (the Today list) asks the orders page to open (#626). Its id
+ * travels in history state and is used once, like the support search handoff. Returns the id, or null.
+ */
+export type OrderHandoff = { openOrder: string };
+
+export const orderHandoff = (id: string): OrderHandoff => ({ openOrder: id });
+
+export function readOrderHandoff(state: unknown): string | null {
+  if (typeof state !== "object" || state === null) return null;
+  const id = (state as Partial<OrderHandoff>).openOrder;
+  return typeof id === "string" && id ? id : null;
+}

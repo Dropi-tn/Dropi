@@ -105,6 +105,8 @@ export interface ClientConfig {
   liveMap: boolean;
   /** The courier Android app is open to couriers (#173). */
   courierApp: boolean;
+  /** Applying to become a courier and uploading the identity documents are open (#176). Off = those endpoints answer 503. */
+  courierApplications: boolean;
   /** Cash is in the ledger (#180): couriers record the cash they collect and declare their daily handover in the app (#451). Off = those endpoints answer 503. */
   courierCash: boolean;
   /** Zone or city codes open for booking. */
@@ -596,6 +598,7 @@ export const ErrorCode = {
   idempotency_in_progress: 'idempotency_in_progress',
   rate_limited: 'rate_limited',
   payload_too_large: 'payload_too_large',
+  unsupported_media_type: 'unsupported_media_type',
   app_version_unsupported: 'app_version_unsupported',
   out_of_area: 'out_of_area',
   internal: 'internal',
@@ -1290,6 +1293,31 @@ export interface Order {
   pickupFeeMillimes: number;
 }
 
+export interface OrdersSummary {
+  /**
+     * Orders booked, assigned, picked up or in transit.
+     * @minimum 0
+     */
+  inProgress: number;
+  /**
+     * Orders waiting after a failed delivery attempt.
+     * @minimum 0
+     */
+  needsAttention: number;
+  /** @minimum 0 */
+  deliveredLast30Days: number;
+  /**
+     * Cash on delivery on the orders that are not final yet (in progress or after a failed attempt).
+     * @minimum 0
+     */
+  codInProgressMillimes: number;
+  /**
+     * Cash on delivery on the orders delivered in the last 30 days.
+     * @minimum 0
+     */
+  codDeliveredLast30DaysMillimes: number;
+}
+
 export interface OrderList {
   items: Order[];
   /** @nullable */
@@ -1505,6 +1533,18 @@ export interface OpsCourier {
   zoneCode: string | null;
 }
 
+export interface OpsShop {
+  id: string;
+  name: string;
+  active: boolean;
+  /** What Dropi owes the shop now (ledger), in millimes; 0 when nothing is owed. */
+  owedMillimes: number;
+}
+
+export interface OpsShopList {
+  items: OpsShop[];
+}
+
 export interface OpsCourierList {
   items: OpsCourier[];
 }
@@ -1645,6 +1685,161 @@ export interface Quote {
   createdAt: string;
 }
 
+export type CourierVehicle = typeof CourierVehicle[keyof typeof CourierVehicle];
+
+
+export const CourierVehicle = {
+  motorbike: 'motorbike',
+  car: 'car',
+  bicycle: 'bicycle',
+} as const;
+
+/**
+ * Only the national ID card (CIN) and the driving licence are collected (decided on 2026-12-08).
+ */
+export type CourierDocumentType = typeof CourierDocumentType[keyof typeof CourierDocumentType];
+
+
+export const CourierDocumentType = {
+  national_id: 'national_id',
+  driving_licence: 'driving_licence',
+} as const;
+
+export type CourierDocumentStatus = typeof CourierDocumentStatus[keyof typeof CourierDocumentStatus];
+
+
+export const CourierDocumentStatus = {
+  pending: 'pending',
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+export type CourierApplicationStatus = typeof CourierApplicationStatus[keyof typeof CourierApplicationStatus];
+
+
+export const CourierApplicationStatus = {
+  submitted: 'submitted',
+  approved: 'approved',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+} as const;
+
+export type CourierApplicationRejectionReason = typeof CourierApplicationRejectionReason[keyof typeof CourierApplicationRejectionReason];
+
+
+export const CourierApplicationRejectionReason = {
+  documents_unreadable: 'documents_unreadable',
+  documents_invalid: 'documents_invalid',
+  documents_missing: 'documents_missing',
+  not_eligible: 'not_eligible',
+  unreachable: 'unreachable',
+  other: 'other',
+} as const;
+
+export interface CreateCourierApplicationInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * A Tunisian number in any usual form (`20 123 456`, `+216 20 123 456`).
+     * @minLength 8
+     * @maxLength 30
+     */
+  phone: string;
+  vehicle: CourierVehicle;
+  /**
+     * Preferred home zone (GET /v1/zones); null or absent = any zone.
+     * @nullable
+     * @pattern ^[a-z0-9-]{1,40}$
+     */
+  zoneCode?: string | null;
+}
+
+export interface CourierDocument {
+  id: string;
+  type: CourierDocumentType;
+  status: CourierDocumentStatus;
+  /** @nullable */
+  contentType: string | null;
+  /** @nullable */
+  sizeBytes: number | null;
+  createdAt: string;
+  /**
+     * Set when a newer document of the same type was uploaded.
+     * @nullable
+     */
+  replacedAt: string | null;
+  /**
+     * Set when the retention purge deleted the image (the record stays).
+     * @nullable
+     */
+  deletedAt: string | null;
+}
+
+export interface CourierApplication {
+  id: string;
+  status: CourierApplicationStatus;
+  name: string;
+  phoneE164: string;
+  vehicle: CourierVehicle;
+  /** @nullable */
+  zoneCode: string | null;
+  rejectionReason: CourierApplicationRejectionReason | null;
+  createdAt: string;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** The application's documents: the applicant sees the current one of each type, ops also see replaced ones. */
+  documents: CourierDocument[];
+}
+
+/**
+ * An application as ops see it: the applicant's full name and phone, the reviewer, the courier profile it became, and every document including replaced ones.
+ */
+export type OpsCourierApplication = CourierApplication & ({
+  userId: string;
+  /** @nullable */
+  reviewedBy: string | null;
+  /** @nullable */
+  courierId: string | null;
+});
+
+export interface OpsCourierApplicationSummary {
+  id: string;
+  status: CourierApplicationStatus;
+  /** Initials only (#104). */
+  nameMasked: string;
+  phoneMasked: string;
+  vehicle: CourierVehicle;
+  /** @nullable */
+  zoneCode: string | null;
+  /** The types with a current document. */
+  documentTypes: CourierDocumentType[];
+  createdAt: string;
+  /** @nullable */
+  reviewedAt: string | null;
+}
+
+export interface OpsCourierApplicationList {
+  items: OpsCourierApplicationSummary[];
+  /** @nullable */
+  nextCursor: string | null;
+}
+
+export type DecideCourierApplicationInputDecision = typeof DecideCourierApplicationInputDecision[keyof typeof DecideCourierApplicationInputDecision];
+
+
+export const DecideCourierApplicationInputDecision = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface DecideCourierApplicationInput {
+  decision: DecideCourierApplicationInputDecision;
+  reason?: CourierApplicationRejectionReason;
+}
+
 export interface AccountDeletionInput {
   /** The user confirmed the deletion in the app. */
   confirm: true;
@@ -1777,6 +1972,7 @@ export interface CourierJob {
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /**
      * Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.
      * @deprecated
@@ -1947,6 +2143,11 @@ export type ShopApiRateLimitedResponse = ApiError;
 export type WebhooksUnavailableResponse = ApiError;
 
 /**
+ * The `courier_applications` setting is off (`unavailable`, `details.reason = applications_closed`)
+ */
+export type CourierApplicationsClosedResponse = ApiError;
+
+/**
  * The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version below `minVersion[app]` (#181, ADR 0014 §9). `details` holds `app` and `minVersion`. Not sent for requests without that header, for GET /v1/config, or for replays carrying an `Idempotency-Key`.
  */
 export type AppVersionUnsupportedResponse = ApiError;
@@ -2097,12 +2298,29 @@ export type ListOpsOrdersParams = {
   /** Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025). */
   payer?: OrderPayer;
   /**
+   * The order with this public code (exact, in any letter case), at most one.
+   * @pattern ^[A-Za-z0-9-]{6,20}$
+   */
+  code?: string;
+  /**
    * A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).
    * @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
    */
   date?: string;
   /** Only orders changed at or after this time (the `asOf` of a previous list). */
   updatedSince?: string;
+  /**
+   * Page size for cursor pagination (ADR 0006).
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: LimitParameter;
+  /** Opaque cursor from a previous page's `nextCursor`. */
+  cursor?: CursorParameter;
+};
+
+export type ListOpsCourierApplicationsParams = {
+  status?: CourierApplicationStatus;
   /**
    * Page size for cursor pagination (ADR 0006).
    * @minimum 1
@@ -2125,6 +2343,8 @@ export type ListAddressesParams = {
 };
 
 export type ListOrdersParams = {
+  /** Only part of the orders (#684): `active`, not yet delivered, returned or cancelled; `attention`, waiting after a failed delivery attempt. Absent: every order. */
+  view?: ListOrdersView;
   /**
    * Page size for cursor pagination (ADR 0006).
    * @minimum 1
@@ -2134,4 +2354,12 @@ export type ListOrdersParams = {
   /** Opaque cursor from a previous page's `nextCursor`. */
   cursor?: CursorParameter;
 };
+
+export type ListOrdersView = typeof ListOrdersView[keyof typeof ListOrdersView];
+
+
+export const ListOrdersView = {
+  active: 'active',
+  attention: 'attention',
+} as const;
 

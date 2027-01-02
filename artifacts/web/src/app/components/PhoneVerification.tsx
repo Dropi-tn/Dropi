@@ -212,7 +212,7 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
             {t("phoneHint")}
           </p>
           {alert}
-          <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          <button type="submit" disabled={busy} aria-busy={busy} className={buttonClass("primary")}>
             {busy ? t("sending") : t("sendCode")}
           </button>
         </form>
@@ -250,7 +250,7 @@ export function PhoneVerification({ mode, onVerified, onConfirming, error: outer
           />
           {alert}
           {notice && <Alert tone="status">{t(notice)}</Alert>}
-          <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          <button type="submit" disabled={busy} aria-busy={busy} className={buttonClass("primary")}>
             {busy ? t("verifying") : t("verify")}
           </button>
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">

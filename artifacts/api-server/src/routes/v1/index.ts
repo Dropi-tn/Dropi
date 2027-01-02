@@ -6,11 +6,13 @@ import { clientVersionGate } from "../../middlewares/client-version";
 import addressesRouter from "./addresses";
 import catalogRouter from "./catalog";
 import configRouter from "./config";
+import courierApplicationsRouter from "./courier-applications";
 import courierRouter from "./courier";
 import meRouter from "./me";
 import meDataRouter from "./me-data";
 import opsAnomaliesRouter from "./ops-anomalies";
 import opsCashRouter from "./ops-cash";
+import opsCourierApplicationsRouter from "./ops-courier-applications";
 import opsShopPayoutsRouter from "./ops-shop-payouts";
 import opsContactRevealRouter from "./ops-contact-reveal";
 import opsOrderActionsRouter from "./ops-order-actions";
@@ -73,6 +75,10 @@ export const V1_ROUTES: V1Routes = {
     supportRouter,
     // The courier app (#177): role `courier` with an active courier profile.
     courierRouter,
+    // Courier applications (#176): any signed-in user, scoped to their own application;
+    // the ops review (documents streamed and audited): ops and admin.
+    courierApplicationsRouter,
+    opsCourierApplicationsRouter,
   ],
 };
 

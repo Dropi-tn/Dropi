@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { shareOrder, type Order, type OrderShare } from "@workspace/api-client-react";
+import { ApiRequestError, shareOrder, type Order, type OrderShare } from "@workspace/api-client-react";
 import { ltr } from "@workspace/i18n";
 import { Alert, buttonClass } from "@workspace/ui";
 import { useRef, useState } from "react";
@@ -14,13 +14,13 @@ import { canShare, trackingLink, whatsappLink } from "./share";
 export function ShareWithRecipient({ order }: { order: Order }) {
   const t = useT();
   const [shared, setShared] = useState<OrderShare | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"done" | "failed" | null>(null);
   const inFlight = useRef(false);
   const share = useMutation({
     mutationFn: () => shareOrder(order.id),
     onSuccess: (data) => {
       setShared(data);
-      setCopied(false);
+      setCopied(null);
     },
     onSettled: () => {
       inFlight.current = false;
@@ -36,7 +36,24 @@ export function ShareWithRecipient({ order }: { order: Order }) {
       link: trackingLink(window.location.origin, shared.trackingToken),
       deliveryCode: ltr(shared.deliveryCode),
     });
-  const reason = share.isError ? apiReason(share.error) : null;
+  const reason = apiReason(share.error);
+  const problem = !share.isError
+    ? null
+    : !(share.error instanceof ApiRequestError)
+      ? "network" // the request never got an answer (#673)
+      : reason === "delivery_code_locked"
+        ? "share.locked"
+        : errorMessageId(reason);
+
+  async function copy(text: string) {
+    setCopied(null);
+    try {
+      await navigator.clipboard.writeText(text); // refused, or missing in some in-app browsers (#673)
+      setCopied("done");
+    } catch {
+      setCopied("failed");
+    }
+  }
 
   return (
     <section aria-labelledby="share-title" className="space-y-3 rounded-xl border border-line bg-white p-4">
@@ -58,17 +75,12 @@ export function ShareWithRecipient({ order }: { order: Order }) {
             >
               {t("share.whatsapp")}
             </a>
-            <button
-              type="button"
-              className={buttonClass("secondary")}
-              onClick={() => {
-                void navigator.clipboard?.writeText(message).then(() => setCopied(true));
-              }}
-            >
+            <button type="button" className={buttonClass("secondary")} onClick={() => void copy(message)}>
               {t("share.copy")}
             </button>
           </div>
-          {copied && (
+          {copied === "failed" && <Alert>{t("share.copyFailed")}</Alert>}
+          {copied === "done" && (
             <p role="status" className="text-sm">
               {t("share.copied")}
             </p>
@@ -88,7 +100,7 @@ export function ShareWithRecipient({ order }: { order: Order }) {
       >
         {t(message ? "share.again" : "share.create")}
       </button>
-      {reason && <Alert>{reason === "delivery_code_locked" ? t("share.locked") : t(errorMessageId(reason))}</Alert>}
+      {problem && <Alert>{t(problem)}</Alert>}
     </section>
   );
 }

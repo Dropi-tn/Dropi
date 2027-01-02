@@ -23,16 +23,25 @@ test("ops orders: find, assign, then record pickup to delivery", async ({ page, 
   const phone = await signIn(page, lang);
   grantRole(await uidOf(phone), "ops");
 
-  // The console opens on orders; filter on the seeded day and zone through the URL.
+  // The console opens on Today; filter orders on the seeded day and zone through the URL.
   await page.goto("/ops/");
-  await expect(page).toHaveURL(/\/ops\/orders/);
+  await expect(page.getByRole("heading", { level: 1, name: m("today.title") })).toBeVisible();
   await page.goto(`/ops/orders?date=${day}&zone=e2e-nord`);
   await expect(page.getByRole("heading", { level: 1, name: m("orders.title") })).toBeVisible();
   const row = page.getByRole("row", { name: new RegExp(code) });
   await expect(row).toBeVisible();
   await expect(row.getByText(m("orders.status.booked"), { exact: true })).toBeVisible();
   await expect(row.getByText(m("orders.noCourier"))).toBeVisible();
+  // What was booked, for the size check at pickup (#540).
+  await expect(row.getByText(`${m("sizeSmall")} · ${m("weightW2")}`)).toBeVisible();
   await expect(row).not.toContainText("Ben Ali"); // contacts are masked (#156)
+  // One short row on every screen: on a phone the table scrolls sideways instead of wrapping each cell (#568).
+  expect((await row.boundingBox())!.height).toBeLessThan(100); // three short lines in the route cell
+  expect((await page.locator("thead tr").boundingBox())!.height).toBeLessThan(80); // headers on at most two lines
+  if ((page.viewportSize()?.width ?? 1280) < 768) {
+    const box = page.locator("table").locator("..");
+    expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  }
   // Who pays (ADR 0025): a column and a filter, kept in the URL.
   const payer = page.getByLabel(m("orders.colPayer"));
   await expect(row.getByRole("cell", { name: m("orders.payer.recipient"), exact: true })).toBeVisible();
@@ -60,7 +69,7 @@ test("ops orders: find, assign, then record pickup to delivery", async ({ page, 
   await dialog.getByLabel(m("orders.courier")).selectOption({ label: `${courier} (e2e-nord)` });
   await dialog.getByRole("button", { name: m("orders.assignButton") }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status")).toContainText(m("orders.done.assigned", { code, name: courier }));
+  await expect(page.getByRole("status")).toContainText(m("orders.done.assigned", { code, name: `\u2068${courier}\u2069` }));
   await expect(row.getByText(m("orders.status.assigned"), { exact: true })).toBeVisible();
   await expect(row.getByText(courier)).toBeVisible();
 
@@ -150,7 +159,10 @@ test("ops orders: live refresh updates rows in place, a stale change is explaine
   await expect(
     page.getByRole("row", { name: new RegExp(B.publicCode) }).getByText(m("orders.status.assigned"), { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("status")).toContainText(m("orders.changedCount", { n: 2 }));
+  // A plural message (#589): the app picks the form; Arabic uses its dual, with no digit.
+  await expect(page.getByRole("status")).toContainText(
+    { fr: "2 commandes modifiées", en: "2 orders changed", ar: "طلبين تبدّلو" }[lang],
+  );
 
   // Turning live off stops refreshing.
   await page.getByRole("checkbox", { name: m("orders.live") }).uncheck();
@@ -164,4 +176,68 @@ test("ops orders: live refresh updates rows in place, a stale change is explaine
   await dialog.getByRole("button", { name: m("orders.record") }).click();
   await expect(dialog.getByText(m("orders.err.stale"))).toBeVisible();
   await expect.poll(() => refreshes).toBe(before + 1);
+});
+
+test("ops orders: with a status filter, an order that moved on is updated, not left behind (#632)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}, testInfo) => {
+  const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
+  const { code, day } = seedOpsOrder(testInfo.project.name, "recipient");
+  const phone = await signIn(page, lang);
+  grantRole(await uidOf(phone), "ops");
+
+  await page.goto(`/ops/orders?date=${day}&zone=e2e-nord&status=booked`);
+  const row = page.getByRole("row", { name: new RegExp(code) });
+  await expect(row.getByText(m("orders.status.booked"), { exact: true })).toBeVisible();
+
+  // A colleague cancels it in another tab (real API); this list then refreshes.
+  const other = await page.context().newPage();
+  await other.goto(`/ops/orders?date=${day}&zone=e2e-nord`);
+  await other.getByRole("button", { name: m("orders.actionsFor", { code }) }).click();
+  const dialog = other.getByRole("dialog", { name: m("orders.dialogTitle", { code }) });
+  await dialog.getByLabel(m("orders.newStatus")).selectOption({ label: m("orders.status.cancelled") });
+  await dialog.getByRole("button", { name: m("orders.record") }).click();
+  await expect(dialog).toBeHidden();
+  await other.close();
+
+  await page.getByRole("button", { name: m("orders.refreshNow") }).click();
+  await expect(row.getByText(m("orders.status.cancelled"), { exact: true })).toBeVisible();
+});
+
+test("ops orders: find an order by its code, whatever its day (#636)", async ({ page, lang, pageErrors: _ }, testInfo) => {
+  const m = (id: string, values?: Record<string, string | number>) => message(lang, `ops.${id}`, values);
+  const { code } = seedOpsOrder(testInfo.project.name, "recipient"); // tomorrow's pickup: not in today's list
+  const phone = await signIn(page, lang);
+  grantRole(await uidOf(phone), "ops");
+
+  await page.goto("/ops/orders");
+  const box = page.getByLabel(m("orders.codeLabel"));
+  const row = page.getByRole("row", { name: new RegExp(code) });
+  await expect(page.getByLabel(m("orders.filterDate"))).toBeVisible();
+  await expect(row).toHaveCount(0);
+
+  await box.fill("DRP 1");
+  await box.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(m("orders.codeInvalid"));
+
+  await box.fill(` ${code.toLowerCase()} `);
+  await box.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/ops/orders\\?code=${code}$`));
+  await expect(row).toBeVisible();
+  await expect(box).toBeFocused(); // the search keeps the focus, ready for the next code
+  await expect(box).toHaveValue(code);
+  await expect(page.getByLabel(m("orders.filterDate"))).toBeHidden();
+  await expect(row.getByRole("button", { name: m("orders.actionsFor", { code }) })).toBeVisible();
+  expect(await axeSerious(page)).toEqual([]);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, "page wider than the viewport").toBeLessThanOrEqual(0);
+
+  // An unknown code says so; then back to the day's orders.
+  await page.goto("/ops/orders?code=DRP-NOSUCH1");
+  await expect(page.getByText(/DRP-NOSUCH1/)).toBeVisible();
+  await page.getByRole("link", { name: m("orders.codeClear") }).click();
+  await expect(page).toHaveURL(/\/ops\/orders$/);
+  await expect(page.getByLabel(m("orders.filterDate"))).toBeVisible();
 });

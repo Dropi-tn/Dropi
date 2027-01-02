@@ -30,7 +30,12 @@ export async function smsCode(e164: string): Promise<string> {
 }
 
 /** Signs in with a new random phone number in `lang`; returns the number (E.164). */
-export async function signIn(page: Page, lang: Lang): Promise<string> {
+/**
+ * Signs in with a fresh phone number. While booking is open, a new account first sees the
+ * profile setup (#562): by default it is completed here (name, then a pickup address), so the
+ * test starts on the home. `{ setup: "stay" }` stops on the setup instead.
+ */
+export async function signIn(page: Page, lang: Lang, opts: { setup?: "complete" | "stay"; zone?: string } = {}): Promise<string> {
   await page.goto("/");
   await page.locator(`[data-lang="${lang}"]`).first().click(); // the app opens in this language
   await page.goto("/app/sign-in");
@@ -39,9 +44,45 @@ export async function signIn(page: Page, lang: Lang): Promise<string> {
   await page.locator("form button[type=submit]").click();
   await expect(page.locator("#code")).toBeVisible();
   await page.locator("#code").fill(await smsCode(`+216${national}`)); // six digits submit by themselves
-  await expect(page.getByRole("button", { name: catalogs[lang]["app.signOut"] })).toBeVisible();
+  // The signed-in home (a new account has no name yet, so the neutral greeting), or the setup.
+  const home = page.getByRole("heading", { level: 1, name: catalogs[lang]["app.dashboard.greeting"] });
+  const setup = page.getByRole("heading", { level: 1, name: catalogs[lang]["app.setup.title"] });
+  await expect(home.or(setup)).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
+  if (opts.setup !== "stay" && (await setup.isVisible())) await completeSetup(page, lang, { zone: opts.zone });
   return `+216${national}`;
+}
+
+/** The name completeSetup() gives an account. */
+export const SETUP_NAME = "Sami Ben Ali";
+
+/**
+ * Fills the profile setup's remaining steps (#562) and waits for the home. The address gets the
+ * Dropi zone `zone`, or the first one listed: the setup requires one while zones exist (#574).
+ */
+export async function completeSetup(page: Page, lang: Lang, opts: { zone?: string } = {}): Promise<void> {
+  const m = (id: string) => catalogs[lang][`app.${id}`];
+  const nameStep = page.getByRole("heading", { level: 2, name: m("setup.nameTitle") });
+  const addressStep = page.getByRole("heading", { level: 2, name: m("setup.addressTitle") });
+  await expect(nameStep.or(addressStep)).toBeVisible();
+  if (await nameStep.isVisible()) {
+    await page.getByLabel(m("account.nameLabel")).fill(SETUP_NAME);
+    await page.getByRole("button", { name: m("account.nameSave") }).click();
+  }
+  const home = page.getByRole("heading", { level: 1, name: new RegExp(`^${m("dashboard.greeting")}`) });
+  await expect(addressStep.or(home)).toBeVisible();
+  if (await addressStep.isVisible()) {
+    await page.getByRole("button", { name: m("addressLabelHome") }).click();
+    await page.locator("#governorate").selectOption("Ariana");
+    await page.locator("#landmark").fill("Près de la poste");
+    const zone = page.locator("#zoneCode");
+    if (opts.zone) await zone.selectOption(opts.zone);
+    else if ((await zone.getAttribute("aria-required")) === "true") {
+      await zone.selectOption((await zone.locator("option").nth(1).getAttribute("value"))!);
+    }
+    await page.getByRole("button", { name: m("addressSave"), exact: true }).click();
+  }
+  await expect(home).toBeVisible();
 }
 
 /** The Firebase uid of the emulator account with this phone number. */

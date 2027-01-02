@@ -13,3 +13,18 @@ export function readSupportSearch(raw: string): SupportSearchInput | null {
   const digits = text.replace(/[\s.()-]/g, "");
   return /^(\+|00)?[0-9]{8,15}$/.test(digits) ? { phone: digits } : null;
 }
+
+/**
+ * A search handed to the support page by another console page (the Today search box).
+ * It travels in the browser's history state, never in the URL, so a phone number is
+ * not kept in addresses, logs or the Referer. Returns the text, or null.
+ */
+export type SupportHandoff = { supportQuery: string };
+
+export const supportHandoff = (text: string): SupportHandoff => ({ supportQuery: text.trim() });
+
+export function readSupportHandoff(state: unknown): string | null {
+  if (typeof state !== "object" || state === null) return null;
+  const q = (state as Partial<SupportHandoff>).supportQuery;
+  return typeof q === "string" && q.trim() && q.length <= 64 ? q.trim() : null;
+}

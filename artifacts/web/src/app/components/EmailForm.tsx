@@ -123,7 +123,7 @@ export function EmailForm({ onStart, onSignedIn, onSecondFactor }: Props) {
       </div>
       {error && <Alert>{t(error)}</Alert>}
       {notice && <Alert tone="status">{t(notice)}</Alert>}
-      <button type="submit" disabled={busy} className={buttonClass("primary")}>
+      <button type="submit" disabled={busy} aria-busy={busy} className={buttonClass("primary")}>
         {busy ? t("loading") : mode === "sign-up" ? t("emailSignUp") : t("emailSignIn")}
       </button>
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">

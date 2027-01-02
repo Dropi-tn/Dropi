@@ -34,6 +34,15 @@ test.describe("with JavaScript", () => {
     expect(copy).toContain(STORED[lang]);
     expect(copy).not.toMatch(FALSE_COPY);
     expect(await cspViolations(page)).toEqual([]);
+    // Arrows point the way the language reads (#593): mirrored in Arabic only.
+    const arrow = await page
+      .locator(".button-primary svg")
+      .first()
+      .evaluate((svg) => getComputedStyle(svg).transform);
+    expect(arrow).toBe(lang === "ar" ? "matrix(-1, 0, 0, 1, 0, 0)" : "none");
+    // The hero's street (#659) is drawn, and hidden from assistive tech (the frame's label says it).
+    await expect(page.locator("[data-hero-street] svg[aria-hidden=true]")).toBeAttached();
+    await expect(page.locator("[data-hero-street]")).toHaveAttribute("data-daypart", /^(day|night)$/); // the hour in Tunis (#679)
   });
 
   test("links to the privacy notice next to the waitlist form and in the footer, in the chosen language (#84)", async ({

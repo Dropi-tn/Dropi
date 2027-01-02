@@ -33,8 +33,9 @@ export function formatMillimes(millimes: number, lang: Lang): string {
 }
 
 /**
- * Dates and times in Tunisia's time zone, whatever the device says. Arabic uses the
- * 24-hour clock ("08:00", never "8:00 ص"; native review, #149).
+ * Dates and times in Tunisia's time zone, whatever the device says, on the 24-hour clock in
+ * every language: "08:00", never "8:00 ص" (native review, #149) nor "8:00 AM", which the
+ * fr-TN and en-TN locale data would give (#554).
  */
 export function formatDateTime(
   date: Date,
@@ -43,13 +44,27 @@ export function formatDateTime(
 ): string {
   return new Intl.DateTimeFormat(intlLocale(lang), {
     timeZone: "Africa/Tunis",
-    ...(lang === "ar" && { hourCycle: "h23" }),
+    hourCycle: "h23",
     ...options,
-  }).format(date);
+  })
+    .format(date)
+    .replace(BIDI_MARKS, "");
 }
+
+// Arabic numeric dates come with right-to-left marks after the day and the month
+// ("29\u200f/12\u200f/2026"). Callers wrap dates in ltr(), where those marks reverse the
+// pieces ("/2026/12/ 29"), so they are removed (#558). Text direction comes from the page.
+const BIDI_MARKS = /[\u200e\u200f]/g;
 
 /** Wraps text in a left-to-right isolate so numbers, codes and emails keep their order inside Arabic text. */
 export const ltr = (text: string): string => `⁦${text}⁩`;
+
+/**
+ * Isolates text whose direction depends on its own letters (a name typed by a user, initials):
+ * first-strong isolate, so "A. B." keeps its period on the right in an Arabic sentence and
+ * Arabic initials keep their own order in a French one (#570). Use `ltr()` for numbers and codes.
+ */
+export const isolate = (text: string): string => `\u2068${text}\u2069`;
 
 /** Tunisian phone numbers (the API accepts only +216 and 8 digits, #130): "20 123 456", "+216 20123456" or "21620123456" -> "20123456"; null if not 8 digits. */
 export function nationalDigits(input: string): string | null {

@@ -77,7 +77,11 @@ test("tracking: status, progress, code hint, contact; token in the body; polling
 
   await expect(page.getByRole("heading", { level: 1, name: message(lang, "t.title") })).toBeVisible();
   await expect(page.getByText("DRP-7K2M9Q")).toBeVisible();
+  // The initials are isolated: in Arabic their final period stays with them (#570).
+  await expect(page.getByText("DRP-7K2M9Q").locator("..")).toContainText("\u2068A. B.\u2069");
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.inTransit"));
+  // The parcel has left: no pickup time, which would read like a delivery time (#576).
+  await expect(page.locator("[data-pickup-slot]")).toHaveCount(0);
   await expect(page.getByText(message(lang, "t.courier", { name: "Sami" }))).toBeVisible();
   await expect(page.getByRole("heading", { name: message(lang, "t.codeTitle") })).toBeVisible();
   // One line, one amount (ADR 0025): goods and delivery are never shown apart.
@@ -96,16 +100,31 @@ test("tracking: status, progress, code hint, contact; token in the body; polling
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 
+  // The language button just pressed keeps the focus, although the page was rebuilt (#641).
+  await expect(
+    page.getByRole("button", { name: { fr: "Français", ar: "العربية", en: "English" }[lang], exact: true }),
+  ).toBeFocused();
+
   // 30 s later: 304 keeps the page as it is, sending the ETag back.
   const before = lookups.length;
+  const call = page.locator('a[href="tel:+21671000000"]');
+  await call.focus();
+  const checked = page.locator("[data-checked]");
+  const checkedBefore = await checked.textContent();
   await page.clock.runFor(30_000);
   await expect.poll(() => lookups.length).toBe(before + 1);
   expect(lookups.at(-1)?.ifNoneMatch).toBe('W/"v1"');
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.inTransit"));
+  await expect(checked).not.toHaveText(checkedBefore!); // the page says it checked again
+  await expect(call).toBeFocused();
 
   // Next poll: delivered. Then polling stops (final status).
   await page.clock.runFor(30_000);
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.delivered"));
+  await expect(page.getByRole("status")).toHaveText(message(lang, "t.status.delivered")); // announced
+  await expect(page.locator('[data-journey="delivered"] svg')).toBeVisible(); // the scene follows the status (#648)
+  await expect(page.locator("[data-journey]")).toHaveAttribute("data-daypart", "day"); // 10:05 in Tunis (#679)
+  await expect(call).toBeFocused();
   await expect(page.getByRole("heading", { name: message(lang, "t.codeTitle") })).toHaveCount(0);
   await expect(page.locator("[data-to-pay]")).toHaveCount(0); // nothing left to pay
   const final = lookups.length;
@@ -120,6 +139,11 @@ test("tracking: after a failed delivery, the attempt number is shown (#468)", as
   await page.goto(`/t/${TOKEN}`);
   await chooseLang(page, lang);
   await expect(page.getByText(message(lang, "t.attempt", { n: 2, max: 3 }))).toBeVisible();
+  // The journey (#648): a drawing of this status, hidden from assistive tech, with no words in it.
+  const journey = page.locator('[data-journey="failed_attempt"] svg');
+  await expect(journey).toBeVisible();
+  await expect(journey).toHaveAttribute("aria-hidden", "true");
+  await expect(journey.locator("text")).toHaveCount(0);
   expect(await cspViolations(page)).toEqual([]);
 });
 
@@ -129,6 +153,13 @@ test("tracking: no amount when the recipient has nothing to pay", async ({ page,
   await chooseLang(page, lang);
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.inTransit"));
   await expect(page.locator("[data-to-pay]")).toHaveCount(0);
+});
+
+test("tracking: before pickup, the pickup time is shown (#576)", async ({ page, lang, pageErrors: _ }) => {
+  await stubTracking(page, [{ status: 200, body: parcel("booked") }]);
+  await page.goto(`/t/${TOKEN}`);
+  await chooseLang(page, lang);
+  await expect(page.locator("[data-pickup-slot]")).toContainText(message(lang, "t.slot"));
 });
 
 test("tracking: unknown or expired link", async ({ page, lang, pageErrors: _ }) => {
@@ -148,7 +179,8 @@ test("tracking: a missing token never calls the API", async ({ page, lang, pageE
 });
 
 test("tracking: a failed refresh keeps the last data with a banner, and retries", async ({ page, lang, pageErrors: _ }) => {
-  await page.clock.install({ time: new Date("2026-12-12T09:05:00Z") });
+  // 20:05 in Tunis: the street is at night (#679).
+  await page.clock.install({ time: new Date("2026-12-12T19:05:00Z") });
   await stubTracking(page, [
     { status: 200, body: parcel("picked_up"), etag: 'W/"v1"' },
     { status: 503, body: { code: "internal", error: "Unavailable" } },
@@ -157,6 +189,10 @@ test("tracking: a failed refresh keeps the last data with a banner, and retries"
   await page.goto(`/t/${TOKEN}`);
   await chooseLang(page, lang);
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.pickedUp"));
+  const night = page.locator("[data-journey]");
+  await expect(night).toHaveAttribute("data-daypart", "night");
+  // The night tokens reach this CSP-locked page: the frame is the night sky (--color-street-night-sky).
+  await expect(night).toHaveCSS("background-color", "rgb(38, 48, 79)");
   await page.clock.runFor(30_000);
   await expect(page.getByText(message(lang, "t.problem.generic.banner"))).toBeVisible();
   await expect(page.locator("[data-status]")).toHaveText(message(lang, "t.status.pickedUp"));
