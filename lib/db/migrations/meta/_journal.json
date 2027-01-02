@@ -253,6 +253,13 @@
       "when": 1798589591684,
       "tag": "0035_waitlist_email_normalized",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798594523367,
+      "tag": "0036_courier_documents_upload",
+      "breakpoints": true
     }
   ]
 }

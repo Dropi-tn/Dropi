@@ -157,6 +157,21 @@ describe.skipIf(!hasDb)("ops orders list (#156)", () => {
     ]);
   });
 
+  it("finds one order by its code, in any letter case, contacts still masked (#636)", async () => {
+    const { rows } = await q<{ public_code: string }>("select public_code from orders where id = $1", [order.o3]);
+    const code = rows[0].public_code;
+    for (const typed of [code, code.toLowerCase()]) {
+      const res = await list("ops", { code: typed });
+      expect(res.status).toBe(200);
+      expect(ids(res.body)).toEqual([order.o3]);
+      expect(JSON.stringify(res.body)).not.toContain("Nour");
+    }
+    expect(ids((await list("ops", { code, status: "booked" })).body)).toEqual([]); // AND, like the others
+    expect(ids((await list("ops", { code: "DRP-NOSUCH" })).body)).toEqual([]);
+    expect((await list("ops", { code: "a%' or 1=1" })).status).toBe(400);
+    expect((await list("support", { code })).status).toBe(403);
+  });
+
   it("shows who pays and the one amount due at delivery, and filters by payer (ADR 0025, #465)", async () => {
     await q("update orders set payer = 'recipient', cod_millimes = 85000 where id = $1", [order.o2]);
     const all = await list("ops", { zone: zone.a });

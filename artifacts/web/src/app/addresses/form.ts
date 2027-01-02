@@ -1,4 +1,5 @@
 import type { Address, CreateAddressInput } from "@workspace/api-client-react";
+import "../../shared/zod-csp";
 import { CreateAddressBody } from "@workspace/api-zod";
 import type { MessageId } from "../../shared/i18n";
 

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { openConsolePage } from "./console";
 import { message, signIn, uidOf } from "./session";
 import { grantRole, hasDatabase } from "./staff";
 
@@ -95,19 +96,29 @@ test("slots: generate, read a day, change capacity, close a slot", async ({ page
   grantRole(await uidOf(phone), "ops");
 
   await page.goto("/ops/orders");
-  await page.getByRole("link", { name: m("navSlots") }).click();
+  await openConsolePage(page, lang, "navSlots");
   await expect(page).toHaveURL(/\/ops\/slots/);
   await expect(page.getByRole("heading", { level: 1, name: m("slots.title") })).toBeVisible();
   const table = page.getByRole("table");
   await expect(table.getByRole("row")).toHaveCount(3); // header + 2 slots
-  // On a phone the table scrolls inside its box; the page itself never gets wider.
+  // The page itself never gets wider than the screen.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, "page wider than the viewport").toBeLessThanOrEqual(0);
+  // Every control of a slot is on screen, without scrolling the table sideways (#596).
+  const width = page.viewportSize()!.width;
+  for (const control of await table.locator("tbody").locator("input, button").all()) {
+    const box = (await control.boundingBox())!;
+    expect(box.x, "control cut off on the left").toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, "control cut off on the right").toBeLessThanOrEqual(width);
+  }
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
 
   // Generate: one request for 14 days, with an Idempotency-Key; the counts are announced.
-  await page.getByRole("button", { name: m("slots.generate", { days: 14 }) }).click();
+  const generate = page.getByRole("button", { name: m("slots.generate", { days: 14 }) });
+  // It fits its text instead of stretching across the page (#600).
+  expect((await generate.boundingBox())!.width).toBeLessThan(400);
+  await generate.click();
   // The counts are announced (plural forms compiled by the app: check the numbers).
   const announced = page.getByRole("status").filter({ hasText: /42/ });
   await expect(announced).toBeVisible();

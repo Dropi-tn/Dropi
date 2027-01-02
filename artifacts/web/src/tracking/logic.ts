@@ -14,6 +14,12 @@ export const FINAL_STATUSES: ReadonlySet<OrderStatus> = new Set(["delivered", "r
 /** Statuses shown as a problem (coral) rather than progress. */
 export const PROBLEM_STATUSES: ReadonlySet<OrderStatus> = new Set(["failed_attempt", "returned", "cancelled"]);
 
+/**
+ * The pickup slot tells the recipient when the parcel leaves: only before pickup. After it, the
+ * slot is stale and reads like a delivery time (#576).
+ */
+export const showsPickupSlot = (status: OrderStatus): boolean => status === "booked" || status === "assigned";
+
 /** Catalog id suffix (camelCase) of a status: `picked_up` → `pickedUp`. */
 export const statusKey = (status: OrderStatus): string => status.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 

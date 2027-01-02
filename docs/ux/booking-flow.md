@@ -32,7 +32,7 @@ Arabic copy follows the [glossary](../i18n-glossary.md): Derja for UI text; term
 | `booking` flag off (`/v1/config`) or 503 `booking_disabled` | **Closed state:** "La réservation ouvre bientôt" with a link to the waitlist; no form |
 | No saved address | Step 1 asks to add one first (`app.book.needAddress`); the form opens in place (#491), and the new address is saved and selected |
 
-The entry point is the **"Envoyer un colis"** button on the home screen; it opens `/app/book/addresses`. Each step has its own wouter route, `/app/book/<step>` with the step ids above (#502), so the browser and Android back buttons go to the previous step with everything chosen and typed kept; *Retour* does the same.
+The entry point is the **"Envoyer un colis"** card at the top of the home screen (also *Envoyer* in the app navigation); it opens `/app/book/addresses`. Each step has its own wouter route, `/app/book/<step>` with the step ids above (#502), so the browser and Android back buttons go to the previous step with everything chosen and typed kept; *Retour* does the same.
 - A reload, or a link to a later step, lands on the first step whose data is missing.
 - The draft lives in memory only. It holds the recipient's name, phone and address, so it is **never** written to the URL, to browser storage or to analytics, and it is gone after a reload (keeping it is out of scope).
 
@@ -126,7 +126,7 @@ A size with no price for the chosen weight is disabled and unchecked. If the wei
 - **After booking**, the app opens the order page (`/app/orders/{id}?booked=1`, #152):
   - "C'est réservé !" and the order code `DRP-XXXXXX`, in an LTR isolate;
   - who pays what, from the server's amounts (`pickupFeeMillimes`, `amountDueMillimes`);
-  - **what happens next:** the sender sends the recipient the tracking link and the delivery code with **"Prévenir le destinataire"**, by WhatsApp or by copying the message. Dropi sends no SMS in the pilot ([ADR 0024](../adr/0024-zero-cost-pilot.md)).
+  - **what happens next** (#544): a card under the status says, at every status, what happens next and what the sender has to do (have the parcel ready for the slot, hand over the pickup fee, what the recipient pays, a missed attempt and what follows, the return fee at hand-back). Right after booking its title is "C’est réservé !". The sender sends the recipient the tracking link and the delivery code with **"Prévenir le destinataire"**, by WhatsApp or by copying the message. Dropi sends no SMS in the pilot ([ADR 0024](../adr/0024-zero-cost-pilot.md)).
 
 ## States and errors
 Every API answer maps to a state. **Nothing is a dead end.**
@@ -215,7 +215,6 @@ The keys of `lib/i18n/catalogs`:
 | `app.book.offline` | Vos choix sont gardés. | Your choices are kept. | اختياراتك محفوظة. | main |
 | `app.book.closed` | La réservation ouvre bientôt. | Booking opens soon. | الحجز يتحلّ قريب. | main |
 | `app.book.done.title` | C’est réservé ! | Booked! | تسجّل الحجز! | main |
-| `app.book.done.next` | Le coursier passe pendant le créneau. Envoyez au destinataire le lien de suivi et son code de livraison (bouton ci-dessous). | The courier comes during the slot. Send the recipient the tracking link and their delivery code (button below). | اللي باش يوصّلك يجي في الموعد. ابعث للّي باش ياخذو رابط التتبّع والكود متاع التوصيل (البوطون اللوطة). | main |
 
 **Weight (#467):** the bracket labels are `app.orderWeightW2` … `app.orderWeightW20`, shared with the order page. The everyday examples of the weight table above are **proposed** for #467.
 

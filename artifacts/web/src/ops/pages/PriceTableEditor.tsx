@@ -18,6 +18,7 @@ import { Alert, Button, Loading, PageTitle, SegmentedTabs } from "@workspace/ui"
 import { useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { useLang, useOpsT, type OpsMessageId } from "../../shared/i18n";
+import { LoadError } from "../components/primitives";
 import { errorText } from "../errors";
 import {
   axisCodes,
@@ -61,7 +62,7 @@ export default function PriceTableEditorPage() {
     return (
       <section className="space-y-4">
         <BackLink />
-        <Alert>{errorText(t, table.error)}</Alert>
+        <LoadError query={table} />
       </section>
     );
   }
@@ -287,7 +288,7 @@ function Review({ table, onCancel, zoneName }: { table: PriceTable; onCancel: ()
   });
 
   if (list.isPending || (activeId !== null && active.isPending)) return <Loading>{t("loading")}</Loading>;
-  if (list.isError || active.isError) return <Alert>{errorText(t, list.error ?? active.error)}</Alert>;
+  if (list.isError || active.isError) return <LoadError query={list.isError ? list : active} />;
 
   const before: PriceCell[] = active.data?.prices ?? [];
   const changes = diffCells(before, table.prices);

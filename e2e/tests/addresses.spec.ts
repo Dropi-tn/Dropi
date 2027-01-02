@@ -13,15 +13,17 @@ const enableBooking = (page: Page) => setBookingFlag(page, true);
 test("address book: create, validate, edit and delete", async ({ page, lang, pageErrors: _ }, testInfo) => {
   const m = (id: string) => catalogs[lang][`app.${id}`];
   await enableBooking(page);
-  await signIn(page, lang);
+  // Stop on the profile setup (#562) so the address book starts empty.
+  await signIn(page, lang, { setup: "stay" });
 
-  await page.locator('a[href="/app/addresses"]').click();
+  await page.goto("/app/addresses");
   await expect(page.getByText(m("addressesEmpty"))).toBeVisible();
 
   // Required fields are checked before anything is sent. An own address has no contact
   // fields (ADR 0025, #462): the recipient is typed on each order.
   await page.locator('a[href="/app/addresses/new"]').click();
   await expect(page.getByRole("link", { name: m("privacyLink") })).toHaveAttribute("href", `/privacy#${lang}`); // #84
+  await expect(page.locator('svg[data-vignette="home"][aria-hidden="true"]')).toBeAttached(); // the form's scene (#681)
   await page.getByRole("button", { name: m("addressSave") }).click();
   for (const field of ["governorate", "landmark"]) {
     await expect(page.locator(`#${field}`)).toHaveAttribute("aria-invalid", "true");
@@ -61,7 +63,11 @@ test("address book: create, validate, edit and delete", async ({ page, lang, pag
   await item.getByRole("button", { name: m("addressCancel") }).click();
   await expect(item).toBeVisible();
   await item.getByRole("button", { name: m("addressDelete") }).click();
-  await item.getByRole("button", { name: m("addressDeleteConfirm") }).click();
+  // The destructive step doesn't look like the harmless link next to it (#600).
+  const color = (el: Element) => getComputedStyle(el).color;
+  const confirm = item.getByRole("button", { name: m("addressDeleteConfirm") });
+  expect(await confirm.evaluate(color)).not.toBe(await item.getByRole("link", { name: m("addressEdit") }).evaluate(color));
+  await confirm.click();
   await expect(page.getByRole("status")).toHaveText(m("addressDeleted"));
   await expect(page.getByText(m("addressesEmpty"))).toBeVisible();
 });
@@ -77,7 +83,7 @@ test("address book: hidden while the booking flag is off", async ({ page, lang, 
 test("address book: signed out goes to sign-in", async ({ page, pageErrors: _ }) => {
   await enableBooking(page);
   await page.goto("/app/addresses/new");
-  await expect(page).toHaveURL(/\/app\/sign-in$/);
+  await expect(page).toHaveURL(/\/app\/sign-in\?next=%2Fapp%2Faddresses%2Fnew$/); // to come back after (#633)
 });
 
 test("address book: goes home when the config cannot be loaded", async ({ page, pageErrors: _ }) => {

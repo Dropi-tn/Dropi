@@ -5,6 +5,7 @@
  * plus  @source "<path to>/lib/ui/src";  so the components' classes are generated.
  * Contrast of the text pairs is checked in src/contrast.test.ts (WCAG AA).
  */
+@import "./iso/palette.css"; /* the street colours, plain variables (#659) */
 @theme {
   --color-paper: #f4f0e7;
   --color-paper-deep: #e9e2d3;
@@ -30,5 +31,10 @@
   :focus-visible {
     outline: 3px solid var(--color-coral);
     outline-offset: 3px;
+  }
+  /* Native checkboxes and radios in the brand green on every screen, not the browser's blue (#560). */
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-green);
   }
 }

@@ -16,6 +16,16 @@ Based on [ADR 0006](../adr/0006-api-conventions.md) §1 and the E1 rule in [api-
 
 Entry types: **Added**, **Changed** (compatible), **Deprecated**, **Removed**, **Fixed**.
 
+## 2026-12-31
+- **Added:** `GET /api/v1/orders` takes `view` (#684): `active` (not yet delivered, returned or cancelled) or `attention` (after a failed attempt). Absent, it lists every order as before; same order and cursor.
+- **Added:** `GET /api/v1/ops/orders` takes `code` (#636): the order with this public code, exact, in any letter case. It combines with the other filters.
+- **Added:** `GET /api/v1/orders/summary` (#645), the signed-in user's figures for the home dashboard (`OrdersSummary`): `inProgress`, `needsAttention` (after a failed attempt), `deliveredLast30Days` (by the time of the `delivered` event), `codInProgressMillimes` and `codDeliveredLast30DaysMillimes`. Own orders only; read-only.
+
+## 2026-12-30
+- **Added:** `GET /api/v1/ops/shops` (ops/admin, #605): every shop by name, with `active` and `owedMillimes`, what Dropi owes the shop now from its ledger account (the amount a payout is checked against). Inactive shops are listed too. Unpaginated, like `GET /api/v1/ops/couriers`. No contact data.
+- **Added:** `CourierJob.weightBracket`, the weight bracket the sender booked (#540), next to `size`, so the courier can check the parcel at pickup (runbook §3a). Always present; an app that doesn't read it is unaffected.
+- **Added:** courier applications and identity documents (#176, ADR 0019). Applicants: `POST /api/v1/courier-applications`, `GET /api/v1/courier-applications/me`, `PUT /api/v1/courier-applications/me/documents/{type}` (`national_id` | `driving_licence`; the body is the JPEG or WebP image, at most 2 MB, metadata stripped). Ops and admin: `GET /api/v1/ops/courier-applications`, `GET …/{id}` (audited), `GET …/{id}/documents/{documentId}` (the image, streamed with `Cache-Control: private, no-store`, audited) and `POST …/{id}/decision` (audited; approval creates the courier profile and grants the role). Applying and uploading answer 503 `unavailable` (`applications_closed`) until the new client-visible setting `courierApplications` is on. New `ErrorCode` value `unsupported_media_type` (415).
+
 ## 2026-12-18
 - **Added:** `GET /api/v1/ops/orders` takes `payer` (`sender` | `recipient`), and `OpsOrder` returns `amountDueMillimes`, what the recipient pays at delivery as one amount (ADR 0025, #465). Show it instead of `codMillimes`. The support search returns the same shape.
 - **Changed:** orders booked before the payer choice (every order that existed when migration 0032 ran) keep the pre-ADR-0025 rule (#465). `CourierJob.collectAtPickupMillimes` and `pickupFeeMillimes` are 0 for them, the fee is deducted from the delivery cash, and they are not reported as an unpaid pickup fee. `POST …/pickup-fee` answers 409 `fee_at_delivery` for them.

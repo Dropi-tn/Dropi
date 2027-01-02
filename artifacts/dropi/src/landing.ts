@@ -7,6 +7,7 @@
 import "./error-reporter"; // first: catches errors in the rest of the page (#197)
 import copy from "./copy";
 import { initCalculator, type Calculator } from "./calculator";
+import { drawHeroStreet } from "./hero-street";
 
 type Lang = "fr" | "ar" | "en";
 
@@ -82,6 +83,7 @@ document.querySelectorAll<HTMLElement>("[data-lang]").forEach((button) => {
   });
 });
 setLanguage("fr");
+drawHeroStreet(); // the hero's drawing (#659)
 
 const honeypot = (form: HTMLFormElement) => {
   const field = form.elements.namedItem("website");

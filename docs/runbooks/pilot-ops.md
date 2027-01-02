@@ -17,7 +17,7 @@ The pilot is **ops-assisted** (decision #52 item 1): ops assign every order in t
 | When | Who | What |
 |---|---|---|
 | Every Monday morning (and after changing the pickup settings) | ops lead | Create the standard pickup slots for the next two weeks: in the console, **Créneaux** (`/ops/slots`, #492) → *Générer les 14 prochains jours* (API: `POST /api/v1/ops/slots/generate` with `{ "days": 14 }`, ADR 0025, #469). Two weeks leaves a margin if a Monday is missed. It is safe to repeat. After a settings change it also takes the slots of windows that no longer exist out of booking: *removed* were never used; *closed* still hold bookings, so call the senders of those orders. Unbooked slots whose end changed are *adjusted*. Going back to the old windows recreates the removed slots, but a closed one stays closed: reopen it yourself. Senders can only book these slots. Close a slot (no driver, holiday) with **Fermer** on its row: it takes no new booking, even if an order in it is cancelled. **Rouvrir** reopens it. Change a slot's capacity on its row (never below the places booked). (API: `PATCH /api/v1/ops/slots/{id}` with `{ "closed": true/false }` or `{ "capacity": n }`.) |
-| Before the first pickup window | ops lead | Check `/api/healthz` and the console load. Check the couriers on shift today (§3) and their phones. Open **`/ops/orders`**: it shows today's pickup day; filter *Status: Booked*. |
+| Before the first pickup window | ops lead | Check `/api/healthz` and the console load. Check the couriers on shift today (§3) and their phones. The console opens on **Today** (`/ops/`): today's pickups by what is left to do (waiting for a courier, assigned, on the road, failed attempts, delivered), today's slots booked, cash still to record, and the first orders waiting for a courier. Each figure opens its page already filtered: *Waiting for a courier* opens **`/ops/orders`** with *Status: Booked*. |
 | Through the day, every 15 min | ops | Keep *Live updates* on (the table refreshes every 20 s, changed rows highlighted, never reordered). Assign new `booked` orders (§2). Watch `assigned`, `picked_up` and `in_transit` orders; couriers record their own steps in the app. For a courier who can't use the app, follow their orders by phone and update the status as they report it. |
 | Each courier call | ops | Record the step **at the time it happens** (pickup, in transit, delivered, failed attempt). A late status misleads the tracking page and the SMS. |
 | End of day | ops lead + each courier | Cash handover and counting (§5), then the daily cash report (§6). |
@@ -33,6 +33,14 @@ The pilot is **ops-assisted** (decision #52 item 1): ops assign every order in t
 ## 3. Courier shifts
 - The courier calls ops when starting and ending the shift; ops open and close the shift (`shifts`, #175; the console action follows the courier endpoints of #177).
 - A courier who has not checked in 30 minutes before their first window is replaced.
+
+## 3a. At pickup: size and weight check
+The sender chose the size and the weight bracket at booking, and the price follows them (ADR 0025 §4). The limits are on the cards (#508): small up to 30 × 20 × 10 cm, medium 40 × 30 × 20 cm, large 60 × 40 × 40 cm; weight up to 20 kg.
+1. Before taking the parcel, the courier checks it roughly against the booked size and weight bracket shown in the job (courier app, since #540; the console's order list shows them too). If in doubt, the sender's order page in the Dropi app shows the same booking.
+2. **It fits:** pick it up as usual.
+3. **Bigger or heavier than booked, still within `large` and 20 kg:** the courier doesn't pick it up and calls ops. Ops call the sender. The sender cancels and books again at the right size and weight (the price changes). Ops can also cancel before pickup from the console (*Actions*, with a reason). The courier waits only if the new booking is for the same window; otherwise the order goes to its new slot.
+4. **Above `large` or over 20 kg:** not accepted in the pilot. The courier doesn't pick it up; ops cancel the order with a reason and tell the sender.
+5. Never pick up a parcel "for now" at the booked price: a wrong size changes the price, and the courier's cash at the daily close follows the booked price.
 
 ## 4. Failed attempts and returns
 
@@ -63,7 +71,7 @@ Each order row has an **Actions** button (keyboard: Tab to it, Enter). The dialo
 - Contacts in the table are masked; reveal one only through the audited contact reveal (§4 step 1).
 
 ## 4c. Support calls (#185, console page #186)
-For `support` (and `admin`) staff answering a customer, sender or recipient on the phone. In the console: **`/ops/support`** (a support-only account lands there; ops pages are hidden for it).
+For `support` (and `admin`) staff answering a customer, sender or recipient on the phone. In the console: a support-only account opens on **Today** with the search box first (ops pages are hidden for it); a search there opens **`/ops/support`** with its results. The number is passed in the browser's history, never in the address. The sidebar's *Customer care* → **Support** opens the page directly.
 1. **Find the order** by the caller's phone number or the order code: type it as the caller says it (`98 765 432`, `+216…`, or the code in any case) and press Enter; a code opens the order at once (`POST /api/v1/support/orders/search`). Results are masked; at most 50, newest first. Searches are limited to 60 per hour per person and each one is audited (never the number), so search only for the caller on the line.
 2. **Read the timeline** to see where the parcel is, and the **internal notes** left by colleagues. Add a note for anything promised or agreed; notes cannot be edited, so correct with a new note, and write the minimum personal data.
 3. **Lost tracking link or delivery code:** there are no notification SMS in the pilot (ADR 0024), so ask the **sender** to tap **Share with recipient** again in their order; that sends a new link and a new code by WhatsApp. (The API's SMS resend exists for later and only queues messages while the `sms` setting is on; the console does not offer it.)
@@ -111,6 +119,14 @@ With the `courier_cash` setting on, every recorded collection also goes into the
 5. **Weekly fraud review (#108):** `GET /api/v1/ops/anomalies?from=YYYY-MM-DD&to=YYYY-MM-DD` (up to 31 Tunis days) lists cash recorded below the amount to collect, delivered cash-on-delivery orders with no cash recorded after 24 h, couriers with at least 3 failed attempts making up at least 30 % of their attempts, orders with 2 or more failed attempts, and sender-paid orders (delivered or returned) whose delivery fee nobody paid (#476). Cash is compared with the amount due at delivery (`amountDueMillimes`). These are **signals to check with the courier and the recipient, never a sanction by themselves**; note the outcome in the escalation log (§8). The thresholds are proposals for the pilot, to tune with real data.
 
 ## 7. Courier vetting checklist (decision #52 item 16)
+**Applications (#176).** With the `courier_applications` setting on, a candidate signs in, applies (`POST /api/v1/courier-applications`: name, phone, vehicle, zone) and uploads a photo of the CIN and of the driving licence (`PUT /api/v1/courier-applications/me/documents/national_id` and `…/driving_licence`; JPEG or WebP, at most 2 MB, metadata removed by the API). Ops (ops or admin role) review:
+1. The queue: `GET /api/v1/ops/courier-applications` (oldest first, names and phones masked, the document types received).
+2. One application: `GET /api/v1/ops/courier-applications/{id}` shows the full name and phone, for the test call. Each opening is audited.
+3. Each document: `GET /api/v1/ops/courier-applications/{id}/documents/{documentId}` shows the image in the browser. It is never saved by the browser (`no-store`) and each view is audited; don't screenshot or forward it.
+4. Decide: `POST /api/v1/ops/courier-applications/{id}/decision` with `{ "decision": "approve" }` (needs both documents; creates the active courier profile and gives the `courier` role at once) or `{ "decision": "reject", "reason": "documents_unreadable" | "documents_invalid" | "documents_missing" | "not_eligible" | "unreachable" | "other" }` (no free text). Nobody decides their own application. Ask the candidate to upload again rather than approving an unreadable document.
+
+Approving is the profile activation of the checklist below: one person checks the documents and makes the test call, another approves (both appear in the audit log). The ops console has no screen for this yet; until it does, the API is the only way in (generated client hooks exist), never the database.
+
 Before a courier's first shift:
 - [ ] National ID card (CIN) checked against the person, copy stored through the courier application (#175, #176); not sent by WhatsApp.
 - [ ] Driving licence valid for the vehicle used.
@@ -122,7 +138,7 @@ Removing a courier (#402), the same day, and at once if fraud is suspected:
 1. `POST /api/v1/ops/couriers/{courierId}/deactivation` with `{ "reason": "left" | "suspected_fraud" | "other" }` (ops or admin; no free text, it goes to the audit log). In one step the profile becomes inactive, the `courier` role is removed and the courier's sessions end: the courier app is refused on its next request, and signing in again doesn't help. Calling it twice changes nothing.
 2. The answer's `openJobs` counts the orders still assigned to them: reassign each one in the console (or take the parcel back), they aren't moved automatically.
 3. Collect any cash they hold and close their day (§5a).
-4. Their ID documents are to be deleted 90 days after offboarding (decision on #176, which implements the deletion).
+4. Their ID documents are deleted 90 days after offboarding (decision on #176): the retention job counts them from the offboarding date and deletes them once `retention_apply` is on and it has the delete permission ([retention runbook](retention.md)).
 
 ## 8. Escalation
 | Situation | First | Then |

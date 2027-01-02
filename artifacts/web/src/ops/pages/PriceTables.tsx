@@ -7,10 +7,12 @@ import {
   type PriceTableStatus,
 } from "@workspace/api-client-react";
 import { formatDateTime } from "@workspace/i18n";
-import { Alert, Button, buttonClass, Hint, Input, Label, Loading, PageTitle } from "@workspace/ui";
+import { VignetteView } from "@workspace/ui/iso/react";
+import { Alert, Button, Hint, Input, Label, Loading, PageTitle } from "@workspace/ui";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useLang, useOpsT, type OpsMessageId } from "../../shared/i18n";
+import { LoadError } from "../components/primitives";
 import { errorText } from "../errors";
 
 // /ops/price-tables (#141): every price table, newest first, and a form to start a
@@ -45,16 +47,7 @@ export default function PriceTablesPage() {
   const activated = new URLSearchParams(useSearch()).get("activated") === "1"; // set by the editor after activating
 
   if (list.isPending) return <Loading>{t("loading")}</Loading>;
-  if (list.isError) {
-    return (
-      <section className="space-y-4">
-        <Alert>{errorText(t, list.error)}</Alert>
-        <button type="button" onClick={() => void list.refetch()} className={buttonClass("link")}>
-          {t("retry")}
-        </button>
-      </section>
-    );
-  }
+  if (list.isError) return <LoadError query={list} />;
   const tables = list.data.items;
   const active = tables.find((table) => table.status === "active");
   const date = (iso: string | null) => (iso ? formatDateTime(new Date(iso), lang) : "—");
@@ -62,7 +55,9 @@ export default function PriceTablesPage() {
   return (
     <div className="space-y-8">
       <header className="space-y-3">
-        <PageTitle>{t("priceTablesTitle")}</PageTitle>
+        <PageTitle size="compact" scene={<VignetteView name="signboard" />}>
+          {t("priceTablesTitle")}
+        </PageTitle>
         <p className="max-w-3xl text-muted">{t("priceTablesIntro")}</p>
         {activated && <Alert tone="status">{t("activated")}</Alert>}
       </header>

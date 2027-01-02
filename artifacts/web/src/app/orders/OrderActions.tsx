@@ -4,6 +4,7 @@ import {
   cancelOrder,
   getGetConfigQueryKey,
   getGetOrderQueryKey,
+  getGetOrdersSummaryQueryKey,
   getListOrderEventsQueryKey,
   getListSlotsQueryKey,
   rescheduleOrder,
@@ -20,7 +21,7 @@ import { createKeyRing, tunisDays } from "../book/logic";
 import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, type MessageId } from "../messages";
 import { orderChanges, slotRefusal } from "./changes";
-import { ORDERS_QUERY_KEY, useSlotRange } from "./OrdersPage";
+import { ORDERS_QUERY_KEY, useSlotRange } from "./list";
 
 const SLOTS_QUERY_KEY = [getListSlotsQueryKey()[0]]; // every zone and day
 
@@ -38,7 +39,7 @@ function useNow(everyMs = 15_000): number {
 
 /**
  * Cancel or move one's own order before pickup (#154): the deadline is always shown, each
- * action asks for confirmation, and a disabled action says why. The server decides (#153);
+ * action asks for confirmation, and a disabled action says why (shown only while the other is possible, #566). The server decides (#153);
  * every refusal refreshes the order, so the screen explains the new state.
  */
 export function OrderActions({ order }: { order: Order }) {
@@ -79,6 +80,7 @@ export function OrderActions({ order }: { order: Order }) {
       setDone(c.kind === "cancel" ? "orderChange.cancelled" : "orderChange.rescheduled");
       void queryClient.invalidateQueries({ queryKey: getListOrderEventsQueryKey(order.id) });
       void queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: getGetOrdersSummaryQueryKey() });
       void queryClient.invalidateQueries({ queryKey: SLOTS_QUERY_KEY });
     },
     onError: async (err, c) => {
@@ -157,20 +159,24 @@ export function OrderActions({ order }: { order: Order }) {
               <p>{t(changes.reschedule ? "orderChange.until" : "orderChange.cancelUntil", { date })}</p>
             )}
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            {(["reschedule", "cancel"] as const).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                disabled={!changes[kind]}
-                aria-describedby="order-change-why"
-                onClick={() => start(kind)}
-                className={buttonClass("secondary", cx("disabled:cursor-not-allowed!", kind === "cancel" && "text-coral!"))}
-              >
-                {t(`orderChange.${kind}`)}
-              </button>
-            ))}
-          </div>
+          {/* A disabled action says why while the other one is still possible; with neither, the
+              reason alone stands: two buttons that do nothing are noise (#566). */}
+          {(changes.reschedule || changes.cancel) && (
+            <div className="flex flex-col gap-3 sm:flex-row">
+              {(["reschedule", "cancel"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={!changes[kind]}
+                  aria-describedby="order-change-why"
+                  onClick={() => start(kind)}
+                  className={buttonClass("secondary", cx("disabled:cursor-not-allowed!", kind === "cancel" && "text-coral"))}
+                >
+                  {t(`orderChange.${kind}`)}
+                </button>
+              ))}
+            </div>
+          )}
         </>
       )}
 
@@ -188,7 +194,7 @@ export function OrderActions({ order }: { order: Order }) {
               disabled={change.isPending}
               aria-busy={change.isPending}
               onClick={() => submit({ kind: "cancel" })}
-              className={buttonClass("secondary", "text-coral!")}
+              className={buttonClass("secondary", "text-coral")}
             >
               {t(change.isPending ? "orderChange.cancelling" : "orderChange.cancelConfirm")}
             </button>

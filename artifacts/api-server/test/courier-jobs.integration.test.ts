@@ -138,6 +138,8 @@ describe.skipIf(!hasDb)("courier shifts, jobs and status changes (#177)", () => 
       status: "assigned",
       version: 1,
       codMillimes: 45000,
+      // What was booked, so the courier can check the parcel at pickup (#540).
+      weightBracket: "w2",
       needsDeliveryCode: true,
       delivery: { recipientName: "Leila Recipient", recipientPhoneE164: "+21698765432", landmark: "Pharmacie" },
     });

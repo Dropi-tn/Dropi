@@ -49,7 +49,7 @@ artifacts/api-server/
                             `cod_remitted`, return fees (#468) as `return_fee`; closes.ts: declareClose,
                             confirmClose (a second person, same count; posts `cash_handover`; a discrepancy is audited
                             and logged at ERROR), closesForDay, eveningCloseCheck (scheduled `cashCloseCheck`, 21:30)
-  src/routes/v1/ops-shop-payouts.ts GET /v1/ops/shop-statement (+ /export CSV), POST /v1/ops/shops/{shopId}/payouts:
+  src/routes/v1/ops-shop-payouts.ts GET /v1/ops/shops (what each shop is owed, #605), GET /v1/ops/shop-statement (+ /export CSV), POST /v1/ops/shops/{shopId}/payouts:
                             ops/admin (#192); lib/payouts: statements from `payable:shop:<id>`, payouts as ledger journals
                             (never above what is owed, advisory lock per shop, audited), `shop_payouts` setting
   src/routes/v1/ops-anomalies.ts GET /v1/ops/anomalies: fraud-review signals, ops/admin (#108); logic in
@@ -75,6 +75,15 @@ artifacts/api-server/
   src/routes/v1/support.ts  /v1/support/*: search by phone or code (masked), timeline, internal notes, SMS resend (#185)
   src/lib/support/          searchOrders (phone expression indexes, migration 0025), listNotes/addNote, resendSms (audited)
   src/routes/v1/courier.ts  /v1/courier/*: the courier app's shifts, jobs and status changes, role courier (#177)
+  src/routes/v1/courier-applications.ts POST /v1/courier-applications, GET …/me, PUT …/me/documents/{type}: a
+                            signed-in user applies and uploads the CIN and driving licence (raw image body, 2 MB,
+                            COURIER_DOCUMENT_PATH in http-config), behind `courier_applications` (#176)
+  src/routes/v1/ops-courier-applications.ts GET /v1/ops/courier-applications (queue, masked), GET …/{id} (audited
+                            reveal), GET …/{id}/documents/{documentId} (streamed, `private, no-store`, nosniff, audited,
+                            120/h per staff member), POST …/{id}/decision (audited); ops and admin (#176)
+  src/lib/courier/applications.ts createApplication, uploadDocument (inspectImage, then a new random object name, then
+                            the row; same bytes again = no-op), listApplications, getApplicationForOps, readDocument,
+                            decideApplication (approve: courier row + grantRole + documents linked, one transaction)
   src/lib/courier/          courierOf (active profile), start/endShift, listJobs, setJobStatus (open shift, delivery
                             code via lib/tracking, then applyTransition) (#177)
   src/routes/v1/tracking.ts POST /v1/tracking: public, the recipient's link token is the credential (#103);
@@ -111,6 +120,10 @@ artifacts/api-server/
   src/lib/audit/            recordAuditEvent(): append-only audit log for sensitive actions
   src/lib/http-config.ts    trust proxy, CORS allow-list, body limit
   src/lib/outbound-http/    safeDeliver(): SSRF-safe requests to user-supplied URLs (webhooks)
+  src/lib/files/            inspectImage(): upload safety for proof photos and courier documents (#106, ADR 0019):
+                            JPEG/WebP only, size limits, magic bytes, metadata stripped, SHA-256 of the stored bytes;
+                            storage.ts: the private courier documents bucket (lazy firebase-admin Storage, put never
+                            overwrites, `setCourierDocsStore()` swaps in the in-memory store for tests) (#176)
   src/middlewares/errors.ts JSON 404 for unknown /api paths + last-resort error handler
   test/                     vitest + supertest (contract + Postgres integration)
 ```
@@ -137,6 +150,11 @@ artifacts/api-server/
 - **Configuration and secrets**: read from `process.env` lazily; production secrets come from `defineSecret` in `src/function.ts` and `FUNCTION_SECRETS` in `infra/bootstrap.sh`.
 - **Logging**: use `req.log` inside requests and `logger` elsewhere; never log bodies or personal data. Lines are JSON with Cloud Logging's `severity` (DEBUG/INFO/WARNING/ERROR/CRITICAL, from the pino level) and `message`; a logged `err` also gets `stack_trace`, so Error Reporting groups it (#60). Every request has an id: a well-formed incoming `X-Request-Id` (8–128 of `A-Za-z0-9._:-`) or a new UUID. It is returned as `X-Request-Id` on every response, bound to every `req.log` line (`req.id`), and put in error bodies (`requestId`) and audit events. In Logs Explorer: `jsonPayload.req.id="<id>"`.
 - **Audit**: every sensitive action (role changes, reassignments, status changes on someone's behalf, personal-data reveals, cash) calls `recordAuditEvent(tx, …, req)` from `src/lib/audit` inside the same transaction as the change.
+- **Uploaded files (ADR 0019, #106)**: an upload route (#176 courier documents, #178 proof photos) passes the raw body and its `Content-Type` to `inspectImage(bytes, type, "proof" | "document")` from `src/lib/files` **before** storing anything, and stores only the returned `bytes` (recording `type`, `size` and `sha256` in Postgres). It refuses anything but `image/jpeg` and `image/webp` (`unsupported_type`), an empty body (`empty`), more than `MAX_PROOF_BYTES` (512 kB) or `MAX_DOCUMENT_BYTES` (2 MB) (`too_large`, checked before parsing), magic bytes that don't match the declared type (`type_mismatch`), and any structure it can't walk safely (`malformed`); it never throws on hostile input. Metadata is stripped without decoding or re-encoding the pixels:
+  - JPEG: keeps JFIF APP0 (thumbnail removed), APP2 `ICC_PROFILE` (colours), APP14 `Adobe` (needed to decode CMYK/YCCK), DQT, DHT, DAC, DRI, DNL, SOFn, SOS and the scan data (RSTn included), EOI; drops APP1 (Exif with GPS, XMP), APP13 (IPTC), every other APPn (MPF secondary images, vendor data), COM comments and anything after EOI.
+  - WebP: keeps VP8X (EXIF and XMP flags cleared), VP8, VP8L, ALPH, ICCP; refuses animations (the VP8X animation flag, ANIM, ANMF) as `malformed`, since a frame carries its own sub-chunks; drops EXIF, XMP and unknown chunks and bytes after the RIFF payload; the RIFF size is rewritten.
+  - Orientation: stripping Exif drops the orientation tag. The courier app must send already-rotated pixels (Expo ImageManipulator applies the rotation when it resizes and compresses, ADR 0014); the server does not rotate.
+  - Not covered: no malware or content scanning (no free-tier scanner fits the single-function design). What limits the risk: only two image types are accepted and rebuilt from parsed segments (no trailers or polyglot payloads survive), the files are only served back through authorized API reads with `Cache-Control: private, no-store` from private buckets, and nothing on the server decodes them. Pixel dimensions are not capped.
 - **HTTP config** (`src/lib/http-config.ts`): `trust proxy` trusts only link-local and Google proxy ranges (measured on production, so `req.ip` is the real client via Hosting and the direct URL); CORS allow-list = the project's Hosting origins + local dev (`CORS_ALLOWED_ORIGINS` overrides); JSON body limit 32 kB.
 
 ## Known gaps (tracked)

@@ -195,12 +195,11 @@ try {
   check("ar is right-to-left", (await evalJs(`document.documentElement.lang`)) === "ar");
   check("ar text, number isolated LTR", (await evalJs(`document.querySelector("main").textContent`)).includes(`⁦${shown}⁩`));
 
-  // 6. Sign out (in English).
+  // 6. Sign out (in English), from the account page.
   await evalJs(`[...document.querySelectorAll('header [aria-pressed]')].find((b) => b.textContent === "EN").click(), true`);
-  await waitFor(
-    `document.documentElement.dir === "ltr" && document.querySelector("main").innerText.includes("Sign out")`,
-    "the English home",
-  );
+  await waitFor(`document.documentElement.dir === "ltr"`, "dir=ltr");
+  await goto(`${base}/app/account`);
+  await waitFor(`document.querySelector("main")?.innerText.includes("Sign out")`, "the English account page");
   await evalJs(`[...document.querySelectorAll("main button")].find((b) => b.textContent === "Sign out").click(), true`);
   await waitFor(`document.querySelector("main").innerText.includes("Sign in or create an account")`, "the signed-out home");
   check("signed out", true);
@@ -247,6 +246,8 @@ try {
   );
   check("email account home shows the verified number", (await text()).includes(display(national2)));
   check("email account created (POST /api/v1/me 201)", responses.includes("POST /api/v1/me 201"), JSON.stringify(responses));
+  await goto(`${base}/app/account`);
+  await waitFor(`document.querySelector("main")?.innerText.includes("Se déconnecter")`, "the account page");
   await evalJs(`[...document.querySelectorAll("main button")].find((b) => b.textContent === "Se déconnecter").click(), true`);
   await waitFor(`document.querySelector("main").innerText.includes("Se connecter ou créer un compte")`, "signed out");
 

@@ -1,0 +1,100 @@
+/*
+ * The isometric street (#646). Buildings rise one after another on arrival, then the courier
+ * rides along the road on a loop. Reduced motion: everything in place, the rider parked
+ * on the road.
+ */
+@keyframes street-rise {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+.street-rise {
+  animation: street-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes street-ride {
+  to {
+    transform: translate(var(--ride-x), var(--ride-y));
+  }
+}
+.street-ride {
+  animation: street-ride 11s linear 900ms infinite;
+}
+@keyframes street-bob {
+  to {
+    transform: translateY(-1.6px);
+  }
+}
+.street-bob {
+  animation: street-bob 360ms ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .street-rise,
+  .street-bob {
+    animation: none;
+  }
+  .street-ride {
+    animation: none;
+    transform: translate(calc(var(--ride-x) / 3), calc(var(--ride-y) / 3));
+  }
+}
+
+/* The tracking page's journey (#648): the courier rides from the shop towards the house, fading in and out. */
+@keyframes street-journey {
+  0% {
+    transform: none;
+    opacity: 0;
+  }
+  12%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--ride-x), var(--ride-y));
+    opacity: 0;
+  }
+}
+.street-journey {
+  animation: street-journey 4.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .street-journey {
+    animation: none;
+    transform: translate(calc(var(--ride-x) / 2), calc(var(--ride-y) / 2));
+  }
+}
+
+/* Page vignettes (#654): parcels and pins fall into place once. */
+@keyframes scene-drop {
+  0% {
+    transform: translateY(-28px);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(2px);
+    opacity: 1;
+  }
+}
+.scene-drop {
+  animation: scene-drop 620ms cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-drop {
+    animation: none;
+  }
+}
+
+/* The booking's clock (#664): the minute hand turns once. */
+@keyframes scene-turn {
+  from {
+    transform: rotate(-300deg);
+  }
+}
+.scene-turn {
+  animation: scene-turn 900ms cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-turn {
+    animation: none;
+  }
+}

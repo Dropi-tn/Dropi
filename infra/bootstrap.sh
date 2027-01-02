@@ -579,9 +579,10 @@ printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":%d}}]}\n' "$PROO
 "${GC[@]}" storage buckets update "$PROOFS_BUCKET" --lifecycle-file="$lifecycle_file" >/dev/null
 rm -f "$lifecycle_file"
 ok "$PROOFS_BUCKET: objects deleted after $PROOF_RETENTION_DAYS days"
-# No lifecycle on the documents bucket: its retention period is still Open in the
-# register (docs/privacy/retention.md). Do not collect documents before it is decided.
-warn "$DOCS_BUCKET has no lifecycle rule: courier document retention is not decided yet (#85)"
+# No lifecycle on the documents bucket: documents are kept until 90 days after the
+# courier's offboarding (docs/privacy/retention.md, #176), which an age rule can't
+# express. The scheduled purge (#115) deletes them.
+ok "$DOCS_BUCKET: no age rule; documents are purged 90 days after offboarding (#115)"
 
 # --- 5. Workload Identity Federation -----------------------------------------
 log "Ensuring Workload Identity Pool '$POOL_ID'"
