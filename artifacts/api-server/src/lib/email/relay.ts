@@ -1,7 +1,8 @@
 import { and, asc, eq, inArray, like, lte, sql } from "drizzle-orm";
-import { db, outboxTable } from "@workspace/db";
+import { db, emailSuppressionsTable, outboxTable } from "@workspace/db";
 import type { Flags } from "../flags";
 import { logger } from "../logger";
+import { addressSha256 } from "./address";
 import type { MailDocument, MailQueue } from "./mail-queue";
 
 // Email relay (#226, ADR 0011 §1): hands due `email` outbox rows to the Firestore
@@ -18,6 +19,8 @@ import type { MailDocument, MailQueue } from "./mail-queue";
 // has its own deadline and a run stops claiming new rows near its time budget, so a hung
 // Firestore never pins the claimed rows until the function timeout.
 // Off unless the `email` flag is on: rows then wait in the outbox. Never logs the payload.
+// A recipient on the suppression list (a hard bounce, #228) is never handed over: the row
+// becomes `failed` with `last_error = suppressed`.
 //
 // When it runs (ADR 0011 amendment, 2026-12-15): right after the producer's transaction
 // commits (`relayEnqueuedEmails`, for the rows it just enqueued), plus the 30-minute
@@ -46,7 +49,7 @@ export type EmailRelayOptions = {
   stopOnTimeout?: boolean;
 };
 
-export type EmailRelayResult = { disabled: boolean; relayed: number; retried: number; failed: number };
+export type EmailRelayResult = { disabled: boolean; relayed: number; retried: number; failed: number; suppressed: number };
 
 function toMailDocument(payload: Record<string, unknown>): MailDocument | null {
   const { to, template, data, category } = payload;
@@ -83,7 +86,7 @@ function errorCode(err: unknown): string {
 }
 
 export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRelayResult> {
-  const result: EmailRelayResult = { disabled: false, relayed: 0, retried: 0, failed: 0 };
+  const result: EmailRelayResult = { disabled: false, relayed: 0, retried: 0, failed: 0, suppressed: 0 };
   if (!options.flags.email) return { ...result, disabled: true };
   const now = options.now ?? new Date();
   // Due by the database clock unless a time is given (next_attempt_at has microseconds).
@@ -116,10 +119,37 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
       .limit(options.limit ?? 20)
       .for("update", { skipLocked: true });
 
+    // Recipients on the suppression list (#228), by the hash `email_suppressions` keeps.
+    const hashOf = new Map<number, string>();
+    for (const row of due) {
+      const to = row.payload.to;
+      if (typeof to === "string") hashOf.set(row.id, addressSha256(to));
+    }
+    const hashes = [...new Set(hashOf.values())];
+    const suppressed = new Set(
+      hashes.length === 0
+        ? []
+        : (
+            await tx
+              .select({ hash: emailSuppressionsTable.addressSha256 })
+              .from(emailSuppressionsTable)
+              .where(inArray(emailSuppressionsTable.addressSha256, hashes))
+          ).map((r) => r.hash),
+    );
+
     for (const row of due) {
       // Out of time: leave the remaining rows untouched for the next run.
       if (Date.now() - started > RUN_BUDGET_MS) break;
       const attempts = row.attempts + 1;
+      const hash = hashOf.get(row.id);
+      if (hash && suppressed.has(hash)) {
+        await tx
+          .update(outboxTable)
+          .set({ status: "failed", attempts, lastError: "suppressed" })
+          .where(eq(outboxTable.id, row.id));
+        result.suppressed++;
+        continue;
+      }
       const doc = toMailDocument(row.payload);
       if (!doc) {
         await tx
@@ -160,7 +190,7 @@ export async function runEmailRelay(options: EmailRelayOptions): Promise<EmailRe
     }
   });
 
-  if (result.relayed + result.retried + result.failed > 0) logger.info({ ...result }, "email relay");
+  if (result.relayed + result.retried + result.failed + result.suppressed > 0) logger.info({ ...result }, "email relay");
   // A permanent failure is an error, so the error-log alert fires (ids only, never the payload).
   if (failedIds.length > 0) logger.error({ outboxIds: failedIds }, "email relay: emails failed permanently");
   return result;

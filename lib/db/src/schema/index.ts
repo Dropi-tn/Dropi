@@ -44,3 +44,5 @@ export * from "./ledger";
 export * from "./order-notes";
 export * from "./payments";
 export * from "./courier-cash-closes";
+export * from "./email-deliveries";
+export * from "./email-suppressions";
