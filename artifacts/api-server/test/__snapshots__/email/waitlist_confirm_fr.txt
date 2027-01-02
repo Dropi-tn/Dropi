@@ -1,0 +1,10 @@
+Bonjour Sami,
+
+Merci de votre inscription sur la liste d’attente Dropi. Pour confirmer votre adresse e-mail, ouvrez ce lien :
+
+https://dropi.example/w/confirm?t=abc_DEF-123
+
+Vous n’êtes pas à l’origine de cette inscription ? Ignorez cet e-mail : sans confirmation, nous ne vous écrirons plus.
+
+--
+Dropi · Envoi et livraison de colis en Tunisie
