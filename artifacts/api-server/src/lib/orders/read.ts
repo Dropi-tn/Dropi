@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, orderEventsTable, ordersTable, slotsTable, zonesTable } from "@workspace/db";
 import { ApiHttpError, notFound } from "../api-error";
@@ -32,12 +32,22 @@ type Row = Awaited<ReturnType<typeof selectOrders>>[number];
 const view = (r: Row) =>
   toOrderView(r.order, { pickupZoneCode: r.pickupZoneCode, deliveryZoneCode: r.deliveryZoneCode, slot: r.slot });
 
-export async function listOrders(customerId: string, limit: number, cursor?: string) {
+/** Part of the customer's orders (#684): still moving, or waiting after a failed attempt. */
+export type OrdersView = "active" | "attention";
+const inView = (which: OrdersView | undefined) =>
+  which === "active"
+    ? notInArray(ordersTable.status, ["delivered", "returned", "cancelled"])
+    : which === "attention"
+      ? eq(ordersTable.status, "failed_attempt")
+      : undefined;
+
+export async function listOrders(customerId: string, limit: number, cursor?: string, which?: OrdersView) {
   const after = cursor === undefined ? undefined : decodeCursor(cursor);
   if (after === null) throw new ApiHttpError(400, "validation_failed", "Please check the request.", { invalid: ["cursor"] });
   const rows = await selectOrders(
     and(
       eq(ordersTable.customerId, customerId),
+      inView(which),
       after
         ? or(
             lt(createdMs(), after.createdAt.toISOString()),
@@ -81,4 +91,40 @@ export async function listOrderEvents(customerId: string, orderId: string) {
     .where(eq(orderEventsTable.orderId, orderId))
     .orderBy(asc(orderEventsTable.seq));
   return { items };
+}
+
+// bigint, not int: a large shop's cash over 30 days can pass int4's 2.1 billion millimes.
+const N = (q: SQL) => sql<number>`coalesce(${q}, 0)::bigint`.mapWith(Number);
+
+/** The caller's figures for the home dashboard (#645): two scans of their own orders, nothing else. */
+export async function summarizeOrders(customerId: string) {
+  const o = ordersTable;
+  const [open] = await db
+    .select({
+      inProgress: N(sql`count(*) filter (where ${o.status} in ('booked', 'assigned', 'picked_up', 'in_transit'))`),
+      needsAttention: N(sql`count(*) filter (where ${o.status} = 'failed_attempt')`),
+      codInProgressMillimes: N(
+        sql`sum(${o.codMillimes}) filter (where ${o.status} not in ('delivered', 'returned', 'cancelled'))`,
+      ),
+    })
+    .from(o)
+    .where(eq(o.customerId, customerId));
+  // Delivered in the last 30 days, by the time of the `delivered` event (not the last update of the row).
+  const [delivered] = await db
+    .select({ count: N(sql`count(*)`), codMillimes: N(sql`sum(${o.codMillimes})`) })
+    .from(o)
+    .where(
+      and(
+        eq(o.customerId, customerId),
+        eq(o.status, "delivered"),
+        sql`exists (select 1 from ${orderEventsTable} e where e.order_id = ${o.id} and e.to_status = 'delivered' and e.at >= now() - interval '30 days')`,
+      ),
+    );
+  return {
+    inProgress: open?.inProgress ?? 0,
+    needsAttention: open?.needsAttention ?? 0,
+    deliveredLast30Days: delivered?.count ?? 0,
+    codInProgressMillimes: open?.codInProgressMillimes ?? 0,
+    codDeliveredLast30DaysMillimes: delivered?.codMillimes ?? 0,
+  };
 }

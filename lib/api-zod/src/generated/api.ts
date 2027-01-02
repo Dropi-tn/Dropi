@@ -388,6 +388,7 @@ export const GetConfigResponse = zod.object({
   "shopCod": zod.boolean().describe('Shop cash-on-delivery flows are open.'),
   "liveMap": zod.boolean().describe('Live courier position on the tracking page.'),
   "courierApp": zod.boolean().describe('The courier Android app is open to couriers (#173).'),
+  "courierApplications": zod.boolean().describe('Applying to become a courier and uploading the identity documents are open (#176). Off = those endpoints answer 503.'),
   "courierCash": zod.boolean().describe('Cash is in the ledger (#180): couriers record the cash they collect and declare their daily handover in the app (#451). Off = those endpoints answer 503.'),
   "pilotCities": zod.array(zod.string()).describe('Zone or city codes open for booking.'),
   "supportPhone": zod.string().nullable().describe('Support contact in E.164 (+216…), or null when none is configured.'),
@@ -908,6 +909,20 @@ export const RecordCashRemittanceResponse = zod.object({
 
 
 /**
+ * Every shop, by name, with `owedMillimes`: what Dropi owes the shop now, read from its ledger account (`payable:shop:<shopId>`, the same amount `POST /v1/ops/shops/{shopId}/payouts` checks against). Inactive shops are listed too, since money can still be owed to them. Unpaginated, like `GET /v1/ops/couriers`: the pilot has few shops. No contact data. Roles `ops`, `admin`.
+ * @summary Shops and what Dropi owes each now, for payouts (#605)
+ */
+export const ListOpsShopsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "active": zod.boolean(),
+  "owedMillimes": zod.int().describe('What Dropi owes the shop now (ledger), in millimes; 0 when nothing is owed.')
+}))
+})
+
+
+/**
  * What Dropi owes the shop, read from the shop's ledger account (`payable:shop:<shopId>`): the amount owed before `from`, one line per ledger journal of the period (cash collected for the shop net of the delivery fee, payouts, reversals) and the amount owed after `to`. Amounts are millimes; a positive line increases what is owed. The totals are the ledger sums. Roles `ops`, `admin`.
  * @summary A shop's cash-on-delivery statement for a period, from the ledger (#192)
  */
@@ -1224,6 +1239,7 @@ export const ConfirmCashCloseResponse = zod.object({
  * @summary All orders for the ops console, filtered, with masked contacts (#156)
  */
 export const listOpsOrdersQueryZoneRegExp = new RegExp('^[A-Za-z0-9_-]{1,40}$');
+export const listOpsOrdersQueryCodeRegExp = new RegExp('^[A-Za-z0-9-]{6,20}$');
 export const listOpsOrdersQueryDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 export const listOpsOrdersQueryLimitDefault = 20;
 export const listOpsOrdersQueryLimitMin = 1;
@@ -1235,6 +1251,7 @@ export const ListOpsOrdersQueryParams = zod.object({
   "status": zod.enum(['booked', 'assigned', 'picked_up', 'in_transit', 'delivered', 'failed_attempt', 'returned', 'cancelled']).optional(),
   "zone": zod.coerce.string().regex(listOpsOrdersQueryZoneRegExp).optional().describe('A zone code; matches orders picked up or delivered in that zone.'),
   "payer": zod.enum(['sender', 'recipient']).optional().describe('Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).'),
+  "code": zod.coerce.string().regex(listOpsOrdersQueryCodeRegExp).optional().describe('The order with this public code (exact, in any letter case), at most one.'),
   "date": zod.coerce.string().regex(listOpsOrdersQueryDateRegExp).optional().describe('A day in Tunis, YYYY-MM-DD: orders whose pickup slot starts that day (orders without a slot are left out).'),
   "updatedSince": zod.date().optional().describe('Only orders changed at or after this time (the `asOf` of a previous list).'),
   "limit": zod.coerce.number().int().min(listOpsOrdersQueryLimitMin).max(listOpsOrdersQueryLimitMax).default(listOpsOrdersQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
@@ -1338,6 +1355,129 @@ export const DeactivateCourierResponse = zod.object({
   "sessionsRevoked": zod.boolean().describe('The linked account\'s sessions were revoked. `false` when the profile has no linked account or nothing changed.'),
   "openJobs": zod.int().min(deactivateCourierResponseOpenJobsMin).describe('Orders still assigned to this courier (`assigned`, `picked_up`, `in_transit`, `failed_attempt`). Ops reassign them, or take them back with their cash.')
 })
+
+
+/**
+ * The review queue: applications oldest first (default `status=submitted`), with the name and phone masked (#104) and the document types uploaded so far. The full details are in GET …/{id} (audited). Roles `ops`, `admin`.
+ * @summary Courier applications to review, oldest first (#176)
+ */
+export const listOpsCourierApplicationsQueryLimitDefault = 20;
+export const listOpsCourierApplicationsQueryLimitMin = 1;
+export const listOpsCourierApplicationsQueryLimitMax = 100;
+
+
+
+export const ListOpsCourierApplicationsQueryParams = zod.object({
+  "status": zod.enum(['submitted', 'approved', 'rejected', 'withdrawn']).optional(),
+  "limit": zod.coerce.number().int().min(listOpsCourierApplicationsQueryLimitMin).max(listOpsCourierApplicationsQueryLimitMax).default(listOpsCourierApplicationsQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
+  "cursor": zod.coerce.string().optional().describe('Opaque cursor from a previous page\'s `nextCursor`.')
+})
+
+export const ListOpsCourierApplicationsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['submitted', 'approved', 'rejected', 'withdrawn']),
+  "nameMasked": zod.string().describe('Initials only (#104).'),
+  "phoneMasked": zod.string(),
+  "vehicle": zod.enum(['motorbike', 'car', 'bicycle']),
+  "zoneCode": zod.string().nullable(),
+  "documentTypes": zod.array(zod.enum(['national_id', 'driving_licence']).describe('Only the national ID card (CIN) and the driving licence are collected (decided on 2026-12-08).')).describe('The types with a current document.'),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable()
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+
+/**
+ * The applicant's full name and phone (to call them during vetting) and every document, replaced ones included. A personal-data reveal: audited (`courier_application.view`). Roles `ops`, `admin`.
+ * @summary One courier application with the applicant's details and every document, audited (#176)
+ */
+export const GetOpsCourierApplicationParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetOpsCourierApplicationResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['submitted', 'approved', 'rejected', 'withdrawn']),
+  "name": zod.string(),
+  "phoneE164": zod.string(),
+  "vehicle": zod.enum(['motorbike', 'car', 'bicycle']),
+  "zoneCode": zod.string().nullable(),
+  "rejectionReason": zod.union([zod.enum(['documents_unreadable', 'documents_invalid', 'documents_missing', 'not_eligible', 'unreachable', 'other']),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "documents": zod.array(zod.object({
+  "id": zod.uuid(),
+  "type": zod.enum(['national_id', 'driving_licence']).describe('Only the national ID card (CIN) and the driving licence are collected (decided on 2026-12-08).'),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "contentType": zod.string().nullable(),
+  "sizeBytes": zod.int().nullable(),
+  "createdAt": zod.coerce.date(),
+  "replacedAt": zod.coerce.date().nullable().describe('Set when a newer document of the same type was uploaded.'),
+  "deletedAt": zod.coerce.date().nullable().describe('Set when the retention purge deleted the image (the record stays).')
+})).describe('The application\'s documents: the applicant sees the current one of each type, ops also see replaced ones.')
+}).and(zod.object({
+  "userId": zod.uuid(),
+  "reviewedBy": zod.uuid().nullable(),
+  "courierId": zod.uuid().nullable()
+})).describe('An application as ops see it: the applicant\'s full name and phone, the reviewer, the courier profile it became, and every document including replaced ones.')
+
+
+/**
+ * Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour per staff member. 404 for a document of another application, or one already deleted by the retention purge. Roles `ops`, `admin`.
+ * @summary The image of one courier document, streamed and audited (#176, ADR 0019 §2)
+ */
+export const GetOpsCourierDocumentParams = zod.object({
+  "id": zod.uuid(),
+  "documentId": zod.uuid()
+})
+
+export const GetOpsCourierDocumentResponse = zod.unknown()
+
+
+/**
+ * `approve` needs a current national ID card and driving licence (409 `conflict`, `details.reason = documents_missing`). In one transaction it creates the courier profile (active, from the application's name, phone and zone), grants the `courier` role (audited `role.grant`), links the documents to the courier and marks them `accepted`. `reject` needs a `reason` code (never free text) and marks the current documents `rejected`. Only a `submitted` application can be decided (409 `already_decided`). Other 409 reasons: `already_courier` (the account has a courier profile), `phone_in_use` (another courier has this phone). A staff member can't decide their own application (403). Audited (`courier_application.approve` / `courier_application.reject`). Roles `ops`, `admin`.
+ * @summary Approve or reject a courier application, audited (#176)
+ */
+export const DecideCourierApplicationParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const DecideCourierApplicationHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const DecideCourierApplicationBody = zod.object({
+  "decision": zod.enum(['approve', 'reject']),
+  "reason": zod.enum(['documents_unreadable', 'documents_invalid', 'documents_missing', 'not_eligible', 'unreachable', 'other']).optional()
+})
+
+export const DecideCourierApplicationResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['submitted', 'approved', 'rejected', 'withdrawn']),
+  "name": zod.string(),
+  "phoneE164": zod.string(),
+  "vehicle": zod.enum(['motorbike', 'car', 'bicycle']),
+  "zoneCode": zod.string().nullable(),
+  "rejectionReason": zod.union([zod.enum(['documents_unreadable', 'documents_invalid', 'documents_missing', 'not_eligible', 'unreachable', 'other']),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "documents": zod.array(zod.object({
+  "id": zod.uuid(),
+  "type": zod.enum(['national_id', 'driving_licence']).describe('Only the national ID card (CIN) and the driving licence are collected (decided on 2026-12-08).'),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "contentType": zod.string().nullable(),
+  "sizeBytes": zod.int().nullable(),
+  "createdAt": zod.coerce.date(),
+  "replacedAt": zod.coerce.date().nullable().describe('Set when a newer document of the same type was uploaded.'),
+  "deletedAt": zod.coerce.date().nullable().describe('Set when the retention purge deleted the image (the record stays).')
+})).describe('The application\'s documents: the applicant sees the current one of each type, ops also see replaced ones.')
+}).and(zod.object({
+  "userId": zod.uuid(),
+  "reviewedBy": zod.uuid().nullable(),
+  "courierId": zod.uuid().nullable()
+})).describe('An application as ops see it: the applicant\'s full name and phone, the reviewer, the courier profile it became, and every document including replaced ones.')
 
 
 /**
@@ -1780,6 +1920,7 @@ export const listOrdersQueryLimitMax = 100;
 
 
 export const ListOrdersQueryParams = zod.object({
+  "view": zod.enum(['active', 'attention']).optional().describe('Only part of the orders (#684): `active`, not yet delivered, returned or cancelled; `attention`, waiting after a failed delivery attempt. Absent: every order.'),
   "limit": zod.coerce.number().int().min(listOrdersQueryLimitMin).max(listOrdersQueryLimitMax).default(listOrdersQueryLimitDefault).describe('Page size for cursor pagination (ADR 0006).'),
   "cursor": zod.coerce.string().optional().describe('Opaque cursor from a previous page\'s `nextCursor`.')
 })
@@ -1960,6 +2101,31 @@ export const CreateOrderResponse = zod.object({
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),
   "amountDueMillimes": zod.int().describe('What the recipient pays at delivery, as one amount: the goods value plus the delivery price when the recipient pays it (ADR 0025). 0 = nothing to pay.'),
   "pickupFeeMillimes": zod.int().describe('What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for an order booked before the payer choice: its fee is taken from the delivery cash.')
+})
+
+
+/**
+ * Counts and cash-on-delivery totals over the caller's own orders. "Last 30 days" counts an order by the time of its `delivered` event. Amounts are `codMillimes`, the value of the goods the recipient pays for, never the delivery price.
+ * @summary The signed-in user's order figures, for the home dashboard (#645)
+ */
+export const getOrdersSummaryResponseInProgressMin = 0;
+
+export const getOrdersSummaryResponseNeedsAttentionMin = 0;
+
+export const getOrdersSummaryResponseDeliveredLast30DaysMin = 0;
+
+export const getOrdersSummaryResponseCodInProgressMillimesMin = 0;
+
+export const getOrdersSummaryResponseCodDeliveredLast30DaysMillimesMin = 0;
+
+
+
+export const GetOrdersSummaryResponse = zod.object({
+  "inProgress": zod.int().min(getOrdersSummaryResponseInProgressMin).describe('Orders booked, assigned, picked up or in transit.'),
+  "needsAttention": zod.int().min(getOrdersSummaryResponseNeedsAttentionMin).describe('Orders waiting after a failed delivery attempt.'),
+  "deliveredLast30Days": zod.int().min(getOrdersSummaryResponseDeliveredLast30DaysMin),
+  "codInProgressMillimes": zod.int().min(getOrdersSummaryResponseCodInProgressMillimesMin).describe('Cash on delivery on the orders that are not final yet (in progress or after a failed attempt).'),
+  "codDeliveredLast30DaysMillimes": zod.int().min(getOrdersSummaryResponseCodDeliveredLast30DaysMillimesMin).describe('Cash on delivery on the orders delivered in the last 30 days.')
 })
 
 
@@ -2418,6 +2584,100 @@ export const ExportMyDataResponse = zod.object({
 
 
 /**
+ * A signed-in user who is not a courier yet applies with their name, phone (a Tunisian number, typed in any usual form and stored as E.164), vehicle and optional home zone. One open application per user: 409 `conflict` with `details.reason = application_open` while one is `submitted`, `already_courier` when the account already has a courier profile. Documents are uploaded next (PUT …/me/documents/{type}). With the `courier_applications` setting off, 503 `unavailable` (`details.reason = applications_closed`).
+ * @summary Apply to become a courier (#176)
+ */
+export const CreateCourierApplicationHeader = zod.object({
+  "Idempotency-Key": zod.uuid().optional().describe('Client-generated UUID; repeats return the stored response (ADR 0006).')
+})
+
+export const createCourierApplicationBodyNameMin = 1;
+export const createCourierApplicationBodyNameMax = 120;
+
+export const createCourierApplicationBodyPhoneMin = 8;
+export const createCourierApplicationBodyPhoneMax = 30;
+
+export const createCourierApplicationBodyZoneCodeRegExp = new RegExp('^[a-z0-9-]{1,40}$');
+
+
+export const CreateCourierApplicationBody = zod.object({
+  "name": zod.string().min(createCourierApplicationBodyNameMin).max(createCourierApplicationBodyNameMax),
+  "phone": zod.string().min(createCourierApplicationBodyPhoneMin).max(createCourierApplicationBodyPhoneMax).describe('A Tunisian number in any usual form (`20 123 456`, `+216 20 123 456`).'),
+  "vehicle": zod.enum(['motorbike', 'car', 'bicycle']),
+  "zoneCode": zod.string().regex(createCourierApplicationBodyZoneCodeRegExp).nullish().describe('Preferred home zone (GET /v1/zones); null or absent = any zone.')
+})
+
+export const CreateCourierApplicationResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['submitted', 'approved', 'rejected', 'withdrawn']),
+  "name": zod.string(),
+  "phoneE164": zod.string(),
+  "vehicle": zod.enum(['motorbike', 'car', 'bicycle']),
+  "zoneCode": zod.string().nullable(),
+  "rejectionReason": zod.union([zod.enum(['documents_unreadable', 'documents_invalid', 'documents_missing', 'not_eligible', 'unreachable', 'other']),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "documents": zod.array(zod.object({
+  "id": zod.uuid(),
+  "type": zod.enum(['national_id', 'driving_licence']).describe('Only the national ID card (CIN) and the driving licence are collected (decided on 2026-12-08).'),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "contentType": zod.string().nullable(),
+  "sizeBytes": zod.int().nullable(),
+  "createdAt": zod.coerce.date(),
+  "replacedAt": zod.coerce.date().nullable().describe('Set when a newer document of the same type was uploaded.'),
+  "deletedAt": zod.coerce.date().nullable().describe('Set when the retention purge deleted the image (the record stays).')
+})).describe('The application\'s documents: the applicant sees the current one of each type, ops also see replaced ones.')
+})
+
+
+/**
+ * The most recent application of the caller, whatever its status, with the current document of each type (metadata only; the images are never sent back to the applicant). 404 when the caller never applied.
+ * @summary The signed-in user's latest courier application and its current documents (#176)
+ */
+export const GetMyCourierApplicationResponse = zod.object({
+  "id": zod.uuid(),
+  "status": zod.enum(['submitted', 'approved', 'rejected', 'withdrawn']),
+  "name": zod.string(),
+  "phoneE164": zod.string(),
+  "vehicle": zod.enum(['motorbike', 'car', 'bicycle']),
+  "zoneCode": zod.string().nullable(),
+  "rejectionReason": zod.union([zod.enum(['documents_unreadable', 'documents_invalid', 'documents_missing', 'not_eligible', 'unreachable', 'other']),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "documents": zod.array(zod.object({
+  "id": zod.uuid(),
+  "type": zod.enum(['national_id', 'driving_licence']).describe('Only the national ID card (CIN) and the driving licence are collected (decided on 2026-12-08).'),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "contentType": zod.string().nullable(),
+  "sizeBytes": zod.int().nullable(),
+  "createdAt": zod.coerce.date(),
+  "replacedAt": zod.coerce.date().nullable().describe('Set when a newer document of the same type was uploaded.'),
+  "deletedAt": zod.coerce.date().nullable().describe('Set when the retention purge deleted the image (the record stays).')
+})).describe('The application\'s documents: the applicant sees the current one of each type, ops also see replaced ones.')
+})
+
+
+/**
+ * The request body is the image itself (`image/jpeg` or `image/webp`, at most 2 MB). The API checks the declared type against the magic bytes, strips the metadata (Exif including GPS, XMP, comments, thumbnails) and stores only the stripped bytes in the private documents bucket under a random name, recording their type, size and SHA-256. Uploading a type again replaces the current document of that type (the older one is kept until the retention purge); sending the same image again returns the current document unchanged, so a retry is safe without an `Idempotency-Key`. Only for the caller's `submitted` application: 404 without any application, 409 `conflict` (`details.reason = application_not_open`) once it was decided. Errors: 400 `validation_failed` (`details.reason` = `empty`, `type_mismatch` or `malformed`), 413 `payload_too_large`, 415 `unsupported_media_type`. With the `courier_applications` setting off, 503 `unavailable`.
+ * @summary Upload the national ID card or the driving licence of the open application (#176, ADR 0019)
+ */
+export const UploadMyCourierDocumentParams = zod.object({
+  "type": zod.enum(['national_id', 'driving_licence'])
+})
+
+export const UploadMyCourierDocumentResponse = zod.object({
+  "id": zod.uuid(),
+  "type": zod.enum(['national_id', 'driving_licence']).describe('Only the national ID card (CIN) and the driving licence are collected (decided on 2026-12-08).'),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "contentType": zod.string().nullable(),
+  "sizeBytes": zod.int().nullable(),
+  "createdAt": zod.coerce.date(),
+  "replacedAt": zod.coerce.date().nullable().describe('Set when a newer document of the same type was uploaded.'),
+  "deletedAt": zod.coerce.date().nullable().describe('Set when the retention purge deleted the image (the record stays).')
+})
+
+
+/**
  * Role `courier`, linked to an active courier profile (403 `courier_profile_missing` otherwise). 409 `conflict` with `details.reason = shift_open` if a shift is already open.
  * @summary Start the signed-in courier's shift (#177)
  */
@@ -2500,6 +2760,7 @@ export const ListCourierJobsResponse = zod.object({
   "endsAt": zod.coerce.date()
 }),zod.null()]),
   "size": zod.enum(['small', 'medium', 'large']),
+  "weightBracket": zod.enum(['w2', 'w5', 'w10', 'w20']).describe('Parcel weight bracket (#466): `w2` up to 2 kg, `w5` over 2 up to 5 kg, `w10` over 5 up to 10 kg, `w20` over 10 up to 20 kg. Over 20 kg is not accepted in the pilot. Orders and quotes made before weight brackets existed read `w2`.'),
   "codMillimes": zod.int().describe('Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.'),
   "needsDeliveryCode": zod.boolean().describe('Delivering needs the recipient\'s code.'),
   "payer": zod.enum(['sender', 'recipient']).describe('Who pays the delivery (ADR 0025): `sender` pays the courier at pickup, `recipient` pays at delivery together with any goods value, as one amount.'),

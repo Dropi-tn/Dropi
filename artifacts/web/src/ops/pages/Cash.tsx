@@ -6,8 +6,10 @@ import {
   useGetCashReport,
   useListCashOrders,
   type CashOrderDayItemsItem,
+  type OrderCash,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
+import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
+import { VignetteView } from "@workspace/ui/iso/react";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useState } from "react";
 import { useLocation, useSearch } from "wouter";
@@ -15,8 +17,9 @@ import { apiReason } from "../../shared/api";
 import { useLang, useOpsT } from "../../shared/i18n";
 import { CashDialog, type CashAction } from "../cash/CashDialog";
 import { CloseSection } from "../cash/CloseSection";
-import { cashState, type CashState } from "../cash/logic";
-import { errorText } from "../errors";
+import { PickupFeeDialog, type PickupFeeAction } from "../cash/PickupFeeDialog";
+import { cashState, pickupFeeState, type CashState } from "../cash/logic";
+import { LoadError } from "../components/primitives";
 import { tunisToday } from "../orders/logic";
 
 // Cash page (#449): the pilot's cash path in the console (runbook pilot-ops §5–6, API
@@ -40,6 +43,7 @@ export default function CashPage() {
   const orders = useListCashOrders({ date }, { query: { queryKey: getListCashOrdersQueryKey({ date }) } });
   const report = useGetCashReport({ date }, { query: { queryKey: getGetCashReportQueryKey({ date }) } });
   const [open, setOpen] = useState<{ line: CashOrderDayItemsItem; action: CashAction } | null>(null);
+  const [fee, setFee] = useState<{ order: OrderCash; action: PickupFeeAction } | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const money = (m: number) => ltr(formatMillimes(m, lang));
   const time = (iso: string) => ltr(formatDateTime(new Date(iso), lang, { timeStyle: "short" }));
@@ -47,7 +51,9 @@ export default function CashPage() {
   if (apiReason(orders.error) === "cash_disabled") {
     return (
       <div className="space-y-4">
-        <PageTitle>{t("cash.title")}</PageTitle>
+        <PageTitle size="compact" scene={<VignetteView name="safe" />}>
+          {t("cash.title")}
+        </PageTitle>
         <Alert>{t("cash.disabled")}</Alert>
       </div>
     );
@@ -55,6 +61,7 @@ export default function CashPage() {
 
   async function done(code: string) {
     setOpen(null);
+    setFee(null);
     setSaved(code);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: getListCashOrdersQueryKey({ date }) }),
@@ -69,7 +76,9 @@ export default function CashPage() {
   return (
     <div className="space-y-8">
       <header className="space-y-2">
-        <PageTitle>{t("cash.title")}</PageTitle>
+        <PageTitle size="compact" scene={<VignetteView name="safe" />}>
+          {t("cash.title")}
+        </PageTitle>
         <p className="max-w-3xl text-muted">{t("cash.intro")}</p>
       </header>
 
@@ -95,7 +104,7 @@ export default function CashPage() {
         {orders.isPending ? (
           <Loading>{t("loading")}</Loading>
         ) : orders.isError ? (
-          <Alert>{errorText(t, orders.error)}</Alert>
+          <LoadError query={orders} />
         ) : items.length === 0 ? (
           <p className="text-muted">{t("cash.none")}</p>
         ) : (
@@ -112,7 +121,8 @@ export default function CashPage() {
                         {o.publicCode}
                       </h3>
                       <p className="text-sm text-muted">
-                        {line.courierName ?? "—"} · {t("cash.deliveredAt", { time: time(line.deliveredAt) })}
+                        {line.courierName ? isolate(line.courierName) : "—"} ·{" "}
+                        {t("cash.deliveredAt", { time: time(line.deliveredAt) })}
                       </p>
                     </div>
                     <span className={cx("rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap", STATE_STYLE[state])}>
@@ -135,6 +145,37 @@ export default function CashPage() {
                       <dd className="font-bold">{o.dueToSenderMillimes === null ? "—" : money(o.dueToSenderMillimes)}</dd>
                     </div>
                   </dl>
+                  {/* The delivery price the sender paid at pickup (ADR 0025, #607). */}
+                  {(() => {
+                    const feeState = pickupFeeState(o);
+                    if (feeState === "none") return null;
+                    return (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-paper-deep px-3 py-2 text-sm">
+                        <p>
+                          {t("cash.fee.label", { amount: money(o.pickupFeeMillimes) })}{" "}
+                          {o.pickupFeeCollectedAt ? (
+                            <span className="text-muted">{t("cash.fee.recordedAt", { time: time(o.pickupFeeCollectedAt) })}</span>
+                          ) : (
+                            <strong className="text-coral">{t("cash.fee.missing")}</strong>
+                          )}
+                        </p>
+                        {feeState === "missing" && (
+                          <ActionButton
+                            label={t("cash.fee.record")}
+                            code={o.publicCode}
+                            onClick={() => setFee({ order: o, action: "record" })}
+                          />
+                        )}
+                        {feeState === "recorded" && (
+                          <ActionButton
+                            label={t("cash.fee.reverse")}
+                            code={o.publicCode}
+                            onClick={() => setFee({ order: o, action: "reverse" })}
+                          />
+                        )}
+                      </div>
+                    );
+                  })()}
                   {o.remittanceRef && (
                     <p className="text-xs text-muted" dir="ltr">
                       {o.remittanceRef}
@@ -184,7 +225,7 @@ export default function CashPage() {
         {report.isPending ? (
           <Loading>{t("loading")}</Loading>
         ) : report.isError ? (
-          <Alert>{errorText(t, report.error)}</Alert>
+          <LoadError query={report} />
         ) : (
           <>
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -223,7 +264,7 @@ export default function CashPage() {
                   {report.data.byCourier.map((c) => (
                     <tr key={c.courierId ?? "none"} className="border-t border-line">
                       <th scope="row" className="py-2 text-start font-normal">
-                        {c.courierName ?? "—"}
+                        {c.courierName ? isolate(c.courierName) : "—"}
                       </th>
                       <td className="py-2 text-end">{c.orders}</td>
                       <td className="py-2 text-end">{money(c.collectedMillimes)}</td>
@@ -242,6 +283,14 @@ export default function CashPage() {
           action={open.action}
           onDone={() => void done(open.line.order.publicCode)}
           onClose={() => setOpen(null)}
+        />
+      )}
+      {fee && (
+        <PickupFeeDialog
+          order={fee.order}
+          action={fee.action}
+          onDone={() => void done(fee.order.publicCode)}
+          onClose={() => setFee(null)}
         />
       )}
     </div>

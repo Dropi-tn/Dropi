@@ -5,10 +5,13 @@ import {
   createQuote,
   getGetConfigQueryKey,
   getGetMeQueryKey,
+  getGetOrdersSummaryQueryKey,
   getListAddressesQueryKey,
   getListSlotsQueryKey,
+  getGetOrderQueryKey,
   getListZonesQueryKey,
   useGetMe,
+  useGetOrder,
   useListAddresses,
   useListZones,
   type Address,
@@ -19,24 +22,42 @@ import {
   type WeightBracket,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatMillimes, formatPhone, ltr, nationalDigits } from "@workspace/i18n";
-import { Alert, buttonClass, cx, Hint, Input, inputClass, Label, Loading, Notice, PageTitle } from "@workspace/ui";
+import {
+  Alert,
+  buttonClass,
+  CloseIcon,
+  cx,
+  Hint,
+  Input,
+  inputClass,
+  Label,
+  Loading,
+  navIconClass,
+  Notice,
+  PageTitle,
+} from "@workspace/ui";
+import { BackLink } from "../components/BackLink";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Redirect, useLocation, useRoute } from "wouter";
 import { apiReason } from "../../shared/api";
 import { useClientConfigQuery } from "../../shared/config";
 import { useLang, useT } from "../../shared/i18n";
+import { revealTo, trackTaps } from "../../shared/reveal";
 import { NameSection } from "../account/NameSection";
 import { AddressForm } from "../addresses/AddressFormPage";
 import { LIST_PARAMS, sendHome } from "../addresses/AddressesPage";
 import { GOVERNORATES, governorateMessage } from "../addresses/governorates";
 import { SlotPicker } from "../components/SlotPicker";
 import { errorMessageId, WEIGHT_LABEL, type MessageId } from "../messages";
-import { ORDERS_QUERY_KEY } from "../orders/OrdersPage";
+import { ORDERS_QUERY_KEY } from "../orders/list";
+import { LoadError } from "../components/LoadError";
 import { PrivacyLink } from "../components/PrivacyLink";
+import { readAgain } from "./again";
 import {
   allSizesNotServedMessage,
   amountsFor,
   createKeyRing,
+  defaultPickup,
   parseDinars,
   quoteStale,
   reachableStep,
@@ -48,6 +69,7 @@ import {
 import {
   EMPTY_RECIPIENT,
   recipientServerErrors,
+  recipientOf,
   toDropoff,
   validateRecipient,
   withGovernorate,
@@ -57,6 +79,17 @@ import {
   type RecipientField,
   type RecipientValues,
 } from "./recipient";
+import { VignetteView } from "@workspace/ui/iso/react";
+import type { Vignette } from "@workspace/ui/iso";
+
+/** The scene beside the title at each step (#664). Decorative: the step heading says where you are. */
+const STEP_SCENE: Record<Step, Vignette> = {
+  addresses: "houses",
+  size: "parcels",
+  slot: "clock",
+  payer: "cash",
+  confirm: "home",
+};
 
 // Booking flow (#151), following docs/ux/booking-flow.md: addresses -> size and
 // weight (#467) -> slot -> who pays -> confirm. Prices, capacity and the COD cap are the
@@ -121,6 +154,20 @@ export function BookPage() {
   const [showRecipientErrors, setShowRecipientErrors] = useState(false);
   const [serverRecipientErrors, setServerRecipientErrors] = useState<RecipientErrors>({});
   const zones = useListZones({ query: { queryKey: getListZonesQueryKey() } });
+  // "Send again" from a finished order (#622): its recipient fills the empty form, once.
+  const [againId] = useState(() => readAgain(window.history.state));
+  const againOrder = useGetOrder(againId ?? "", {
+    query: { queryKey: getGetOrderQueryKey(againId ?? ""), enabled: againId !== null },
+  });
+  const [filledFrom, setFilledFrom] = useState<string | null>(null); // that order's code
+  const againDone = useRef(false);
+  useEffect(() => {
+    if (againDone.current || !againOrder.data || !zones.data) return;
+    againDone.current = true;
+    if (Object.values(recipient).some((v) => v.trim())) return; // never over what was typed meanwhile
+    setRecipient(recipientOf(againOrder.data, zones.data.items));
+    setFilledFrom(againOrder.data.publicCode);
+  }, [againOrder.data, zones.data, recipient]);
   const [pickedSize, setSize] = useState<ParcelSize | null>(null);
   const [weight, setWeight] = useState<WeightChoice | null>(null);
   const bracket = weight === null || weight === "over" ? null : weight;
@@ -140,9 +187,15 @@ export function BookPage() {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), [step]);
+  useEffect(trackTaps, []); // where the circle reveal starts once booked (#651)
 
   const list = addresses.data?.items ?? [];
   const from = list.find((a) => a.id === fromId) ?? null;
+  // Start from the sender's own address (#562); choosing another stays one tap away.
+  const ownPickup = defaultPickup(list);
+  useEffect(() => {
+    if (fromId === null && ownPickup !== null) setFromId(ownPickup);
+  }, [fromId, ownPickup]);
   const recipientErrors = validateRecipient(recipient);
   const recipientReady = Object.keys(recipientErrors).length === 0;
   const toZone = recipient.zoneCode;
@@ -200,7 +253,9 @@ export function BookPage() {
     },
     onSuccess: async (order) => {
       await queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
-      navigate(`/orders/${order.id}?booked=1`);
+      void queryClient.invalidateQueries({ queryKey: getGetOrdersSummaryQueryKey() });
+      // Booked: the order grows as a circle from the Confirm button (#651).
+      revealTo(() => navigate(`/orders/${order.id}?booked=1`));
     },
     onError: async (err) => {
       inFlight.current = false; // before onSettled: a renewed quote is submitted from here
@@ -283,10 +338,8 @@ export function BookPage() {
   if (apiReason(book.error) === "booking_disabled") {
     return (
       <section className="space-y-4">
+        <BackLink href="/">{t("backHome")}</BackLink>
         <PageTitle>{t("book.closed")}</PageTitle>
-        <Link href="/" className={buttonClass("link")}>
-          {t("backHome")}
-        </Link>
       </section>
     );
   }
@@ -323,17 +376,32 @@ export function BookPage() {
 
   return (
     <section className="space-y-6">
-      <PageTitle>{t("book.cta")}</PageTitle>
-      <ol className="flex gap-1" aria-label={t("book.progress", { n: idx + 1, total: STEPS.length })}>
-        {STEPS.map((s, i) => (
-          <li key={s} className={cx("h-1.5 flex-1 rounded-full", i <= idx ? "bg-green" : "bg-line")}>
-            <span className="sr-only">
-              {t(STEP_LABEL[s])}
-              {i === idx ? ` (${t("book.current")})` : ""}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <div className="flex items-start justify-between gap-4">
+        {/* Each step has its scene (#664), replayed when the step changes. */}
+        <PageTitle scene={<VignetteView key={step} name={STEP_SCENE[step]} />}>{t("book.cta")}</PageTitle>
+        {/* The way out of the flow, with the tab bar hidden here (#564). */}
+        <Link href="/" aria-label={t("book.leave")} className="group mt-1 rounded-full">
+          <span className={navIconClass}>
+            <CloseIcon className="size-5" />
+          </span>
+        </Link>
+      </div>
+      <div className="space-y-2">
+        {/* Seen, not read twice: the list below announces the same with each step's name. */}
+        <p aria-hidden="true" className="text-sm font-bold text-muted">
+          {t("book.progress", { n: idx + 1, total: STEPS.length })}
+        </p>
+        <ol className="flex gap-1" aria-label={t("book.progress", { n: idx + 1, total: STEPS.length })}>
+          {STEPS.map((s, i) => (
+            <li key={s} className={cx("h-1.5 flex-1 rounded-full", i <= idx ? "bg-green" : "bg-line")}>
+              <span className="sr-only">
+                {t(STEP_LABEL[s])}
+                {i === idx ? ` (${t("book.current")})` : ""}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
       {notice?.step === step && <Alert>{t(notice.id, { max: money(config.maxCodMillimes) })}</Alert>}
 
       {step === "addresses" && (
@@ -348,7 +416,7 @@ export function BookPage() {
           {addresses.isPending ? (
             <Loading>{t("loading")}</Loading>
           ) : addresses.isError ? (
-            <Alert>{t(errorMessageId(apiReason(addresses.error)))}</Alert>
+            <LoadError error={addresses.error} onRetry={addresses.refetch} />
           ) : list.length === 0 ? (
             <Notice>{t("book.needAddress")}</Notice>
           ) : (
@@ -375,6 +443,8 @@ export function BookPage() {
           <h3 id="to-title" className="pt-2 text-xl font-bold">
             {t("book.to")}
           </h3>
+          {filledFrom && <Notice>{t("book.again.filled", { code: ltr(filledFrom) })}</Notice>}
+          {againOrder.isError && <Alert>{t("book.again.failed")}</Alert>}
           <RecipientFields
             values={recipient}
             errors={showRecipientErrors ? { ...recipientErrors, ...serverRecipientErrors } : {}}
@@ -383,12 +453,7 @@ export function BookPage() {
               zones.isPending ? (
                 <Loading>{t("loading")}</Loading>
               ) : zones.isError ? (
-                <div className="space-y-2">
-                  <Alert>{t(errorMessageId(apiReason(zones.error)))}</Alert>
-                  <button type="button" onClick={() => void zones.refetch()} className={buttonClass("link")}>
-                    {t("retry")}
-                  </button>
-                </div>
+                <LoadError error={zones.error} onRetry={zones.refetch} />
               ) : null
             }
             onChange={(field, value) => {
@@ -452,20 +517,18 @@ export function BookPage() {
                         checked={size === s}
                         onChange={() => setSize(s)}
                       />
-                      <span className="flex-1">
+                      <span className="min-w-0 flex-1">
                         <span className="block font-bold">{t(SIZE_LABEL[s])}</span>
                         <span className="block text-sm text-muted">{t(SIZE_HINT[s])}</span>
                         <span className="block text-xs text-muted">{t("book.size.dims", { dims: ltr(SIZE_DIMS[s]) })}</span>
+                        {/* Under the description, not beside it: a narrow card keeps the description readable (#614). */}
+                        {unavailable && <span className="mt-1 block text-sm font-bold">{t("book.size.unavailable")}</span>}
                       </span>
-                      <span className="font-bold">
-                        {q.isPending ? (
-                          <Loading>{t("loading")}</Loading>
-                        ) : q.data ? (
-                          money(q.data.totalMillimes)
-                        ) : (
-                          t("book.size.unavailable")
-                        )}
-                      </span>
+                      {!unavailable && (
+                        <span className="shrink-0 font-bold">
+                          {q.isPending ? <Loading>{t("loading")}</Loading> : q.data ? money(q.data.totalMillimes) : null}
+                        </span>
+                      )}
                     </label>
                   );
                 })}
@@ -560,7 +623,10 @@ export function BookPage() {
             </Summary>
             <Summary label={t("book.recipient.summary")} onEdit={() => go("addresses")} edit={t("book.edit")}>
               <span className="block">
-                {recipient.name.trim()} · {ltr(formatPhone(nationalDigits(recipient.phone) ?? recipient.phone.trim()))}
+                {recipient.name.trim()} ·{" "}
+                <span className="whitespace-nowrap">
+                  {ltr(formatPhone(nationalDigits(recipient.phone) ?? recipient.phone.trim()))}
+                </span>
               </span>
               <span className="block text-muted">{recipient.landmark.trim()}</span>
             </Summary>
@@ -621,7 +687,9 @@ export function BookPage() {
 
       <div className="flex gap-3 border-t border-line pt-4">
         {idx > 0 && (
-          <button type="button" onClick={() => back(STEPS[idx - 1])} className={buttonClass("secondary")}>
+          // Back takes its own width, the main action the rest: with `w-full` on both, Back won the
+          // flex row and squeezed Confirm onto two lines (#572).
+          <button type="button" onClick={() => back(STEPS[idx - 1])} className={buttonClass("secondary", "w-auto shrink-0 px-6")}>
             {t("book.back")}
           </button>
         )}
@@ -631,7 +699,7 @@ export function BookPage() {
             disabled={!terms || !quote || book.isPending}
             aria-busy={book.isPending}
             onClick={() => submit()}
-            className={buttonClass("primary", "flex-1")}
+            className={buttonClass("primary", "min-w-0 flex-1 text-center")}
           >
             {book.isPending
               ? t("book.confirming")
@@ -657,7 +725,7 @@ export function BookPage() {
               }
               go(STEPS[idx + 1]);
             }}
-            className={buttonClass("primary", "flex-1")}
+            className={buttonClass("primary", "min-w-0 flex-1 text-center")}
           >
             {t("book.next")}
           </button>

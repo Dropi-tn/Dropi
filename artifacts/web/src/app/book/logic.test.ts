@@ -3,6 +3,7 @@ import {
   allSizesNotServedMessage,
   amountsFor,
   createKeyRing,
+  defaultPickup,
   parseDinars,
   quoteStale,
   reachableStep,
@@ -74,5 +75,13 @@ describe("booking helpers (#151)", () => {
   it("names the weight when every size is out of area above 2 kg (#467)", () => {
     expect(allSizesNotServedMessage("w2")).toBe("book.notServed");
     for (const bracket of ["w5", "w10", "w20"]) expect(allSizesNotServedMessage(bracket)).toBe("book.weight.notServed");
+  });
+
+  it("starts the booking from the sender's own address, the oldest one Dropi serves (#562)", () => {
+    const a = (id: string, zoneCode: string | null) => ({ id, zoneCode });
+    expect(defaultPickup([a("shop", "sud"), a("home", "nord")])).toBe("home");
+    expect(defaultPickup([a("shop", "sud"), a("far", null)])).toBe("shop");
+    expect(defaultPickup([a("far", null)])).toBeNull();
+    expect(defaultPickup([])).toBeNull();
   });
 });

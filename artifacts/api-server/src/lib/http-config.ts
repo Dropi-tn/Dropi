@@ -41,3 +41,10 @@ export const JSON_BODY_LIMIT = "32kb";
  */
 export const PRICE_GRID_PATH = /^\/api\/v1\/ops\/price-tables\/[^/]+\/prices$/;
 export const PRICE_GRID_BODY_LIMIT = "512kb";
+
+/**
+ * Courier document upload (#176, ADR 0019 §1): the body is the image itself, read raw
+ * up to 2 MB (MAX_DOCUMENT_BYTES in lib/files). Only this path.
+ */
+export const COURIER_DOCUMENT_PATH = /^\/api\/v1\/courier-applications\/me\/documents\/[^/]+$/;
+export const COURIER_DOCUMENT_BODY_LIMIT = "2mb";

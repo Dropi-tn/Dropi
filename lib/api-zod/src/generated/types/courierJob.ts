@@ -10,6 +10,7 @@ import type { OrderPayer } from './orderPayer';
 import type { OrderSlot } from './orderSlot';
 import type { OrderStatus } from './orderStatus';
 import type { ParcelSize } from './parcelSize';
+import type { WeightBracket } from './weightBracket';
 
 export interface CourierJob {
   id: string;
@@ -21,6 +22,7 @@ export interface CourierJob {
   delivery: AddressSnapshot;
   slot: OrderSlot | null;
   size: ParcelSize;
+  weightBracket: WeightBracket;
   /**
      * Deprecated (ADR 0025, #464): the goods value only. Show and collect `collectAtDeliveryMillimes`, which adds the fee when the recipient pays it.
      * @deprecated

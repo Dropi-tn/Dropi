@@ -10,15 +10,17 @@ import {
   type OrderEvent,
   type SupportSearchInput,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatMillimes, ltr } from "@workspace/i18n";
+import { formatDateTime, formatMillimes, isolate, ltr } from "@workspace/i18n";
+import { VignetteView } from "@workspace/ui/iso/react";
 import { Alert, buttonClass, cx, Label, Loading, PageTitle } from "@workspace/ui";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { apiReason } from "../../shared/api";
 import { useLang, useOpsT, type OpsMessageId } from "../../shared/i18n";
+import { LoadError } from "../components/primitives";
 import { errorText } from "../errors";
 import { OrderStatusBadge, STATUS_LABEL } from "../orders/StatusBadge";
 import { RevealContactDialog } from "../support/RevealContactDialog";
-import { readSupportSearch } from "../support/logic";
+import { readSupportHandoff, readSupportSearch } from "../support/logic";
 
 // Support console (#186, epic #25): a caller gives an order code or a phone number; the
 // agent finds the order, reads its timeline, reveals a contact only when needed (audited,
@@ -56,9 +58,8 @@ export default function SupportPage() {
   const search = useMutation({ mutationFn: (input: SupportSearchInput) => searchSupportOrders(input) });
   const results = search.data?.items;
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const input = readSupportSearch(text);
+  function run(query: string) {
+    const input = readSupportSearch(query);
     setInvalid(input === null);
     if (!input) return;
     setSelected(null);
@@ -69,9 +70,31 @@ export default function SupportPage() {
     });
   }
 
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    run(text);
+  }
+
+  // A search started on the Today page arrives in history state (never in the URL): fill
+  // the box and run it once, then forget it so a reload does not search again.
+  const handedOff = useRef(false);
+  useEffect(() => {
+    if (handedOff.current) return;
+    handedOff.current = true;
+    const query = readSupportHandoff(window.history.state);
+    if (!query) return;
+    window.history.replaceState(null, "");
+    setText(query);
+    run(query);
+    // Runs once on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="space-y-6">
-      <PageTitle>{t("support.title")}</PageTitle>
+      <PageTitle size="compact" scene={<VignetteView name="kiosk" />}>
+        {t("support.title")}
+      </PageTitle>
       <form onSubmit={submit} role="search" className="flex max-w-2xl flex-wrap items-end gap-3" noValidate>
         <div className="min-w-64 flex-1 space-y-1">
           <Label htmlFor="support-q">{t("support.searchLabel")}</Label>
@@ -164,7 +187,9 @@ function OrderPanel({ order }: { order: OpsOrder }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []); // keyboard and screen-reader users land on the order
 
-  const when = (iso: string) => ltr(formatDateTime(new Date(iso), lang, { dateStyle: "short", timeStyle: "short" }));
+  const whenRaw = (iso: string) => formatDateTime(new Date(iso), lang, { dateStyle: "short", timeStyle: "short" });
+  const timeRaw = (iso: string) => formatDateTime(new Date(iso), lang, { timeStyle: "short" });
+  const when = (iso: string) => ltr(whenRaw(iso));
   return (
     <section aria-labelledby="support-order" className="space-y-6 rounded-2xl border border-line bg-white p-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -176,14 +201,17 @@ function OrderPanel({ order }: { order: OpsOrder }) {
 
       <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
         <Field label={t("support.sender")}>
-          {order.pickup.recipientName} · {ltr(order.pickup.recipientPhone)}
+          {isolate(order.pickup.recipientName)} · {ltr(order.pickup.recipientPhone)}
           <span className="block text-muted">{[order.pickup.area, order.pickup.governorate].filter(Boolean).join(", ")}</span>
         </Field>
         <Field label={t("support.recipient")}>
-          {order.delivery.recipientName} · {ltr(order.delivery.recipientPhone)}
+          {isolate(order.delivery.recipientName)} · {ltr(order.delivery.recipientPhone)}
           <span className="block text-muted">{[order.delivery.area, order.delivery.governorate].filter(Boolean).join(", ")}</span>
         </Field>
-        <Field label={t("support.slot")}>{order.slot ? `${when(order.slot.startsAt)} – ${when(order.slot.endsAt)}` : "—"}</Field>
+        {/* A slot never spans days: the end shows its time only (#589). */}
+        <Field label={t("support.slot")}>
+          {order.slot ? ltr(`${whenRaw(order.slot.startsAt)} – ${timeRaw(order.slot.endsAt)}`) : "—"}
+        </Field>
         <Field label={t("support.cod")}>
           {order.amountDueMillimes > 0 ? ltr(formatMillimes(order.amountDueMillimes, lang)) : "—"}
         </Field>
@@ -230,7 +258,7 @@ function Timeline({ orderId }: { orderId: string }) {
       {events.isPending ? (
         <Loading>{t("loading")}</Loading>
       ) : events.isError ? (
-        <Alert>{errorText(t, events.error)}</Alert>
+        <LoadError query={events} />
       ) : events.data.items.length === 0 ? (
         <p className="text-muted">{t("support.noEvents")}</p>
       ) : (
@@ -287,7 +315,7 @@ function Notes({ orderId }: { orderId: string }) {
       {notes.isPending ? (
         <Loading>{t("loading")}</Loading>
       ) : notes.isError ? (
-        <Alert>{errorText(t, notes.error)}</Alert>
+        <LoadError query={notes} />
       ) : notes.data.items.length === 0 ? (
         <p className="text-muted">{t("support.noNotes")}</p>
       ) : (

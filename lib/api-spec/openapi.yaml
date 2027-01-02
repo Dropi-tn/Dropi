@@ -1166,6 +1166,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/ops/shops:
+    get:
+      operationId: listOpsShops
+      tags: [ops]
+      summary: Shops and what Dropi owes each now, for payouts (#605)
+      description: >-
+        Every shop, by name, with `owedMillimes`: what Dropi owes the shop now, read from its ledger
+        account (`payable:shop:<shopId>`, the same amount `POST /v1/ops/shops/{shopId}/payouts`
+        checks against). Inactive shops are listed too, since money can still be owed to them.
+        Unpaginated, like `GET /v1/ops/couriers`: the pilot has few shops. No contact data.
+        Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The shops, by name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsShopList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/ops/shop-statement:
     get:
       operationId: getShopStatement
@@ -1651,6 +1677,13 @@ paths:
           description: Only orders whose delivery is paid by the sender, or by the recipient (ADR 0025).
           schema:
             $ref: "#/components/schemas/OrderPayer"
+        - name: code
+          in: query
+          required: false
+          description: The order with this public code (exact, in any letter case), at most one.
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9-]{6,20}$"
         - name: date
           in: query
           required: false
@@ -1750,6 +1783,157 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/courier-applications:
+    get:
+      operationId: listOpsCourierApplications
+      tags: [ops]
+      summary: Courier applications to review, oldest first (#176)
+      description: >-
+        The review queue: applications oldest first (default `status=submitted`), with the name
+        and phone masked (#104) and the document types uploaded so far. The full details are
+        in GET …/{id} (audited). Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CourierApplicationStatus"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of applications
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsCourierApplicationList"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/courier-applications/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CourierApplicationId"
+    get:
+      operationId: getOpsCourierApplication
+      tags: [ops]
+      summary: One courier application with the applicant's details and every document, audited (#176)
+      description: >-
+        The applicant's full name and phone (to call them during vetting) and every document,
+        replaced ones included. A personal-data reveal: audited (`courier_application.view`).
+        Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsCourierApplication"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/ops/courier-applications/{id}/documents/{documentId}:
+    parameters:
+      - $ref: "#/components/parameters/CourierApplicationId"
+      - $ref: "#/components/parameters/CourierDocumentId"
+    get:
+      operationId: getOpsCourierDocument
+      tags: [ops]
+      summary: The image of one courier document, streamed and audited (#176, ADR 0019 §2)
+      description: >-
+        Streams the stored (metadata-stripped) image with `Cache-Control: private, no-store`,
+        `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. No URL to the bucket
+        is ever handed out. Audited (`courier_document.view`) and limited to 120 views an hour
+        per staff member. 404 for a document of another application, or one already deleted by
+        the retention purge. Roles `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The image
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "429":
+          description: Too many document views (`rate_limited`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ops/courier-applications/{id}/decision:
+    parameters:
+      - $ref: "#/components/parameters/CourierApplicationId"
+    post:
+      operationId: decideCourierApplication
+      tags: [ops]
+      summary: Approve or reject a courier application, audited (#176)
+      description: >-
+        `approve` needs a current national ID card and driving licence (409 `conflict`,
+        `details.reason = documents_missing`). In one transaction it creates the courier profile
+        (active, from the application's name, phone and zone), grants the `courier` role
+        (audited `role.grant`), links the documents to the courier and marks them `accepted`.
+        `reject` needs a `reason` code (never free text) and marks the current documents
+        `rejected`. Only a `submitted` application can be decided (409 `already_decided`). Other
+        409 reasons: `already_courier` (the account has a courier profile), `phone_in_use`
+        (another courier has this phone). A staff member can't decide their own application
+        (403). Audited (`courier_application.approve` / `courier_application.reject`). Roles
+        `ops`, `admin`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideCourierApplicationInput"
+      responses:
+        "200":
+          description: The decided application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsCourierApplication"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "426":
           $ref: "#/components/responses/AppVersionUnsupported"
   /v1/ops/orders/{id}/assignment:
@@ -2158,6 +2342,15 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: view
+          in: query
+          required: false
+          description: >-
+            Only part of the orders (#684): `active`, not yet delivered, returned or cancelled;
+            `attention`, waiting after a failed delivery attempt. Absent: every order.
+          schema:
+            type: string
+            enum: [active, attention]
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -2236,6 +2429,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/orders/summary:
+    get:
+      operationId: getOrdersSummary
+      tags: [orders]
+      summary: The signed-in user's order figures, for the home dashboard (#645)
+      description: >-
+        Counts and cash-on-delivery totals over the caller's own orders. "Last 30 days" counts an order by
+        the time of its `delivered` event. Amounts are `codMillimes`, the value of the goods the recipient
+        pays for, never the delivery price.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The figures
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrdersSummary"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
   /v1/orders/{id}:
     parameters:
       - $ref: "#/components/parameters/OrderId"
@@ -2545,6 +2762,139 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /v1/courier-applications:
+    post:
+      operationId: createCourierApplication
+      tags: [courier]
+      summary: Apply to become a courier (#176)
+      description: >-
+        A signed-in user who is not a courier yet applies with their name, phone (a Tunisian
+        number, typed in any usual form and stored as E.164), vehicle and optional home zone.
+        One open application per user: 409 `conflict` with `details.reason = application_open`
+        while one is `submitted`, `already_courier` when the account already has a courier
+        profile. Documents are uploaded next (PUT …/me/documents/{type}). With the
+        `courier_applications` setting off, 503 `unavailable` (`details.reason =
+        applications_closed`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCourierApplicationInput"
+      responses:
+        "201":
+          description: The application, submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierApplication"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          $ref: "#/components/responses/CourierApplicationsClosed"
+  /v1/courier-applications/me:
+    get:
+      operationId: getMyCourierApplication
+      tags: [courier]
+      summary: The signed-in user's latest courier application and its current documents (#176)
+      description: >-
+        The most recent application of the caller, whatever its status, with the current
+        document of each type (metadata only; the images are never sent back to the applicant).
+        404 when the caller never applied.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The latest application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierApplication"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+  /v1/courier-applications/me/documents/{type}:
+    parameters:
+      - $ref: "#/components/parameters/CourierDocumentTypeParam"
+    put:
+      operationId: uploadMyCourierDocument
+      tags: [courier]
+      summary: Upload the national ID card or the driving licence of the open application (#176, ADR 0019)
+      description: >-
+        The request body is the image itself (`image/jpeg` or `image/webp`, at most 2 MB). The API
+        checks the declared type against the magic bytes, strips the metadata (Exif including GPS,
+        XMP, comments, thumbnails) and stores only the stripped bytes in the private documents
+        bucket under a random name, recording their type, size and SHA-256. Uploading a type again
+        replaces the current document of that type (the older one is kept until the retention
+        purge); sending the same image again returns the current document unchanged, so a retry
+        is safe without an `Idempotency-Key`. Only for the caller's `submitted` application: 404
+        without any application, 409 `conflict` (`details.reason = application_not_open`) once
+        it was decided. Errors: 400 `validation_failed` (`details.reason` = `empty`,
+        `type_mismatch` or `malformed`), 413 `payload_too_large`, 415 `unsupported_media_type`.
+        With the `courier_applications` setting off, 503 `unavailable`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The current document of this type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierDocument"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          description: The image is larger than 2 MB (`payload_too_large`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: Not `image/jpeg` or `image/webp` (`unsupported_media_type`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "426":
+          $ref: "#/components/responses/AppVersionUnsupported"
+        "503":
+          $ref: "#/components/responses/CourierApplicationsClosed"
   /v1/courier/shift/start:
     post:
       operationId: startCourierShift
@@ -3096,6 +3446,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ApiError"
+    CourierApplicationsClosed:
+      description: The `courier_applications` setting is off (`unavailable`, `details.reason = applications_closed`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
     AppVersionUnsupported:
       description: >-
         The native app sent `X-Dropi-Client: <app>/<major.minor.patch>[+build]` with a version
@@ -3286,7 +3642,7 @@ components:
     ClientConfig:
       type: object
       additionalProperties: false
-      required: [booking, onlinePayment, shopCod, liveMap, courierApp, courierCash, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, changeCutoffMinutes, termsVersion]
+      required: [booking, onlinePayment, shopCod, liveMap, courierApp, courierApplications, courierCash, pilotCities, supportPhone, supportWhatsapp, minVersion, latestVersion, maxCodMillimes, changeCutoffMinutes, termsVersion]
       properties:
         booking:
           type: boolean
@@ -3303,6 +3659,11 @@ components:
         courierApp:
           type: boolean
           description: The courier Android app is open to couriers (#173).
+        courierApplications:
+          type: boolean
+          description: >-
+            Applying to become a courier and uploading the identity documents are open (#176).
+            Off = those endpoints answer 503.
         courierCash:
           type: boolean
           description: >-
@@ -4621,6 +4982,30 @@ components:
           description: >-
             What the sender pays the courier at pickup (the delivery price when `payer` is `sender`). 0 for
             an order booked before the payer choice: its fee is taken from the delivery cash.
+    OrdersSummary:
+      type: object
+      additionalProperties: false
+      required: [inProgress, needsAttention, deliveredLast30Days, codInProgressMillimes, codDeliveredLast30DaysMillimes]
+      properties:
+        inProgress:
+          type: integer
+          minimum: 0
+          description: Orders booked, assigned, picked up or in transit.
+        needsAttention:
+          type: integer
+          minimum: 0
+          description: Orders waiting after a failed delivery attempt.
+        deliveredLast30Days:
+          type: integer
+          minimum: 0
+        codInProgressMillimes:
+          type: integer
+          minimum: 0
+          description: Cash on delivery on the orders that are not final yet (in progress or after a failed attempt).
+        codDeliveredLast30DaysMillimes:
+          type: integer
+          minimum: 0
+          description: Cash on delivery on the orders delivered in the last 30 days.
     OrderList:
       type: object
       additionalProperties: false
@@ -4917,6 +5302,30 @@ components:
         zoneCode:
           type: [string, "null"]
           description: The courier's home zone, if any.
+    OpsShop:
+      type: object
+      additionalProperties: false
+      required: [id, name, active, owedMillimes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        active:
+          type: boolean
+        owedMillimes:
+          type: integer
+          description: What Dropi owes the shop now (ledger), in millimes; 0 when nothing is owed.
+    OpsShopList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpsShop"
     OpsCourierList:
       type: object
       additionalProperties: false
@@ -5114,10 +5523,178 @@ components:
         - idempotency_in_progress
         - rate_limited
         - payload_too_large
+        - unsupported_media_type
         - app_version_unsupported
         - out_of_area
         - internal
         - unavailable
+    CourierVehicle:
+      type: string
+      enum: [motorbike, car, bicycle]
+    CourierDocumentType:
+      type: string
+      enum: [national_id, driving_licence]
+      description: Only the national ID card (CIN) and the driving licence are collected (decided on 2026-12-08).
+    CourierDocumentStatus:
+      type: string
+      enum: [pending, accepted, rejected]
+    CourierApplicationStatus:
+      type: string
+      enum: [submitted, approved, rejected, withdrawn]
+    CourierApplicationRejectionReason:
+      type: string
+      enum: [documents_unreadable, documents_invalid, documents_missing, not_eligible, unreachable, other]
+    CreateCourierApplicationInput:
+      type: object
+      additionalProperties: false
+      required: [name, phone, vehicle]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 30
+          description: A Tunisian number in any usual form (`20 123 456`, `+216 20 123 456`).
+        vehicle:
+          $ref: "#/components/schemas/CourierVehicle"
+        zoneCode:
+          type: [string, "null"]
+          pattern: "^[a-z0-9-]{1,40}$"
+          description: Preferred home zone (GET /v1/zones); null or absent = any zone.
+    CourierDocument:
+      type: object
+      additionalProperties: false
+      required: [id, type, status, contentType, sizeBytes, createdAt, replacedAt, deletedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/CourierDocumentType"
+        status:
+          $ref: "#/components/schemas/CourierDocumentStatus"
+        contentType:
+          type: [string, "null"]
+        sizeBytes:
+          type: [integer, "null"]
+        createdAt:
+          type: string
+          format: date-time
+        replacedAt:
+          type: [string, "null"]
+          format: date-time
+          description: Set when a newer document of the same type was uploaded.
+        deletedAt:
+          type: [string, "null"]
+          format: date-time
+          description: Set when the retention purge deleted the image (the record stays).
+    CourierApplication:
+      type: object
+      additionalProperties: false
+      required: [id, status, name, phoneE164, vehicle, zoneCode, rejectionReason, createdAt, reviewedAt, documents]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/CourierApplicationStatus"
+        name:
+          type: string
+        phoneE164:
+          type: string
+        vehicle:
+          $ref: "#/components/schemas/CourierVehicle"
+        zoneCode:
+          type: [string, "null"]
+        rejectionReason:
+          oneOf:
+            - $ref: "#/components/schemas/CourierApplicationRejectionReason"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type: [string, "null"]
+          format: date-time
+        documents:
+          type: array
+          description: >-
+            The application's documents: the applicant sees the current one of each type, ops
+            also see replaced ones.
+          items:
+            $ref: "#/components/schemas/CourierDocument"
+    OpsCourierApplication:
+      description: >-
+        An application as ops see it: the applicant's full name and phone, the reviewer, the
+        courier profile it became, and every document including replaced ones.
+      allOf:
+        - $ref: "#/components/schemas/CourierApplication"
+        - type: object
+          required: [userId, reviewedBy, courierId]
+          properties:
+            userId:
+              type: string
+              format: uuid
+            reviewedBy:
+              type: [string, "null"]
+              format: uuid
+            courierId:
+              type: [string, "null"]
+              format: uuid
+    OpsCourierApplicationSummary:
+      type: object
+      additionalProperties: false
+      required: [id, status, nameMasked, phoneMasked, vehicle, zoneCode, documentTypes, createdAt, reviewedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/CourierApplicationStatus"
+        nameMasked:
+          type: string
+          description: Initials only (#104).
+        phoneMasked:
+          type: string
+        vehicle:
+          $ref: "#/components/schemas/CourierVehicle"
+        zoneCode:
+          type: [string, "null"]
+        documentTypes:
+          type: array
+          description: The types with a current document.
+          items:
+            $ref: "#/components/schemas/CourierDocumentType"
+        createdAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type: [string, "null"]
+          format: date-time
+    OpsCourierApplicationList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpsCourierApplicationSummary"
+        nextCursor:
+          type: [string, "null"]
+    DecideCourierApplicationInput:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        reason:
+          $ref: "#/components/schemas/CourierApplicationRejectionReason"
     AccountDeletionInput:
       type: object
       additionalProperties: false
@@ -5333,7 +5910,7 @@ components:
     CourierJob:
       type: object
       additionalProperties: false
-      required: [id, publicCode, status, version, pickup, delivery, slot, size, codMillimes, needsDeliveryCode, deliveryAttempts, maxDeliveryAttempts, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt, collectAtReturnMillimes]
+      required: [id, publicCode, status, version, pickup, delivery, slot, size, weightBracket, codMillimes, needsDeliveryCode, deliveryAttempts, maxDeliveryAttempts, payer, collectAtPickupMillimes, collectAtDeliveryMillimes, pickupFeeCollectedAt, collectAtReturnMillimes]
       properties:
         id:
           type: string
@@ -5355,6 +5932,8 @@ components:
             - type: "null"
         size:
           $ref: "#/components/schemas/ParcelSize"
+        weightBracket:
+          $ref: "#/components/schemas/WeightBracket"
         codMillimes:
           type: integer
           deprecated: true
@@ -5565,6 +6144,26 @@ components:
       schema:
         type: string
         format: uuid
+    CourierApplicationId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CourierDocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CourierDocumentTypeParam:
+      name: type
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/CourierDocumentType"
     IdempotencyKey:
       name: Idempotency-Key
       in: header

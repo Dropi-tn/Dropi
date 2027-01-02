@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
+import { openConsolePage } from "./console";
 import { catalogs, message, signIn, uidOf } from "./session";
 import { E2E_ZONES, grantRole, hasDatabase, seedZones } from "./staff";
 
@@ -26,11 +27,10 @@ test("ops console: edit and activate a price table", async ({ page, lang, pageEr
   // The customer home links staff to the console (roles are read from the API on each request).
   await page.reload();
   await page.getByRole("link", { name: catalogs[lang]["app.opsConsole"] }).click();
-  await expect(page).toHaveURL(/\/ops\/orders/); // the console opens on orders (#159)
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: m("navPriceTables") })
-    .click();
+  // The console opens on Today. Hosting drops the trailing slash (`trailingSlash: false`).
+  await expect(page).toHaveURL(/\/ops\/?$/);
+  await expect(page.getByRole("heading", { level: 1, name: m("today.title") })).toBeVisible();
+  await openConsolePage(page, lang, "navPriceTables");
   await expect(page).toHaveURL(/\/ops\/price-tables$/);
   await expect(page.getByRole("heading", { level: 1, name: m("priceTablesTitle") })).toBeVisible();
 
@@ -84,6 +84,19 @@ test("ops console: edit and activate a price table", async ({ page, lang, pageEr
   );
   await expect(page.getByRole("alert")).toHaveText(incomplete);
   await expect(review).toBeDisabled();
+  // On a 320 px phone each weight tab stays one line, its label inside it (#618).
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const weight of weights) {
+    const tab = page.getByRole("tab", { name: m(`weight${weight}`), exact: true });
+    const fit = await tab.evaluate((el) => ({
+      spill: el.scrollWidth - el.clientWidth,
+      height: el.getBoundingClientRect().height,
+    }));
+    expect(fit.spill, `${weight} label spills`).toBeLessThanOrEqual(0);
+    expect(fit.height, `${weight} tab wraps its label`).toBeLessThan(48);
+  }
+  await page.setViewportSize(viewport);
   // Fill every size × weight of both routes, tab by tab (#467).
   for (const [s, size] of sizes.entries()) {
     await page.getByRole("tab", { name: m(`size${size}`), exact: true }).click();

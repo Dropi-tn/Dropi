@@ -147,3 +147,12 @@ export function deliverForCash(code: string, courier: string, opts: { ledger?: b
     await pool.end();`;
   apiServer(["tsx", "--input-type=module", "-e", script], { CODE: code, COURIER: courier, LEDGER: opts.ledger ? "1" : "0" });
 }
+
+/** Turns a boolean runtime setting on for the rest of the run (the API reads it within 60 s). */
+export function enableSetting(key: "courier_applications"): void {
+  const script = `
+    import { pool } from "@workspace/db";
+    await pool.query("insert into runtime_config (key, value, updated_by) values ($1, 'true', 'e2e') on conflict (key) do update set value = 'true'", [process.env.KEY]);
+    await pool.end();`;
+  apiServer(["tsx", "--input-type=module", "-e", script], { KEY: key });
+}

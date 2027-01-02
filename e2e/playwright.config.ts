@@ -18,7 +18,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  // 3 on CI (4 vCPUs): much of the run waits, e.g. the booking journey on the settings cache (#578).
+  workers: process.env.CI ? 3 : undefined,
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]] : "list",
   outputDir: "test-results",
   use: {

@@ -7,8 +7,11 @@
  */
 import type { CursorParameter } from './cursorParameter';
 import type { LimitParameter } from './limitParameter';
+import type { ListOrdersView } from './listOrdersView';
 
 export type ListOrdersParams = {
+  /** Only part of the orders (#684): `active`, not yet delivered, returned or cancelled; `attention`, waiting after a failed delivery attempt. Absent: every order. */
+  view?: ListOrdersView;
   /**
    * Page size for cursor pagination (ADR 0006).
    * @minimum 1

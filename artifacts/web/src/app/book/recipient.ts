@@ -1,7 +1,8 @@
-import type { DropoffInput } from "@workspace/api-client-react";
+import type { AddressSnapshot, DropoffInput } from "@workspace/api-client-react";
+import "../../shared/zod-csp";
 import { CreateOrderBody } from "@workspace/api-zod";
 import type { MessageId } from "../../shared/i18n";
-import { nationalDigits } from "../phone";
+import { formatPhone, nationalDigits } from "../phone";
 
 // The recipient typed for one booking (#463, ADR 0025): address, name and phone, never
 // saved to the sender's addresses. Field rules come from the generated api-zod schema
@@ -31,6 +32,25 @@ export const EMPTY_RECIPIENT: RecipientValues = {
   landmark: "",
   zoneCode: "",
 };
+
+/** The recipient of an earlier order of the same sender, for a new booking (#622): read from that order, never stored. */
+export function recipientOf(
+  order: { delivery: AddressSnapshot; deliveryZoneCode: string },
+  zones: ZoneOption[],
+): RecipientValues {
+  const d = order.delivery;
+  const values: RecipientValues = {
+    name: d.recipientName,
+    phone: formatPhone(nationalDigits(d.recipientPhoneE164) ?? "").replace(/^\+216 /, ""), // as the sender types it
+    governorate: d.governorate,
+    delegation: d.delegation ?? "",
+    area: d.area ?? "",
+    street: d.street ?? "",
+    landmark: d.landmark,
+    zoneCode: order.deliveryZoneCode,
+  };
+  return withGovernorate(values, d.governorate, zones); // drops a zone no longer offered
+}
 
 const dropoffSchema = CreateOrderBody.shape.dropoff.unwrap();
 

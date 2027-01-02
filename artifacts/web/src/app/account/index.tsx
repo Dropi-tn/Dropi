@@ -21,6 +21,9 @@ import { PhoneVerification } from "../components/PhoneVerification";
 import { PrivacyLink } from "../components/PrivacyLink";
 import { NameSection } from "./NameSection";
 import { errorMessageId, type MessageId } from "../messages";
+import { BackLink } from "../components/BackLink";
+import { useShowNav } from "../nav";
+import { VignetteView } from "@workspace/ui/iso/react";
 
 // Account settings (#166) at /app/account, on the API of #165: the language Dropi
 // uses for SMS (and this app), a download of everything Dropi stores, and closing the
@@ -44,7 +47,10 @@ export default function AccountRoute() {
 function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
   const t = useT();
   const me = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
-  const booking = useClientConfig()?.booking === true;
+  const config = useClientConfig();
+  const booking = config?.booking === true;
+  const courierApplications = config?.courierApplications === true;
+  const showNav = useShowNav();
   if (me.error && sendHome(me.error)) return <Redirect to="/" replace />;
   if (me.isPending) return <Loading>{t("loading")}</Loading>;
   if (me.isError) {
@@ -59,15 +65,17 @@ function AccountPage({ onClosed }: { onClosed: (d: AccountDeletion) => void }) {
   }
   return (
     <section className="space-y-8">
-      <Link href="/" className={buttonClass("link")}>
-        {t("account.back")}
-      </Link>
-      <PageTitle>{t("account.title")}</PageTitle>
+      {/* A tab of its own when the navigation shows; otherwise the way back home (#564). */}
+      {!showNav && <BackLink href="/">{t("account.back")}</BackLink>}
+      <PageTitle scene={<VignetteView name="idCard" />}>{t("account.title")}</PageTitle>
       <NameSection saved={me.data.name ?? null} />
       <LanguageSection saved={me.data.lang ?? null} />
       {/* The address book is behind `booking` (#138), like the link on the home page. */}
       {booking && <AddressesSection />}
+      {/* Applying to deliver for Dropi (#588), while applications are open. */}
+      {courierApplications && <CourierSection />}
       <ExportSection />
+      <SignOutSection />
       <DeleteSection onClosed={onClosed} />
       <p>
         <PrivacyLink />
@@ -89,6 +97,21 @@ function AddressesSection() {
       <p className="text-sm text-muted">{t("account.addressesHint")}</p>
       <Link href="/addresses" className={buttonClass("secondary", "no-underline")}>
         {t("account.addressesLink")}
+      </Link>
+    </section>
+  );
+}
+
+function CourierSection() {
+  const t = useT();
+  return (
+    <section className={box} aria-labelledby="account-courier">
+      <h2 id="account-courier" className="text-lg font-bold">
+        {t("account.courierTitle")}
+      </h2>
+      <p className="text-sm text-muted">{t("account.courierHint")}</p>
+      <Link href="/courier" className={buttonClass("secondary", "no-underline")}>
+        {t("account.courierLink")}
       </Link>
     </section>
   );
@@ -137,7 +160,7 @@ function LanguageSection({ saved }: { saved: Lang | null }) {
                 setLang(code);
                 save.mutate(code);
               }}
-              className="size-5 accent-green"
+              className="size-5"
             />
             {LANG_NAMES[code]}
           </label>
@@ -148,6 +171,20 @@ function LanguageSection({ saved }: { saved: Lang | null }) {
       </p>
       {save.isError && <Alert>{t(errorMessageId(apiReason(save.error)))}</Alert>}
     </fieldset>
+  );
+}
+
+/** Signing out of this device (moved here from the home screen). */
+function SignOutSection() {
+  const t = useT();
+  const { signOut } = useAuth();
+  return (
+    <div className={box}>
+      <p className="text-sm text-muted">{t("account.signOutHint")}</p>
+      <button type="button" onClick={() => void signOut()} className={buttonClass("secondary", "sm:w-auto")}>
+        {t("signOut")}
+      </button>
+    </div>
   );
 }
 

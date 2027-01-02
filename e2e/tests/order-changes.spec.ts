@@ -200,7 +200,11 @@ test("reschedule: only possible slots, a slot that fills up, then the new slot",
   expect(posts[0].key).not.toBe(posts[1].key);
 });
 
-test("disabled actions explain why", async ({ page, lang, pageErrors: _ }) => {
+test("disabled actions explain why, and no dead buttons once nothing can change (#566)", async ({
+  page,
+  lang,
+  pageErrors: _,
+}) => {
   const m = texts(lang);
   const cancel = page.getByRole("button", { name: m("orderChange.cancel"), exact: true });
   const reschedule = page.getByRole("button", { name: m("orderChange.reschedule"), exact: true });
@@ -216,10 +220,15 @@ test("disabled actions explain why", async ({ page, lang, pageErrors: _ }) => {
     await stubOrder(page, c.status, c.slot);
     await page.goto(`/app/orders/${ID}`);
     await expect(page.getByText(start(m(c.why)))).toBeVisible();
-    await expect(reschedule).toBeDisabled();
-    await expect(reschedule).toHaveAccessibleDescription(new RegExp(start(m(c.why)).slice(0, 20)));
-    if (c.canCancel) await expect(cancel).toBeEnabled();
-    else await expect(cancel).toBeDisabled();
+    if (c.canCancel) {
+      await expect(reschedule).toBeDisabled();
+      await expect(reschedule).toHaveAccessibleDescription(new RegExp(start(m(c.why)).slice(0, 20)));
+      await expect(cancel).toBeEnabled();
+    } else {
+      // The reason alone: neither button.
+      await expect(reschedule).toHaveCount(0);
+      await expect(cancel).toHaveCount(0);
+    }
   }
 
   // A finished order has nothing to change.
@@ -249,7 +258,7 @@ test("the server's refusal closes the actions; a lost request is retried with th
   await confirm.click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("alert")).toContainText(start(m("orderChange.tooLate")));
-  await expect(cancel).toBeDisabled();
+  await expect(cancel).toHaveCount(0); // nothing left to change: the alert says why (#566)
   expect(posts).toHaveLength(2);
   expect(posts[1].key).toBe(posts[0].key);
 });

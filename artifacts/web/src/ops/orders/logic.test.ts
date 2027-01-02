@@ -1,6 +1,19 @@
 import type { OpsOrder } from "@workspace/api-client-react";
 import { describe, expect, it } from "vitest";
-import { canAssign, mergeOrders, MOVE_REASONS, movesFor, OPS_MOVES, sortOrders, tunisToday } from "./logic";
+import {
+  canAssign,
+  mergeOrders,
+  MOVE_REASONS,
+  movesFor,
+  OPS_MOVES,
+  orderByCodePath,
+  orderHandoff,
+  readOrderCode,
+  readOrderHandoff,
+  sortOrders,
+  stillMatches,
+  tunisToday,
+} from "./logic";
 
 const o = (id: string, version: number, extra: Partial<OpsOrder> = {}): OpsOrder => ({
   id,
@@ -91,4 +104,46 @@ describe("sortOrders (#159)", () => {
 
 it("tunisToday uses Tunis time", () => {
   expect(tunisToday(new Date("2030-01-01T23:30:00Z"))).toBe("2030-01-02");
+});
+
+describe("refresh of a filtered list (#632)", () => {
+  const slot = (startsAt: string) => ({ id: "1", startsAt, endsAt: startsAt });
+  const day = "2030-01-02";
+  const filters = { status: "booked" as const, date: day };
+  const here = slot("2030-01-02T09:00:00Z");
+
+  it("updates a row that left the filter, and adds only orders that match", () => {
+    const { rows, changed } = mergeOrders(
+      [o("a", 1, { slot: here }), o("b", 1, { slot: here })],
+      [o("a", 2, { status: "assigned", slot: here }), o("c", 1, { slot: here }), o("d", 3, { status: "delivered", slot: here })],
+      (x) => stillMatches(x, filters),
+    );
+    expect(rows.map((r) => [r.id, r.status])).toEqual([
+      ["a", "assigned"],
+      ["b", "booked"],
+      ["c", "booked"],
+    ]);
+    expect([...changed]).toEqual(["a", "c"]);
+  });
+  it("compares the slot's day in Tunis, and leaves out orders without a slot like the API", () => {
+    expect(stillMatches(o("a", 1, { slot: slot("2030-01-01T23:30:00Z") }), { date: day })).toBe(true); // 00:30 in Tunis
+    expect(stillMatches(o("a", 1, { slot: slot("2030-01-02T23:30:00Z") }), { date: day })).toBe(false);
+    expect(stillMatches(o("a", 1), { date: day })).toBe(false);
+    expect(stillMatches(o("a", 1), {})).toBe(true);
+  });
+});
+
+describe("finding an order by its code (#636)", () => {
+  it("reads a typed or pasted code, and refuses anything else", () => {
+    expect(readOrderCode("  drp-7k3m9q ")).toBe("DRP-7K3M9Q");
+    for (const bad of ["", "DRP", "DRP 7K3M9Q", "DRP_7K3M9Q", "x".repeat(21), "+216 20 123 456"])
+      expect(readOrderCode(bad)).toBeNull();
+  });
+  it("links to the orders page", () => expect(orderByCodePath("DRP-7K3M9Q")).toBe("/orders?code=DRP-7K3M9Q"));
+});
+
+it("hands an order over to the orders page, and ignores any other history state (#626)", () => {
+  expect(readOrderHandoff(orderHandoff("42"))).toBe("42");
+  for (const state of [null, undefined, "42", {}, { openOrder: 42 }, { openOrder: "" }, { supportQuery: "x" }])
+    expect(readOrderHandoff(state)).toBeNull();
 });

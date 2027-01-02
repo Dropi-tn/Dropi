@@ -166,6 +166,7 @@ Index `addresses_user_id_live_idx` on `user_id` where `deleted_at is null` (the 
 | `phone_e164` | text, not null, **unique** | E.164, same check as `users.phone_e164` |
 | `zone_id` | uuid, nullable, FK `zones` | home zone, used to suggest assignments; null = any |
 | `active` | boolean, default true | `false` takes the courier out of assignment; rows are never deleted, so past orders keep their courier |
+| `deactivated_at` | timestamptz, nullable | set by the offboarding (#402); the courier's documents are purged 90 days later (#176, migration 0036 backfilled it for couriers already inactive) |
 | `created_at`, `updated_at` | timestamptz | |
 
 The assignment endpoint (#158) must refuse inactive couriers.
@@ -271,7 +272,7 @@ Indexes: `order_id`; `expires_at` where set (purge). Migration `0016_tracking_to
 | Table | Columns | Rules |
 |---|---|---|
 | `courier_applications` | `id`, `user_id` (FK `users`), `name`, `phone_e164`, `zone_id` (FK `zones`, nullable), `vehicle` (code), `status` (`submitted` · `approved` · `rejected` · `withdrawn`), `reviewed_by` (FK `users`), `reviewed_at`, `rejection_reason` (code), `courier_id` (FK `couriers`, set on approval), `created_at`, `updated_at` | one `submitted` application per user (partial unique); a reviewed application names reviewer and time; `approved` requires `courier_id`; review queue index `(status, created_at)` |
-| `courier_documents` | `id`, `application_id` (FK), `courier_id` (FK), `type` (`national_id` · `driving_licence` only, #52 item 16), `storage_path` (unique), `status` (`pending` · `accepted` · `rejected`), `reviewed_by`, `reviewed_at`, `created_at`, `deleted_at` | owned by an application or a courier; the path is relative, safe characters only, no `..`, at most 300 characters; the file lives in the private bucket (#105), never in Postgres. **Collect nothing until the retention period is decided** (retention register) |
+| `courier_documents` | `id`, `application_id` (FK), `courier_id` (FK), `type` (`national_id` · `driving_licence` only, #52 item 16), `storage_path` (unique), `content_type` (`image/jpeg` · `image/webp`), `size_bytes` (1 B–2 MB), `sha256` (hex, of the stored metadata-stripped bytes), `status` (`pending` · `accepted` · `rejected`), `reviewed_by`, `reviewed_at`, `created_at`, `replaced_at`, `deleted_at` | owned by an application or a courier; the path is relative, safe characters only, no `..`, at most 300 characters; the file lives in the private bucket (#105), never in Postgres. One current document (`replaced_at` null) per application and type (partial unique, #176, migration 0036). Written only by the upload route (#176), behind the `courier_applications` setting |
 | `shifts` | `id` bigserial, `courier_id` (FK `couriers`), `started_at`, `ended_at` | at most one open shift per courier (partial unique where `ended_at` is null); `ended_at > started_at` |
 
 Personal data: applications (`name`, `phone_e164`) and the documents. Statuses and codes are validated in code, as for orders.

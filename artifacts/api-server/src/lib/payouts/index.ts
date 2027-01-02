@@ -69,6 +69,26 @@ export async function owedToShop(reader: Reader, shopId: string, range: { upTo?:
   return 0 - Number(row.total);
 }
 
+/**
+ * Every shop by name with what Dropi owes it now (#605): one query, the shop's payable
+ * account joined by its code and summed (minus the balance, as in owedToShop).
+ */
+export async function shopsWithOwed(reader: Reader = db) {
+  const rows = await reader
+    .select({
+      id: shopsTable.id,
+      name: shopsTable.name,
+      active: shopsTable.active,
+      total: sql<string>`coalesce(sum(${ledgerEntriesTable.amountMillimes}), 0)`,
+    })
+    .from(shopsTable)
+    .leftJoin(ledgerAccountsTable, eq(ledgerAccountsTable.code, sql`'payable:shop:' || ${shopsTable.id}::text`))
+    .leftJoin(ledgerEntriesTable, eq(ledgerEntriesTable.accountId, ledgerAccountsTable.id))
+    .groupBy(shopsTable.id)
+    .orderBy(asc(shopsTable.name), asc(shopsTable.id));
+  return rows.map(({ total, ...shop }) => ({ ...shop, owedMillimes: 0 - Number(total) }));
+}
+
 /** The statement of business days `from`..`to` (Tunis), one line per journal touching the shop's account. */
 export async function shopStatement(shopId: string, from: string, to: string, reader: Reader = db): Promise<ShopStatement> {
   const bad = [!isDay(from) && "from", !isDay(to) && "to"].filter((f): f is string => Boolean(f));

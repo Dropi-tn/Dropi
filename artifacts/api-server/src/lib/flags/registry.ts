@@ -20,6 +20,9 @@ export const FLAG_REGISTRY = {
   live_map: { schema: z.boolean(), default: false, clientVisible: true, apiName: "liveMap" },
   // The courier Android app lets couriers past its sign-in (#173, ADR 0014).
   courier_app: { schema: z.boolean(), default: false, clientVisible: true, apiName: "courierApp" },
+  // Courier applications and document upload (#176): off = applying and uploading answer
+  // 503. Turn on only once the document purge runs (retention register, #115).
+  courier_applications: { schema: z.boolean(), default: false, clientVisible: true, apiName: "courierApplications" },
   email: { schema: z.boolean(), default: false, clientVisible: false, apiName: "email" },
   // Booking and delivery SMS (#164, ADR 0017): off = messages wait in the outbox.
   sms: { schema: z.boolean(), default: false, clientVisible: false, apiName: "sms" },

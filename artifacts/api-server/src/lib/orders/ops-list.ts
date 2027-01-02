@@ -24,6 +24,8 @@ export type OpsOrderFilters = {
   zone?: string;
   /** Who pays the delivery (ADR 0025, #465). */
   payer?: OrderPayer;
+  /** The order's public code, exact but in any letter case (#636). */
+  code?: string;
   /** A day in Tunis (UTC+1, no daylight saving), YYYY-MM-DD: the pickup slot's day. */
   date?: string;
   updatedSince?: Date;
@@ -121,6 +123,7 @@ export async function listOpsOrders(filters: OpsOrderFilters, now: Date = new Da
     filters.status ? eq(ordersTable.status, filters.status) : undefined,
     filters.zone ? or(eq(pickupZone.code, filters.zone), eq(dropoffZone.code, filters.zone)) : undefined,
     filters.payer ? eq(ordersTable.payer, filters.payer) : undefined,
+    filters.code ? eq(ordersTable.publicCode, filters.code.toUpperCase()) : undefined,
     day ? and(gte(slotsTable.startsAt, day[0]), lt(slotsTable.startsAt, day[1])) : undefined,
     filters.updatedSince ? gte(ordersTable.updatedAt, filters.updatedSince) : undefined,
     after ? sql`(${ordersTable.updatedAt}, ${ordersTable.id}) < (${after.updatedAt}::timestamptz, ${after.id}::uuid)` : undefined,

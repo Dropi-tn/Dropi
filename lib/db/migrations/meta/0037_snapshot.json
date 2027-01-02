@@ -1,6 +1,6 @@
 {
-  "id": "ccf9d2f4-dffc-45cd-8e5c-4cbe0f4b78d0",
-  "prevId": "aebc1b27-7f58-4d6a-900c-6156cd7b4fd6",
+  "id": "500e6979-7ad2-4b67-9f09-d83f255526db",
+  "prevId": "1e958594-2251-4bec-98ab-fac173e8146a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1287,6 +1287,12 @@
           "notNull": true,
           "default": true
         },
+        "deactivated_at": {
+          "name": "deactivated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2556,6 +2562,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -2581,6 +2605,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "replaced_at": {
+          "name": "replaced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "deleted_at": {
           "name": "deleted_at",
@@ -2634,6 +2664,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "courier_documents_application_type_current_unique": {
+          "name": "courier_documents_application_type_current_unique",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"courier_documents\".\"replaced_at\" is null and \"courier_documents\".\"application_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2684,6 +2736,18 @@
         "courier_documents_storage_path_format": {
           "name": "courier_documents_storage_path_format",
           "value": "length(\"courier_documents\".\"storage_path\") <= 300 and \"courier_documents\".\"storage_path\" ~ '^[a-z0-9][a-z0-9/_.-]*$' and \"courier_documents\".\"storage_path\" !~ '\\.\\.'"
+        },
+        "courier_documents_content_type_format": {
+          "name": "courier_documents_content_type_format",
+          "value": "\"courier_documents\".\"content_type\" is null or \"courier_documents\".\"content_type\" in ('image/jpeg', 'image/webp')"
+        },
+        "courier_documents_size_range": {
+          "name": "courier_documents_size_range",
+          "value": "\"courier_documents\".\"size_bytes\" is null or \"courier_documents\".\"size_bytes\" between 1 and 2097152"
+        },
+        "courier_documents_sha256_format": {
+          "name": "courier_documents_sha256_format",
+          "value": "\"courier_documents\".\"sha256\" is null or \"courier_documents\".\"sha256\" ~ '^[0-9a-f]{64}$'"
         },
         "courier_documents_review_consistent": {
           "name": "courier_documents_review_consistent",
@@ -4378,81 +4442,6 @@
         "email_suppressions_sha256_hex": {
           "name": "email_suppressions_sha256_hex",
           "value": "\"email_suppressions\".\"address_sha256\" ~ '^[0-9a-f]{64}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.email_unsubscribe_tokens": {
-      "name": "email_unsubscribe_tokens",
-      "schema": "",
-      "columns": {
-        "token_sha256": {
-          "name": "token_sha256",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "waitlist_signup_id": {
-          "name": "waitlist_signup_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "outbox_id": {
-          "name": "outbox_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "used_at": {
-          "name": "used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "email_unsubscribe_tokens_waitlist_idx": {
-          "name": "email_unsubscribe_tokens_waitlist_idx",
-          "columns": [
-            {
-              "expression": "waitlist_signup_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "email_unsubscribe_tokens_waitlist_signup_id_waitlist_signups_id_fk": {
-          "name": "email_unsubscribe_tokens_waitlist_signup_id_waitlist_signups_id_fk",
-          "tableFrom": "email_unsubscribe_tokens",
-          "tableTo": "waitlist_signups",
-          "columnsFrom": ["waitlist_signup_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "email_unsubscribe_tokens_sha256_hex": {
-          "name": "email_unsubscribe_tokens_sha256_hex",
-          "value": "\"email_unsubscribe_tokens\".\"token_sha256\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": false
